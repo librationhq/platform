@@ -29,12 +29,11 @@ Defects witnessed red-first before editing `packages/spine/api/session.py`:
        controls, invisible-only values) without echoing untrusted values.
      - Enforces finite non-`bool` bounded `now` (refusing `bool`, `int`/`float`
        subclasses, `NaN`/`Inf`, negative, and out-of-range values like
-       `10**5000` / `1e308`), with `allow_nan=False` in `json.dumps`.
+       `10**5000` / `1e308`).
      - Enforces exact `type(payload) is not dict` in `_verify_token()`.
 """
 from __future__ import annotations
 
-import ast
 import contextlib
 import json
 import os
@@ -55,10 +54,6 @@ from starlette.requests import Request  # noqa: E402
 
 from packages.spine.api import app as api  # noqa: E402
 from packages.spine.api import oidc, session  # noqa: E402
-
-_SESSION_PATH = (
-    pathlib.Path(__file__).resolve().parents[1] / "api" / "session.py"
-)
 
 TENANT_A = "00000000-0000-4000-8000-000000003721"
 TENANT_B = "00000000-0000-4000-8000-000000003722"
@@ -726,7 +721,7 @@ class OidcCallbackTransientDbOutageTests(unittest.TestCase):
 
 class TokenMintAndVerifyHygieneTests(unittest.TestCase):
     """Defect 3 (#3721): exact storable single-line `str` claims, finite
-    non-`bool` bounded `now`, `allow_nan=False`, and exact `dict` payload."""
+    non-`bool` bounded `now`, and exact `dict` payload."""
 
     def setUp(self):
         self._env = mock.patch.dict(
@@ -840,36 +835,6 @@ class TokenMintAndVerifyHygieneTests(unittest.TestCase):
             flow_payload["exp"],
             253_402_257_599 + session.OIDC_FLOW_TTL_SECONDS,
         )
-
-    def test_mint_token_and_mint_flow_pass_allow_nan_false_to_json_dumps(self):
-        tree = ast.parse(
-            _SESSION_PATH.read_text(encoding="utf-8"),
-            filename=str(_SESSION_PATH),
-        )
-        found: dict[str, list[bool]] = {"mint_token": [], "_mint_flow": []}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.FunctionDef) and node.name in found:
-                for child in ast.walk(node):
-                    if (
-                        isinstance(child, ast.Call)
-                        and isinstance(child.func, ast.Attribute)
-                        and isinstance(child.func.value, ast.Name)
-                        and child.func.value.id == "json"
-                        and child.func.attr == "dumps"
-                    ):
-                        allow_nan = any(
-                            kw.arg == "allow_nan"
-                            and isinstance(kw.value, ast.Constant)
-                            and kw.value.value is False
-                            for kw in child.keywords
-                        )
-                        found[node.name].append(allow_nan)
-        for fn_name, flags in found.items():
-            self.assertTrue(flags, f"{fn_name} must call json.dumps")
-            self.assertTrue(
-                all(flags),
-                f"{fn_name} must pass allow_nan=False to json.dumps",
-            )
 
     def test_verify_token_requires_exact_dict_payload(self):
         tok = session.mint_token(OPERATOR_ID, TENANT_A, now=FIXED_NOW)

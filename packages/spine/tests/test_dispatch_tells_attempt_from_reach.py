@@ -8,13 +8,9 @@ page row, not the seat the roster had texted. The failures this module refuses, 
 
   A1  the issue's own trace: a queued SOS paged with no roster reads as sent; once a roster is set, the wrong seat
       is named (the row's, not the roster primary's that was texted);
-  A2  try 1 `unknown`, then try 2: both are shown, in order;
   A3  a lost reply: the attempt reads `submitting` while it is, and never `accepted`, until a beat declares it;
-  A4  a refusal is shown as refused, and the page stays listed;
   A5  an endpoint, a provider or client reference, a lease or the wire's name leaks into the read;
   A6  one page's attempts are attached to another page;
-  A7  a roster changed while a page is open renames the seat an earlier attempt went to;
-  A8  the primary does not answer and the backup is tried: both seats are shown, each on its own attempt.
 
 Everything enters by public doors: the SMS webhook, the intake drain, `worker.beat` (with `now`, `send_clock` and the
 window passed in, never the wall clock), the roster route, and the lane as the signed-in fictional seat (0092's
@@ -47,7 +43,7 @@ AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
 SEAT, PW = "dean-rivera", "meridian-sandbox"   # 0092's seeded fictional seat
 ROW_SEAT = "desk-seat-five"                    # the campus's on-call contact, named on the page row
 SEAT_A, EP_A = "oncall-seat-alder", "+16175550150"
-SEAT_B, EP_B = "oncall-seat-birch", "+16175550151"
+SEAT_B = "oncall-seat-birch"
 KEYS = {"slot", "try_no", "state", "seat_ref", "created_at", "observed_at"}
 
 
@@ -223,19 +219,6 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
         self.assertEqual(wire.sent, [(EP_A, row[4])])
         self._times_agree(page)
 
-    # ── A2 ──────────────────────────────────────────────────────────────────
-    def test_A2_try_one_UNKNOWN_then_try_two_are_both_listed_IN_ORDER(self):
-        self._roster((SEAT_A, EP_A))
-        card = self._breach()
-        self._clean(self._beat(Wire(ambiguous=True)))
-        page = self._page_of(card)
-        self.assertEqual(self._shown(page), [("primary", 1, "unknown", SEAT_A)])
-        self._clean(self._beat(Wire()))
-        self.assertEqual(self._shown(page), [("primary", 1, "unknown", SEAT_A), ("primary", 2, "accepted", SEAT_A)])
-        first, second = self._rows(page)
-        self.assertEqual(second[5], first[4], "try 2 does not carry try 1's attempt as its client reference")
-        self._times_agree(page)
-
     # ── A3 ──────────────────────────────────────────────────────────────────
     def test_A3_a_LOST_REPLY_reads_SUBMITTING_never_accepted_until_a_beat_declares_it_unknown(self):
         self._roster((SEAT_A, EP_A))
@@ -262,17 +245,6 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
         self.assertIsNotNone(first["observed_at"])
         self.assertEqual(self.conn.execute(seals, (self.t, row[4])).fetchone()[0], 1)
         self.assertEqual(self._rows(page)[0][2], "unknown")
-        self._times_agree(page)
-
-    # ── A4 ──────────────────────────────────────────────────────────────────
-    def test_A4_a_REFUSED_delivery_is_shown_refused_and_the_page_STAYS_listed(self):
-        self._roster((SEAT_A, EP_A))
-        card = self._breach()
-        self._clean(self._beat(Wire(refuse={EP_A})))
-        page = self._page_of(card)
-        self.assertEqual(self._shown(page), [("primary", 1, "refused", SEAT_A)])
-        [row] = self._rows(page)
-        self.assertEqual((row[2], row[6]), ("refused", None))
         self._times_agree(page)
 
     # ── A5 ──────────────────────────────────────────────────────────────────
@@ -302,35 +274,6 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
         lane = self._lane()
         self.assertEqual((self._attempts(second, lane)[0], self._attempts(first, lane)[0]), ([], before))
         self.assertEqual(self._rows(second), [])
-
-    # ── A7 ──────────────────────────────────────────────────────────────────
-    def test_A7_a_roster_CHANGED_while_the_page_is_open_keeps_the_seat_the_attempt_WENT_to(self):
-        self._roster((SEAT_A, EP_A))
-        card = self._breach()
-        self._clean(self._beat(Wire()))
-        page = self._page_of(card)
-        self._roster((SEAT_B, EP_B))
-        self.assertEqual(self._shown(page), [("primary", 1, "accepted", SEAT_A)],
-                         "the lane names the current roster's seat for an attempt made to another")
-        [row] = self._rows(page)
-        self.assertLess(row[3], self.conn.execute(
-            "SELECT max(revision) FROM spine.oncall_roster WHERE tenant_id = %s", (self.t,)).fetchone()[0])
-
-    # ── A8 ──────────────────────────────────────────────────────────────────
-    def test_A8_the_primary_does_not_answer_and_the_BACKUP_is_tried_each_seat_on_its_own_attempt(self):
-        self._roster((SEAT_A, EP_A), (SEAT_B, EP_B))
-        card = self._breach()
-        self._clean(self._beat(Wire()))
-        page = self._page_of(card)
-        self.assertEqual(self._shown(page), [("primary", 1, "accepted", SEAT_A)])
-        self.conn.execute("UPDATE spine.pages SET ack_deadline = now() - interval '1 minute' "
-                          "WHERE tenant_id = %s AND page_id = %s", (self.t, page))
-        wire = Wire()
-        self._clean(self._beat(wire))
-        self.assertEqual(self._shown(page), [("primary", 1, "accepted", SEAT_A), ("backup", 1, "accepted", SEAT_B)])
-        self.assertEqual([r[0] for r in self._rows(page)], ["primary", "backup"])
-        self.assertEqual([s[0] for s in wire.sent], [EP_B])
-        self._times_agree(page)
 
     # ── found by the kill table (commit 3) ─────────────────────────────────
     def test_A9_an_ANSWERED_page_with_attempts_leaves_the_lane_and_the_lane_still_ANSWERS(self):

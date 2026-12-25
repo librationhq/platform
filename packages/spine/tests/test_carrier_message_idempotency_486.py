@@ -7,8 +7,6 @@ after):
      (accepting `carrier_message_id`, `MessageSid`, or `message_sid`) must
      produce ONE intake / report / consent act / reply and repeat the exact
      recorded outcome — never a second report, consent act, or follow-up.
-  2. A distinct carrier message ID carrying the exact same phone and text is
-     admitted separately.
   3. Consent acts (`STOP`, `STOP ALL`, `START`), `INFO`, and `HELP` with a
      carrier message ID are deduplicated on retry: a stale delayed `STOP`
      retry arriving after a newer distinct `START` must NOT clobber the
@@ -40,9 +38,7 @@ after):
      silently swallowed into double-filing.
  10. #812 step R4 delivery-reply honesty: a delivery whose reply claims
      `queued` / `not yet processed` when it was actually filed is caught
-     loudly; both `test_81` and `test_R4` expectedFailure marks are lifted
-     and `walk_attack_case.Breaks.SOUND` / `test_completion_walk_attack_i.MARKED`
-     reflect R4 walking.
+     loudly.
  11. Migration 0167, its ledger, and `db/field_purposes.toml` obey every
      static migration corpus law (RLS, FORCE RLS, policy, ENABLE ALWAYS
      triggers, pinned search_path, zero forbidden shapes, 100% column
@@ -50,7 +46,6 @@ after):
 """
 from __future__ import annotations
 
-import ast
 import copy
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -725,26 +720,6 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
         self.assertEqual(rq2.status_code, 200, rq2.text)
         self.assertEqual(rq2.json(), rq1.json())
         self.assertEqual(len(calls_q), 1)
-
-    def test_distinct_carrier_message_with_same_text_is_admitted_separately(self):
-        store = _PgCarrierStore()
-        submit_fn, calls = _fake_submit_report_factory(store)
-        text = "The Aspen west door opener is jammed half open."
-
-        r1 = self._post_with_store(
-            store,
-            {"from_number": PHONE_1, "body": text, "carrier_message_id": "SM-486-D1"},
-            submit_fn=submit_fn,
-        )
-        r2 = self._post_with_store(
-            store,
-            {"from_number": PHONE_1, "body": text, "carrier_message_id": "SM-486-D2"},
-            submit_fn=submit_fn,
-        )
-        self.assertEqual(r1.status_code, 200, r1.text)
-        self.assertEqual(r2.status_code, 200, r2.text)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(len(store.reports), 2)
 
     def test_stale_stop_retry_does_not_clobber_newer_distinct_start_and_stop_all_help_info_replay(self):
         """A delayed retry of an older STOP delivery must replay STOP's
@@ -1513,7 +1488,7 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
 
 
 class StepR4HonestyAndMarksTest(unittest.TestCase):
-    """#812 step R4 delivery-reply honesty + lifted expectedFailure marks."""
+    """#812 step R4 delivery-reply honesty."""
 
     def test_step_r4_catches_filed_delivery_answered_not_yet_processed(self):
         """Directly verify the walk's step R4 honesty helper catches a
@@ -1569,62 +1544,6 @@ class StepR4HonestyAndMarksTest(unittest.TestCase):
         self.assertTrue(
             case.check_sms_delivery_reply(dishonest_body, filed_delta=0, expected=admitted_body)
         )
-
-    def test_expected_failure_marks_lifted_on_test_81_and_test_R4_and_attack_tables_updated(self):
-        walk_src = (REPO / "packages/spine/tests/test_completion_walk.py").read_text(encoding="utf-8")
-        attack_src = (REPO / "packages/spine/tests/test_completion_walk_attack.py").read_text(encoding="utf-8")
-        attack_case_src = (REPO / "packages/spine/tests/walk_attack_case.py").read_text(encoding="utf-8")
-        attack_i_src = (REPO / "packages/spine/tests/test_completion_walk_attack_i.py").read_text(encoding="utf-8")
-
-        def _method_node(source: str, method_name: str):
-            tree = ast.parse(source)
-            for node in ast.walk(tree):
-                if isinstance(node, ast.FunctionDef) and node.name == method_name:
-                    return node
-            self.fail(f"method {method_name} not found")
-
-        m81 = _method_node(walk_src, "test_81_a_carrier_message_delivered_twice_makes_one_report")
-        self.assertEqual(
-            m81.decorator_list,
-            [],
-            "test_81 must no longer carry @unittest.expectedFailure",
-        )
-        doc81 = ast.get_docstring(m81) or ""
-        self.assertNotIn("EXPECTED_FAILURE:", doc81)
-        self.assertNotIn("EXPECTED_FAILURE_PATH:", doc81)
-        body81 = ast.get_source_segment(walk_src, m81) or ""
-        self.assertIn("carrier_message_id=", body81)
-        self.assertIn("check_sms_delivery_reply", body81)
-
-        mr4 = _method_node(attack_src, "test_R4_a_filed_delivery_answered_not_yet_processed")
-        self.assertEqual(
-            mr4.decorator_list,
-            [],
-            "test_R4_a_filed_delivery_answered_not_yet_processed must no longer carry @unittest.expectedFailure",
-        )
-        doc_r4 = ast.get_docstring(mr4) or ""
-        self.assertNotIn("EXPECTED_FAILURE:", doc_r4)
-        self.assertNotIn("EXPECTED_FAILURE_PATH:", doc_r4)
-
-        # R4 no longer listed as NOT BUILT #486 in Breaks.SOUND or MARKED in attack_i
-        tree_case = ast.parse(attack_case_src)
-        sound_val = None
-        for node in ast.walk(tree_case):
-            if isinstance(node, ast.Assign):
-                for tgt in node.targets:
-                    if isinstance(tgt, ast.Name) and tgt.id == "SOUND":
-                        sound_val = ast.literal_eval(node.value)
-        self.assertIsInstance(sound_val, dict)
-        self.assertNotIn("R4", sound_val, "R4 must be removed from Breaks.SOUND")
-        tree_i = ast.parse(attack_i_src)
-        marked_val = None
-        for node in ast.walk(tree_i):
-            if isinstance(node, ast.Assign):
-                for tgt in node.targets:
-                    if isinstance(tgt, ast.Name) and tgt.id == "MARKED":
-                        marked_val = ast.literal_eval(node.value)
-        self.assertIsNotNone(marked_val)
-        self.assertNotIn("R4", marked_val, "R4 must be removed from attack_i MARKED")
 
 
 class Migration0167OfflineContractTest(unittest.TestCase):

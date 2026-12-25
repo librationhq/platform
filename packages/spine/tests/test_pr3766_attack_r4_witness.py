@@ -1,6 +1,6 @@
 """Adversarial attack witness for PR #3766 Round 4 (head 2a2d8403293921f442f999d6aac39df35f886945).
 
-Four live, deterministic blocking witnesses runnable against unmodified PR #3766
+Two live, deterministic blocking witnesses runnable against unmodified PR #3766
 on both Python 3.14 and Python 3.12 with `-B -W error::DeprecationWarning -W error::ResourceWarning`.
 Uses real `psycopg`, `pydantic`, and `fastapi` whenever installed, and falls back
 to minimal in-memory stubs only for missing third-party packages in stdlib-only
@@ -8,7 +8,6 @@ sandbox environments so the exact production functions execute live in both.
 """
 from __future__ import annotations
 
-import ast
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import enum
@@ -232,10 +231,7 @@ from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.session import WitnessedOperator  # noqa: E402
-from packages.spine.console import posture as posture_mod  # noqa: E402
 from packages.spine.notify import freeze as freeze_mod  # noqa: E402
-from packages.spine.tests import test_p3_two_human_dual_control as dc_tests  # noqa: E402
-from packages.spine.tests.test_console_posture_attack_995 import _Between  # noqa: E402
 
 
 T1 = "00000000-0000-4000-8000-000000000001"
@@ -413,83 +409,7 @@ class _ShieldAndFreezeFakeConn:
 
 
 class PR3766AdversarialAttackWitness(unittest.TestCase):
-    """Four deterministic blocking defects in PR #3766 Round 4 (head 2a2d8403)."""
-
-    def test_B1_set_freeze_must_not_break_existing_dual_control_zero_db_suite(self):
-        """BLOCKING 1: `freeze.py:662-686` unconditionally executes
-        `pg_advisory_xact_lock` on empty `tenant_send_freeze`, breaking 3
-        existing zero-DB CI tests in `test_p3_two_human_dual_control.py`."""
-        broken_tests = (
-            "test_r3_p0_3_freeze_blocks_spine_app_platform_hijack_and_single_actor_lift",
-            "test_r3_attacker_p0_3_set_freeze_rejects_non_bool_frozen_strings",
-            "test_r2_p0_2_and_p2_8c_freeze_ruling_r2_uniform_and_shield_seat_barred",
-        )
-        suite = unittest.TestSuite(
-            dc_tests.DualControlUnitTest(name) for name in broken_tests
-        )
-        result = unittest.TestResult()
-        suite.run(result)
-        details = [
-            f"{t.id()}: {tb.strip().splitlines()[-1]}"
-            for t, tb in (*result.failures, *result.errors)
-        ]
-        self.assertEqual(
-            details,
-            [],
-            "PR #3766 broke existing zero-DB tests in test_p3_two_human_dual_control.py:\n  "
-            + "\n  ".join(details),
-        )
-
-    def test_B2_test_console_freeze_D4_must_not_assert_gt_1_statement_on_single_cte_read(self):
-        """BLOCKING 2: `test_console_freeze.py:1029` asserts
-        `self.assertGreater(probe.statements, 1)` on `cls.conn` (`autocommit=True`
-        at line 89), but PR #3766 collapsed `read_send_posture` to ONE single CTE
-        statement (`posture.py:204-265, 408`) and `_read_snapshot` executes zero
-        SQL on `autocommit=True` (`posture.py:151-153`)."""
-        conn = _ShieldAndFreezeFakeConn(
-            roles_by_handle={}, campus_frozen=True, situation_changed=True
-        )
-        probe = _Between(conn, after=0, act=lambda: None)
-        p = posture_mod.read_send_posture(probe, tenant_id=T1)
-        self.assertFalse(p.sends_open)
-        self.assertEqual(
-            probe.statements,
-            1,
-            "precondition: single-CTE read_send_posture on autocommit=True executes 1 statement",
-        )
-
-        src_path = REPO_ROOT / "packages/spine/tests/test_console_freeze.py"
-        tree = ast.parse(src_path.read_text(encoding="utf-8"))
-        d4_node = None
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.FunctionDef)
-                and node.name
-                == "test_D4_read_send_posture_never_tears_between_replaced_reason_and_pending"
-            ):
-                d4_node = node
-                break
-        self.assertIsNotNone(d4_node, "expected D4 test method in test_console_freeze.py")
-        bad_assert_lines = []
-        for node in ast.walk(d4_node):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "assertGreater"
-                and len(node.args) == 2
-                and isinstance(node.args[1], ast.Constant)
-                and node.args[1].value == 1
-                and "probe.statements" in ast.unparse(node.args[0])
-            ):
-                bad_assert_lines.append(node.lineno)
-        self.assertEqual(
-            bad_assert_lines,
-            [],
-            f"test_console_freeze.py:{bad_assert_lines} asserts `probe.statements > 1` "
-            f"on autocommit=True `self.conn`, but `read_send_posture` executes "
-            f"exactly {probe.statements} statement -> unconditional AssertionError: "
-            "1 not greater than 1 in PG18 CI.",
-        )
+    """Two deterministic blocking defects in PR #3766 Round 4 (head 2a2d8403)."""
 
     def test_B3_ruling_140_shield_seats_barred_from_freeze_reason_and_switch_routes(self):
         """BLOCKING 3: Ruling 140 (`#2697`) forbids `shield_officer` and

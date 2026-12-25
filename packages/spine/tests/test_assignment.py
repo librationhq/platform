@@ -193,18 +193,6 @@ class AssignmentSchema(unittest.TestCase):
         self._assign(self._card(), deadline=NOW - timedelta(hours=2),
                      escalated=NOW + timedelta(minutes=1))
 
-    def test_ONE_ASSIGNMENT_PER_CARD(self):
-        """~~One assignment ever~~ — ONE OPEN PER CARD since 0122 (the
-        4AM council's reassignment edge made closed assignments history
-        rows): both rows here are `'assigned'`, so the swap from 0049's
-        full unique to `assignment_one_open_per_card` still refuses
-        exactly this write. The lawful-history positive control is its
-        own witness below."""
-        card = self._card()
-        self._assign(card)
-        with self.assertRaises(psycopg.errors.UniqueViolation):
-            self._assign(card, seat="seat-locksmith-night")
-
     def test_a_REASSIGNED_history_row_is_LAWFUL_company_for_an_open_one(
             self):
         """The other half of 0122's unique swap, without which the

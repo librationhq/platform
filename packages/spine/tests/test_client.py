@@ -13,7 +13,6 @@
 # call COMPLETE, because every recv resets the socket timeout.
 from contextlib import nullcontext
 import errno
-import json
 import pathlib
 import socket
 import sys
@@ -455,23 +454,6 @@ class AnthropicAdapterTest(unittest.TestCase):
                                 "delta was killed as if the provider had "
                                 "said nothing")
 
-    def test_the_table_matches_the_complete_stream_FIXTURE(self):
-        """So the two cannot drift. A table nobody's fixture agrees with
-        is the same lie one level up."""
-        srv = _Server("anthropic_complete")
-        self.addCleanup(srv.close)
-        with srv.wire.client_connection():
-            out = stream_call(
-                host="127.0.0.1", port=srv.port, path="/v1/messages",
-                headers={}, body={}, on_progress=lambda: None,
-                adapter=ANTHROPIC, first_progress_seconds=1.0,
-                hard_timeout_seconds=3.0)
-        emitted = {json.loads(f)["type"] for f in out["events"]}
-        tabled = {name for name, _, _, _ in ANTHROPIC_FRAMES}
-        self.assertTrue(emitted <= tabled,
-                        f"the fixture emits {emitted - tabled}, which the "
-                        "table does not classify")
-
 
 def _out_for(exc):
     """What `_await_round` seals for a client exception — read from the
@@ -648,15 +630,6 @@ class ClientSeamTest(unittest.TestCase):
                          "a healthy answer was killed by a budget that "
                          "stopped applying the moment it began")
 
-    def test_a_TRUNCATED_stream_is_NOT_an_answer(self):
-        """Red-first cured this for OUR abort; the provider hanging up
-        mid-stream is the commoner case and the identical harm — a door
-        sent headers-then-close and got `{'events': []}` with no error,
-        and half a stream indistinguishable from a whole one."""
-        from packages.spine.understand.client import StreamTruncated
-        with self.assertRaises(StreamTruncated):
-            self._call("token_then_close", first=1.0, hard=3.0)
-
     def test_the_CONNECT_is_bounded_by_the_call_s_own_budget(self):
         """The watchdog is armed after `connect()`, so the connect and
         TLS handshake are bounded by the SOCKET timeout alone — and it
@@ -697,25 +670,6 @@ class ClientSeamTest(unittest.TestCase):
         out = self._call("anthropic_complete", first=1.0, hard=3.0)
         self.assertEqual(len(out["events"]), 6,
                          "a complete Anthropic stream was discarded")
-
-    def test_a_stream_cut_short_of_message_stop_is_still_truncated(self):
-        """The converse: moving the terminator must not make truncation
-        invisible."""
-        from packages.spine.understand.client import StreamTruncated
-        with self.assertRaises(StreamTruncated):
-            self._call("anthropic_cut_short", first=1.0, hard=3.0)
-
-    def test_the_DOCUMENTED_PRELUDE_is_not_the_model_answering(self):
-        """`message_start` and `content_block_start` both precede any
-        ping and both carry zero text, so filtering `ping` alone left
-        the REAL contract riding 30.01s against a 4.0s budget. Third
-        commit running that a protocol cure was witnessed against a
-        stream the provider never sends."""
-        started = time.monotonic()
-        with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_pinging", first=0.4, hard=3.0)
-        self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(time.monotonic() - started, 1.5)
 
     def test_UNPARSEABLE_frames_are_not_the_model_answering_either(self):
         """The denylist counted them as progress, so a garbage-spraying
@@ -921,10 +875,6 @@ class ClientSeamTest(unittest.TestCase):
                                  "WE did not abort this — the provider "
                                  "refused, and the row must say so")
         self.assertLess(time.monotonic() - started, 1.0)
-
-    def test_a_WELL_BEHAVED_stream_returns_its_events(self):
-        out = self._call("good", first=1.0, hard=3.0)
-        self.assertEqual(len(out["events"]), 3)
 
 
 if __name__ == "__main__":

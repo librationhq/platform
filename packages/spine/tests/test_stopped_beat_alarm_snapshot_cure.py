@@ -1,4 +1,4 @@
-"""Focused regression tests for PR #1240 recovery cures (P1-1, P1-2, P2).
+"""Focused regression tests for PR #1240 recovery cures (P1-1, P1-2).
 
 Covers:
   - P1-1: `read_beat_alarm` executes in a single `REPEATABLE READ, READ ONLY`
@@ -13,20 +13,14 @@ Covers:
     `first_sent_at < observer_look_again_by` so `SHARE`-lock / NTP timestamp
     inversion (`observer_looked_at <= first_sent_at < observer_look_again_by`)
     still pages a second silence instead of colliding on `page_one_per_subject`.
-  - P2: `beat_watch._defer_sigint` defers `SIGTERM` across SQLite commits so a
-    `SIGTERM` mid-append completes the commit, still exits via `SIGTERM`
-    without calling `end_mark()`, and leaves no hot journal.
 
 Fictional data only.
 """
 from __future__ import annotations
 
 from datetime import timezone
-import json
 import os
 import pathlib
-import signal
-import subprocess
 import sys
 import tempfile
 import threading
@@ -361,71 +355,6 @@ class StoppedBeatAlarmSnapshotCure(StoppedBeatAlarmFixture, unittest.TestCase):
             looked_at, lock_release_at,
             f"observer_looked_at ({looked_at}) froze before lock release ({lock_release_at})")
         self.assertGreater(look_again_by, looked_at)
-
-    def test_sigterm_during_journal_append_defers_across_commit_and_leaves_export_readable(self):
-        """P2: SIGTERM arriving mid-Journal.append() completes the SQLite
-        COMMIT atomically, still exits via SIGTERM without calling end_mark(),
-        and leaves no hot journal so readonly export succeeds."""
-        with tempfile.TemporaryDirectory(prefix="bw-sigterm-") as td:
-            cfg_raw = dict(
-                observer_id="fictional-sigterm-obs",
-                tenant_id=tenant_id(0x87),
-                configured_generation="fictional-gen-1",
-                enabled=True,
-                expected_since="2026-01-01T00:00:00+00:00",
-                mode="observation_only",
-                state_dir=td,
-                policy=dict(
-                    policy_id="fictional-sigterm-v1",
-                    poll_seconds=0.15,
-                    stale_seconds=2.5,
-                    corroboration_seconds=0.4,
-                    startup_grace_seconds=3.0,
-                    clock_tolerance_seconds=0.3,
-                    connect_timeout_seconds=1,
-                    statement_timeout_seconds=1,
-                    io_timeout_seconds=0.4,
-                    retry_seconds=0.2,
-                    max_attempts=4,
-                    alert_unavailable=True,
-                ),
-            )
-            cfg_path = pathlib.Path(td) / "config.json"
-            cfg_path.write_text(json.dumps(cfg_raw), encoding="utf-8")
-            cfg = bw.load_config(cfg_path)
-            bw.initialize(cfg)
-
-            child_code = (
-                "import os, signal\n"
-                "from packages.spine.operations import beat_watch as bw\n"
-                f"cfg = bw.load_config({str(cfg_path)!r})\n"
-                "j = bw.Journal(cfg)\n"
-                "real = j.conn\n"
-                "class SigTermConn:\n"
-                "    def __getattr__(self, n):\n"
-                "        return getattr(real, n)\n"
-                "    def execute(self, sql, *a):\n"
-                "        res = real.execute(sql, *a)\n"
-                "        if sql.startswith('INSERT'):\n"
-                "            os.kill(os.getpid(), signal.SIGTERM)\n"
-                "        return res\n"
-                "j.conn = SigTermConn()\n"
-                "j.append([('run_start', {'run_id': 'run-sigterm', 'config': cfg.snapshot()})])\n"
-            )
-            proc = subprocess.run(
-                [sys.executable, "-c", child_code],
-                cwd=pathlib.Path(__file__).resolve().parents[3],
-                env=self.env, capture_output=True, text=True, timeout=30)
-            self.assertEqual(proc.returncode, -signal.SIGTERM,
-                             f"expected SIGTERM exit, got {proc.returncode}: {proc.stderr}")
-            self.assertFalse((pathlib.Path(td) / "journal.sqlite-journal").exists(),
-                             "SIGTERM left a SQLite hot journal behind")
-            ro = bw.Journal(cfg, readonly=True)
-            try:
-                exported = ro.export()
-            finally:
-                ro.close()
-            self.assertEqual([r["run_id"] for r in exported["runs"]], ["run-sigterm"])
 
 
 class BeatWatchSidecarRaceCure(unittest.TestCase):

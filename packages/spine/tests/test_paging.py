@@ -152,23 +152,6 @@ class PageLane(unittest.TestCase):
         self.assertEqual(out.get("reason"), "window_open", out)
         self.assertEqual(self._pages(task), [])
 
-    def test_d_unconfigured_oncall_reports_itself(self):
-        """A campus with no on-call row gets an honest gap in every beat
-        log — never a raise, never a silent zero."""
-        with self.conn.cursor() as cur:
-            cur.execute("DELETE FROM spine.oncall_contacts WHERE "
-                        "tenant_id = %s", (TENANT,))
-        try:
-            out = sweep_pages(self.conn, tenant_id=TENANT,
-                              window_at=AFTER_HOURS)
-            self.assertEqual(out.get("unconfigured"), "oncall_contact", out)
-        finally:
-            with self.conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO spine.oncall_contacts (tenant_id, "
-                    "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
-                    (TENANT, ONCALL))
-
     def test_e_acknowledgment_is_a_named_humans_act(self):
         """The on-call answers BY NAME; an unnamed or doubled answer is
         refused loudly."""

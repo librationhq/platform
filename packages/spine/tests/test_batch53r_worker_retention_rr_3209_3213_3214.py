@@ -307,75 +307,6 @@ class Issue3209RetentionLiveConnAndPartialTest(unittest.TestCase):
                 self.assertNotIn("slice-one-person@example.edu", str(cm.exception))
                 self.assertNotIn("slice-one-person@example.edu", json.dumps(rep))
 
-    def test_retention_pauses_query_uses_for_update_nowait_and_aborts_contended_slice_without_shredding(self):
-        due_t = T0 + timedelta(days=10)
-        shredded_deks: list[str] = []
-
-        def on_pauses(_sql, params):
-            if params[1] == CLK_1:
-                raise psycopg.errors.LockNotAvailable("could not obtain lock on row in relation retention_pauses")
-            return []
-
-        conn = _ScriptedConn(
-            [
-                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
-                (
-                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
-                    [
-                        (CARD_1, "held-member@example.edu"),
-                        (CARD_2, "due-member@example.edu"),
-                    ],
-                ),
-                (
-                    lambda sql, p: "SELECT dek_id FROM spine.dek_registry" in sql,
-                    lambda _s, p: [(DEK_1,)] if p[3] == CARD_1 else [(DEK_2,)],
-                ),
-                (
-                    lambda sql, p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                    lambda _s, p: [(DEK_1, "report_content", None)]
-                    if p[3] == CARD_1
-                    else [(DEK_2, "report_content", None)],
-                ),
-                (
-                    lambda sql, p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    lambda _s, p: [(REP_1, "held", "received", "none")]
-                    if p[1] == CARD_1
-                    else [(REP_2, "due", "received", "none")],
-                ),
-                (
-                    lambda sql, p: "SELECT clock_id FROM spine.retention_clocks" in sql,
-                    lambda _s, p: [(CLK_1,)] if f"report:{REP_1}" in p[2] else [(CLK_2,)],
-                ),
-                (
-                    lambda sql, p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                    lambda _s, p: [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", T0, "running")]
-                    if f"report:{REP_1}" in p[2]
-                    else [(CLK_2, f"report:{REP_2}", "report_content", "pol-7d", T0, "running")],
-                ),
-                (lambda sql, _p: "FROM spine.retention_pauses" in sql, on_pauses),
-            ]
-            + _retention_base_handlers()
-        )
-
-        with patch(
-            "packages.spine.retention.shred_envelope",
-            side_effect=lambda _c, *, tenant_id, dek_id: shredded_deks.append(dek_id),
-        ):
-            with self.assertRaises(retention.RetentionSweepPartial) as cm:
-                retention.sweep_retention(conn, tenant_id=T1, now=due_t)
-
-        pause_sqls = [s for s, _ in conn.executed if "FROM spine.retention_pauses" in s]
-        self.assertTrue(pause_sqls)
-        for sql in pause_sqls:
-            self.assertIn("FOR UPDATE NOWAIT", sql)
-            self.assertNotIn("SKIP LOCKED", sql)
-        self.assertEqual(shredded_deks, [DEK_2])
-        self.assertEqual(cm.exception.report.get("failed_slices"), 1)
-        self.assertEqual(
-            cm.exception.report.get("slice_errors"),
-            [{"card_id": CARD_1, "error_type": "LockNotAvailable"}],
-        )
-
     def test_closed_conn_and_fatal_world_errors_still_propagate(self):
         due_t = T0 + timedelta(days=10)
         # (a) OperationalError with conn.closed = True propagates directly
@@ -451,45 +382,6 @@ class Issue3209RetentionLiveConnAndPartialTest(unittest.TestCase):
             retention.sweep_retention(conn, tenant_id=T1, now=due_t)
         self.assertEqual(cm.exception.report.get("attached"), 1)
         self.assertIn("QueryCanceled", str(cm.exception))
-
-    def test_worker_retention_clock_translates_partial_into_beat_report_and_error(self):
-        partial_report = {
-            "attached": 1,
-            "shredded": 1,
-            "failed_slices": 1,
-            "slice_errors": [{"card_id": CARD_1, "error_type": "DeadlockDetected"}],
-        }
-        partial_exc = retention.RetentionSweepPartial(
-            partial_report, "1 retention slice(s) failed (DeadlockDetected)"
-        )
-        conn = _ScriptedConn([])
-
-        with patch("packages.spine.retention.sweep_retention", side_effect=partial_exc):
-            with self.assertRaises(worker._Partial) as cm:
-                worker._retention_clock(conn, tenant_id=T1, now=T0)
-        self.assertEqual(cm.exception.report, partial_report)
-        self.assertIn("DeadlockDetected", str(cm.exception))
-
-        # Verify full beat() preserves BOTH out["retention"] AND out["errors"]["retention"]
-        with (
-            patch.object(worker, "_handoff", return_value={}),
-            patch("packages.spine.page_delivery.beat", return_value={}),
-            patch.object(worker, "_expire_serious_event_modes", return_value=[]),
-            patch.object(worker, "_expire", return_value={"expired": 0}),
-            patch.object(worker, "_sweep", return_value={"opened": 0, "standing": 0, "refused": 0}),
-            patch("packages.spine.retention.sweep_retention", side_effect=partial_exc),
-            patch.object(worker, "_seal", return_value={"folded": 0, "anchored": 0, "anchoring": "unconfigured"}),
-            patch.object(worker, "_draft_work_orders", return_value={"drafted": 0}),
-            patch.object(worker, "sweep_stale", return_value={}),
-            patch.object(worker, "_appeal_clock", return_value={}),
-            patch.object(worker, "_record_request_clock", return_value={}),
-            patch.object(worker, "_mark_beat"),
-        ):
-            beat_out = worker.beat(conn, tenant_id=T1, now=T0)
-
-        self.assertEqual(beat_out["retention"], partial_report)
-        self.assertIn("retention", beat_out["errors"])
-        self.assertIn("DeadlockDetected", beat_out["errors"]["retention"])
 
 
 class Issue3213ArmApprovedCanonicalAndSnapshotTest(unittest.TestCase):

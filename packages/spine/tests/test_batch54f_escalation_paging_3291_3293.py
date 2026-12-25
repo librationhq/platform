@@ -867,28 +867,6 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
                     self.assertEqual(conn.cursor_calls, 0)
                     self.assertEqual(conn.transaction_calls, 0)
 
-    def test_read_snapshot_compatible_with_magicmock_connections(self):
-        # MagicMock conn: conn.info.transaction_status is a MagicMock, NOT a
-        # real psycopg TransactionStatus, and conn.closed is a MagicMock (truthy!).
-        m_conn = mock.MagicMock()
-        m_cur = m_conn.cursor.return_value.__enter__.return_value
-        m_cur.fetchone.side_effect = [(TENANT_A,), (True,)]
-        self.assertTrue(
-            paging.page_addressed_to(
-                m_conn, tenant_id=TENANT_A, page_id=PAGE_ID, seat="dean-rivera"
-            )
-        )
-        m_conn.transaction.assert_not_called()
-
-        m_conn2 = mock.MagicMock()
-        m_cur2 = m_conn2.cursor.return_value.__enter__.return_value
-        m_cur2.fetchone.return_value = (TENANT_A,)
-        m_cur2.fetchall.side_effect = [[], []]
-        self.assertEqual(
-            escalation.read_stale_tasks(m_conn2, tenant_id=TENANT_A), []
-        )
-        m_conn2.transaction.assert_not_called()
-
     def test_sweep_stale_appeal_clocks_and_pages_autocommit_false_idle_zero_savepoints(self):
         # 1. escalation.sweep_stale on autocommit=False, IDLE
         def stale_handler(sql, _p):

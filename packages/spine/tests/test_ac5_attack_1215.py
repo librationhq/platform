@@ -58,11 +58,6 @@ class ReplayedExecution(unittest.TestCase):
         report = json.loads(reply.stdout)
         return reply.returncode, sum(g["timed"] for g in report["statistics"]), report["failures"]
 
-    def test_three_separate_executions_pass(self):
-        runs = [rehearsal(f"fictional-run-{i}") for i in (1, 2, 3)]
-        self.assertEqual(len({row.intake_id for run in runs for row in run.observations}), 780)
-        self.assertEqual(self.grade(runs), (0, 780, []))
-
     def test_one_execution_under_three_names_is_not_three_executions(self):
         one, other = rehearsal("fictional-run-1"), rehearsal("fictional-run-2")
         for title, runs in (

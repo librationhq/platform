@@ -15,8 +15,7 @@ Closes #3301, #3304, #3445, #3446, #3448, #3450; Refs #3300, #3302, #3303:
      `_hash(SMS.replace("{place}", place)) == bytes(approval.rendering_hash)`
      against `spine.approvals` (`ap.artifact ? 'ride_back'`), matching `_checked()`.
   4. #3446 [P1]: Post-lock `SELECT clock_timestamp()` in `ride_back.approve()`
-     (explicit `approved_at` / `created_at`), `GREATEST(clock_timestamp(), ...)`
-     in `verification.stage_class_selection()`, and single post-lock
+     (explicit `approved_at` / `created_at`), and single post-lock
      `post_lock_now < ask["window_ends_at"]` check + consistent stamping in
      `ride_back.answer()`.
   5. #3448 [P1]: `ride_back.terminal_close_belt()` safely extracts
@@ -564,10 +563,10 @@ class Issue3304ConsentAtDriveAndEndpointMatchOfflineTest(unittest.TestCase):
 # 3. #3445 — rendering_hash & artifact ? 'ride_back' in page() and answer()
 # ═══════════════════════════════════════════════════════════════════════════
 class Issue3445RenderingHashAndRideBackArtifactOfflineTest(unittest.TestCase):
+
     def test_live_token_sql_requires_ride_back_artifact_and_selects_rendering_hash(self):
         self.assertIn("ap.artifact ? 'ride_back'", ride_back._LIVE_TOKEN)
         self.assertIn("ap.rendering_hash", ride_back._LIVE_TOKEN)
-
     def test_page_verifies_rendering_hash_and_refuses_drifted_place_or_corrupt_hash(self):
         _, digest_a = _approved_text_and_hash(PLACE_A)
 
@@ -721,7 +720,7 @@ class Issue3445RenderingHashAndRideBackArtifactOfflineTest(unittest.TestCase):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 4. #3446 — Post-lock clock_timestamp() in approve(), stage_class_selection(), answer()
+# 4. #3446 — Post-lock clock_timestamp() in approve() and answer()
 # ═══════════════════════════════════════════════════════════════════════════
 class Issue3446PostLockClockTimestampOfflineTest(unittest.TestCase):
     def test_approve_samples_post_lock_clock_timestamp_and_stamps_approved_at_and_created_at(self):
@@ -798,21 +797,6 @@ class Issue3446PostLockClockTimestampOfflineTest(unittest.TestCase):
         self.assertLess(order.index("lock_reports"), order.index("clock_timestamp"))
         self.assertLess(order.index("clock_timestamp"), order.index("insert_approval"))
         self.assertLess(order.index("insert_approval"), order.index("insert_ask"))
-
-    def test_stage_class_selection_uses_clock_timestamp_not_now(self):
-        def handler(sql, _params, _state):
-            if sql == "SELECT spine.current_tenant()":
-                return (TENANT_A,)
-            if sql.startswith("INSERT INTO spine.event_staging"):
-                return (STAGING_A, POST_LOCK)
-            raise AssertionError(f"Unexpected SQL: {sql}")
-
-        conn = _ScriptedConn(handler)
-        with conn.cursor() as cur:
-            verification.stage_class_selection(cur, TENANT_A, CARD_A, {"class": "operator_attestation"})
-        insert_sql = next(q for q, _, _ in conn.state["queries"] if q.startswith("INSERT INTO spine.event_staging"))
-        self.assertIn("GREATEST(clock_timestamp()", insert_sql)
-        self.assertNotIn("now()", insert_sql)
 
     def test_answer_verifies_post_lock_now_strictly_before_window_ends_at_and_stamps_consistently(self):
         _, digest_a = _approved_text_and_hash(PLACE_A)

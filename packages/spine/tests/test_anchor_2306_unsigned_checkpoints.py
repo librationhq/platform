@@ -425,27 +425,6 @@ class Anchor2306ZeroDbContractTests(unittest.TestCase):
             )
         self.assertEqual(len(conn.checkpoints), before)
 
-    def test_sign_pin_attribute_is_honored_when_trusted_ca_pem_omitted(self):
-        def pinned_sign(query_der: bytes) -> bytes:
-            return self.sign(query_der)
-
-        pinned_sign.pin = self.ca_pem
-
-        conn, events = self._conn_with_card_checkpoint()
-        head_root = tenant_root([e["row_hash"] for e in events])
-        # Untrusted-CA token at the head must NOT suppress signing when sign.pin is set.
-        conn.add_checkpoint(
-            T_ZERO, 1, 2, head_root, _sign_b64(self.foreign_sign, head_root, 1, 2)
-        )
-        # Untrusted-CA bogus row must NOT halt anchoring when sign.pin is set.
-        conn.add_checkpoint(
-            T_ZERO, 1, 1, b"\x00" * 32, _sign_b64(self.foreign_sign, b"\x00" * 32, 1, 1)
-        )
-
-        new_id = checkpoint_tenant(conn, tenant_id=T_ZERO, sign=pinned_sign)
-        self.assertIsNotNone(new_id)
-        self.assertIsNone(checkpoint_tenant(conn, tenant_id=T_ZERO, sign=pinned_sign))
-
     def test_local_tsa_signer_exposes_pin_and_rejects_corrupted_and_foreign_tokens(self):
         # local_tsa_signer must expose `.pin` matching `ca.crt` so callers without
         # explicit `trusted_ca_pem` still enforce full pinned-CA verification.

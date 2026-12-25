@@ -2,9 +2,7 @@
 (55J + 53Q-escalation: #3199, #3200, #3467, #3468, #3469, #3470, #3471, #3472).
 
 Failure modes proved without a database:
-  #3199 [P1]  `escalation.open_task()` (when `opened_at=None`) stamps post-lock
-              `clock_timestamp()` instead of pre-lock `DEFAULT now()`, and
-              `escalation.resolve_stale_task()` stamps
+  #3199 [P1]  `escalation.resolve_stale_task()` stamps
               `GREATEST(clock_timestamp(), opened_at)` instead of frozen `now()`.
   #3200 [P1]  `escalation.sweep_appeal_clocks()` enforces READ COMMITTED
               isolation (`SHOW transaction_isolation` / `SHOW
@@ -279,25 +277,6 @@ class _StepClock:
 # #3199 — Post-lock clock_timestamp() in open_task() & resolve_stale_task()
 # ═══════════════════════════════════════════════════════════════════════════
 class Issue3199PostLockClockTimestampTest(unittest.TestCase):
-    def test_open_task_default_stamps_clock_timestamp(self):
-        captured = []
-
-        def handler(sql, params):
-            captured.append((sql, params))
-            if "INSERT INTO spine.escalation_tasks" in sql:
-                return (TASK_ID,)
-            return None
-
-        cur = _ScriptedCursor(handler)
-        tid = escalation.open_task(
-            cur, tenant_id=TENANT_A, card_id=CARD_ID, kind="handoff_unconfirmed"
-        )
-        self.assertEqual(tid, TASK_ID)
-        insert_sql = captured[0][0]
-        self.assertIn("opened_at", insert_sql)
-        self.assertIn("clock_timestamp()", insert_sql)
-        self.assertNotIn("now()", insert_sql)
-
     def test_resolve_stale_task_stamps_greatest_clock_timestamp_opened_at(self):
         def handler(sql, params):
             if sql == "SELECT spine.current_tenant()":

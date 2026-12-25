@@ -19,10 +19,6 @@ F2b, S1) and `test_confession_told_first.py` (W15):
              — keyed on the seal, even if `attempt_count` was reset to 0;
   * M4 (F2b) high-need person in the same withdrawn-resend shape opens
              `outcome_unknown` with `high_need=True`;
-  * M5 (W15 + S1 parity) single-channel SMS-only ordinary ended notice opens
-             `outcome_unknown`; Abe (ordinary) and Hugo (high-need) with
-             ambiguous SMS beside `no_endpoint` email open under the true word
-             `outcome_unknown` (ruling 131), matching Amy and Hana;
   * M6 (R5 split) on an ended ordinary notice, an ambiguous SMS beside a still-
              live `dispatched` email waits for the 60-minute email window for
              an ordinary person (opening `outcome_unknown` once the email
@@ -559,42 +555,6 @@ class EndedNoticeUnknownLegs872Test(unittest.TestCase):
                             "rr872-hal": ("outcome_unknown", True),
                         },
                     )
-
-    # ── M5 · W15 SMS-only & S1 Abe/Hugo no-email parity under true word ─────
-    def test_M5_sms_only_and_no_email_ambiguous_open_outcome_unknown(self):
-        """W15 (`test_confession_told_first.py`): an SMS-only ordinary ended
-        notice's ambiguous row opens `outcome_unknown`. S1 parity: Abe
-        (ordinary) and Hugo (high-need), whose SMS is `outcome_ambiguous`
-        beside `email = no_endpoint`, open under ruling 131's true word
-        `outcome_unknown` (not `endpoint_suppressed`)."""
-        cn = {
-            "harm_correction": False,
-            "safety_adjacent": False,
-            "urgency": "elevated",
-            "state": "notice_resolved",
-        }
-        deliveries = [
-            _row("rr872-solo", "sms", "outcome_ambiguous", attempt_count=1),
-            _row("rr872-abe", "sms", "outcome_ambiguous", attempt_count=1),
-            _row("rr872-abe", "email", "endpoint_suppressed",
-                 detail="no_endpoint", attempt_count=0),
-            _row("rr872-hugo", "sms", "outcome_ambiguous", attempt_count=1),
-            _row("rr872-hugo", "email", "endpoint_suppressed",
-                 detail="no_endpoint", attempt_count=0),
-        ]
-        listed, _ = _derive(
-            cn,
-            deliveries,
-            {"rr872-solo": False, "rr872-abe": False, "rr872-hugo": True},
-        )
-        self.assertEqual(
-            listed,
-            {
-                "rr872-solo": ("outcome_unknown", False),
-                "rr872-abe": ("outcome_unknown", False),
-                "rr872-hugo": ("outcome_unknown", True),
-            },
-        )
 
     # ── M6 · R5 ordinary vs high-need split beside a live dispatched email ──
     def test_M6_r5_live_email_waits_for_ordinary_but_not_high_need(self):

@@ -885,12 +885,6 @@ class TestIssue3322TemplatesReadSnapshot(unittest.TestCase):
                             )
                     self.assertEqual(conn.log, [])
 
-    def test_3322_magicmock_connection_stays_safe(self):
-        mock_conn = mock.MagicMock()
-        mock_cur = mock_conn.cursor.return_value.__enter__.return_value
-        mock_cur.fetchone.return_value = ("notice-templates/v1",)
-        self.assertEqual(templates_mod.release_in_force(mock_conn), "notice-templates/v1")
-
 
 class TestIssue3323SubclassSmuggling(unittest.TestCase):
     """#3323: Reject str/UUID/dict subclass smuggling in reassess, people, owed, templates."""

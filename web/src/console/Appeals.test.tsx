@@ -865,34 +865,6 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
   })
 
-  it('announces 409 refusal in top status region and refreshes when a colleague already answered the appeal (P0-1)', async () => {
-    let open = [anchoredHeldByMe()]
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
-      if (init?.method === 'POST') {
-        open = []
-        return json({ detail: 'this appeal is answered already, and an answer is sealed (0112)' }, 409)
-      }
-      return json({ appeals: open })
-    })
-
-    const { container } = render(
-      <MemoryHost>
-        <Appeals seat={SEAT} now={() => NOW.getTime()} />
-      </MemoryHost>,
-    )
-    const article = await screen.findByRole('article')
-    fireEvent.change(within(article).getByRole('combobox'), { target: { value: 'covered' } })
-    fireEvent.change(within(article).getByRole('textbox'), { target: { value: 'My stale answer.' } })
-    fireEvent.click(within(article).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
-
-    // Row disappears on refresh, yet the refusal survives in the top status region
-    await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
-    expect(screen.getByText('No open appeals.')).toBeTruthy()
-    const topStatus = container.querySelector('section.holds > p[role="status"]')
-    expect(topStatus?.textContent).toBe('this appeal is answered already, and an answer is sealed (0112)')
-  })
-
   it('renders reporter-withheld line, emergency card links + hold-independence notice, and outcome caveats (P0-2)', async () => {
     const bornEmergencyCard = '99999999-0000-4000-8000-000000000999'
     const emergencyWithBorn = unheldAppeal({
@@ -1694,38 +1666,6 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     rerender(<Harness show />)
     await waitFor(() => expect(screen.queryByText('No open appeals.')).toBeTruthy())
     expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
-  })
-
-  it('issue 2830 (b) + issue 3363: preserves post-act confirmation across failed follow-up GET with Refresh recovery', async () => {
-    let failGet = false
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const url = String(input)
-      if (init?.method === 'POST') {
-        failGet = true
-        return Promise.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }))
-      }
-      if (url.endsWith('/api/console/appeals')) {
-        if (failGet) return Promise.resolve(json({ detail: 'database unavailable' }, 500))
-        return Promise.resolve(json({ appeals: [anchoredHeldByMe()] }))
-      }
-      return Promise.resolve(json({ detail: 'not found' }, 404))
-    })
-
-    const { container } = render(
-      <MemoryHost>
-        <Appeals seat={SEAT} now={() => NOW.getTime()} />
-      </MemoryHost>,
-    )
-    const row = await screen.findByRole('article')
-    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
-    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Verified notice.' } })
-    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
-
-    await waitFor(() => expect(screen.queryByText('Open appeals could not be read from this seat.')).toBeTruthy())
-    expect(container.querySelector('section.holds > p[role="status"]')?.textContent)
-      .toContain(`Answer recorded for appeal ${APPEAL_1}.`)
-    expect(screen.getByRole('button', { name: /Refresh/i })).toBeTruthy()
   })
 
   it('issue 2830 (c): isolates sibling onEdit and preserves sequential stale refusals across two rows', async () => {

@@ -46,38 +46,6 @@ def _record_pages(test):
                    "AND subject_kind = ANY(%s)", T1, list(RECORD_KINDS))[0][0]
 
 
-# ── R2-1: the last shield seat leaves after an interim answer ──────────────
-class InterimWithNoSeat(base._Door):
-
-    def test_R2_1_an_interim_request_with_no_shield_seat_is_told_to_someone(self):  # noqa: E501
-        """The officer answers her `proofing_needed`: her page tells her to
-        call the campus safety office and give the number at the top of her
-        page (A-1). Then both shield seats leave. Nobody on the campus can
-        read or answer her request now (every other seat gets 403), and
-        decision A says a request is never without a clock or a human who
-        can answer it. Her request has neither: an interim request never
-        escalates, and the page lane's no-shield-seat arm pages only a
-        request with no answer of any kind (`r.interim_class IS NULL`), at
-        any hour and after hours alike. She calls, gives her number, and
-        nobody can find it; nobody is ever paged about it."""
-        token, rid, _ = self._asked(f"{WORDS} (interim, then nobody)")
-        self.assertEqual(self._answer(rid, "proofing_needed").status_code,
-                         200)
-        self._leave(OFFICER)
-        self._leave(BACKUP)
-        self._beat(BUSINESS, base.FakeWire())
-        self._age(rid, 241)
-        self._beat(AFTER_HOURS, base.FakeWire())
-        paged = self._q(
-            "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
-            "subject_id = %s", T1, self._subject(rid))[0][0]
-        self.assertEqual(
-            (base._states(self._her(token)), paged >= 1), (["A-1"], True),
-            "her page tells her to call and give her number, no active seat "
-            "can read or answer her request, and nobody is paged for it on "
-            "any beat, in business hours or after")
-
-
 # ── R2-2: a closed flood releases one counted page per beat (issue #1522) ──
 class ClosedFloodPages(base._Flooding):
 

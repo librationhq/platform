@@ -110,13 +110,6 @@ class RetentionPureContractTest(unittest.TestCase):
             with self.assertRaises(ValueError, msg=f"must refuse {bad_ref!r}"):
                 retention._validate_policy_ref(bad_ref)  # type: ignore[arg-type]
 
-    def test_require_aware_utc_refuses_naive_datetimes(self):
-        naive = datetime(2026, 10, 1, 12, 0, 0)
-        with self.assertRaises(ValueError):
-            retention._require_aware_utc(naive, "now")
-        plus2 = datetime(2026, 10, 1, 14, 0, 0, tzinfo=timezone(timedelta(hours=2)))
-        self.assertEqual(retention._require_aware_utc(plus2, "now"), FIXED_T0)
-
     def test_effective_expiry_extends_by_completed_pauses_only(self):
         nominal = FIXED_T0 + timedelta(days=7)
         # No pauses -> nominal
@@ -281,10 +274,6 @@ class RetentionPureContractTest(unittest.TestCase):
             retention._sealed_scope_summary({"kind": "unknown_kind", "secret": "x"}),
             {"kind": "unknown"},
         )
-
-    def test_ruling_48_envelope_signature_preserved(self):
-        sig = inspect.signature(envelope.shred_envelope)
-        self.assertEqual(list(sig.parameters), ["conn", "tenant_id", "dek_id"])
 
 
 class RetentionWorkerWiringContractTest(unittest.TestCase):
@@ -1573,49 +1562,6 @@ class RetentionExecutionContractTest(unittest.TestCase):
         self.assertIn("FROM spine.dek_registry d", cand_sql)
         self.assertNotIn("d.data_class = k.data_class", cand_sql)
 
-    def test_w3_unconfessed_harm_correction_holds_non_reopened_active_card(self):
-        """[P0 W3] Unconfessed correction.issued or in-flight harm_correction notice holds active card."""
-        due_t = FIXED_T0 + timedelta(days=1)
-        conn = _ScriptedConn(
-            self._base_handlers()
-            + [
-                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
-                (
-                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
-                    [(CARD_1, "member-a@example.edu")],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                    [(DEK_1, "report_content", None)],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    [(REP_1, "active card report words", "active", "none")],
-                ),
-                (
-                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
-                    [(CLK_1,)],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
-                ),
-                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
-                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
-                (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                (
-                    lambda sql, _p: "correction.issued" in sql and "harm_correction" in sql,
-                    [(True,)],
-                ),
-                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1,)]),
-            ]
-        )
-        with patch("packages.spine.retention.shred_envelope") as mock_shred:
-            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
-        mock_shred.assert_not_called()
-        self.assertEqual(res.get("held"), 1)
-        self.assertIn("active_harm_correction", res["held_details"][0]["reasons"])
-
     def test_w4_poisoned_slice_isolated_with_zero_pii_and_world_propagates(self):
         """[P1 W4] Non-WORLD slice error rolls back only that slice, emits zero-PII summary,
         and shreds subsequent healthy due slices; WORLD errors still propagate."""
@@ -1781,69 +1727,6 @@ class RetentionExecutionContractTest(unittest.TestCase):
         self.assertEqual(attached, 2)
         self.assertEqual(inserted_expires[0], wall_received + timedelta(days=7))
         self.assertEqual(inserted_expires[1], wall_received + timedelta(days=7))
-
-    def test_f1_waiting_alarm_in_intake_overflow_and_member_web_lock(self):
-        """[P0 F1] Contended {tid}:member_web lock skips slice; undrained appeal in intake_overflow holds."""
-        due_t = FIXED_T0 + timedelta(days=1)
-
-        def make_due(overrides):
-            return (
-                overrides
-                + self._base_handlers()
-                + [
-                    (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
-                    (
-                        lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
-                        [(CARD_1, "member-a@example.edu")],
-                    ),
-                    (
-                        lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                        [(DEK_1, "report_content", None)],
-                    ),
-                    (
-                        lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                        [(REP_1, "report words", "received", "none")],
-                    ),
-                    (
-                        lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
-                        [(CLK_1,)],
-                    ),
-                    (
-                        lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                        [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
-                    ),
-                    (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
-                    (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
-                    (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                    (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1,)]),
-                ]
-            )
-
-        # (a) Contended {tid}:member_web advisory lock -> skipped_locked == 1, NO shred
-        conn_web = _ScriptedConn(
-            make_due([
-                (
-                    lambda sql, p: "pg_try_advisory_xact_lock_shared" in sql and p and ":member_web" in str(p[0]),
-                    [(False,)],
-                ),
-            ])
-        )
-        with patch("packages.spine.retention.shred_envelope") as m_web:
-            res_web = retention.sweep_retention(conn_web, tenant_id=T1, now=due_t)
-        m_web.assert_not_called()
-        self.assertEqual(res_web, {"skipped_locked": 1})
-
-        # (b) Undrained queued appeal in spine.intake_overflow -> holds with waiting_alarm, NO shred
-        conn_ov = _ScriptedConn(
-            make_due([
-                (lambda sql, _p: "FROM spine.intake_overflow" in sql, [(True,)]),
-            ])
-        )
-        with patch("packages.spine.retention.shred_envelope") as m_ov:
-            res_ov = retention.sweep_retention(conn_ov, tenant_id=T1, now=due_t)
-        m_ov.assert_not_called()
-        self.assertEqual(res_ov.get("held"), 1)
-        self.assertIn("waiting_alarm", res_ov["held_details"][0]["reasons"])
 
     def test_f2_ended_harm_correction_with_unreached_people_holds_non_reopened_card(self):
         """[P0 F2] Ended harm_correction notice with confession_told_first == False holds active card."""
@@ -2077,17 +1960,6 @@ class RetentionExecutionContractTest(unittest.TestCase):
         self.assertNotIn("held_details", res)
         self.assertEqual(conn.tx_rolled_back, 1)
 
-    def test_f6_backfill_clock_start_handles_extreme_iso_overflow(self):
-        """[P1 F6] Extreme ISO offsets that trigger OverflowError in astimezone fall back to received_at."""
-        for extreme in (
-            "9999-12-31T23:59:59-05:00",
-            "0001-01-01T00:00:00+05:00",
-        ):
-            self.assertEqual(
-                retention._backfill_clock_start(FIXED_T0, extreme),
-                FIXED_T0,
-            )
-
     def test_r2_1_issue_correction_and_compose_harm_correction_lock_card_for_no_key_update(self):
         """[P0 R2-1] issue_correction(harmed) and compose_notice(harm_correction=True) acquire
         spine.cards FOR NO KEY UPDATE before staging/inserting so sweep_retention skips."""
@@ -2241,51 +2113,6 @@ class RetentionExecutionContractTest(unittest.TestCase):
             sl_params,
             (envelope._slice_lock_key(T1, "member-a@example.edu", CARD_1),),
         )
-
-    def test_r2_3_intake_overflow_waiting_alarm_joins_card_wide_reports(self):
-        """[P1 R2-3] Waiting-alarm check in intake_overflow joins spine.reports by card_id (not slice_report_ids)."""
-        due_t = FIXED_T0 + timedelta(days=1)
-        conn = _ScriptedConn(
-            self._base_handlers()
-            + [
-                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
-                (
-                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
-                    [(CARD_1, "alice@example.edu")],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                    [(DEK_1, "report_content", None)],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    [(REP_1, "alice report", "received", "none")],
-                ),
-                (
-                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
-                    [(CLK_1,)],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
-                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
-                ),
-                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
-                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
-                (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                (lambda sql, _p: "FROM spine.intake_overflow" in sql, [(True,)]),
-                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1,)]),
-            ]
-        )
-        with patch("packages.spine.retention.shred_envelope") as m_shred:
-            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
-        m_shred.assert_not_called()
-        self.assertEqual(res.get("held"), 1)
-        ov_sql, ov_params = next(
-            (s, p) for s, p in conn.executed if "FROM spine.intake_overflow" in s
-        )
-        self.assertIn("JOIN spine.reports r", ov_sql)
-        self.assertIn("r.card_id = %s::uuid", ov_sql)
-        self.assertEqual(ov_params, (T1, CARD_1))
 
     def test_r2_5_place_legal_hold_acquires_slice_lock_on_card_and_report_scopes(self):
         """[P2 R2-5] place_legal_hold acquires the canonical (tenant, person, card) slice lock

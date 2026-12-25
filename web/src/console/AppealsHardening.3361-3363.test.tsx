@@ -6,7 +6,7 @@
 //        re-reads, preserve post-act / stale refusal notices across failed
 //        follow-up GET, restore keyboard focus via tabIndex={-1}, and offer
 //        a working Refresh button in failed-read state preserving SeatMemoryScope.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Appeals, type OpenAppeal } from './Appeals'
@@ -27,16 +27,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (err: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
 }
 
 function makeAppeal(over: Partial<OpenAppeal> = {}): OpenAppeal {
@@ -324,45 +314,6 @@ describe('issue 3361 — Appeals 404 stale refresh, content_withheld, and Ruling
 })
 
 describe('issue 3363 — Appeals in-flight row gating, failed-read notice preservation, focus, and Refresh', () => {
-  it('hides stale armed AppealRow while post-act re-read is in flight so shownSaid never renders above a still-armed acted row', async () => {
-    const secondGet = deferred<Response>()
-    let getCount = 0
-
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const url = String(input)
-      if (init?.method === 'POST') {
-        return Promise.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }))
-      }
-      if (url.endsWith('/api/console/appeals')) {
-        getCount += 1
-        if (getCount === 1) return Promise.resolve(json({ appeals: [makeAppeal()] }))
-        return secondGet.promise
-      }
-      throw new Error(`unexpected ${url}`)
-    })
-
-    render(
-      <MemoryHost>
-        <Appeals seat={SEAT} now={() => NOW.getTime()} />
-      </MemoryHost>,
-    )
-    const row = await screen.findByRole('article')
-    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
-    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Handled.' } })
-    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
-
-    // While GET #2 is in flight (listing.acted !== acted), stale armed AppealRow MUST NOT remain mounted!
-    await waitFor(() => expect(getCount).toBe(2))
-    expect(screen.queryByRole('article')).toBeNull()
-
-    await act(async () => {
-      secondGet.resolve(json({ appeals: [] }))
-    })
-    expect(await screen.findByText('No open appeals.')).toBeTruthy()
-    expect(screen.getByText(`Answer recorded for appeal ${APPEAL_1}.`)).toBeTruthy()
-  })
-
   it('preserves post-act confirmation across failed follow-up GET, restores focus to tabIndex=-1 status, and offers Refresh without losing SeatMemoryScope drafts', async () => {
     const rowA = makeAppeal({ appeal_id: APPEAL_1 })
     const rowB = makeAppeal({

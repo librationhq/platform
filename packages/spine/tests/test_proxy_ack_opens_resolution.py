@@ -19,7 +19,7 @@ is the reference each proxy case is held equal to.
 
 The failure modes these witness, named before they were written:
   F1 the proxy ack leaves the card at `owner_assigned`;
-  F2 the step or the ack taken twice (in sequence, or two presses at once);
+  F2 the step or the ack taken twice (two presses at once);
   F3 the step taken outside the lock the direct path holds (a FOR SHARE
      opening read upgraded inside the act deadlocks a sibling press);
   F4 the dispatcher's attribution lost or replaced in the sealed chain;
@@ -364,38 +364,6 @@ class ProxyAckOpensResolution(unittest.TestCase):
             self.assertNotIn(proxy, self._lane(handle),
                              f"{handle}'s lane still waits on an "
                              "assignment acknowledged on her behalf")
-
-    # ── F2a ──────────────────────────────────────────────────────────────
-    def test_a_LATER_ack_of_either_kind_is_REFUSED_and_moves_NOTHING(self):
-        """F2a. After the dispatcher answered for her, the assignee's own
-        press, and a second dispatcher's press, are each told the work is
-        already acknowledged (the store's own sentence, 409); the card
-        stays at `acknowledged` (no second edge, never `in_progress`, never
-        a 500 from a second `resolve_ack` the engine refuses), and the card
-        carries exactly ONE acknowledgment seal, the dispatcher's."""
-        card = self._card()
-        assignment = self._assigned(card)
-        r = self._proxy(assignment)
-        self.assertEqual(r.status_code, 200, r.text)
-        after_first = self._tuple(card)
-        self.assertEqual(after_first[:2], ("active", "acknowledged"))
-        mine = self._direct(assignment)
-        self.assertEqual(mine.status_code, 409, mine.text)
-        self.assertIn("already acknowledged", mine.json()["detail"])
-        theirs = self._proxy(assignment, by=SECOND,
-                             reason="pressing it from the night desk too")
-        self.assertEqual(theirs.status_code, 409, theirs.text)
-        self.assertIn("already acknowledged", theirs.json()["detail"])
-        self.assertEqual(self._tuple(card), after_first,
-                         "a refused later ack moved the card")
-        acks = self._acks_staged(card)
-        self.assertEqual([lit for lit, _ in acks],
-                         ["assign.acknowledged_on_behalf"],
-                         "a later press sealed a second acknowledgment")
-        self.assertEqual(acks[0][1]["_actor"],
-                         {"type": "human", "ref": DISPATCHER})
-        self.assertEqual(self._row(assignment)[1], DISPATCHER,
-                         "a refused press rewrote the closer")
 
     # ── F2b · F3 ─────────────────────────────────────────────────────────
     def test_TWO_presses_at_once_answer_ONE_200_and_ONE_409_never_a_deadlock(

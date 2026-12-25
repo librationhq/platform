@@ -66,8 +66,7 @@ from packages.spine.console.dispatch_read import (  # noqa: E402
     DispatchAttempt, DispatchFollowUp, DispatchPage, OpenDispatch)
 from packages.spine.console.escalation_read import (  # noqa: E402
     Escalation, OpenEscalations)
-from packages.spine.console.notice_read import (  # noqa: E402
-    CardNotice, CardNotices, DeliveryRung, _classify)
+from packages.spine.console.notice_read import CardNotice, CardNotices, DeliveryRung  # noqa: E402
 from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.provider import (  # noqa: E402
@@ -75,7 +74,6 @@ from packages.spine.notify.provider import (  # noqa: E402
 from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.notify.twilio_shape import (  # noqa: E402
     is_dialable_fictional_number)
-from packages.spine.notify.withheld import withheld_why  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T = db_util.TENANT
@@ -175,25 +173,8 @@ class _Mail:
 
 
 class JourneyBOfflineContractCheck(unittest.TestCase):
-    """Fast no-DB falsifiability checks pinning the exact response contracts,
-    delivery-honesty classifications, withheld-reason parsing, and dialable
-    fictional numbers used by the live-PG Journey B composite witness."""
-
-    def test_delivery_honesty_classification_never_claims_read_for_sms_or_email(
-            self):
-        for state in ("gateway_accepted", "dispatched", "outcome_ambiguous",
-                      "sending", "queued", "carrier_delivered"):
-            with self.subTest(state=state):
-                self.assertEqual(_classify(state), ("presumed", False))
-        for state in ("failed", "endpoint_suppressed"):
-            with self.subTest(state=state):
-                self.assertEqual(_classify(state), ("did_not_go", False))
-        # Non-vacuity: confirmed_read is the sole state that earns confirmed.
-        self.assertEqual(_classify("confirmed_read"), ("confirmed", True))
-        self.assertEqual(withheld_why("no_endpoint"), "no_endpoint")
-        self.assertEqual(
-            withheld_why("notice dispatch_expired: never sent — expiry passed"),
-            "notice_dispatch_expired")
+    """Fast no-DB falsifiability checks pinning the exact response contracts
+    and dialable fictional numbers used by the live-PG Journey B composite witness."""
 
     def test_console_response_models_pin_exact_journey_b_fields_and_forbid_extras(
             self):

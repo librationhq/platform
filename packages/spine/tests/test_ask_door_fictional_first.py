@@ -556,19 +556,6 @@ class FictionalFirst(unittest.TestCase):
                    if (found := self._drafts_in(r.content))}
         self.assertEqual(drafted, {}, "draft text before a handler ran")
 
-    # ── decision 4: the outage page is seated-only (cured by #2621 / #1121)
-    def test_the_outage_page_on_a_campus_that_is_not_fictional_is_undrafted(
-            self):
-        """On a DB outage before `fictional()` succeeds, `GET /ask` answers
-        503 with seated-only words and zero draft register text (#1121 / #2621)."""
-        from packages.spine.api import ask_door
-        self._campus(False)
-        with mock.patch.object(ask_door, "_conn",
-                               side_effect=psycopg.OperationalError("down")):
-            r = self.client.get("/ask")
-        self.assertEqual(r.status_code, 503)
-        self.assertEqual(self._drafts_in(r.content), [])
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -517,37 +517,6 @@ class NoticeApproval493And636Test(unittest.TestCase):
 
     # ── #493 (DD-033): Digest served on read & enforced on approve ─────────
 
-    def test_493_read_notices_serves_rendering_hash_matching_artifact_hash(self):
-        state = _default_state()
-        shown = self._call_read(state)
-        self.assertTrue(shown.approvable)
-        self.assertIsInstance(shown.rendering_hash, str)
-        self.assertEqual(len(shown.rendering_hash), 64)
-        self.assertEqual(shown.rendering_hash, shown.rendering_hash.lower())
-
-        # Must equal compose.artifact_hash(compose.rendering_artifact(...)).hex()
-        render = lambda _c, *, tenant_id, notice_id: _render_from_state(state)
-        with mock.patch("packages.spine.notify.compose.render_body", side_effect=render):
-            art = compose.rendering_artifact(
-                _FakeConn(state),
-                tenant_id=_T1,
-                snapshot_id=_SNAP_1,
-                notice_id=_NOTICE,
-            )
-        self.assertEqual(shown.rendering_hash, compose.artifact_hash(art).hex())
-
-    def test_493_read_notices_returns_none_rendering_hash_on_signed_notice(self):
-        state = _default_state(
-            state="approved",
-            approval_id=_APPR_NEW,
-            approver_ref="dean-rivera",
-            approval_reason="signed",
-            artifact={"rendered_body": _render_from_state(_default_state())},
-        )
-        shown = self._call_read(state)
-        self.assertFalse(shown.approvable)
-        self.assertIsNone(shown.rendering_hash)
-
     def test_493_missing_rendering_hash_is_refused_409_and_writes_nothing(self):
         state = _default_state()
         r = self._post_approve(

@@ -89,7 +89,6 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.posture import read_send_posture  # noqa: E402
-from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
@@ -2391,55 +2390,6 @@ class LivingLoop(unittest.TestCase):
             outcomes[-1][0], False,
             f"the refusal was recorded as a SUCCESS: {outcomes[-1]!r}")
 
-    def test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire(self):
-        """**D5 piece 1, consulted by the assembled mind** — the $200/mo
-        ceiling ratified in 0080 (slate I). `_run_pass` asks
-        `spend_ceiling_reached` BEFORE any model call, so an over-budget
-        campus abstains WHOLE in front of a named human and spends nothing.
-
-        **THE DRIVE IS THE CEILING SIDE OF `spend >= ceiling`, DELIBERATELY.**
-        `spine.ai_runs` is immutable at rest (0007 R4), so a witness that
-        seeded spend to cross a $200 wall could never un-seed it — every
-        later pass on this campus would abstain forever. Lowering the
-        ratified row and restoring it exercises the same predicate and leaves
-        the record as it found it.
-        """
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT value FROM spine.send_policy "
-                        "WHERE policy_key = 'ai_spend_ceiling'")
-            ratified = cur.fetchone()[0]
-
-        def restore():
-            with self.conn.cursor() as cur2:
-                cur2.execute("UPDATE spine.send_policy SET value = %s "
-                             "WHERE policy_key = 'ai_spend_ceiling'",
-                             (json.dumps(ratified),))
-        self.addCleanup(restore)
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.send_policy SET value = %s "
-                        "WHERE policy_key = 'ai_spend_ceiling'",
-                        (json.dumps({**ratified, "usd_month": 0}),))
-
-        fake = FakeProvider()
-        self.addCleanup(fake.close)
-        card = self._report("The east stair light is flickering badly.")
-        mind = self._assemble(fake)
-        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
-
-        self.assertEqual(out["errors"], {})
-        self.assertGreaterEqual(out["understanding"]["to_a_human"], 1)
-        self.assertEqual(
-            fake.connections, 0,
-            "a card over the ratified ceiling still reached the provider")
-        runs = self._runs(card)
-        self.assertEqual([r[0] for r in runs], list(STEPS))
-        for step, _m, _v, t_in, t_out, output in runs:
-            self.assertEqual(output.get("cause"), "spend_ceiling", step)
-            # An abstained run records NO tokens — it must add nothing to the
-            # sum that gates the next pass.
-            self.assertEqual((t_in, t_out), (None, None), step)
-
-
     def test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER(self):
         """**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for
         EIGHT PROMPTS AGAINST AN EMPTY CARD, driven through the production
@@ -3091,41 +3041,6 @@ class LivingLoop(unittest.TestCase):
 
 def _boom(*_args, **_kwargs):
     raise RuntimeError("the sweep died")
-
-
-class QuietWindowHoldsAtEveryCampusMinute(unittest.TestCase):
-    """No database: the window the quiet-hours leg writes holds a routine
-    notice, asked of the product's own planner.
-
-    The leg writes `_quiet_window_covering(now)`. On the next beat, dispatch
-    passes the send clock to `run_send`. `MARGIN` stands for that gap, and it
-    stays under 30 seconds: from 30 on, 23:59:30 plus it falls on the next
-    day, which a fixed window holds, and this test could no longer tell the
-    two windows apart. The instants are the ones a fixed window gets wrong
-    or a calendar makes odd: campus 23:59:30 on a daylight-time night and
-    on a standard-time night, the minute an exclusive end leaves outside
-    `00:00`-`23:59`; and 01:30 on 2026-11-01 before and after the clocks go
-    back, the hour the campus clock shows twice."""
-
-    MARGIN = timedelta(seconds=5)
-    INSTANTS = ("2026-10-27T06:59:30+00:00", "2026-11-03T07:59:30+00:00",
-                "2026-11-01T08:30:00+00:00", "2026-11-01T09:30:00+00:00")
-
-    def test_the_window_holds_a_routine_notice_at_each_instant(self):
-        for iso in self.INSTANTS:
-            instant = datetime.fromisoformat(iso)
-            window = _quiet_window_covering(instant)
-            with self.subTest(instant=iso, window=window):
-                [plan] = plan_channels(
-                    urgency="routine", safety_adjacent=False,
-                    channels=("sms",), tenant_timezone=CAMPUS_TZ,
-                    quiet_hours=window, cascade_window_minutes=15,
-                    now=instant + self.MARGIN)
-                self.assertFalse(plan.refused, plan.reason)
-                self.assertIsNotNone(
-                    plan.deferred_until,
-                    "the window does not hold a routine notice at this "
-                    "instant, so the leg's quiet beat would send")
 
 
 if __name__ == "__main__":

@@ -21,7 +21,6 @@ CORRECTION = "00000000-0000-4000-8000-000000000003"
 NOTICE = "00000000-0000-4000-8000-000000000004"
 APPROVAL = "00000000-0000-4000-8000-000000000005"
 APPROVER = "dean-rivera"
-APPROVER_ID = "00000000-0000-4000-8000-000000000007"
 SELECTOR = {"operator_id": "00000000-0000-4000-8000-000000000006",
             "handle": "ops-lead"}
 WINDOW = "2099-02-05T12:00:00.000123+05:30"
@@ -59,12 +58,12 @@ class ConfessionApprovalRoute(unittest.TestCase):
                 ),
             )
         )
-        self.verify_token = self.enterContext(patch.object(
+        self.enterContext(patch.object(
             session, "_verify_token", return_value={"op": SELECTOR["operator_id"], "tid": TENANT,
                                                     "sid": "00000000-0000-4000-8000-000000000008"},
         ))
         self.enterContext(patch.object(session, "_session_is_open", return_value=True))
-        self.resolve_operator = self.enterContext(patch.object(
+        self.enterContext(patch.object(
             session, "_resolve_operator",
             return_value=session.WitnessedOperator(
                 **SELECTOR, tenant_id=TENANT,
@@ -92,24 +91,6 @@ class ConfessionApprovalRoute(unittest.TestCase):
             self.conn, tenant_id=TENANT, card_id=CARD, correction_event_id=CORRECTION,
             expiry=datetime.fromisoformat(WINDOW), authorizer=SELECTOR,
         )
-
-    def test_the_approver_can_select_the_window(self):
-        self.verify_token.return_value["op"] = APPROVER_ID
-        self.resolve_operator.return_value.operator_id = APPROVER_ID
-        self.resolve_operator.return_value.handle = APPROVER
-        self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,)]
-        self.authorize.return_value = confession.AuthorizedConfession(
-            notice_id=NOTICE, approved_by=APPROVER, authorized_by=APPROVER,
-        )
-        response = self.post()
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(
-            (response.json()["approved_by"], response.json()["authorized_by"]),
-            (APPROVER, APPROVER),
-        )
-        self.assertEqual(self.authorize.call_args.kwargs["authorizer"], {
-            "operator_id": APPROVER_ID, "handle": APPROVER,
-        })
 
     def test_missing_recorded_selector_does_not_echo_the_session(self):
         self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,)]

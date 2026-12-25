@@ -8,7 +8,7 @@ step, is the fixture; every human act is a console route on whatever client the 
 
 `ACCOUNT`, `SECRET` and `SENDER` are the loopback wire's own placeholders, COPIED from `notify/wires.py` on purpose:
 the provider fake must be configured with what the started worker will present, and the started worker takes a port
-and nothing else. `test_wired_worker` asserts the two copies agree. The secret is a placeholder, not a key: no key
+and nothing else, so the two copies must agree. The secret is a placeholder, not a key: no key
 exists anywhere in this repository.
 """
 from __future__ import annotations

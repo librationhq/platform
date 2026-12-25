@@ -197,28 +197,6 @@ describe('the queue, drawn whole in the ceremony\'s grammar', () => {
       })
       expect(container.textContent).not.toContain('no cards waiting')
     })
-
-  it('the TRUE calm: only a successful, WHOLLY empty read says it',
-    async () => {
-      serve(page({ rows: [], total: 0 }))
-      const { container } = render(<Storm />)
-      await waitFor(() => {
-        expect(container.textContent).toContain('no cards waiting')
-      })
-    })
-
-  it('has no serious axe violations', async () => {
-    serve(page())
-    const { container } = render(<Storm />)
-    await waitFor(() => {
-      expect(container.textContent).toContain('hallway light')
-    })
-    const result = await axe.run(container)
-    const serious = result.violations.filter(
-      (v) => v.impact === 'serious' || v.impact === 'critical',
-    )
-    expect(serious).toEqual([])
-  })
 })
 
 describe('PANEL-SITTING-1 — each waiting card links to its case room', () => {

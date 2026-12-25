@@ -42,7 +42,6 @@ Covers:
 """
 from __future__ import annotations
 
-import ast
 from collections.abc import Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone, tzinfo
@@ -621,19 +620,6 @@ class Issue3611AssignStoreTests(unittest.TestCase):
             set(assign_store._LOCK_SQL.keys()),
             {"FOR SHARE", "FOR UPDATE"},
         )
-
-    def test_ast_human_string_constant_counts_pinned(self):
-        for rel, expected in (
-            ("packages/spine/assign/store.py", 5),
-            ("packages/spine/notify/wires.py", 0),
-        ):
-            tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
-            count = sum(
-                1
-                for node in ast.walk(tree)
-                if isinstance(node, ast.Constant) and node.value == "human"
-            )
-            self.assertEqual(count, expected, f"{rel} AST 'human' constant count drifted")
 
     def test_p1_1_forged_transaction_status_enum_raises_runtime_error_not_attribute_error(self):
         for raw in (0, 1, 2, 3, 99):

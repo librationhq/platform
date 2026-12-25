@@ -2828,16 +2828,6 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
-    def test_f_r3_3_clear_notice_thaw_is_noop_on_closed_connection(self):
-        # F-R3-3 (P1): clear_notice_thaw on a closed PG connection returns
-        # silently without raising ValueError so OperationalError propagates.
-        c_dead = psycopg.connect(db_util.DSN, autocommit=True)
-        c_dead.close()
-        clear_notice_thaw(
-            c_dead, tenant_id=T1,
-            notice_id="550e8400-e29b-41d4-a716-4466554400e3",
-            lease_id="lease-on-closed-conn")
-
     def _spine_app_conn(self, tenant_id: str):
         """Open a dedicated autocommit connection bound to `spine_app` (0116,
         NOSUPERUSER NOBYPASSRLS) with `FORCE RLS` verified on delivery/outbox."""

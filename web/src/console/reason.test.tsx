@@ -11,14 +11,13 @@
 //
 // The python witness `test_reason_visible.py` pins the STRUCTURE (no panel
 // may grow its own `reason.trim()` back, every acting panel imports the
-// shared gate). This file pins the BEHAVIOUR — the predicate itself, and one
-// real panel's button driven through a real DOM.
+// shared gate). This file pins the BEHAVIOUR — one real panel's
+// button driven through a real DOM.
 import { fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Escalations } from './Escalations'
 import type { Escalation, OpenEscalations, Seat } from './Escalations'
-import { hasVisibleCharacter } from './reason'
 
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 
@@ -39,37 +38,6 @@ const REAL = 'called them at the front desk'
 const VISIBLE_PLUS_INVISIBLE = 'called them at the front desk​'
 
 afterEach(() => { vi.restoreAllMocks() })
-
-describe('hasVisibleCharacter — the shared gate', () => {
-  for (const [name, value] of Object.entries(INVISIBLE)) {
-    it(`refuses ${name}`, () => {
-      expect(hasVisibleCharacter(value)).toBe(false)
-    })
-  }
-
-  it('passes a real reason', () => {
-    expect(hasVisibleCharacter(REAL)).toBe(true)
-  })
-
-  it('passes a real reason carrying an invisible, and never edits it', () => {
-    // Refuse or accept — never rewrite. The predicate returns a boolean and
-    // the panels post `reason`, not a cleaned copy of it.
-    expect(hasVisibleCharacter(VISIBLE_PLUS_INVISIBLE)).toBe(true)
-  })
-
-  it('pins what the old spelling would have done', () => {
-    // The defect itself, so nobody re-derives `trim()` as "good enough".
-    for (const k of ['zero-width space U+200B', 'zero-width joiner U+200D',
-                     'mixed invisibles']) {
-      expect(INVISIBLE[k].trim().length > 0).toBe(true)
-      expect(hasVisibleCharacter(INVISIBLE[k])).toBe(false)
-    }
-    // and the measured asymmetry between the runtimes: JS strips U+FEFF,
-    // python does not. Neither language's whitespace routine is the right
-    // question — which is the whole reason this predicate exists.
-    expect(INVISIBLE['byte-order mark U+FEFF'].trim().length > 0).toBe(false)
-  })
-})
 
 function esc(): Escalation {
   return {

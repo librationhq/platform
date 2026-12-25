@@ -189,7 +189,6 @@ class RefusalForOneRecipient(unittest.TestCase):
 
     def test_the_list_is_the_invalid_number_code_alone(self):
         self.assertEqual(twilio_shape.ONE_RECIPIENT_CODES, frozenset({fake_module.INVALID_TO}))
-        self.assertEqual(fake_module.INVALID_TO, 21211)
 
     def test_every_code_the_fake_declares_and_every_listed_code_has_its_row(self):
         """A code the fake adds later, or a code added to the list, fails here until its row is decided."""

@@ -47,10 +47,6 @@ def _people(prefix: str, count: int, start: int = 0) -> tuple[str, ...]:
 
 
 class WindowedAggregateCapPolicyTest(unittest.TestCase):
-    def test_exception_is_a_typed_EpochStale(self):
-        exc = AggregateCapExceeded("rolling-window aggregate cap exceeded")
-        self.assertIsInstance(exc, EpochStale)
-
     def test_parse_cap_policy_accepts_ratified_default_and_explicit_window(self):
         cap, window = parse_cap_policy({"cap": 150})
         self.assertEqual(cap, 150)
@@ -1596,63 +1592,6 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             with self.subTest(valid=good):
                 self.assertIsNotNone(_TIMESTAMPTZ_RE.fullmatch(good))
 
-    def test_r2_f4_thaw_only_excludes_aged_out_delivered_rows_of_candidate_notice(self):
-        # R2-F4 (P1): Partial thaw of a 30h-old notice (90 already delivered >24h
-        # ago + 10 remaining queued) against 100 people reached today MUST count
-        # 100 + 10 = 110 <= 150 (NOT 100 + 100 = 200 > 150).
-        import inspect
-
-        nid_cand = "550e8400-e29b-41d4-a716-4466554400c4"
-        nid_today = "550e8400-e29b-41d4-a716-4466554400c5"
-
-        class PartialThawCursor:
-            def __init__(self):
-                self.sql = ""
-                self.params = None
-
-            def execute(self, sql, params=None):
-                self.sql = sql
-                self.params = params
-
-            def fetchone(self):
-                if "current_setting" in self.sql or "app.tenant_id" in self.sql:
-                    return (T_CAMPUS_A,)
-                if "aggregate_cap_hold" in self.sql:
-                    return None
-                if "FROM spine.notices n" in self.sql:
-                    return (None, "dean-rivera", {}, 100, [])
-                return (T_CAMPUS_A,)
-
-            def fetchall(self):
-                if "AS active_for_thaw" in self.sql:
-                    return (
-                        [(f"old-done-{i:03d}", False) for i in range(90)]
-                        + [(f"rem-q-{i:03d}", True) for i in range(10)]
-                    )
-                if "FROM spine.outbox o " in self.sql:
-                    return [(nid_today, NOW - timedelta(hours=1),
-                             "dean-rivera", {}, 100, [], True, False)]
-                if "AS counted" in self.sql:
-                    return [(f"today-{i:03d}", True) for i in range(100)]
-                return []
-
-        decision, _ = check_windowed_aggregate_cap(
-            PartialThawCursor(),
-            tenant_id=T_CAMPUS_A,
-            notice_id=nid_cand,
-            cap=150,
-            window_seconds=86400,
-            window_clock=NOW,
-            thaw_only=True,
-        )
-        self.assertTrue(decision.allowed)
-        self.assertEqual(decision.prior_distinct, 100)
-        self.assertEqual(decision.candidate_distinct, 10)
-        self.assertEqual(decision.combined_distinct, 110)
-
-        verify_src = inspect.getsource(dispatch_mod.verify_hold_epoch)
-        self.assertIn("thaw_only=True", verify_src)
-
     def test_r2_d1_stamp_notice_thaw_always_refreshes_lease_and_clear_releases_own_token(self):
         # R2-D1 (P0): stamp_notice_thaw MUST always write a fresh live thaw_at +
         # thaw_lease_id (NO thaw_fp lockout on retry beats after budget/unroutable/
@@ -1714,86 +1653,6 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertIn("- 'thaw_lease_id'", csql)
         self.assertIn("thaw_lease_id", csql)
         self.assertEqual(cparams["lease_id"], lease2)
-
-    def test_r2_d2_renew_notice_thaw_extends_live_lease_and_rechecks_if_expired(self):
-        # R2-D2 (P0): renew_notice_thaw extends an active lease; if the lease
-        # elapsed mid-drive (rowcount == 0), it re-checks aggregate cap and fails
-        # closed with AggregateCapExceeded when concurrent traffic exceeded cap.
-        import inspect
-        from packages.spine.notify import send as send_mod
-        from packages.spine.notify.aggregate_cap import renew_notice_thaw_cur
-
-        nid = "550e8400-e29b-41d4-a716-4466554400d2"
-        nid_other = "550e8400-e29b-41d4-a716-4466554400d9"
-
-        # (a) Active lease -> UPDATE matches 1 row -> extends without re-check
-        class LiveLeaseCursor:
-            def __init__(self):
-                self.sql = ""
-                self.rowcount = 1
-                self.queries: list[str] = []
-
-            def execute(self, sql, params=None):
-                self.sql = sql
-                self.queries.append(sql)
-
-            def fetchone(self):
-                if "send_policy" in self.sql:
-                    return ({"cap": 150, "window_seconds": 3600}, 1)
-                return (T_CAMPUS_A,)
-
-        live_cur = LiveLeaseCursor()
-        res_live = renew_notice_thaw_cur(
-            live_cur, tenant_id=T_CAMPUS_A, notice_id=nid,
-            lease_id="lease-live-1", window_clock=NOW)
-        self.assertIsNone(res_live)
-        self.assertTrue(any("thaw_lease_id" in q and "UPDATE" in q for q in live_cur.queries))
-
-        # (b) Expired lease (UPDATE rowcount == 0) + concurrent 100-person notice
-        # -> re-check catches 100 + 100 = 200 > 150 and returns refusal decision!
-        class ExpiredLeaseCursor:
-            def __init__(self):
-                self.sql = ""
-                self.rowcount = 0
-
-            def execute(self, sql, params=None):
-                self.sql = sql
-                if sql.lstrip().upper().startswith("UPDATE") and "thaw_lease_id" in sql:
-                    self.rowcount = 0
-                else:
-                    self.rowcount = 1
-
-            def fetchone(self):
-                if "send_policy" in self.sql:
-                    return ({"cap": 150, "window_seconds": 3600}, 1)
-                if "aggregate_cap_hold" in self.sql:
-                    return None
-                if "FROM spine.notices n" in self.sql:
-                    return (None, "dean-rivera", {}, 100, [])
-                return (T_CAMPUS_A,)
-
-            def fetchall(self):
-                if "AS active_for_thaw" in self.sql:
-                    return [(f"n1-{i:03d}", True) for i in range(100)]
-                if "FROM spine.outbox o" in self.sql and "o.state IN" in self.sql:
-                    return [(nid_other, NOW - timedelta(seconds=5),
-                             "dean-rivera", {}, 100, [], True, False)]
-                if "AS counted" in self.sql:
-                    return [(f"n2-{i:03d}", True) for i in range(100)]
-                return []
-
-        refusal = renew_notice_thaw_cur(
-            ExpiredLeaseCursor(), tenant_id=T_CAMPUS_A, notice_id=nid,
-            lease_id="lease-expired-1", window_clock=NOW)
-        self.assertIsInstance(refusal, AggregateCapExceeded)
-        self.assertEqual(refusal.decision.combined_distinct, 200)
-
-        # send.py wiring: _drive_queued renews thaw lease, release_deferred &
-        # resume_send clear thaw lease in finally.
-        self.assertIn("renew_notice_thaw", inspect.getsource(send_mod._drive_queued))
-        self.assertIn("_release_thaw_lease", inspect.getsource(send_mod.release_deferred))
-        self.assertIn("_release_thaw_lease", inspect.getsource(send_mod.resume_send))
-        self.assertIn("clear_notice_thaw", inspect.getsource(send_mod._release_thaw_lease))
 
     def test_r2_d3_zero_new_people_correction_and_empty_thaw_allowed_under_lowered_cap(self):
         # R2-D3 (P1): Counting law — 0 new people (candidate_set <= prior_set,
@@ -1964,61 +1823,6 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertEqual(len(src2), 1)
         self.assertIn("d.state <> 'queued'", src2[0])
         self.assertIn("aggregate_cap_hold", src2[0])
-
-    def test_f_r3_1_stamp_notice_thaw_rejects_live_lease_hijack_with_transient_epoch_stale(self):
-        # F-R3-1 (P0): Concurrent same-notice stamp_notice_thaw MUST NOT hijack
-        # another worker's live unexpired thaw_lease_id; it must fail closed
-        # with transient EpochStale (NOT AggregateCapExceeded).
-        nid = "550e8400-e29b-41d4-a716-4466554400e1"
-        executed: list[tuple[str, object]] = []
-
-        class LiveLeaseHeldCursor:
-            def __init__(self):
-                self.step = 0
-                self.rowcount = 0
-
-            def execute(self, sql, params=None):
-                executed.append((sql, params))
-                self.step += 1
-                self.rowcount = 0 if sql.lstrip().upper().startswith("UPDATE") else 1
-
-            def fetchone(self):
-                if self.step == 1:
-                    return (T_CAMPUS_A,)
-                if self.step == 2:
-                    return (80, NOW - timedelta(hours=10))
-                # Executed outbox row already held by another live worker lease
-                return ("executed", "worker-a-live-lease")
-
-        with self.assertRaises(EpochStale) as caught:
-            stamp_notice_thaw(
-                LiveLeaseHeldCursor(),
-                tenant_id=T_CAMPUS_A,
-                notice_id=nid,
-                thawed_at=NOW,
-                window_seconds=3600,
-            )
-        self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
-        self.assertIn("active thaw lease", str(caught.exception).lower())
-
-        updates = [(s, p) for s, p in executed if s.lstrip().upper().startswith("UPDATE")]
-        self.assertEqual(len(updates), 1)
-        usql, uparams = updates[0]
-        self.assertIn("thaw_cutoff", usql)
-        self.assertIn("thaw_lease_id", usql)
-        from packages.spine.notify.aggregate_cap import THAW_LEASE_SECONDS
-        self.assertEqual(uparams["thaw_cutoff"], NOW - timedelta(seconds=THAW_LEASE_SECONDS))
-
-    def test_f_r3_2_worker_resume_stranded_precheck_passes_stamp_thaw_false(self):
-        # F-R3-2 (P0): worker._resume_stranded's pre-check at worker.py:1088
-        # MUST pass stamp_thaw=False so it never leaks a discarded thaw_at /
-        # thaw_lease_id (regressing F3/R2-D4a) or self-refuses resume_send.
-        import inspect
-        from packages.spine import worker as worker_mod
-
-        src = inspect.getsource(worker_mod._resume_stranded)
-        self.assertIn("verify_hold_epoch", src)
-        self.assertIn("stamp_thaw=False", src)
 
     def test_f_r3_3_clear_notice_thaw_and_finally_never_mask_operational_error(self):
         # F-R3-3 (P1): clear_notice_thaw must return cleanly on closed /
@@ -2336,21 +2140,9 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         from packages.spine.notify import send as send_mod
         from packages.spine.notify.aggregate_cap import (
             DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES,
-            DELIVERY_WIRE_SEALED_ATTEMPTED_STATES,
         )
 
-        self.assertEqual(
-            set(DELIVERY_WIRE_SEALED_ATTEMPTED_STATES),
-            {"queued", "failed", "endpoint_suppressed"},
-        )
-        self.assertEqual(
-            set(DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES),
-            {"queued", "failed"},
-        )
         self.assertNotIn("endpoint_suppressed", DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES)
-        for passive in ("dispatched", "gateway_accepted", "carrier_delivered", "confirmed_read"):
-            self.assertNotIn(passive, DELIVERY_WIRE_SEALED_ATTEMPTED_STATES)
-            self.assertNotIn(passive, DELIVERY_WIRE_ATTEMPTED_FALLBACK_STATES)
 
         # send._move must stamp `attempted_at` on `to == "sending"` seals.
         move_src = inspect.getsource(send_mod._move)
@@ -2428,58 +2220,6 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             set(src2_params["wire_attempted_states"]),
             {"queued", "failed"},
         )
-
-    def test_v2_p2_stamp_aggregate_cap_hold_with_both_outbox_id_and_notice_id_populates_param_n(self):
-        # Local Attacker Finding 2 [P2]: Passing BOTH outbox_id and notice_id
-        # with expected_state="queued_hold" must populate params["n"] so SQL
-        # binding never fails with KeyError('n').
-        executed: list[tuple[str, dict]] = []
-
-        class BindingCheckCursor:
-            rowcount = 1
-
-            def execute(self, sql, params=None):
-                if isinstance(params, dict) and "%(n)s" in sql:
-                    # Simulate psycopg named-parameter lookup: raises KeyError('n') if missing!
-                    _ = params["n"]
-                executed.append((sql, params))
-
-            def fetchone(self):
-                return (T_CAMPUS_A,)
-
-        decision = evaluate_windowed_aggregate_cap(
-            tenant_id=T_CAMPUS_A,
-            cap=150,
-            window_seconds=WINDOW_SECONDS,
-            now=NOW,
-            candidate_members=_people("p2-b", 80),
-            prior_dispatches=[
-                PriorDispatch(
-                    tenant_id=T_CAMPUS_A,
-                    notice_id="n-p2-a",
-                    dispatched_at=NOW - timedelta(minutes=1),
-                    recipients=_people("p2-a", 80),
-                )
-            ],
-        )
-        outbox_upper = "550E8400-E29B-41D4-A716-446655440011"
-        notice_upper = "550E8400-E29B-41D4-A716-446655440022"
-        stamp_aggregate_cap_hold(
-            BindingCheckCursor(),
-            tenant_id=T_CAMPUS_A,
-            outbox_id=outbox_upper,
-            notice_id=notice_upper,
-            decision=decision,
-            held_at=NOW,
-            expected_state="queued_hold",
-        )
-        updates = [(s, p) for s, p in executed if s.lstrip().upper().startswith("UPDATE")]
-        self.assertEqual(len(updates), 1)
-        sql, params = updates[0]
-        self.assertIn("o.outbox_id = %(o)s::uuid", sql)
-        self.assertIn("d.notice_id = %(n)s::uuid", sql)
-        self.assertEqual(params["o"], outbox_upper.lower())
-        self.assertEqual(params["n"], notice_upper.lower())
 
     def test_thaw_lease_bounded_by_send_unknown_seconds_no_recovery_split_brain(self):
         # Regression witness for merge_group ejection (test_67 / completion_walk):

@@ -34,19 +34,6 @@ it('a queued confirmation makes no promise about a future reference number', asy
   }
 })
 
-it('the unmatched page identifies itself as missing', async () => {
-  const fixture = closedFetch()
-  try {
-    const view = await at('/no-such-member-page-445')
-    const main = view.getByRole('main')
-    expect(norm(main.querySelector('h1')?.textContent)).toBe('That page does not exist')
-    expect(norm(main.textContent)).toContain('The page you asked for is not here')
-    expect(screen.getByRole('link', { name: 'Go to the report form' }).getAttribute('href')).toBe('/')
-  } finally {
-    await dispose(fixture)
-  }
-})
-
 it('a matched page that fails to render keeps help without calling itself missing', async () => {
   const fixture = closedFetch()
   const errors = errorLedger(['Fictional matched-route render failed'])

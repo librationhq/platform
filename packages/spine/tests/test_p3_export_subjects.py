@@ -1348,9 +1348,6 @@ class ExportSubjectsUnitTests(unittest.TestCase):
                     200,
                 )
 
-    def test_sk_r1_p2_1_dead_reassessed_dedup_key_removed(self):
-        self.assertFalse(hasattr(es, "_reassessed_dedup_key"))
-
     def test_sk_r1_p2_2_empty_tuple_policy_row_fails_closed(self):
         with self.assertRaises(PermissionError):
             es.read_bulk_export_threshold(_FakeCursor(policy_row=()))

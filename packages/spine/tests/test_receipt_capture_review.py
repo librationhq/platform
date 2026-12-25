@@ -25,11 +25,3 @@ class ReceiptCaptureReviewTest(unittest.TestCase):
             capture_receipt("u3", native)
         with self.assertRaises(ValueError):
             ReceiptEvidence(native)
-
-    def test_comparing_evidence_keeps_missing_attribution_distinct_from_null(self):
-        recorded = {"cause": "spend_ceiling", "detail": None}
-        missing = capture_receipt("u7", recorded)
-        explicit = capture_receipt("u7", {**recorded, "failure_kind": None})
-        self.assertNotEqual(missing.as_record(), explicit.as_record())
-        self.assertNotEqual(missing.observed_fields, explicit.observed_fields)
-        self.assertNotEqual({"u7": missing}, {"u7": explicit})

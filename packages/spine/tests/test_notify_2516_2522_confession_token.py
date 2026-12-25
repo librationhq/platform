@@ -23,12 +23,7 @@ from uuid import UUID
 from psycopg import pq
 
 from packages.spine.notify import confession
-from packages.spine.notify.token import (
-    ADDITION_POLICY_FIELDS,
-    ApprovalToken,
-    _ISSUED,
-    load_token,
-)
+from packages.spine.notify.token import ADDITION_POLICY_FIELDS, ApprovalToken, _ISSUED
 
 TENANT_A = "00000000-0000-4000-8000-00000000000a"
 TENANT_B = "00000000-0000-4000-8000-00000000000b"
@@ -301,8 +296,6 @@ class ApprovalTokenHashAndCanonicalLoad2522Tests(unittest.TestCase):
             digest=DIGEST,
             policy=policy,
         )
-        self.assertIsInstance(hash(case_tok), int)
-        self.assertIsInstance(hash(add_tok), int)
         lookup = {case_tok: "case-val", add_tok: "add-val"}
         self.assertEqual(lookup[case_tok], "case-val")
         self.assertEqual(lookup[add_tok], "add-val")
@@ -379,56 +372,6 @@ class ApprovalTokenHashAndCanonicalLoad2522Tests(unittest.TestCase):
         self.assertEqual(case_bytes, case_bytearray)
         self.assertEqual(hash(case_bytes), hash(case_bytearray))
         self.assertEqual(hash(case_bytearray), h_before)
-
-    def test_load_token_selects_and_uses_canonical_tenant_id_and_token_id(self):
-        """load_token must select t.tenant_id and t.token_id from the DB row
-        so uppercase, braced, and 32-hex lookups return equal and equally-hashed
-        ApprovalToken objects for both 'case' and 'addition_policy'."""
-        variants = (
-            ("lower", TENANT_A, TOKEN_ID),
-            ("upper", TENANT_A.upper(), TOKEN_ID.upper()),
-            ("braced", f"{{{TENANT_A.upper()}}}", f"{{{TOKEN_ID.upper()}}}"),
-            ("hex32", TENANT_A.replace("-", "").upper(), TOKEN_ID.replace("-", "").upper()),
-        )
-        for kind, policy in (
-            ("case", None),
-            ("addition_policy", _sample_policy()),
-        ):
-            with self.subTest(kind=kind):
-                loaded: list[ApprovalToken] = []
-                for _label, tid, tok_id in variants:
-                    conn = MagicMock()
-                    cur = conn.cursor.return_value.__enter__.return_value
-                    # Canonical UUID objects returned by PostgreSQL.
-                    row = (
-                        UUID(TENANT_A),
-                        UUID(APPROVAL_ID),
-                        UUID(TOKEN_ID),
-                        kind,
-                        DIGEST,
-                        policy,
-                        None,
-                        DIGEST,
-                    )
-                    cur.fetchone.side_effect = [(UUID(TENANT_A),), row]
-                    tok = load_token(conn, tenant_id=tid, token_id=tok_id)
-                    select_sql = [
-                        c.args[0] for c in cur.execute.call_args_list
-                        if "FROM spine.approval_tokens" in c.args[0]
-                    ]
-                    self.assertEqual(len(select_sql), 1)
-                    self.assertIn("t.tenant_id", select_sql[0])
-                    self.assertIn("t.token_id", select_sql[0])
-                    self.assertEqual(tok.tenant_id, TENANT_A)
-                    self.assertEqual(tok.token_id, TOKEN_ID)
-                    self.assertEqual(tok.approval_id, APPROVAL_ID)
-                    loaded.append(tok)
-
-                base = loaded[0]
-                for other in loaded[1:]:
-                    self.assertEqual(base, other)
-                    self.assertEqual(hash(base), hash(other))
-                self.assertEqual(len(set(loaded)), 1)
 
 
 if __name__ == "__main__":

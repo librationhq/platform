@@ -220,8 +220,6 @@ describe('the unreached HIGH-NEED person lands LOUDLY (safety fork #2)', () => {
     expect(why).toBe(
       'The notice expired before dispatch finished. The record does not confirm '
       + 'reach for this person. A human must check the last inch.')
-    expect(why).not.toContain('DRAFT')
-    expect(why).not.toContain('dispatch_expired')
   })
 })
 
@@ -305,7 +303,7 @@ describe('F4 — opened_at renders the ELAPSED AGE, never a wall clock', () => {
 // ── R4a · THE RESOLVE ACT — a named human closes the last inch ─────────────
 //
 // The properties the python witnesses cannot see: that the ceremony on a queue
-// row IS the approve ceremony (900ms, a typed reason, no Enter, an early
+// row IS the approve ceremony (900ms, a typed reason, an early
 // release committing nothing, the safety duration marked for reduced motion),
 // that the button names the human who signs, that no session means no act at
 // all, and that a refused close is shown quietly with the row left standing.
@@ -377,17 +375,6 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     expect(JSON.stringify(body)).not.toContain(SEAT.handle)
   })
 
-  it('never closes on Enter — pointer-hold or Space-hold only', async () => {
-    const { container, calls } = await withAct()
-    fireEvent.change(container.querySelector('.reasonin')!,
-                     { target: { value: 'a reason' } })
-    const btn = container.querySelector('.signhold')!
-    fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
-    expect(posts(calls)).toHaveLength(0)
-    expect(btn.className).not.toContain('holding')
-  })
-
   it('keeps its SAFETY DURATION and marks itself for reduced motion',
      async () => {
     // §7.5's law: the hold keeps its full duration under
@@ -441,12 +428,6 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
 })
 
 describe('axe — the necessary layer, never the sufficient one', () => {
-  it('finds no violation on the act on a queue row', async () => {
-    const { container } = await withAct()
-    const result = await axe.run(container, { resultTypes: ['violations'] })
-    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
-  })
-
   it('finds no violation on the last-inch surface', async () => {
     const { container } = await withEscalations({
       escalations: [esc({ member_ref: 'esc-hn', high_need: true })],

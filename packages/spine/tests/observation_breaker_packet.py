@@ -1,12 +1,8 @@
-"""Fallback review witness for #804: a step the breaker stopped cannot report a provider failure (fictional)."""
+"""The breaker-stopped packet that two observation test modules share (fictional). This file holds no tests."""
 from contextlib import ExitStack, nullcontext
-from copy import deepcopy
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
-from evals.tranche.pipeline_observation import reconcile_observation
-from packages.spine.tests.test_pipeline_observation import serialized
 from packages.spine.understand import pipeline
 from packages.spine.understand.contracts import CLAIM_TYPES
 
@@ -58,26 +54,3 @@ def breaker_packet():
             taxonomy_release="example-taxonomy", graph_release="example-graph", health=health,
         )
     return packet, called
-
-
-class ObservationBreakerAttributionTest(unittest.TestCase):
-    def test_a_step_the_breaker_stopped_cannot_report_a_provider_failure(self):
-        packet, called = breaker_packet()
-        self.assertEqual(called, ["u1"])
-        recorded = serialized(packet)
-        stopped = recorded["claims"]["u7"]
-        self.assertEqual((stopped["cause"], stopped["failure_kind"], stopped["detail"]),
-                         ("breaker_open", None, None))
-        self.assertIs(reconcile_observation(recorded).status, True)
-        for kind, detail in (("connection_error", "provider:connection_error"),
-                             (None, "ConnectionRefusedError")):
-            with self.subTest(failure_kind=kind, detail=detail):
-                claimed = deepcopy(recorded)
-                claimed["claims"]["u7"].update(failure_kind=kind, detail=detail)
-                result = reconcile_observation(claimed)
-                self.assertEqual((result.status, result.route, result.required_route),
-                                 (False, "triage_review", "triage_review"))
-
-
-if __name__ == "__main__":
-    unittest.main()

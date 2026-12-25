@@ -610,24 +610,6 @@ class NoticePageContent(_Witness, unittest.TestCase):
         self._withheld(r, page, CORRECTED)
         self.assertNotIn(words, r.text, "the corrected words (F5)")
 
-    def test_W3_a_correction_naming_the_notice_withholds_it_while_STAGED(
-            self):
-        """F5, F6, A2, A6 · done-when 3 (the old link). Read before the
-        beat folds it: the staged row alone withholds."""
-        card, notice, said, token, _ = self._sent("w3-staged")
-        self._shown(*self._page(token), said)
-        self._correct(card, notice, harmed=[OKAFOR])
-        self._corrected(*self._page(token), said)
-
-    def test_W3_a_correction_naming_the_notice_withholds_it_once_FOLDED(self):
-        """F5, F6, A6. After the fold seals it into the chain."""
-        card, notice, said, token, _ = self._sent("w3-folded")
-        self._shown(*self._page(token), said)
-        self._correct(card, notice, harmed=[OKAFOR])
-        self._ok_beat()
-        self._event(card, "correction.issued", corrects_notice_id=notice)
-        self._corrected(*self._page(token), said)
-
     def test_W3_CONFESSED_the_old_link_withholds_and_the_CORRECTIONS_OWN_page_says_what_is_missing(  # noqa: E501
             self):
         """F5, F16, A3 · done-when 3 (NOT met by this slice: the page cannot

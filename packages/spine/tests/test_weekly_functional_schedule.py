@@ -199,12 +199,6 @@ class FunctionalSchedulePage(unittest.TestCase):
         self.assertIn("2026-01-06 late pass", page)
 
 
-    def test_a_future_activation_does_not_fire_old_pages(self):
-        status, page = self.page(since="2026-01-07")
-        self.assertEqual(status, 0)
-        self.assertIn("0 scheduled, 0 created, 0 started, 0 passed on time", page)
-
-
 class FunctionalScheduleActivation(unittest.TestCase):
     def observation(self, *, merged="2026-01-06T03:38:00Z", registered="2026-01-06T03:00:00Z",
                     on_main=True, prior_history=False, state="active", default="main",

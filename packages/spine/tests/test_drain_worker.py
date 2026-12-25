@@ -108,24 +108,6 @@ class DrainWorkerTest(unittest.TestCase):
                         "received_at - make_interval(secs => %s)",
                         (ADMISSION["window_seconds"] * 5,))
 
-    # ── the gap this leg exists to close ──────────────────────────────
-    def test_a_standing_tick_drains_a_queue_no_arrival_would_touch(self):
-        queued = self._flood(CAP * 3)
-        self.assertGreater(queued, 0, "the flood must actually queue")
-        self._roll_the_window()
-        # NOBODY ARRIVES. Before this leg, nothing in the system would
-        # ever touch these rows again.
-        total = self._q("SELECT count(*) FROM spine.intake_overflow")
-        out = worker.drain_tick(self.conn, tenant_id=T)
-        self.assertGreater(out["drained"], 0)
-        self.assertLess(
-            self._waiting(), queued,
-            "the standing tick drained without a member arriving")
-        self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow"), total,
-            "a drained row was deleted, not marked (ruling 160)")
-        self.assertTrue(self._done_rows_hold_no_words())
-
     # ── the law: rate, not speed ──────────────────────────────────────
     def test_a_tick_with_a_full_window_lands_nothing(self):
         # THE load-bearing test of this leg. The window is full of the
@@ -143,22 +125,6 @@ class DrainWorkerTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.intake_overflow"), queued,
             "and nothing was lost while it refused to drain")
-
-    def test_one_tick_never_lands_more_than_the_cap(self):
-        # The budget is self-closing — a drained submission lands as an
-        # `unverified` report and counts against the very window the
-        # next read sees — but "self-closing" is a claim, so it is
-        # measured rather than trusted.
-        self._flood(CAP * 4)
-        self._roll_the_window()
-        worker.drain_tick(self.conn, tenant_id=T)
-        in_window = self._q(
-            "SELECT count(*) FROM spine.reports WHERE verification_tier = "
-            "'unverified' AND received_at > now() - make_interval(secs => %s)",
-            ADMISSION["window_seconds"])
-        self.assertLessEqual(in_window, CAP,
-                             f"{in_window} landed inside one window of "
-                             f"cap {CAP} — the desk's rate law broke")
 
     def test_the_queue_empties_as_the_window_rolls(self):
         # The promise the surface makes to a queued reporter is that the

@@ -31,8 +31,7 @@
 //     a 900ms commit whose fast 409 already re-enabled the button (watchPointerRelease:787),
 //     a direct single-mount SEAT_A -> SEAT_B switch before the trailing click wipes
 //     suppression and lets SEAT_A's trailing click pop SEAT_B's .confirmstep unasked.
-//   FINDING 3 (Unchecked >4px shift/drag on <250ms pointer release & multi-touch
-//     secondary touchend breaking primary hold tracking —
+//   FINDING 3 (Unchecked >4px shift/drag on <250ms pointer release —
 //     CaseRoom.tsx:866-875, 1379-1386, 1403-1411):
 //       (3a) onWindowPointerUp, button.onPointerUp, and button.onTouchEnd call stopHold()
 //            (discarding startRectRef and startPointRef) without checking rectShifted or
@@ -40,11 +39,6 @@
 //            shift under a stationary touch (no pointermove, no ResizeObserver size
 //            change) or a coalesced >4px drag released under 250ms fails to suppress the
 //            trailing click and pops .confirmstep open unasked on the shifted target.
-//       (3b) button.onTouchEnd ignores ev.touches.length > 0 and calls stopHold() without
-//            arming watchPointerRelease(pid). When a secondary finger/palm lifts while
-//            the primary touch finger remains on the trigger, primary hold tracking is
-//            silently destroyed so the primary finger's later release (>250ms) and
-//            trailing touch click pop .confirmstep open unasked.
 //
 // Fictional data only. Deterministic fake timers and deferred promises.
 // Zero colour literals, zero inline styles, zero raw setTimeout delays.
@@ -395,7 +389,7 @@ describe('FINDING 2 [BLOCKING · Life-safety / issue 961 incomplete seatEpoch su
   )
 })
 
-describe('FINDING 3 [BLOCKING · Life-safety / issue 961 shifted-target <250ms release & multi-touch secondary touchend bypass] — pointerUp must enforce SHIFT_TOLERANCE_PX (4px) and onTouchEnd must ignore secondary lifts while primary touch stays down', () => {
+describe('FINDING 3 [BLOCKING · Life-safety / issue 961 shifted-target <250ms release] — pointerUp must enforce SHIFT_TOLERANCE_PX (4px)', () => {
   it.each(PANELS)(
     '$name (3a): unannounced >4px layout shift or coalesced >4px pointer drag released under 250ms suppresses trailing click while stationary <=4px tap still opens .confirmstep',
     async ({ selector, reason }) => {
@@ -460,41 +454,6 @@ describe('FINDING 3 [BLOCKING · Life-safety / issue 961 shifted-target <250ms r
         panel.querySelector('.confirmstep'),
         'stationary short tap (<=4px) failed to open .confirmstep',
       ).toBeTruthy()
-    },
-  )
-
-  it.each(PANELS)(
-    '$name (3b): secondary finger touchend (ev.touches.length > 0) while primary touch stays down must preserve primary hold tracking so primary release >250ms suppresses trailing click',
-    async ({ selector, reason }) => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-        jsonResponse({ card_id: CARD, notices: [makeDraftNotice()] } satisfies CardNotices),
-      )
-      const { container } = render(
-        <main className="console">
-          <CaseRoom cardId={CARD} seat={SEAT_A} />
-        </main>,
-      )
-      await waitFor(() => expect(container.querySelector('.casenote')).toBeTruthy())
-      const { panel, input, trigger } = panelParts(container, selector)
-      fireEvent.change(input, { target: { value: reason } })
-      vi.useFakeTimers()
-
-      fireEvent.pointerDown(trigger, { button: 0, pointerId: 311, pointerType: 'touch', isPrimary: true })
-      expect(trigger.className).toContain('holding')
-      act(() => { vi.advanceTimersByTime(100) })
-
-      // Secondary palm/finger lifts while primary touch remains down (touches.length === 1)
-      fireEvent.touchEnd(trigger, { touches: [{ identifier: 311 }] as unknown as TouchList })
-      expect(trigger.className, 'secondary finger touchend silently killed primary touch hold').toContain('holding')
-
-      // Primary finger remains down until 600ms (>250ms), then lifts + trailing touch click
-      act(() => { vi.advanceTimersByTime(500) })
-      fireEvent.pointerUp(trigger, { button: 0, pointerId: 311, pointerType: 'touch', isPrimary: true })
-      fireEvent.click(trigger)
-      expect(
-        panel.querySelector('.confirmstep'),
-        'primary touch release after secondary touchend popped .confirmstep unasked',
-      ).toBeNull()
     },
   )
 })

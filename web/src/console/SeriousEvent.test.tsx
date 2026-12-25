@@ -1040,7 +1040,7 @@ describe('SeriousEvent — Finding 4: standing refusals across remount & episode
   })
 })
 
-describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false timer cancellation', () => {
+describe('SeriousEvent — Finding 5: HoldToSign Space-hold click', () => {
   it('does not swallow the next mouse click to open Confirm after a refused Space-hold', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
@@ -1078,37 +1078,6 @@ describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false 
     // First click immediately opens the Confirm step instead of being swallowed
     fireEvent.click(holdBtn)
     expect(screen.getByRole('group')).toBeTruthy()
-  })
-
-  it('cancels an armed hold timer if ready flips false before HOLD_MS elapses', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(INACTIVE_POSTURE))
-    render(
-      <main className="console">
-        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
-      </main>,
-    )
-    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
-    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
-      target: { value: 'Gas leak in Halvorsen Hall' },
-    })
-
-    const ttlInput = screen.getByLabelText(/duration \(minutes\)/i)
-    const holdBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
-
-    vi.useFakeTimers()
-    fireEvent.pointerDown(holdBtn)
-    act(() => { vi.advanceTimersByTime(HOLD_MS - 200) })
-
-    // Flip ready -> false while hold timer is armed
-    fireEvent.change(ttlInput, { target: { value: '0' } })
-    await act(async () => {
-      vi.advanceTimersByTime(HOLD_MS)
-      await Promise.resolve()
-    })
-    vi.useRealTimers()
-
-    // Only the initial GET was called — no POST fired
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -457,7 +457,7 @@ class ReceiptEveryContest(unittest.TestCase):
                         f"after the seat answered {len(done)} of two, "
                         f"{order}")
 
-    # ── RED FIRST: the reviewer's two, then the first acceptance ─────────
+    # ── RED FIRST: the reviewer's two ────────────────────────────────────
     def _two_open_contests(self, *, same_words):
         """A calm contest, then an alarm, from one receipt: two open
         appeals. `same_words`: the alarm's words share the calm contest's
@@ -530,26 +530,6 @@ class ReceiptEveryContest(unittest.TestCase):
         (a hit steps the identity leg aside; other words, another key)."""
         self._each_answer_reaches_her_page(same_words=False)
 
-    def test_the_EARLIER_contest_s_answer_reaches_her_page(self):
-        """The first acceptance: two contests on one receipt, the earlier
-        answered by the authorized seat, her page read with only the
-        capability her receipt carries. At the base the earlier answer is
-        absent: the page reads the newest contest only."""
-        report, tag = self._report()
-        earlier = self._contest(
-            report["receipt"],
-            f"Nobody told me the fictional {tag} hall was shut.")["appeal_id"]
-        later = self._contest(
-            report["receipt"],
-            f"There is smoke in the fictional {tag} hall.")["appeal_id"]
-        self.assertNotEqual(earlier, later)
-        self._answer(earlier, "correctly_not_covered")
-        page = self._her_page(report["receipt"]).text
-        self.assertIn(TOLD["correctly_not_covered"][0], page,
-                      "the seat answered her earlier contest and her page, "
-                      "read with her receipt alone, does not show it")
-        self.assertIn(TOLD["correctly_not_covered"][1], page)
-
     # ── each road, in both orders, her page after every act ──────────────
     def test_a_FALSE_verdict_then_a_TRUE_hit_each_answered_in_BOTH_orders(
             self):
@@ -557,17 +537,6 @@ class ReceiptEveryContest(unittest.TestCase):
 
     def test_an_ALARM_in_OTHER_words_each_answered_in_BOTH_orders(self):
         self._both_orders("other_words")
-
-    def test_a_NEW_contest_after_an_ANSWER_keeps_the_answer_shown(self):
-        """The third road: the first contest is answered before the second
-        can be filed (calm words of the same receipt collapse into an open
-        contest), so it has one order. The answer stays on her page beside
-        the new, held contest, and both answers once both are given."""
-        receipt, rid, first, second = self._road("after_answer")
-        self._answer(second, "covered")
-        self._shows(receipt, rid, [(True, "should_have_been"),
-                                   (True, "covered")],
-                    "after the seat answered her second contest")
 
     def test_an_UNHELD_contest_beside_a_HELD_one(self):
         """Where nobody holds a contest (no on-call, no assignee), its

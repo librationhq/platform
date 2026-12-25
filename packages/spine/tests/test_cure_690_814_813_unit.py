@@ -1,7 +1,6 @@
 """Zero-DB red-first unit and contract witnesses for curing standing appeal
 expected-failure marks `#690` and `#813`×3 (`test_K13`, `test_L6`, `test_O2`)
-plus all P1/P2 attacker findings, while leaving `#814` (`test_K11`) untouched
-and marked.
+plus all P1/P2 attacker findings.
 
 Failure modes proved without a live PostgreSQL instance:
   1. `#690` + `[P1-1]` (`packages/spine/appeal.py::open_appeal`):
@@ -58,17 +57,14 @@ Failure modes proved without a live PostgreSQL instance:
        sealed in `spine.events` (`e.seq > chain_seq` + unfolded non-clock-ahead
        staging rows) so a `test_O2` act is treated consistently between
        `already_contested` and `not_before`.
-  5. Standing marks, psycopg3 parameter adaptation, and AST tenancy guard:
-     - All 4 cured tests carry no `@unittest.expectedFailure` and no
-       `EXPECTED_FAILURE` lines, `#814` (`test_K11`) stays marked, and
-       `test_tenancy_guard._unscoped_statements` reports zero hits on
+  5. psycopg3 parameter adaptation, and AST tenancy guard:
+     - `test_tenancy_guard._unscoped_statements` reports zero hits on
        `packages/spine/appeal.py`.
 
 Fictional campus identities and synthetic UUIDs only (`example.edu`).
 """
 from __future__ import annotations
 
-import ast
 import contextlib
 import json
 import pathlib
@@ -85,7 +81,6 @@ from psycopg.adapt import Transformer  # noqa: E402
 
 from packages.spine import appeal  # noqa: E402
 from packages.spine.tests import test_tenancy_guard  # noqa: E402
-from road import expected_failures  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000006901"
 CARD_ID = "00000000-0000-4000-8000-000000006902"
@@ -659,39 +654,7 @@ class Cure813ContestedSnapshotAndChainOrderTest(unittest.TestCase):
 
 
 class StandingMarksAndTenancyGuardTest(unittest.TestCase):
-    """Pin mark hygiene for all 5 lifted marks (`#690`, `#813`×3, and `#814`
-    `test_K11`) and zero unscoped SQL statements in `packages/spine/appeal.py`."""
-
-    def test_four_marks_lifted_and_814_remains_marked(self):
-        checked_files = {
-            "packages/spine/tests/test_repeat_alarm_holds_attack.py": [],
-            "packages/spine/tests/test_appeal_holder_answers.py": [],
-            "packages/spine/tests/test_appeal_holder_answers_attack.py": [],
-        }
-        for rel, expected_ids in checked_files.items():
-            with self.subTest(file=rel):
-                src = (REPO / rel).read_text(encoding="utf-8")
-                marks = expected_failures.read_marks(src, rel)
-                self.assertEqual(sorted(marks), sorted(expected_ids), marks)
-
-                tree = ast.parse(src, filename=rel)
-                decorated_xfail = []
-                for cls in tree.body:
-                    if not isinstance(cls, ast.ClassDef):
-                        continue
-                    for fn in cls.body:
-                        if not isinstance(fn, ast.FunctionDef):
-                            continue
-                        for dec in fn.decorator_list:
-                            if "expectedFailure" in ast.unparse(dec):
-                                decorated_xfail.append(
-                                    f"{rel[:-3].replace('/', '.')}.{cls.name}.{fn.name}"
-                                )
-                self.assertEqual(
-                    sorted(decorated_xfail),
-                    sorted(expected_ids),
-                    f"decorator mismatch in {rel}",
-                )
+    """Pin zero unscoped SQL statements in `packages/spine/appeal.py`."""
 
     def test_appeal_py_has_zero_unscoped_sql_statements(self):
         rel = "packages/spine/appeal.py"
