@@ -99,7 +99,7 @@
 import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CardNotice } from './CaseRoom'
 import { FREEZE_HOLD_MS } from './ConsoleShell'
@@ -412,9 +412,10 @@ function set(el: Box, value: string) {
   fireEvent.change(el, { target: { value } })
 }
 
-/** Long enough for any hold to have committed, measured off the drawn clock. */
+/** Long enough for any hold to have committed, measured off the drawn clock
+ *  and spent on the case's one clock at once (see beforeEach). */
 function outlast(ms: number) {
-  return new Promise((r) => setTimeout(r, ms === FREEZE_HOLD_MS ? 2 * FREEZE_HOLD_MS : 2 * HOLD_MS))
+  return vi.advanceTimersByTimeAsync(ms === FREEZE_HOLD_MS ? 2 * FREEZE_HOLD_MS : 2 * HOLD_MS)
 }
 
 // ── the drivers: every act form the console has ─────────────────────────
@@ -503,7 +504,10 @@ async function press(c: HTMLElement, f: Form, w: World) {
   const control = f.button(c)
   expect(control.disabled, `${f.name}: the act is not armed`).toBe(false)
   fireEvent.pointerDown(control)
-  await waitFor(() => expect(w.posts.length).toBe(before + 1), { timeout: f.ms * 3 })
+  // three drawn holds in all for the request to leave, the first spent at once
+  const due = Date.now() + f.ms * 3
+  await act(async () => { await vi.advanceTimersByTimeAsync(f.ms) })
+  await waitFor(() => expect(w.posts.length).toBe(before + 1), { timeout: due - Date.now() })
   expect(w.posts[before].url).toBe(f.route)
 }
 /** What each of the form's boxes holds now (absent: null). */
@@ -543,8 +547,25 @@ async function tryAgain(c: HTMLElement, f: Form) {
   fireEvent.keyUp(control, { key: ' ' })
 }
 
+// One fake clock for the whole case, assertions included. It also moves with
+// the real clock, so waitFor still ends; press and outlast spend a hold on it
+// at once. It carries every timer vitest fakes by default (timeouts,
+// intervals, animation frames, performance and Date among them) and
+// AbortSignal.timeout, which vitest leaves real, so a hold control measures a
+// held press on it and every clock the console starts earlier in the case
+// moves on with it. queueMicrotask and nextTick stay real, as vitest leaves them.
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    const timer = new AbortController()
+    setTimeout(() => timer.abort(new DOMException('signal timed out', 'TimeoutError')), ms)
+    return timer.signal
+  })
+})
+
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   window.history.replaceState({}, '', '/')
 })
@@ -734,6 +755,41 @@ describe('issue 941 slice 0 — P5: accepted after a remount, every form that ke
       }
       expect(sent(w, f)).toBe(1)
     }, 30000)
+})
+
+// ── the clock the cases spend ────────────────────────────────────────────
+
+describe('issue 941 slice 0 — the clock a case spends is the clock the console runs on', () => {
+  it.each([
+    ['a timeout of 1500 ms', (ends: () => void) => { setTimeout(ends, 1500) }],
+    ['an interval of 1500 ms', (ends: () => void) => { const id = setInterval(() => { clearInterval(id); ends() }, 1500) }],
+    ['an AbortSignal.timeout of 1500 ms', (ends: () => void) => { AbortSignal.timeout(1500).addEventListener('abort', ends) }],
+    ['a drain of 1500 ms drawn frame by frame, as the hold controls draw theirs,', (ends: () => void) => {
+      const from = performance.now()
+      const step = () => { if (performance.now() - from < 1500) requestAnimationFrame(step); else ends() }
+      requestAnimationFrame(step)
+    }],
+  ] as const)('%s that starts as her request leaves has run out after she tries again, '
+     + 'while that request is still out', async (_clock, start) => {
+    const w = world()
+    const attempt = form('the attempt to reach')
+    let ranOut = false
+    // The wire starts a 1500 ms clock at the instant the console sends her
+    // attempt, as a lapse of the mark or a resend of an unanswered request
+    // would. Her attempt then stays out for the 1800 ms that tryAgain spends.
+    w.pending = (url) => {
+      if (url !== attempt.route) return false
+      start(() => { ranOut = true })
+      return true
+    }
+    const c = await open()
+    fill(c, attempt)
+    await press(c, attempt, w)
+    await endAndSignIn(c, w)
+    await tryAgain(c, attempt)
+    expect(ranOut, 'a 1500 ms clock started when her request left was cut off: nothing that '
+      + 'takes longer than the hold can be seen by any case here').toBe(true)
+  }, 30000)
 })
 
 // ── P6: a second copy of the same form ───────────────────────────────────
@@ -1232,5 +1288,22 @@ describe('issue 941 slice 0b — P11: a freeze reason belongs to the episode it 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(c.querySelector('#freeze-replace-reason')).toBeNull()
     expect(screen.getByRole('button', { name: 'Confirm reason' })).toBeTruthy()
+  }, 30000)
+})
+
+// ── how long press waits for a hold ──────────────────────────────────────
+
+describe('issue 941 slice 0 — a hold much longer than the one drawn is not taken for a press', () => {
+  it('a request that leaves three and a half drawn holds after the press fails the case', async () => {
+    const w = world()
+    const attempt = form('the attempt to reach')
+    w.pending = (url) => url === attempt.route
+    const c = await open()
+    fill(c, attempt)
+    const later = globalThis.setTimeout
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) =>
+      later(run, ms === HOLD_MS ? 3.5 * HOLD_MS : ms)) as typeof setTimeout)
+    await expect(press(c, attempt, w), 'press waited past three drawn holds')
+      .rejects.toThrow('expected +0 to be 1')
   }, 30000)
 })
