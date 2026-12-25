@@ -1,0 +1,162 @@
+"""The standing worker does not sleep while people wait for their text.
+
+A beat stops handing rows to the wire once `SEND_BUDGET_SECONDS` are spent. `run_forever` then slept the whole interval
+with the rest of the audience `queued`. It now starts the next beat at once, if the wire took somebody's message on the
+beat that stopped. The ways that can fail, each a witness below:
+
+  (1) it still sleeps with a tail waiting, or it never sleeps again once the tail is gone;
+  (2) a wire that is down, or that refuses, turns the loop into a busy one;
+  (3) a beat that was not slept after was a short one;
+  (4) a stop is not read before the next beat starts;
+  (5) the reconnect backoff is skipped.
+
+The loop is the real `run_forever` over a real database. Time is virtual: a text, a connect and a sleep move it, and
+nothing else does. Fictional data only.
+"""
+import functools
+import os
+import pathlib
+import sys
+import unittest
+from datetime import timedelta
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa: E402
+from packages.spine.notify.provider import SendNotAttempted, SendRefused  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import wired_campus as wc  # noqa: E402
+
+T1 = wc.T1
+
+
+class TheStandingLoop(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(db_util.stop_db)
+        db_util.start_db()
+        self.enterContext(mock.patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN, SPINE_TENANT_ID=T1,
+                                          SPINE_SESSION_SECRET="test-session-secret"))
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        self.client = TestClient(app)
+        self.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(self.conn.close)
+        self.ontology = wc.open_release(self.conn)
+        self.t, self.sent, self.log = 0.0, [], []
+        start = wc.db_now(self.conn)
+        real = worker.beat
+
+        def beat(*a, **kw):
+            began = self.t
+            out = real(*a, **kw)
+            self.log.append(("beat", self.t - began))
+            return out
+
+        for patch in (mock.patch.object(worker, "wall_clock", lambda: start + timedelta(seconds=self.t)),
+                      mock.patch.object(worker, "SendBudget", functools.partial(SendBudget, clock=lambda: self.t)),
+                      mock.patch.object(worker, "_sleep_unless_stopped", self.sleep),
+                      mock.patch.object(worker, "beat", beat)):
+            self.enterContext(patch)
+        self.addCleanup(setattr, worker, "_STOPPING", False)
+
+    def sleep(self, seconds):
+        """`_sleep_unless_stopped`, on the virtual clock. The run ends at its `self.sleeps`-th sleep."""
+        self.log.append(("sleep", seconds))
+        self.t += seconds
+        return worker._stop_requested() or [k for k, _ in self.log].count("sleep") >= self.sleeps
+
+    def approved(self, n):
+        notice, _ = wc.drafted(self.conn, self.ontology, {f"{wc.letters()}{'abcdefghij'[i]}": {} for i in range(n)})
+        wc.approve(self.client, notice)
+        return notice
+
+    def run_the_worker(self, wire, *, sleeps):
+        self.sleeps = sleeps
+        return worker.run_forever(db_util.DSN, tenant_id=T1, adapter=wire)
+
+    def states(self, notice):
+        return sorted(r[0] for r in wc.rows(self.conn, notice).values())
+
+    def wire(self, seconds, answer=None):
+        case = self
+
+        class Wire:
+            wire = "fake"
+
+            def send(self, *, endpoint, body, client_ref):
+                case.t += seconds
+                case.sent.append(endpoint)
+                if answer is not None:
+                    raise answer
+                return f"SM{len(case.sent):032x}"
+        return Wire()
+
+    def test_the_whole_audience_is_texted_before_the_first_sleep(self):
+        """(1), (3)"""
+        notice = self.approved(8)
+        self.run_the_worker(self.wire(10.0), sleeps=2)
+        self.assertEqual(self.states(notice), ["dispatched"] * 8)
+        self.assertEqual(len(self.sent), len(set(self.sent)), "somebody was texted twice")
+        # three texts fill a beat's budget: two full beats, the tail, a sleep, an idle beat, a sleep
+        self.assertEqual(self.log, [("beat", 30.0), ("beat", 30.0), ("beat", 20.0), ("sleep", worker.BEAT_SECONDS),
+                                    ("beat", 0.0), ("sleep", worker.BEAT_SECONDS)])
+        self.assertGreaterEqual(self.log[0][1], SEND_BUDGET_SECONDS)
+
+    def test_a_wire_that_is_DOWN_or_REFUSES_sleeps_after_every_beat(self):
+        """(2) Each notice's try waits out ten seconds, so the budget runs out with notices still waiting, and
+        nobody's message is taken."""
+        class Down:
+            wire = "fake"
+
+            def open_send(wire, *, endpoint, body, client_ref):
+                self.t += 10.0
+                raise SendNotAttempted("not attempted: the provider could not be reached")
+            send = open_send
+
+        for name, wire in (("down", Down()), ("refuses", self.wire(10.0, SendRefused("no")))):
+            with self.subTest(wire=name):
+                for _ in range(5):
+                    self.approved(1)
+                self.log.clear()
+                self.run_the_worker(wire, sleeps=3)
+                self.assertEqual([k for k, _ in self.log], ["beat", "sleep"] * 3, self.log)
+                self.assertGreaterEqual(self.log[0][1], SEND_BUDGET_SECONDS)  # the budget did run out
+
+    def test_a_stop_asked_while_sending_starts_no_further_beat(self):
+        """(4)"""
+        notice = self.approved(5)
+        wire = self.wire(10.0)
+        real = wire.send
+
+        def send(**kw):
+            if len(self.sent) == 2:
+                worker._STOPPING = True
+            return real(**kw)
+        wire.send = send
+        self.run_the_worker(wire, sleeps=1)
+        self.assertEqual([k for k, _ in self.log], ["beat"])
+        self.assertEqual(self.states(notice), ["dispatched"] * 3 + ["queued"] * 2)
+
+    def test_a_connection_lost_with_people_waiting_still_waits_out_the_backoff(self):
+        """(5)"""
+        notice = self.approved(5)
+        beat = worker.beat
+
+        def second_beat_loses_the_world(*a, **kw):
+            if len(self.log) == 1:
+                self.log.append(("lost", 0.0))
+                raise psycopg.OperationalError("the server went away")
+            return beat(*a, **kw)
+        with mock.patch.object(worker, "beat", second_beat_loses_the_world):
+            self.run_the_worker(self.wire(10.0), sleeps=2)
+        self.assertEqual(self.log, [("beat", 30.0), ("lost", 0.0), ("sleep", worker.BACKOFF_SECONDS),
+                                    ("beat", 20.0), ("sleep", worker.BEAT_SECONDS)])
+        self.assertEqual(self.states(notice), ["dispatched"] * 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4096,6 +4096,26 @@ def _log_beat(out: dict) -> None:
                            else {})}, default=str))
 
 
+def _stopped_mid_send(out: dict) -> bool:
+    """True when the beat's send budget ran out with people still waiting AND
+    the wire took somebody's message on that beat: the next beat may start at
+    once.
+
+    **THIS CANNOT BECOME A BUSY LOOP, TWICE OVER.** `over_budget` is counted
+    only once `SEND_BUDGET_SECONDS` have passed (or on a stop, which
+    `run_forever` reads first), so a beat that is not slept after has itself
+    lasted that long. And an accepted row never goes back to `queued`, so
+    there are at most as many such beats as rows. A wire that is down or
+    refuses, a freeze, or a row that can never go has no accept, and sleeps."""
+    sent = out.get("dispatch") or {}
+    asks = sent.get("ride_back") or {}
+    each = [*sent.get("dispatched", ()), *sent.get("released", ())]
+    waiting = (sent.get("over_budget") or asks.get("over_budget")
+               or any(e.get("over_budget") for e in each))
+    took = asks.get("sent") or any(e.get("accepted") for e in each)
+    return bool(waiting and took)
+
+
 def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 once: bool = False, **seams) -> dict:  # pragma: no cover
     """The standing loop, or ONE beat under `--once`.
@@ -4123,6 +4143,8 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 _log_beat(out)
                 if once or _stop_requested():
                     return out
+                if _stopped_mid_send(out):
+                    continue  # people are still waiting for their text
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.
                 if _sleep_unless_stopped(interval):
