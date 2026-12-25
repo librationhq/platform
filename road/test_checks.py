@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+import clocks  # noqa: E402
 from test_suite_annotations import ReceiptHardening, SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
@@ -198,6 +199,7 @@ class Suite(Tmp):
             self.assertEqual(suite.read_weights(), {suite.HANDOFF: 326.5})
 
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
+        self.enterContext(clocks.stepped_worker())
         tree = self.make(
             test_slow="""
                 import time, unittest
@@ -215,8 +217,8 @@ class Suite(Tmp):
                 """)
         code, ran, per, kept = suite.run_group(tree, ["test_slow", "test_quick"], worker=7, echo=None)
         self.assertEqual((code, ran, per["test_slow"][1], per["test_quick"][1]), (0, 3, 2, 1))
-        self.assertGreater(per["test_slow"][0], 0.25)
-        self.assertLess(per["test_quick"][0], 0.25)
+        self.assertAlmostEqual(per["test_slow"][0], 0.3)  # its set-up's, on the worker's stepped clock
+        self.assertEqual(per["test_quick"][0], 0.0)
         self.make(test_red="import unittest\nclass C(unittest.TestCase):\n    def test_no(self): self.fail('x')\n")
         code, ran, _per, kept = suite.run_group(tree, ["test_red"], echo=None)
         self.assertNotEqual(code, 0)
@@ -241,6 +243,7 @@ class Suite(Tmp):
     def test_noisy_setup_and_teardown_are_attributed_to_their_own_module_and_weights(self):
         # Reproduces the db_util startup-before-first-test-line bleed (#564 on #1186), plus
         # tearDownClass attribution, fake module-name stdout lines, single-shot fixtures, and weights refresh.
+        self.enterContext(clocks.stepped_worker())  # the sleeps below cost nothing and are measured exactly
         lifecycle = os.path.join(self.dir, "lifecycle.log")
         tree = self.make(
             test_first=f"""
@@ -273,9 +276,9 @@ class Suite(Tmp):
                     def setUpClass(cls):
                         _log("m2:setUpClass")
                         print("db_util: starting test postgres container", flush=True)
-                        time.sleep(0.20)
+                        time.sleep(2.0)
                         print("db_util: applying migrations to template", file=sys.stderr, flush=True)
-                        time.sleep(0.15)
+                        time.sleep(1.5)
                         print("db_util: database ready", flush=True)
                     @classmethod
                     def tearDownClass(cls): _log("m2:tearDownClass")
@@ -287,7 +290,7 @@ class Suite(Tmp):
                     @classmethod
                     def tearDownClass(cls):
                         print("cleaning up fixture", flush=True)
-                        time.sleep(0.30)
+                        time.sleep(3.0)
                     def test_fast_body(self): pass
                 """,
             test_fourth="""
@@ -299,10 +302,7 @@ class Suite(Tmp):
         code, ran, per, _kept = suite.run_group(tree, order, worker=3, echo=None)
         self.assertEqual((code, ran), (0, 4))
         self.assertEqual([per[m][1] for m in order], [1, 1, 1, 1])
-        self.assertLess(per["test_first"][0], 0.15, per)
-        self.assertGreaterEqual(per["test_second"][0], 0.30, per)
-        self.assertGreaterEqual(per["test_third"][0], 0.25, per)
-        self.assertLess(per["test_fourth"][0], 0.15, per)
+        self.assertEqual([per[m][0] for m in order], [0.0, 3.5, 3.0, 0.0])
         with open(lifecycle, encoding="utf-8") as fh:
             events = fh.read().splitlines()
         self.assertEqual(events, [
@@ -319,12 +319,10 @@ class Suite(Tmp):
         with contextlib.redirect_stdout(io.StringIO()):
             suite.cmd_weights(None, [log])
         measured = suite.read_weights()
-        self.assertLessEqual(measured["test_first"], 0.2, measured)
-        self.assertGreaterEqual(measured["test_second"], 0.3, measured)
-        self.assertGreaterEqual(measured["test_third"], 0.2, measured)
-        self.assertLessEqual(measured["test_fourth"], 0.2, measured)
+        self.assertEqual(measured, {"test_first": 0.0, "test_second": 3.5, "test_third": 3.0, "test_fourth": 0.0})
 
     def test_first_module_noisy_setup_and_setup_class_error_keep_their_own_duration(self):
+        self.enterContext(clocks.stepped_worker())
         tree = self.make(
             test_noisy_first="""
                 import time, unittest
@@ -355,13 +353,14 @@ class Suite(Tmp):
         code, ran, per, kept = suite.run_group(tree, order, worker=4, echo=None)
         self.assertEqual((code, ran), (1, 2))
         self.assertEqual([per[m][1] for m in order], [1, 0, 1])
-        self.assertGreaterEqual(per["test_noisy_first"][0], 0.25, per)
-        self.assertGreaterEqual(per["test_broken_setup"][0], 0.25, per)
-        self.assertLess(per["test_after_broken"][0], 0.15, per)
+        self.assertAlmostEqual(per["test_noisy_first"][0], 0.30)
+        self.assertAlmostEqual(per["test_broken_setup"][0], 0.30)
+        self.assertEqual(per["test_after_broken"][0], 0.0)
         self.assertTrue(any("ERROR: setUpClass" in line for line in kept), kept)
 
     def test_per_module_timing_works_with_receipt_dir_and_split_remainder(self):
         import unittest_receipt
+        self.enterContext(clocks.stepped_worker())
         tree = self.make(
             test_fast="""
                 import unittest
@@ -400,15 +399,15 @@ class Suite(Tmp):
             )
         self.assertEqual((code, ran), (0, 2))
         self.assertEqual((per["test_fast"][1], per["test_slow_setup"][1]), (1, 1))
-        self.assertLess(per["test_fast"][0], 0.15, per)
-        self.assertGreaterEqual(per["test_slow_setup"][0], 0.25, per)
+        self.assertEqual(per["test_fast"][0], 0.0)
+        self.assertAlmostEqual(per["test_slow_setup"][0], 0.30)
 
         # Path 2: REMAINDER without receipt_dir
         code, ran, per, _kept = suite.run_group(tree, ["test_fast", suite.REMAINDER], worker=1, echo=None)
         self.assertEqual((code, ran), (0, 2))
         self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
-        self.assertLess(per["test_fast"][0], 0.15, per)
-        self.assertGreaterEqual(per[suite.REMAINDER][0], 0.20, per)
+        self.assertEqual(per["test_fast"][0], 0.0)
+        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
 
         # Path 4: REMAINDER with receipt_dir
         rdir2 = Path(self.dir) / "r_rem"
@@ -420,8 +419,8 @@ class Suite(Tmp):
             )
         self.assertEqual((code, ran), (0, 2))
         self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
-        self.assertLess(per["test_fast"][0], 0.15, per)
-        self.assertGreaterEqual(per[suite.REMAINDER][0], 0.20, per)
+        self.assertEqual(per["test_fast"][0], 0.0)
+        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
 
     def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
         tree = self.make(
@@ -5969,21 +5968,18 @@ class Sample(unittest.TestCase):
 
     def test_run_road_tests_executes_modules_concurrently_with_multiple_workers(self):
         tree = os.path.join(self.dir, "barrier")
-        ready_a = os.path.join(self.dir, "a.ready")
-        ready_b = os.path.join(self.dir, "b.ready")
-        barrier = textwrap.dedent("""\
-            import os, sys, time
-            mine, peer = {mine!r}, {peer!r}
-            open(mine, "w").close()
-            deadline = time.monotonic() + 3.0
-            while not os.path.exists(peer):
-                if time.monotonic() >= deadline:
-                    print("barrier timeout: modules did not run concurrently")
-                    sys.exit(1)
-                time.sleep(0.02)
-            """)
-        put(tree, "road/test_barrier_a.py", barrier.format(mine=ready_a, peer=ready_b))
-        put(tree, "road/test_barrier_b.py", barrier.format(mine=ready_b, peer=ready_a))
+        meeting = os.path.join(self.dir, "meeting")
+        os.mkfifo(meeting)
+        # Each module holds until the other is in: opening one end of a pipe returns when the other end is opened.
+        # However late a runner starts either, they meet; one after the other never do, and the alarm ends that.
+        barrier = """\
+import signal
+signal.alarm(60)
+with open({meeting!r}, {mode!r}) as end:
+    {act}
+"""
+        put(tree, "road/test_barrier_a.py", barrier.format(meeting=meeting, mode="r", act="assert end.read() == 'met'"))
+        put(tree, "road/test_barrier_b.py", barrier.format(meeting=meeting, mode="w", act="end.write('met')"))
         ran = fast.run_road_tests(tree, workers=2)
         self.assertEqual([(n, v) for n, v, _w, _e in ran],
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
