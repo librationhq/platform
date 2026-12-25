@@ -660,6 +660,17 @@ class TheClock(unittest.TestCase):
                               tzinfo=timezone.utc).timestamp())
             self.assertFalse(free(at, at, token + text), text)
             self.assertTrue(free(at + 1, at + 9, token + text), text)
+        # one date, 2049-12-31 23:59:59, in the parts openssl also reads
+        at = int(datetime(2049, 12, 31, 23, 59, 59,
+                          tzinfo=timezone.utc).timestamp())
+        for parts in (b"\x37\x11\x17\x05" b"49123\x17\x08" b"1235959Z",
+                      b"\x37\x80\x04\x0c" b"491231235959\x04\x01Z\0\0",
+                      b"\x38\x15\x04\x02" b"20\x04\x00\x04\x0d"
+                      b"491231235959Z",
+                      b"\x3f\x17\x11\x04\x0b" b"49123123595\x04\x02"
+                      b"9Z"):
+            self.assertFalse(free(at, at, token + parts), parts)
+            self.assertTrue(free(at + 1, at + 9, token + parts), parts)
         self.assertFalse(free(since, since + 1, token + b"991399999999Z"))
         self.assertFalse(free(since, since + 1, pin=pin + b"-----BEGIN X509 "
                               b"CRL-----\nAA==\n-----END X509 CRL-----\n"))

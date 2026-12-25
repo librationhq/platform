@@ -999,6 +999,8 @@ class TokenMemory:
 
 #: A certificate's date as DER writes it (RFC 5280 4.1.2.5), at every offset.
 _DATE_RE = re.compile(rb"(?=((?:[0-9]{2})?[0-9]{12})Z)")
+#: What stands between the parts of a date split into parts: a short length.
+_PART_RE = re.compile(rb"[^0-9Z]{0,20}[\0-\x0f]")
 
 
 def _no_date_inside(token_der: bytes, ca_pem: bytes,
@@ -1008,9 +1010,9 @@ def _no_date_inside(token_der: bytes, ca_pem: bytes,
     BYTES and knows no structure, so no certificate is missed for where it
     lies; a date that is no certificate's (the token's own genTime) only
     costs one more question. False too for a pin that is not all
-    certificates, and for digits that are no real date. Not seen: a date
-    split into parts, which openssl reads and RFC 5280 (DER) forbids; the
-    look-ahead at `until` still stands behind that one."""
+    certificates, and for digits that are no real date. A date split into
+    parts, which openssl reads and RFC 5280 (DER) forbids, is found too,
+    unless a part is itself in parts: that tag, 0x37, reads as a digit."""
     pinned = re.findall(rb"-----BEGIN CERTIFICATE-----([^-]*)"
                         rb"-----END CERTIFICATE-----", ca_pem)
     if len(pinned) != ca_pem.count(b"-----BEGIN"):
@@ -1018,7 +1020,8 @@ def _no_date_inside(token_der: bytes, ca_pem: bytes,
     try:
         for der in (token_der, *(base64.b64decode(
                 b"".join(p.split()), validate=True) for p in pinned)):
-            for text in _DATE_RE.findall(der):
+            for text in (_DATE_RE.findall(der)
+                         + _DATE_RE.findall(_PART_RE.sub(b"", der))):
                 if len(text) == 12:
                     text = (b"19" if text >= b"50" else b"20") + text
                 at = datetime(int(text[:4]), *(
