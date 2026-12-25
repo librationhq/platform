@@ -609,6 +609,34 @@ class TheClock(unittest.TestCase):
         self.assertEqual(self._ask(token, pin, None)[0], "ts-verify failed")
         self.assertEqual(self._ask(token, pin, memory)[0], "ts-verify failed")
 
+    def test_a_FULL_memory_costs_no_more_than_NONE(self):
+        """A token the memory has no room for, with not one slot free and
+        with only its genTime's: each beat starts the three processes a
+        check without a memory does, never a fourth."""
+        token, pin = self._token(ca=[(-9, 999)], signer=(-9, 999))
+
+        def beat(memory):
+            before = self.openssl.started
+            self.assertIsNone(self._ask(token, pin, memory)[0])
+            self.assertIsNotNone(verify._gen_time(token, memory))
+            return self.openssl.started - before
+        self.assertEqual(beat(None), 3)
+        for free in (0, 1, 2):
+            with self.subTest(free=free):
+                memory = verify.TokenMemory()
+                for n in range(verify.TOKEN_MEMORY_ENTRIES - free):
+                    memory.keep(b"%d" % n, self.t0, self.t0 + 24 * HOUR, True)
+                seen = []
+                for _ in range(3):
+                    seen.append(beat(memory))
+                    self.openssl.at += 30
+                self.assertEqual(seen, [3, 0, 0] if free == 2 else [3] * 3)
+                self.assertEqual(
+                    [memory.recall(k) is not None for k in (
+                        memory.key(b"genTime", token),
+                        memory.key(b"verified", token, self.DIGEST, pin))],
+                    [free > 0, free > 1])
+
     def test_what_cannot_be_READ_is_not_remembered(self):
         """Every date of every certificate is found, and a pin that is not
         all certificates, or digits that are no date, count as unread."""

@@ -985,14 +985,16 @@ class TokenMemory:
         since, until, answer = self._kept.get(key, (0, -1, None))
         return answer if since <= time.time() <= until else None
 
-    def keep(self, key: bytes, since: int, until: int, answer) -> None:
+    def keep(self, key: bytes, since: int, until: int, answer) -> bool:
+        """Whether it is kept: a full memory takes no new key."""
         if key not in self._kept and len(self._kept) >= TOKEN_MEMORY_ENTRIES:
             now = time.time()
             self._kept = {k: v for k, v in self._kept.items()
                           if v[0] <= now <= v[1]}
             if len(self._kept) >= TOKEN_MEMORY_ENTRIES:
-                return
+                return False
         self._kept[key] = (since, until, answer)
+        return True
 
 
 #: A certificate's date as DER writes it (RFC 5280 4.1.2.5), at every offset.
@@ -1073,10 +1075,13 @@ def _token_refusal(token_der: bytes, digest: bytes, ca_pem: bytes,
             # the genTime, from the text just read (`_gen_time` reads the
             # same command's): it is in the token's bytes, so no clock moves it
             at = _time_in(text)
-            if at is not None:
-                memory.keep(memory.key(b"genTime", token_der), since, until, at)
+            # the look-ahead takes the place of `_gen_time`'s own read, so
+            # it is asked only when that one is spared: a token a full
+            # memory has no room for costs what it costs without a memory
+            kept = at is not None and memory.keep(
+                memory.key(b"genTime", token_der), since, until, at)
             try:
-                if _no_date_inside(
+                if kept and _no_date_inside(
                         token_der, ca_pem, since, until) and _says_ok(
                         subprocess.run([*verify, "-attime", str(until)],
                                        capture_output=True,
