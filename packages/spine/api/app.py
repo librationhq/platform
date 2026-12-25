@@ -628,22 +628,21 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
 @app.exception_handler(Exception)
 async def browser_server_error(request: Request, _exc: Exception):
     if _wants_member_error_page(request, "text/plain"):
-        return _head_response(
-            request,
-            HTMLResponse(
-                receipt_door.browser_error_page(
-                    "Something went wrong here",
-                    unavailable=True,
-                    report_form=_report_form_available(request),
-                ),
-                status_code=500,
-                headers=_PAGE_HEADERS,
+        answer = HTMLResponse(
+            receipt_door.browser_error_page(
+                "Something went wrong here",
+                unavailable=True,
+                report_form=_report_form_available(request),
             ),
+            status_code=500,
+            headers=_PAGE_HEADERS,
         )
-    return _head_response(
-        request,
-        PlainTextResponse(HTTPStatus.INTERNAL_SERVER_ERROR.phrase, status_code=500),
-    )
+    else:
+        answer = PlainTextResponse(HTTPStatus.INTERNAL_SERVER_ERROR.phrase, status_code=500)
+    # The framework raises the error again once this is sent, and the server then
+    # closes the connection. Unsaid, the next request on it is lost.
+    answer.headers["connection"] = "close"
+    return _head_response(request, answer)
 
 
 def _openapi() -> dict:
