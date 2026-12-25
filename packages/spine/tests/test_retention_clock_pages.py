@@ -74,6 +74,8 @@ class _Campus:
         self.clocks = list(clocks)
         self.staged: list[dict] = []
         self.asked: list[str] = []
+        self.locked: dict[str, set[str]] = {"cards": set(), "reports": set()}
+        self.elevated_meanwhile: list[_Clock] = []
         self.clock_error: BaseException | None = None
 
     @contextmanager
@@ -101,6 +103,11 @@ class _Campus:
             if self.clock_error is not None:
                 raise self.clock_error
             return [c.row for c in sorted(self.clocks, key=lambda c: (c.expires_at, c.clock_id))]
+        if sql.startswith("SELECT 1 FROM spine.") and sql.endswith("FOR SHARE"):
+            self.locked["cards" if "spine.cards" in sql else "reports"] |= set(params[1])
+            for c in self.elevated_meanwhile:
+                c.hidden = c.hidden or c.card_id in params[1]
+            return [(1,) for _ in params[1]]
         if "SELECT report_id, card_id FROM spine.reports" in sql:
             return [(c.report_id, c.card_id) for c in self.clocks if c.report_id in set(params[1])]
         if "implicated_refs" in sql:
@@ -266,6 +273,29 @@ class RetentionClockPagesTest(unittest.TestCase):
         self.assertEqual(set(walked), set(before) | {_id(1, 9_000)})
         twice = {i for i in walked if walked.count(i) > 1}
         self.assertEqual(twice, {shown_already.clock_id, not_yet.clock_id})
+
+    def test_a_page_locks_the_cards_it_shows_and_no_other(self):
+        """A share lock stops the routing of its card: a look must not put one on every card of the campus."""
+        self.campus = _Campus(_spread(350))
+        page = self._page(keep_clock=self._in_order()[340])
+        shown = {c["card_id"] for c in [*page["clocks"], page["clocks_page"]["kept"]]}
+        self.assertEqual(len(shown), 101)
+        for table in ("cards", "reports"):
+            self.assertEqual(self.campus.locked[table], shown | {HOLD_CARD})
+
+    def test_a_card_elevated_while_the_page_is_read_is_not_shown_and_leaves_no_gap(self):
+        """W6-3: the page is judged again under its locks. The second card comes onto the page
+        only because the first one left it, and is judged too."""
+        self.campus = _Campus(_spread(250))
+        order = self._in_order()
+        self.campus.elevated_meanwhile = [c for c in self.campus.clocks if c.clock_id in (order[5], order[100])]
+        page = self._page()
+        rest = [i for i in order if i not in (order[5], order[100])]
+        self.assertEqual([c["clock_id"] for c in page["clocks"]], rest[:100])
+        self.assertEqual((page["clocks_page"]["before"], page["clocks_page"]["total"]), (0, 248))
+        self.assertEqual(self.campus.staged[0]["subjects"]["card"],
+                         sorted([HOLD_CARD, *(c["card_id"] for c in page["clocks"])]))
+        self.assertEqual(self._page(page["clocks_page"]["next_after"])["clocks"][0]["clock_id"], rest[100])
 
     def test_the_clock_a_seat_acted_on_comes_with_the_page_it_left(self):
         self.campus = _Campus(_spread(300))

@@ -1135,6 +1135,7 @@ def _elevated_implicated_card_ids(
     actor: str,
     operator_id: str | None,
     session_gucs: tuple[Any, ...] | None = None,
+    lock: bool = True,
 ) -> set[str]:
     """Return canonical card_ids in `card_ids` that are elevated and hidden from caller.
 
@@ -1189,18 +1190,20 @@ def _elevated_implicated_card_ids(
     #   -> cards ORDER BY card_id ASC FOR SHARE
     #   -> reports ORDER BY report_id ASC FOR SHARE
     #   -> dek_registry -> retention_clocks -> retention_pauses
-    cur.execute(
-        "SELECT 1 FROM spine.cards "
-        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
-        "ORDER BY card_id ASC FOR SHARE",
-        (tenant_id, canon_cards),
-    )
-    cur.execute(
-        "SELECT 1 FROM spine.reports "
-        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
-        "ORDER BY report_id ASC FOR SHARE",
-        (tenant_id, canon_cards),
-    )
+    # `lock=False` is a first look only: whoever shows a card asks again with the locks.
+    if lock:
+        cur.execute(
+            "SELECT 1 FROM spine.cards "
+            "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+            "ORDER BY card_id ASC FOR SHARE",
+            (tenant_id, canon_cards),
+        )
+        cur.execute(
+            "SELECT 1 FROM spine.reports "
+            "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+            "ORDER BY report_id ASC FOR SHARE",
+            (tenant_id, canon_cards),
+        )
     cur.execute(
         "SELECT DISTINCT c.card_id, c.implicated_refs "
         "FROM spine.cards c "
@@ -2685,6 +2688,9 @@ def _read_retention_clocks(
                 actor=actor,
                 operator_id=effective_op_id,
                 session_gucs=session_gucs,
+                # A page locks only what it shows (below): with a share lock on every card of
+                # the campus, no report could be routed while somebody looked at this screen.
+                lock=page is None,
             )
 
             visible_clocks: list[tuple[str, str, str | None, str | None, str, str, Any, str]] = []
@@ -2713,12 +2719,28 @@ def _read_retention_clocks(
             total, before, next_after, kept_id = len(visible_clocks), 0, None, None
             if page is not None:
                 after, keep_id = page
-                if after is not None:
-                    before = sum((c[6], c[0]) <= after for c in visible_clocks)
-                cut = visible_clocks[before : before + CLOCK_PAGE_SIZE]
+                while True:
+                    total = len(visible_clocks)
+                    if after is not None:
+                        before = sum((c[6], c[0]) <= after for c in visible_clocks)
+                    cut = visible_clocks[before : before + CLOCK_PAGE_SIZE]
+                    kept = [c for c in visible_clocks if c[0] == keep_id and c not in cut]
+                    # Judged again under the locks: a card elevated since the first look goes, and
+                    # the page is cut anew. It ends, because every round takes a clock away.
+                    hidden_now = _elevated_implicated_card_ids(
+                        cur,
+                        tenant_id=tid,
+                        card_ids=sorted({c[3] for c in cut + kept if c[3] is not None}),
+                        raw_handle=viewer_ref,
+                        actor=actor,
+                        operator_id=effective_op_id,
+                        session_gucs=session_gucs,
+                    )
+                    if not hidden_now:
+                        break
+                    visible_clocks = [c for c in visible_clocks if c[3] not in hidden_now]
                 if before + len(cut) < total:
                     next_after = clock_page_cursor(cut[-1][6], cut[-1][0])
-                kept = [c for c in visible_clocks if c[0] == keep_id and c not in cut]
                 kept_id = keep_id if kept else None
                 visible_clocks = cut + kept
 

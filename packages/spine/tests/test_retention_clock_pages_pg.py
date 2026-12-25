@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 import pathlib
 import sys
+import threading
+import time
 import unittest
 from unittest import mock
 from urllib.parse import quote
@@ -22,7 +24,7 @@ import psycopg
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine import retention  # noqa: E402
+from packages.spine import access, retention  # noqa: E402
 from packages.spine.api import app as app_mod  # noqa: E402
 from packages.spine.api import session as session_mod  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -67,9 +69,9 @@ class RetentionClockPagesPg(unittest.TestCase):
                     "SELECT %s, card_id, CASE WHEN hidden THEN ARRAY['dean-pages'] END FROM seed", (tid,))
                 cur.execute(
                     "INSERT INTO spine.reports (tenant_id, report_id, card_id, source_channel, "
-                    "verification_tier, content_text, provenance, shield_level) "
+                    "verification_tier, content_text, provenance, intake_priority, shield_level) "
                     "SELECT %s, report_id, card_id, 'member_web', 'unverified', 'A fictional light is out.', "
-                    "'{}', CASE WHEN hidden THEN 'elevated' ELSE 'default' END FROM seed", (tid,))
+                    "'{}', 'normal', CASE WHEN hidden THEN 'elevated' ELSE 'default' END FROM seed", (tid,))
                 cur.execute(
                     "INSERT INTO spine.retention_clocks (tenant_id, subject_ref, data_class, policy_ref, expires_at) "
                     "SELECT %s, 'report:' || report_id, 'report_content', 'pages-30d', "
@@ -99,11 +101,12 @@ class RetentionClockPagesPg(unittest.TestCase):
         self.addCleanup(self.client.close)
         self._sit("shield-pages")
 
-    def _sit(self, handle: str):
+    def _sit(self, handle: str, tid: str = T_MAIN):
+        os.environ["SPINE_TENANT_ID"] = tid
         app_mod.app.dependency_overrides[session_mod.require_operator] = (
             lambda: session_mod.WitnessedOperator(
-                operator_id=self.seat_ids[T_MAIN, handle], handle=handle,
-                display_name=f"{handle} (fictional)", tenant_id=T_MAIN, campus="Fictional campus"))
+                operator_id=self.seat_ids[tid, handle], handle=handle,
+                display_name=f"{handle} (fictional)", tenant_id=tid, campus="Fictional campus"))
 
     def _q(self, sql, params=()):
         with self.admin.cursor() as cur:
@@ -169,6 +172,49 @@ class RetentionClockPagesPg(unittest.TestCase):
         self.assertEqual(len(set(walked)), CLOCKS)
         self.assertEqual([i for i in set(walked) if walked.count(i) > 1], [acted["clock"]],
                          "the resumed clock is met again at its new place, and no other")
+
+    def test_a_look_and_a_writer_on_a_card_it_does_not_show_never_wait_for_each_other(self):
+        """`route_card` takes its card FOR UPDATE. A look held a share lock on every card of the campus,
+        so one slow writer stopped the screen, and the waiting screen stopped every other writer."""
+        os.environ["SPINE_DATABASE_URL"] += "?options=-c%20lock_timeout%3D5s"      # fail, do not hang
+        last = self._q(
+            "SELECT r.card_id FROM spine.retention_clocks k JOIN spine.reports r ON k.subject_ref = 'report:' || r.report_id "
+            "WHERE k.tenant_id = %s ORDER BY k.expires_at DESC LIMIT 1", (T_MAIN,))[0][0]
+        free, seal = [], access.seal
+
+        def count_then_seal(*args, **kwargs):
+            for table in ("cards", "reports"):
+                free.append(self._q(f"SELECT count(*) FROM (SELECT 1 FROM spine.{table} WHERE tenant_id = %s "
+                                    "FOR UPDATE SKIP LOCKED) f", (T_MAIN,))[0][0])
+            return seal(*args, **kwargs)
+
+        with psycopg.connect(db_util.DSN) as writer:
+            writer.execute("SELECT 1 FROM spine.cards WHERE card_id = %s FOR UPDATE", (last,))
+            with mock.patch.object(access, "seal", count_then_seal):
+                page = self._page()
+            writer.rollback()
+        self.assertTrue(page["clocks_page"]["readable"])
+        self.assertEqual(free, [CLOCKS - 100 - 1, CLOCKS - 100], "only the cards and reports of the page are held")
+
+    def test_a_card_whose_elevation_is_under_way_is_waited_for_and_not_shown(self):
+        self._sit("dean-pages", T_OTHER)
+        card = self._page()["clocks"][2]["card_id"]
+        out = []
+        with psycopg.connect(db_util.DSN) as writer:
+            writer.execute("UPDATE spine.cards SET implicated_refs = ARRAY['dean-pages'] WHERE card_id = %s", (card,))
+            writer.execute("UPDATE spine.reports SET shield_level = 'elevated' WHERE card_id = %s", (card,))
+            look = threading.Thread(target=lambda: out.append(self._page()))
+            look.start()
+            deadline = time.monotonic() + 60
+            while look.is_alive() and not self._q(
+                    "SELECT 1 FROM pg_stat_activity WHERE usename = 'spine_app' AND wait_event_type = 'Lock'"):
+                self.assertLess(time.monotonic(), deadline, "the look neither ended nor waited")
+                time.sleep(0.05)
+            self.assertTrue(look.is_alive(), "the look showed a card without waiting for its writer")
+            writer.commit()
+        look.join(60)
+        self.assertEqual(out[0]["clocks_page"]["total"], 4)
+        self.assertNotIn(card, [c["card_id"] for c in out[0]["clocks"]])
 
     def test_a_clock_read_that_fails_in_the_database_leaves_the_rest_and_the_record(self):
         r = self.client.post(f"{URL}/legal-holds", json={"scope": {"kind": "tenant"}, "reason": "Fictional matter"})
