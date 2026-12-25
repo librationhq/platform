@@ -246,7 +246,8 @@ def serves_actor_ref(kind: str) -> bool:
     return kind in ("seat", "machine")
 
 _EVENTS = """
-SELECT event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
+SELECT statement_timestamp() AS observed_at,
+       event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
        payload, canonical_bytes, prev_hash, row_hash, recorded_at
 FROM spine.events
 WHERE tenant_id = %(t)s AND seq >= %(start)s
@@ -254,7 +255,7 @@ ORDER BY seq
 FETCH FIRST %(page)s ROWS WITH TIES
 """
 
-#: Rows of the chain `read_ledger` asks for at a time. 500 hold about 2 MB for
+#: Rows of the chain a ledger read asks for at a time. 500 hold about 2 MB for
 #: each reader. 1,000 hold twice that and spare 40 of 80 statements on a chain
 #: of 40,000; 100 spare 1 MB and ask five times as often.
 _PAGE = 500
@@ -795,7 +796,8 @@ def _event_pages(cur, tenant_id: str):
     ONLY INSIDE `_read_snapshot`'s OWN TRANSACTION, which is REPEATABLE READ:
     there the pages are one state of the chain, whatever is sealed between
     them. A caller's open transaction may be READ COMMITTED and keeps its one
-    statement. WITH TIES: UNIQUE (tenant_id, seq) allows no second row under
+    statement. `observed_at` is each page's own clock; an answer has one, its
+    first row's. WITH TIES: UNIQUE (tenant_id, seq) allows no second row under
     one number, and a forger who dropped it must not hide one at an edge."""
     start = -2**63  # the least bigint: no row lies before the first page
     while True:
@@ -812,10 +814,9 @@ def _event_pages(cur, tenant_id: str):
 
 
 # ponytail: the whole tenant chain, read and walked per ledger read, and held
-# in memory where one statement must answer (a caller's open transaction, and
-# the as-recorded read). That is the genesis-rooting law's price and it is
-# the honest one at T0 (a campus has hundreds of events, not millions). The
-# upgrade path is the one
+# in memory where one statement must answer (a caller's open transaction).
+# That is the genesis-rooting law's price and it is the honest one at T0 (a
+# campus has hundreds of events, not millions). The upgrade path is the one
 # `proof/export.py` already names as its own residual — a Merkle consistency
 # proof that lets a window prove its prefix — and the day that exists, this
 # walk starts at the last verified checkpoint instead of at seq 1.
@@ -1106,16 +1107,6 @@ class AsRecordedLedger(BaseModel):
     not_established: list[str]
 
 
-_AS_RECORDED_EVENTS = """
-SELECT statement_timestamp() AS observed_at,
-       event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
-       payload, canonical_bytes, prev_hash, row_hash, recorded_at
-FROM spine.events
-WHERE tenant_id = %(t)s
-ORDER BY seq
-"""
-
-
 def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
                             recorded_before: datetime,
                             reader_seat: str | None = None,
@@ -1127,8 +1118,8 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
     share LookupError (checked before evaluating `recorded_before`, closing
     the pre-birth existence oracle). No current card, graph, membership or
     pending-staging read supplies an invented historical answer.
-    Unlike `read_ledger` this holds the whole tenant chain in memory; no
-    bounded-prefix or performance claim follows from the timestamp filter.
+    The whole tenant chain is walked whatever the cutoff; no bounded-prefix
+    or performance claim follows from the timestamp filter.
     """
     with _read_snapshot(conn) as (cur, single_tx_snapshot):
         assert_session_tenant(cur, tenant_id)
@@ -1180,26 +1171,39 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
             _assert_not_implicated_elevated(
                 cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
-            # One SELECT supplies presence, selection, chain and observation clock.
-            # No second read can mix a newer committed tail into the same answer.
-            cur.execute(_AS_RECORDED_EVENTS, {"t": tenant_id})
-            cols = [d.name for d in cur.description]
-            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+            # Several SELECTs, one snapshot, taken before the first of them:
+            # presence, selection and chain are one state, and no later page
+            # can mix a newer committed tail into the same answer. The
+            # observation clock is the first page's.
+            rows = _event_pages(cur, tenant_id)
         else:
             rows = _fetch_intrans_atomic_snapshot(
                 cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
-    mine = [r for r in rows if r["card_id"] == wanted]
-    if not mine:
+        present, observed = False, None
+        entries: list[LedgerEntry] = []
+
+        def passing():
+            """Each row to the walk; this card's selected lines are kept, and
+            that it has a row at all is noted whatever the cutoff."""
+            nonlocal present, observed
+            for r in rows:
+                if observed is None:
+                    observed = r["observed_at"].astimezone(timezone.utc)
+                if r["card_id"] == wanted:
+                    present = True
+                    if r["recorded_at"] <= cutoff:
+                        entries.append(_entry(r))
+                yield r
+
+        walked, breaks = _walk(passing())
+    if not present:
         raise LookupError("card_not_found")
-    observed = rows[0]["observed_at"].astimezone(timezone.utc)
-    selected = [r for r in mine if r["recorded_at"] <= cutoff]
-    walked, breaks = _walk(rows)
     return AsRecordedLedger(
         card_id=str(wanted), recorded_before=cutoff, observed_at=observed,
         basis="stored sealed-event recorded_at",
-        selection="matching sealed entries" if selected else "no matching sealed entries",
-        entries=[_entry(r) for r in selected],
+        selection="matching sealed entries" if entries else "no matching sealed entries",
+        entries=entries,
         chain_at_read=ChainCondition(
             entries=walked, breaks=len(breaks),
             first_break=breaks[0] if breaks else None, at=observed,

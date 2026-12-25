@@ -1,4 +1,4 @@
-"""What the ledger's paged read means to PostgreSQL (`test_ledger_pages.py`
+"""What the ledger's paged reads mean to PostgreSQL (`test_ledger_pages.py`
 holds the loop, without one). As `spine_app`, row security binding:
 
   * every way an idle connection comes in reads its pages under REPEATABLE
@@ -6,6 +6,8 @@ holds the loop, without one). As `spine_app`, row security binding:
   * an event sealed by another connection between two pages is in neither the
     count nor the breaks, and is there on the next read;
   * the paged answer is the one-statement answer, at every page size;
+  * the as-recorded read, too: at any cutoff, and with one clock, which is not
+    earlier than the snapshot and is the first page's;
   * a second row under one number, planted at a page's edge by someone who
     dropped the constraint, is still walked;
   * each page is an index scan that reads a page, prepared or not.
@@ -17,6 +19,7 @@ import pathlib
 import sys
 import unittest
 import uuid
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -31,6 +34,7 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-0000000010b1"
 EVENTS = 60
+BIRTH = datetime(2026, 1, 1, tzinfo=timezone.utc)  # before every event
 
 
 def _app(**kw):
@@ -116,6 +120,12 @@ class LedgerPagesPgTest(unittest.TestCase):
         del said["chain"]["at"]
         return said
 
+    def _recorded(self, conn, page, cutoff, card=None):
+        with mock.patch.object(ledger, "_PAGE", page):
+            return ledger.read_ledger_as_recorded(
+                conn, tenant_id=T1, card_id=card or self.card,
+                recorded_before=cutoff)
+
     def test_the_fixture_is_a_whole_chain(self):
         self.assertGreaterEqual(self._count(), EVENTS)
 
@@ -137,6 +147,56 @@ class LedgerPagesPgTest(unittest.TestCase):
                 self._said(conn, 7, str(uuid.uuid4()))
             self.assertEqual(caught.exception.args, ("card_not_found",))
 
+    def test_as_recorded_too_at_every_cutoff(self):
+        stamp = self.su.execute(
+            "SELECT max(recorded_at) FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s", (T1, self.card)).fetchone()[0]
+        with _app() as conn:
+            for cutoff in (stamp - timedelta(days=1), stamp,
+                           stamp - timedelta(microseconds=1),
+                           stamp + timedelta(days=1)):
+                with conn.transaction():
+                    conn.execute("SELECT 1")
+                    whole = self._recorded(conn, 500, cutoff)
+                n = whole.chain_at_read.entries
+                self.assertEqual(whole.chain_at_read.breaks, 0)
+                for page in (1, 7, n, n + 1, 500):
+                    with self.subTest(cutoff=cutoff, page=page):
+                        said = self._recorded(conn, page, cutoff)
+                        self.assertEqual(said.entries, whole.entries)
+                        self.assertEqual(said.selection, whole.selection)
+                        self.assertEqual(
+                            (said.chain_at_read.entries,
+                             said.chain_at_read.breaks), (n, 0))
+                with self.assertRaises(LookupError) as caught:
+                    self._recorded(conn, 7, cutoff, str(uuid.uuid4()))
+                self.assertEqual(caught.exception.args, ("card_not_found",))
+
+    def test_as_recorded_one_snapshot_and_the_first_pages_clock(self):
+        before, clocks = self._count(), []
+
+        def seal(page):
+            clocks.append(self.su.execute(
+                "SELECT clock_timestamp()").fetchone()[0])
+            if page == 2:
+                self._stage(self.card, "between two as-recorded pages")
+                fold_staging(self.su, tenant_id=T1)
+        with _app() as conn:
+            watched = _Watched(conn, before_page=seal)
+            far = self.su.execute(
+                "SELECT now() + interval '1 day'").fetchone()[0]
+            said = self._recorded(watched, 20, far)
+            self.assertEqual(set(watched.isolation), {"repeatable read"})
+            self.assertEqual((said.chain_at_read.entries,
+                              said.chain_at_read.breaks), (before, 0))
+            # after the first page was asked for, before the second was
+            self.assertLessEqual(clocks[0], said.observed_at)
+            self.assertLess(said.observed_at, clocks[1])
+            self.assertEqual(said.chain_at_read.at, said.observed_at)
+            self.assertEqual(
+                len(self._recorded(conn, 20, far).entries),
+                len(said.entries) + 1)
+
     def test_every_way_in_is_repeatable_read(self):
         committed = psycopg.IsolationLevel.READ_COMMITTED
         for autocommit in (True, False):
@@ -151,11 +211,13 @@ class LedgerPagesPgTest(unittest.TestCase):
                                      "false)", (default,))
                         conn.commit()  # idle again, the default kept
                         conn.isolation_level = level
-                        watched = _Watched(conn)
-                        self._said(watched, 20)
-                        self.assertGreater(len(watched.isolation), 2)
-                        self.assertEqual(set(watched.isolation),
-                                         {"repeatable read"})
+                        for read in (self._said, self._recorded):
+                            watched = _Watched(conn)
+                            read(watched, 20, *(
+                                (BIRTH,) if read == self._recorded else ()))
+                            self.assertGreater(len(watched.isolation), 2)
+                            self.assertEqual(set(watched.isolation),
+                                             {"repeatable read"})
 
     def test_an_event_sealed_between_two_pages_waits_for_the_next_read(self):
         before = self._count()

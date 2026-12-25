@@ -1,11 +1,11 @@
 """Opening one card's ledger holds a page of the campus's chain at a time, not
 the chain, and says exactly what it said when it held all of it.
 
-`read_ledger` fetched every event of the campus into the process before it
-walked them, once per reader; the process that serves the console has half a
-gigabyte. Now it reads the rows `ledger._PAGE` at a time inside the one
-snapshot it already had, walks each as it passes and keeps this card's lines.
-The ways that can fail, each with its witness here:
+`read_ledger` and `read_ledger_as_recorded` fetched every event of the campus
+into the process before they walked them, once per reader; the process that
+serves the console has half a gigabyte. Now they read the rows `ledger._PAGE`
+at a time inside the one snapshot they already had, walk each as it passes
+and keep this card's lines. The ways that can fail, each with its witness:
 
   * the chain is still held (a COUNT of rows alive at once, never a clock and
     never the size of the process);
@@ -14,7 +14,9 @@ The ways that can fail, each with its witness here:
     of every length around it;
   * the pages do not see one snapshot;
   * a page that does not move forward is read for ever;
-  * a connection that breaks between two pages leaves half an answer.
+  * a connection that breaks between two pages leaves half an answer;
+  * the as-recorded cutoff decides more than which lines are shown: whether
+    the card is there, how far the chain is walked, which clock is served.
 
 No database: `_Conn` serves rows the way PostgreSQL would and answers the
 paged statement only in the exact words pinned here. What the words mean to
@@ -26,7 +28,7 @@ import types
 import unittest
 import uuid
 import weakref
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -40,6 +42,9 @@ from packages.spine.tests.test_ledger_walk_work import (  # noqa: E402
 OTHER = uuid.UUID("00000000-0000-4000-8000-0000000010c2")
 UNKNOWN = uuid.UUID("00000000-0000-4000-8000-0000000010c9")
 AT = datetime(2026, 8, 12, 10, 0, tzinfo=timezone.utc)
+SECOND = timedelta(seconds=1)
+#: When the first page's statement starts, in the stand-in's time.
+CLOCK = datetime(2026, 8, 13, 9, 0, tzinfo=timezone.utc)
 COLUMNS = ("event_id", "tenant_id", "seq", "card_id", "literal", "actor_type",
            "actor_ref", "payload", "canonical_bytes", "prev_hash", "row_hash",
            "recorded_at")
@@ -47,7 +52,8 @@ STATUS = psycopg.pq.TransactionStatus
 
 #: The paged statement, word for word.
 PAGED = (
-    "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
+    "SELECT statement_timestamp() AS observed_at, "
+    "event_id, tenant_id, seq, card_id, literal, actor_type, "
     "actor_ref, payload, canonical_bytes, prev_hash, row_hash, recorded_at "
     "FROM spine.events WHERE tenant_id = %(t)s AND seq >= %(start)s "
     "ORDER BY seq FETCH FIRST %(page)s ROWS WITH TIES")
@@ -89,7 +95,8 @@ class _Conn:
         eid = uuid.UUID(int=row["event_id"].int)
         self.alive.add(weakref.ref(eid, self.alive.discard))
         self.peak = max(self.peak, len(self.alive))
-        return (eid, *(row[c] for c in COLUMNS[1:]))
+        return (eid, *(row[c] for c in COLUMNS[1:]),
+                CLOCK + (self.pages - 1) * SECOND)
 
 
 class _Cursor:
@@ -131,7 +138,7 @@ class _Cursor:
                     rows = page + [r for r in rows[params["page"]:]
                                    if r["seq"] == page[-1]["seq"]]
             self.description = [types.SimpleNamespace(name=c)
-                                for c in COLUMNS]
+                                for c in (*COLUMNS, "observed_at")]
             self.out = [conn.fresh(r) for r in rows]
         else:
             raise AssertionError(f"unexpected statement: {words}")
@@ -157,6 +164,12 @@ def _read(conn, card=CARD):
     return ledger.read_ledger(conn, tenant_id=str(TENANT), card_id=str(card))
 
 
+def _recorded(conn, cutoff=AT, card=CARD):
+    return ledger.read_ledger_as_recorded(
+        conn, tenant_id=str(TENANT), card_id=str(card),
+        recorded_before=cutoff)
+
+
 def _said(served):
     return ([e.seq for e in served.entries], served.chain.entries,
             served.chain.breaks, served.chain.first_break)
@@ -180,6 +193,17 @@ class ThePageIsWhatIsHeld(unittest.TestCase):
         conn = _Conn(_chain(2100, mine=lambda seq: True))
         self.assertEqual(len(_read(conn).entries), 2100)
         self.assertLess(conn.peak, 1100)
+
+    def test_nor_for_the_as_recorded_read_whatever_its_cutoff(self):
+        rows, peaks = _chain(4200, mine=lambda seq: True), []
+        for n, cutoff, shown in ((2100, AT, 2100), (4200, AT, 4200),
+                                 (4200, AT - SECOND, 0)):
+            conn = _Conn(rows[:n])
+            served = _recorded(conn, cutoff)
+            self.assertEqual((len(served.entries),
+                              served.chain_at_read.entries), (shown, n))
+            peaks.append(conn.peak)
+        self.assertLess(max(peaks), 1100, f"rows alive at once: {peaks}")
 
 
 class EveryRowIsStillWalked(unittest.TestCase):
@@ -297,26 +321,112 @@ class ThePagesSeeOneSnapshot(unittest.TestCase):
         self.assertEqual((asked, conn.said), ([CARD], []))
 
 
+class TheCutoffOnlyChoosesLines(unittest.TestCase):
+    """`read_ledger_as_recorded`: seq 1 to 14 in pages of 4, stamped out of
+    order, so a cutoff is never a prefix of the chain."""
+
+    def rows(self):
+        rows = _chain(14, mine=lambda seq: seq in (2, 4, 5, 11, 13))
+        for r in rows:  # not sealed: the bytes do not bind this column
+            r["recorded_at"] = AT + (r["seq"] * 5 % 14) * SECOND
+        return rows
+
+    def test_inclusive_by_stamp_in_seq_order_and_the_whole_chain_walked(self):
+        # stamps of 2, 4, 5, 11, 13: +10, +6, +11, +13, +9
+        for at, shown in ((5, []), (6, [4]), (9, [4, 13]), (10, [2, 4, 13]),
+                          (11, [2, 4, 5, 13]), (13, [2, 4, 5, 11, 13])):
+            conn = _Conn(self.rows())
+            with self.subTest(at=at), _paged(4):
+                served = _recorded(conn, AT + at * SECOND)
+                self.assertEqual([e.seq for e in served.entries], shown)
+                self.assertEqual(
+                    served.selection, "matching sealed entries" if shown
+                    else "no matching sealed entries")
+                self.assertEqual((served.chain_at_read.entries,
+                                  served.chain_at_read.breaks), (14, 0))
+                self.assertEqual(conn.pages, 4)
+
+    def test_damage_after_the_cutoff_and_after_the_card_is_still_named(self):
+        for seq in range(1, 15):
+            rows = self.rows()
+            rows[seq - 1]["payload"] = {"n": 0}
+            with self.subTest(seq=seq), _paged(4):
+                served = _recorded(_Conn(rows), AT + 6 * SECOND)
+                self.assertEqual(served.chain_at_read.first_break,
+                                 CANONICAL.format(seq))
+                self.assertEqual([e.seq for e in served.entries], [4])
+
+    def test_presence_does_not_ask_the_cutoff(self):
+        """Readable and empty before the card's first stamp; a card with no
+        event is the same refusal at every cutoff."""
+        for cutoff in (AT - timedelta(days=9000), AT, AT + 99 * SECOND):
+            with self.subTest(cutoff=cutoff), _paged(4):
+                self.assertEqual(_recorded(
+                    _Conn(self.rows()), cutoff).chain_at_read.entries, 14)
+                for rows in ([], self.rows()):
+                    with self.assertRaises(LookupError) as caught:
+                        _recorded(_Conn(rows), cutoff, UNKNOWN)
+                    self.assertEqual(caught.exception.args,
+                                     ("card_not_found",))
+
+    def test_one_clock_the_first_pages_for_the_whole_answer(self):
+        conn = _Conn(self.rows())
+        with _paged(4):
+            served = _recorded(conn)
+        self.assertEqual(conn.pages, 4)
+        self.assertEqual((served.observed_at, served.chain_at_read.at),
+                         (CLOCK, CLOCK))
+
+    def test_one_snapshot_whatever_is_sealed_between_its_pages(self):
+        def meanwhile(conn):
+            conn.rows = _chain(20, mine=lambda seq: True)
+        conn = _Conn(self.rows(), between_pages=meanwhile)
+        with _paged(4):
+            served = _recorded(conn, AT + 99 * SECOND)
+        self.assertEqual([e.seq for e in served.entries], [2, 4, 5, 11, 13])
+        self.assertEqual((served.chain_at_read.entries,
+                          served.chain_at_read.breaks), (14, 0))
+        self.assertEqual(conn.said, [
+            "BEGIN",
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+            *["events"] * 4, "END"])
+
+    def test_a_callers_open_transaction_keeps_its_one_statement(self):
+        conn = _Conn([])
+        conn.info.transaction_status = STATUS.INTRANS
+        whole = [{**r, "observed_at": CLOCK} for r in self.rows()]
+        with _paged(4), mock.patch.object(
+                ledger, "_fetch_intrans_atomic_snapshot",
+                lambda cur, **kw: whole):
+            served = _recorded(conn, AT + 6 * SECOND)
+        self.assertEqual(([e.seq for e in served.entries], conn.said),
+                         ([4], []))
+        self.assertEqual((served.observed_at, served.chain_at_read.entries),
+                         (CLOCK, 14))
+
+
 class TheReadEnds(unittest.TestCase):
     def test_a_page_that_does_not_move_forward_is_refused(self):
-        conn = _Conn(_chain(9), ignores_bounds=True)
-
         def enough(conn):
             if conn.pages > 5:
                 raise AssertionError("read for ever")
-        conn.between_pages = enough
-        with _paged(4), self.assertRaisesRegex(
-                RuntimeError, "ledger read refused"):
-            _read(conn)
-        self.assertEqual(conn.pages, 2)
+        for read in (_read, _recorded):
+            conn = _Conn(_chain(9), between_pages=enough, ignores_bounds=True)
+            with self.subTest(read=read.__name__), _paged(4), \
+                    self.assertRaisesRegex(
+                        RuntimeError, "ledger read refused"):
+                read(conn)
+            self.assertEqual(conn.pages, 2)
 
     def test_a_connection_lost_between_two_pages_gives_no_answer(self):
         def lost(conn):
             raise psycopg.OperationalError("the connection is lost")
-        conn = _Conn(_chain(9), between_pages=lost)
-        with _paged(4), self.assertRaises(psycopg.OperationalError):
-            _read(conn)
-        self.assertEqual(conn.said[-1], "END")
+        for read in (_read, _recorded):
+            conn = _Conn(_chain(9), between_pages=lost)
+            with self.subTest(read=read.__name__), _paged(4), \
+                    self.assertRaises(psycopg.OperationalError):
+                read(conn)
+            self.assertEqual(conn.said[-1], "END")
 
 
 if __name__ == "__main__":
