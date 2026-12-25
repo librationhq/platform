@@ -813,11 +813,10 @@ class ClientSeamTest(unittest.TestCase):
         the REAL contract riding 30.01s against a 4.0s budget. Third
         commit running that a protocol cure was witnessed against a
         stream the provider never sends."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_pinging", first=0.4, hard=3.0)
+            self._call("anthropic_pinging", first=0.4, hard=3.0, per_frame=0.1)
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertLess(self.clock.elapsed, 0.8)
 
     def test_UNPARSEABLE_frames_are_not_the_model_answering_either(self):
         """The denylist counted them as progress, so a garbage-spraying
