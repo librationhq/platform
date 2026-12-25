@@ -54,9 +54,18 @@ import unicodedata
 #: fiction. A domain must BE one of these or a subdomain of it; a bare
 #: suffix test let look-alikes like `notexample.edu` and `subexample.com`
 #: through, so the predicate below tests membership, not `endswith`.
-EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_LOCAL = rb"[A-Za-z0-9._%+-]"
+_HOST = rb"@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+EMAIL = re.compile(_LOCAL + rb"+" + _HOST)
 ALLOWED_DOMAINS = (b"example.edu", b"example.com", b"example.org",
                    b"example.net")
+#: `EMAIL`'s hosts, at a cost that follows the length of the text. `EMAIL`
+#: starts again at every letter of a run that leads to no address, so its cost
+#: follows the square of the run; this takes the run whole (`++`) and goes on
+#: behind it. No address is lost by that: no run holds an `@`, so every start
+#: inside one run meets the same `@`, and the same host or none behind it.
+#: `findall` gives each host with its `@`, and `b""` for a run without one.
+_HOSTS = re.compile(_LOCAL + rb"++(" + _HOST + rb")?")
 
 #: NANP-shaped, deliberately loose: better to flag a version string that
 #: looks like a phone number than to miss a phone number that looks like a
@@ -403,8 +412,8 @@ def _scan_non_fictional_pii(text: str, kinds: set[str]) -> None:
     text = _require_exact_str(text, label="text")
     data = text.encode("utf-8", "surrogatepass")
     if b"@" in data:
-        for hit in EMAIL.findall(data):
-            if not registered_email(hit):
+        for host in _HOSTS.findall(data):
+            if host and not registered_email(host):
                 kinds.add("email")
     matches = list(PHONE.finditer(data))
     if not matches:
@@ -428,9 +437,10 @@ def _scan_non_fictional_pii(text: str, kinds: set[str]) -> None:
 def non_fictional_pii(text: str) -> list[str]:
     """The KINDS of non-fictional person-data in `text`, or `[]` if it is
     clean. Distinct, sorted, and VALUE-FREE — safe to put in a log or an
-    exception. Reads the same patterns the repo-wide source scan does, and
-    scans BOTH raw `text` and `_normalize_for_scan(text)` (#2738), failing
-    closed if either view matches."""
+    exception. Reads the same patterns the repo-wide source scan does
+    (`_HOSTS` is built from `EMAIL`'s two parts), and scans BOTH raw `text`
+    and `_normalize_for_scan(text)` (#2738), failing closed if either view
+    matches."""
     text = _require_exact_str(text, label="text")
     kinds: set[str] = set()
     _scan_non_fictional_pii(text, kinds)
