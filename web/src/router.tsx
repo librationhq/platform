@@ -9,13 +9,13 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   useRouter,
 } from '@tanstack/react-router'
 import './tokens.css'
 import { ReportPage } from './ReportPage'
 import { EmergencyHelp } from './EmergencyHelp'
 import { SafetyFrame } from './SafetyLine'
-import { ConsoleShell } from './console/ConsoleShell'
 import { SeatMemoryScope } from './console/session'
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -144,7 +144,7 @@ function RouteEffects() {
 
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
-function Stranded({ missing = false }: { missing?: boolean }) {
+function Stranded({ missing = false, consoleMissing = false }: { missing?: boolean; consoleMissing?: boolean }) {
   // Default error/not-found components can be rendered standalone without a RouterProvider.
   const appRouter = useRouter({ warn: false })
   useEffect(() => {
@@ -173,6 +173,12 @@ function Stranded({ missing = false }: { missing?: boolean }) {
             and a person answers them.
           </p>
         )}
+        {consoleMissing && (
+          <p>
+            The console could not be loaded.{' '}
+            <button type="button" onClick={() => { window.location.reload() }}>Refresh</button>
+          </p>
+        )}
         <a href="/">Go to the report form</a>
       </main>
     </SafetyFrame>
@@ -197,6 +203,20 @@ const emergencyRoute = createRoute({
   component: EmergencyHelp,
 })
 
+// The console is its own download, made when /console is opened: a member's page
+// does not carry it. When it does not arrive the router reloads the page once by
+// itself (a tab from before a deploy asks for a file that is gone); after that
+// the operator gets a button, and only a reload asks the network again. The
+// scope that keeps unsent words, `SeatMemoryScope`, stays in the page itself.
+let consoleMissing = false
+const ConsoleShell = lazyRouteComponent(
+  () => import('./console/ConsoleShell').catch((error: unknown) => {
+    consoleMissing = true
+    throw error
+  }),
+  'ConsoleShell',
+)
+
 // PILOT ARC A · phase 1B — the operator console's shell. A CHILD of the
 // root, deliberately: the root component is what renders the standing
 // safety line, and DESIGN.md §6 names that exact render ("router.tsx:51,
@@ -207,6 +227,7 @@ const consoleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/console',
   component: ConsoleShell,
+  errorComponent: () => <Stranded consoleMissing={consoleMissing} />,
 })
 
 const router = createRouter({
