@@ -822,8 +822,8 @@ class TestTranscriptVerification(unittest.TestCase):
         for shape, unnamed in (
             ("assistant", self._answer()),
             ("bare_assistant_role", {"role": "assistant", "content": "Done"}),
-            ("response", {"type": "response", "payload": {"type": "message", "role": "assistant"}}),
-            ("response_item", {"type": "response_item", "payload": {"type": "message", "role": "assistant"}}),
+            ("response", {"type": "response", "payload": {"type": "message", "role": "assistant", "content": "Done"}}),
+            ("response_item", {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": "Done"}}),
             ("planner_response", {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Done"}),
         ):
             for case, records, ok in (
@@ -836,18 +836,43 @@ class TestTranscriptVerification(unittest.TestCase):
                 with self.subTest(shape=shape, case=case):
                     self._assert_requested(records, asked, ok)
 
-    def test_every_named_model_counts_when_no_answer_gets_one(self):
-        first, second = "model-beta-2", "model-alpha-1"
+    def test_among_several_models_the_requested_one_must_be_shown_to_have_answered(self):
+        asked, other = "model-beta-2", "model-alpha-1"
         turn, answer = self._turn, self._answer
-        error = {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": second}}
-        for case, records in (
-            ("settings_and_no_answer", [turn(first), turn(second)]),
-            ("the_only_answer_comes_before_any_settings", [answer(), turn(first), turn(second)]),
-            ("settings_and_an_error_record", [turn(first), error]),
+        session = {"type": "session_meta", "payload": {"model": asked}}
+        error = {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": asked}}
+        usage = {"type": "response_metadata", "usage": {"output_tokens": 3}}
+        failed = {"type": "response", "status": "failed", "model": asked}
+        tool_call = [{"type": "tool_use", "id": "t1", "name": "run", "input": {}}]
+
+        def about(model):
+            """A record about a response: it names who gave it and has no content."""
+            return {"type": "response_metadata", "turn_metadata": {"model": model}}
+
+        for case, records, ok in (
+            ("the_answers_own_metadata_names_another", [turn(asked), answer(), about(other)], False),
+            ("a_record_with_no_model_and_no_content", [turn(asked), usage, answer(model=other)], False),
+            ("an_empty_answer_naming_none", [turn(asked), answer(content=[]), answer(model=other)], False),
+            ("its_own_turn_holds_only_a_usage_record", [turn(other), answer(), turn(asked), usage], False),
+            ("a_record_with_no_content_before_the_turns", [session, usage, turn(other), answer()], False),
+            ("an_empty_answer_before_the_turns", [session, answer(content=[{"type": "text", "text": ""}]), turn(other), answer()], False),
+            ("an_empty_answer_naming_it", [answer(model=asked, content=" "), answer(model=other)], False),
+            ("an_empty_answer_naming_it_then_unnamed_ones", [answer(model=asked, content=[]), turn(other), answer()], False),
+            ("an_empty_answer_naming_it_beside_metadata", [answer(model=asked, content=[]), about(other)], False),
+            ("a_failed_response_naming_it", [failed, answer(model=other)], False),
+            ("a_failed_response_naming_it_beside_unnamed_answers", [turn(other), answer(), failed], False),
+            ("nothing_was_answered", [turn(asked), turn(other)], False),
+            ("the_only_answer_comes_before_any_settings", [answer(), turn(asked), turn(other)], False),
+            ("an_error_record_and_no_answer", [turn(other), error], False),
+            ("an_error_record_naming_it_before_an_unnamed_answer", [turn(other), error, answer()], False),
+            ("only_settings_name_models_and_it_answered", [session, turn(asked), answer(), usage, turn(other), answer()], True),
+            ("metadata_names_models_and_it_answered", [turn(asked), answer(), about(asked), turn(asked), answer(), about(other)], True),
+            ("no_record_holds_content", [about(asked), about(other)], True),
+            ("it_only_called_a_tool", [answer(model=asked, content=tool_call), answer(model=other)], True),
+            ("no_other_model_is_named", [turn(asked), error], True),
         ):
-            for requested, ok in ((first, True), (second, True), ("model-gamma-5.4", False)):
-                with self.subTest(case=case, requested=requested):
-                    self._assert_requested(records, requested, ok)
+            with self.subTest(case=case):
+                self._assert_requested(records, asked, ok)
 
     def test_verdict_must_name_every_served_model_and_no_other(self):
         for named in ("model-beta-2, model-alpha-1", "model-beta-2,model-alpha-1", "`model-beta-2`, `model-alpha-1`"):

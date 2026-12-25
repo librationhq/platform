@@ -12,9 +12,12 @@ Any number of models may have served the session: all are listed, in order of fi
 `Served model:` line names exactly that list, separated by commas. In the JSON output `served_models` is the whole
 list, and `served_model` is null unless exactly one model served.
 
-MODEL must have answered; to be named is not enough. Every trusted record is an answer but a session's or a turn's
-settings and a record flagged as an API error. An answer is by the model it names or, if it names none, by the
-model of the latest settings before it that name one. If no answer gets a model this way, every model named counts.
+MODEL must be shown to have answered. If the transcript names one model, that is enough. If it names several, then
+settings, records flagged as an API error and records whose `content` is empty show nothing, and:
+  - if records that hold content name models, MODEL must be one of those;
+  - if none of them does, MODEL must pass both of these, or the one the transcript has: the settings in force at a
+    record that holds content; a record with no `content` field, such as metadata about a response, that names it;
+  - if the transcript has neither, no model counts.
 
 Exit codes:
     0  served-model attestation verified
@@ -352,12 +355,38 @@ def _extract_models_from_containers(
     return record_models
 
 
+def _is_filled(item: object) -> bool:
+    """Text that is not blank, or an object with a value besides its `type` that is not empty. It looks no deeper."""
+    if isinstance(item, dict):
+        return any(v.strip() if isinstance(v, str) else v for k, v in item.items() if k != "type")
+    return isinstance(item, str) and bool(item.strip())
+
+
+def _holds_content(containers: list[tuple[str, dict[str, object]]]) -> bool | None:
+    """Whether a trusted record holds content; None if it does not and has no `content` field either."""
+    parts = [obj for name, obj in containers if name in ("record", "message", "payload")]
+    values = [obj[key] for obj in parts for key in ("content", "tool_calls") if key in obj]
+    if any(_is_filled(item) for value in values for item in (value if isinstance(value, list) else [value])):
+        return True
+    return False if any("content" in obj for obj in parts) else None
+
+
 def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], int, int]:
     """Parse JSONL transcript lines strictly and return `(served_models, answering_models, attested_records,
-    total_records)`: the models in order of first appearance, and those of them that an answer is by."""
+    total_records)`: the models in order of first appearance, and those of them shown to have answered."""
     observed: dict[str, None] = {}
-    answering: set[str] = set()
     in_force: set[str] = set()  # the model of the latest settings that name one
+    by_name: set[str] = set()  # named by a record that holds content
+    by_settings: set[str] = set()  # in force at a record that holds content and names none
+    by_metadata: set[str] = set()  # named by a record with no `content` field
+
+    def weigh(containers: list[tuple[str, dict[str, object]]], record_models: set[str]) -> None:
+        holds = _holds_content(containers)
+        if holds:
+            (by_name if record_models else by_settings).update(record_models or in_force)
+        elif holds is None:
+            by_metadata.update(record_models)
+
     attested_records = 0
     total_records = 0
 
@@ -413,7 +442,7 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], i
                 observed.update(dict.fromkeys(record_models))
                 attested_records += 1
             if is_answer:
-                answering |= record_models or in_force
+                weigh([("record", record)], record_models)
             continue
 
         if has_type and rec_type == "response_item":
@@ -427,7 +456,7 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], i
                 observed.update(dict.fromkeys(record_models))
                 attested_records += 1
             if is_answer:
-                answering |= record_models or in_force
+                weigh([("payload", payload)], record_models)
             continue
 
         if has_type:
@@ -506,12 +535,15 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], i
             observed.update(dict.fromkeys(record_models))
             attested_records += 1
         if is_answer:
-            answering |= record_models or in_force
+            weigh(containers, record_models)
         elif rec_type in SETTINGS_RECORD_TYPES:
             in_force = record_models or in_force
 
     if total_records == 0:
         raise AttestationError("empty_transcript", "transcript contains no records", EXIT_IO_ERROR)
+    answering = set(observed)
+    if len(observed) > 1:
+        answering = by_name or (by_settings & by_metadata if by_settings and by_metadata else by_settings | by_metadata)
     return list(observed), answering, attested_records, total_records
 
 
@@ -633,11 +665,11 @@ def verify_transcript(
                 expected_model=expected_model,
             )
 
-    counted = [model for model in served_models if model in answering_models] or served_models
-    if expected_model is not None and expected_model not in counted:
+    if expected_model is not None and expected_model not in answering_models:
+        shown = _model_list(model for model in served_models if model in answering_models) or "none"
         return _failure_result(
             error_code="expected_model_mismatch",
-            reason=f"expected {expected_model} but the models counted as having answered are {_model_list(counted)}",
+            reason=f"expected {expected_model} but the models shown to have answered are: {shown}",
             served_model=sole_model,
             served_models=served_models,
             attested_records=attested_records,
