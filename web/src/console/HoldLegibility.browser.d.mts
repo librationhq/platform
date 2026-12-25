@@ -3,4 +3,4 @@ export type CdpCall = (method: string, params?: Record<string, unknown>) => Prom
 
 export function buildApp(): Promise<BuiltApp>
 export function delay(ms: number): Promise<void>
-export function withCdpPage<T>(command: string, fn: (cdp: CdpCall) => Promise<T>): Promise<T>
+export function withCdpPage<T>(command: string, fn: (cdp: CdpCall) => Promise<T>, options?: { shutdownMs?: number }): Promise<T>

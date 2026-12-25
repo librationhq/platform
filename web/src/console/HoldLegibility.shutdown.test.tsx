@@ -79,3 +79,46 @@ it('keeps a synchronous spawn error ahead of a cleanup failure', async () => {
   })
   expect(remove).toHaveBeenCalledExactlyOnceWith('owned', { recursive: true, force: true })
 })
+
+it('kills a browser that acknowledges the close and never exits, at the limit and not before', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    const { EventEmitter } = await vi.importActual<{
+      EventEmitter: new () => { emit(event: string, ...args: unknown[]): boolean }
+    }>('node:events')
+    const child = new EventEmitter()
+    const rx = new EventEmitter()
+    const stderr = Object.assign(new EventEmitter(), { resume: vi.fn() })
+    let closeAsked = false
+    const tx = Object.assign(new EventEmitter(), {
+      writable: true, end: vi.fn(),
+      write(data: Uint8Array) {
+        const { id, method } = JSON.parse(new TextDecoder().decode(data).slice(0, -1))
+        closeAsked ||= method === 'Browser.close'
+        const result = { targetInfos: [{ type: 'page', targetId: 'p' }], sessionId: 'session' }
+        queueMicrotask(() => rx.emit('data', new TextEncoder().encode(JSON.stringify({ id, result }) + '\0')))
+        return true
+      },
+    })
+    const kill = vi.fn(() => {
+      Object.assign(child, { signalCode: 'SIGKILL' })
+      child.emit('exit', null, 'SIGKILL')
+      for (const pipe of [stderr, tx, rx]) pipe.emit('close')
+      child.emit('close', null, 'SIGKILL')
+      return true
+    })
+    spawn.mockReturnValueOnce(Object.assign(child, {
+      spawnfile: 'fictional', pid: 12345, exitCode: null, signalCode: null, stderr, kill, stdio: [null, null, stderr, tx, rx],
+    }))
+    const outcome = expect(withCdpPage('fictional', async () => 17, { shutdownMs: 5000 }))
+      .rejects.toThrow('Chromium shutdown timed out')
+    while (!closeAsked) await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(kill).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await outcome
+    expect(kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
+  } finally {
+    vi.useRealTimers()
+  }
+})
