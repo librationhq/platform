@@ -1124,9 +1124,12 @@ def dispatch_pending(journal, config, run_id, port, next_due):
     view = journal.export()
     # Iterate creation order; a fresh export after each result exposes opening
     # acceptance before recovery eligibility. No I/O occurs in a transaction.
-    for original in view['messages']:
-        current = next(m for m in journal.export()['messages'] if m['message_id'] == original['message_id'])
-        mid = current['message_id']
+    # Only this process writes the journal (lifetime_lock), so nothing but an
+    # appended result makes a fresh export necessary (#1315).
+    for mid in [m['message_id'] for m in view['messages']]:
+        if view is None:
+            view = journal.export()
+        current = next(m for m in view['messages'] if m['message_id'] == mid)
         if (current['status'] in ('accepted', 'exhausted', 'blocked_on_unaccepted_opening')
                 or current['receiver_id'] != config.receiver_id):
             continue
@@ -1140,6 +1143,7 @@ def dispatch_pending(journal, config, run_id, port, next_due):
         journal.append([('attempt_result', dict(attempt_id=attempt['attempt_id'], outcome=result.kind,
                          reason=result.reason, receipt=result.receipt, finished_at=utc_now()))])
         next_due[mid] = time.monotonic() + current['retry_seconds']
+        view = None
 
 
 def _validate_run_bounds(samples, budget):
