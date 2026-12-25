@@ -189,8 +189,9 @@ class _StubCursor:
             ]
             return
         if q.startswith("INSERT INTO spine.card_merkle"):
-            tid, cid, eid, leaf = params
-            self._conn.card_merkle.append((tid, cid, eid, bytes(leaf)))
+            tid, cid, eids, leaves = params
+            for eid, leaf in zip(eids, leaves, strict=True):
+                self._conn.card_merkle.append((tid, cid, eid, bytes(leaf)))
             self._rows = []
             return
         if "FROM spine.checkpoints" in q and "AND seq_from = %s AND seq_to = %s AND root_hash = %s" in q:
