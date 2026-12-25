@@ -23,14 +23,18 @@ export async function builtFiles() {
   return new Map(JSON.parse(stdout))
 }
 
-/** Opens `path`. While `lost(name)` is true for a file, the server answers 404, as after a deploy. */
+/** Opens `path`. For each request `lost(name)` says what goes wrong: `true` is a 404, as after a deploy; `'cut'` ends
+ *  the connection without an answer; `'silent'` never answers. */
 export async function withPage(command, files, path, lost, use) {
   const asked = []
   const server = createServer((request, response) => {
     asked.push(request.url)
     const page = !request.url.startsWith('/api/') && !request.url.startsWith('/assets/')
     const name = page ? '/index.html' : request.url
-    const found = files.has(name) && !lost(name)
+    const wrong = lost(name)
+    if (wrong === 'cut') return void request.socket.destroy()
+    if (wrong === 'silent') return
+    const found = files.has(name) && !wrong
     response.writeHead(found ? 200 : name.startsWith('/api/') ? 401 : 404,
       { 'cache-control': 'no-cache', 'content-type': TYPES[name.split('.').pop()] ?? 'application/json' })
     response.end(found ? files.get(name) : '{}')
@@ -70,8 +74,10 @@ export async function withPage(command, files, path, lost, use) {
     })
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
-    const evaluate = async expression =>
-      (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result?.value
+    // While a page waits for its next document it may never answer; `until` has to go on without it.
+    const evaluate = async expression => (await Promise.race([
+      send('Runtime.evaluate', { expression, returnByValue: true }, sessionId), delay(10_000, undefined, { ref: false }),
+    ]))?.result?.value
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}${path}` }, sessionId)
     return await use({
       asked,

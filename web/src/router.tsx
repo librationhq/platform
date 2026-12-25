@@ -210,8 +210,12 @@ const emergencyRoute = createRoute({
 // scope that keeps unsent words, `SeatMemoryScope`, stays in the page itself.
 let consoleMissing = false
 const ConsoleShell = lazyRouteComponent(
-  () => import('./console/ConsoleShell').catch((error: unknown) => {
+  () => import('./console/ConsoleShell').catch(async (error: unknown) => {
     consoleMissing = true
+    // The router reloads on this very error. With the server out of reach that would put the browser's own error
+    // page where the 911 line stands, so any other error goes up unless the page itself answers within 5 s.
+    const page = await fetch(window.location.href, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    if (!page.ok) throw new Error(`The page answers ${page.status}`)
     throw error
   }),
   'ConsoleShell',

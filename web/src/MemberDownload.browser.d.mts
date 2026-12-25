@@ -5,4 +5,4 @@ export type OpenPage = {
 }
 export function builtFiles(): Promise<Map<string, string>>
 export function withPage<T>(command: string, files: Map<string, string>, path: string,
-  lost: (name: string) => boolean, use: (page: OpenPage) => Promise<T>): Promise<T>
+  lost: (name: string) => boolean | 'cut' | 'silent', use: (page: OpenPage) => Promise<T>): Promise<T>

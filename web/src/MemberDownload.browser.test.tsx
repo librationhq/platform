@@ -48,3 +48,16 @@ it('a console file that stays missing gives the 911 line and a button that asks 
     expect(loads(page.asked)).toEqual([3, 3])
   })
 }, 60_000)
+
+// The reload may only happen when it can bring the page: the 911 line stands in this one.
+it.each(['cut', true, 'silent'] as const)('a console file that is lost while the page itself cannot be had (%s) leaves the 911 line and the button', async (how) => {
+  let gone = false
+  await withPage(command, files, '/console', (name) => {
+    gone ||= name === consoleFile
+    return gone && (name === consoleFile ? 'cut' : name === '/index.html' && how)
+  }, async (page) => {
+    await page.until(`!!${REFRESH}`)
+    expect(await page.evaluate(`!!document.querySelector('a[href="tel:911"]')`)).toBe(true)
+    expect(page.asked.filter((one) => one === pageFile)).toHaveLength(1)
+  })
+}, 60_000)
