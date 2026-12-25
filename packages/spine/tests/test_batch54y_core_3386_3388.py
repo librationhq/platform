@@ -298,28 +298,25 @@ class _FakeExpandCursor:
             self._rows = [(n,) for n in seed_list if n in self.known_nodes]
             return
         if "FROM graph.edges" in compact:
-            # SELECT dst_node, attrs->>'relation' ... OR SELECT src_node ...
-            edge_type = params[2]
-            near_node = params[3]
-            want_dst = compact.startswith("SELECT dst_node")
-            has_rel = "attrs->>'relation'" in compact.split("FROM")[0]
-            allowed_rels = set(params[5]) if len(params) >= 6 else None
-            lawful_rels = set(params[4]) if len(params) >= 5 else None
+            # One read per level and direction: SELECT edge_type, <near>, <far>, relation
+            # with params (release, ontology, edge types, near nodes[, doubt types, lawful, asked]).
+            _rel, _onto, edge_types, near_nodes, *margin = params
+            want_dst = compact.startswith("SELECT edge_type, src_node, dst_node, attrs->>'relation' FROM")
+            if not want_dst and not compact.startswith(
+                    "SELECT edge_type, dst_node, src_node, attrs->>'relation' FROM"):
+                raise AssertionError(f"unexpected edge read in _FakeExpandCursor: {compact}")
             out = []
             for et, src, dst, rel in self.edges:
-                if et != edge_type:
+                near, far = (src, dst) if want_dst else (dst, src)
+                if et not in edge_types or near not in near_nodes:
                     continue
-                if want_dst and src == near_node:
-                    far = dst
-                elif not want_dst and dst == near_node:
-                    far = src
-                else:
-                    continue
-                if allowed_rels is not None:
-                    if rel is not None and rel in lawful_rels and rel not in allowed_rels:
+                if margin:
+                    doubt_types, lawful_rels, allowed_rels = margin
+                    if (et in doubt_types and rel is not None
+                            and rel in lawful_rels and rel not in allowed_rels):
                         continue
-                out.append((far, rel) if has_rel else (far,))
-            out.sort(key=lambda r: r[0])
+                out.append((et, near, far, rel))
+            out.sort(key=lambda r: r[2])
             self._rows = out
             return
         raise AssertionError(f"unexpected SQL in _FakeExpandCursor: {compact}")

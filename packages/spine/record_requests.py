@@ -624,11 +624,16 @@ def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
             items = []
             for row in rows:
                 head, folded = row[:-1], row[-1]
-                cur.execute(_MEMBERS, (tenant_id, head[0], FOLDED_LISTED))
+                # the count and the members come from one snapshot: a head
+                # that counts none has none to read
+                members = []
+                if folded > 0:
+                    cur.execute(_MEMBERS, (tenant_id, head[0], FOLDED_LISTED))
+                    members = cur.fetchall()
                 items.append({**_item(tenant_id, head),
                               "folded_count": int(folded),
                               "folded": [_item(tenant_id, m)
-                                         for m in cur.fetchall()]})
+                                         for m in members]})
             cur.execute(
                 "SELECT o.request_id, o.created_at, "
                 "  (SELECT count(*) FROM spine.record_requests m "
