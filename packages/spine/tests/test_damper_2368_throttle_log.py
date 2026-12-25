@@ -940,7 +940,8 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
         blob = json.dumps(logs[0])
         self.assertNotIn(phone, blob)
         self.assertNotIn(phone.lstrip("+"), blob)
-        for ending in ("5550142", "555-0142", "0142"):
+        local, last = phone[-7:], phone[-4:]
+        for ending in (local, f"{local[:3]}-{last}", last):
             self.assertNotIn(ending, blob)
         for field in ("id", "overflow_id"):
             self.assertIn(logs[0][field], issued)
