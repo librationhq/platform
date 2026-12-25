@@ -68,6 +68,50 @@ def _a_port_that_refuses() -> int | None:
         "could not obtain a refusing 127.0.0.1 port within 3s")
 
 
+#: A guard against a hang, never a budget: no call below ends by it.
+_HANG = 60.0
+
+
+class _Clock:
+    """The call's clock. It stands still until the test moves it, so no
+    stall of the machine can spend a budget."""
+
+    def __init__(self):
+        self.now = self.start = 1000.0
+        self._moved = threading.Condition()
+        self._dog, self._looks = None, 0
+
+    def __call__(self):
+        with self._moved:
+            if threading.current_thread().name == "u-client-watchdog":
+                self._dog = threading.current_thread()
+                self._looks += 1
+                self._moved.notify_all()
+            return self.now
+
+    @property
+    def elapsed(self):
+        return self.now - self.start
+
+    def step(self, seconds):
+        """Move on, and return once the watchdog has judged the new time: it
+        came round to read the clock a second time, or it has ended. A clock
+        whose watchdog has ended stands still."""
+        def judged():
+            return self._looks >= seen + 2 or (
+                self._dog is not None and not self._dog.is_alive())
+        with self._moved:
+            seen = self._looks + 2          # nothing is judged yet
+            if judged():
+                return
+            seen, self.now = self._looks, self.now + seconds
+            until = time.monotonic() + _HANG
+            while not judged():
+                if time.monotonic() > until:
+                    raise AssertionError("the watchdog never read its clock")
+                self._moved.wait(0.02)
+
+
 class _Server:
     """A provider that misbehaves on request."""
 
@@ -81,10 +125,20 @@ class _Server:
     def __init__(self, mode):
         _Server.served = 0
         self.mode = mode
+        self.clock = _Clock()
+        #: the client took a progress frame / the test is over
+        self.heard, self.over = threading.Event(), threading.Event()
         self.wire = LocalWire()
         self.port = self.wire.port
         self._t = threading.Thread(target=self._serve, daemon=True)
         self._t.start()
+
+    def _stall(self):
+        """Say nothing more while the clock passes the 0.4 s budget: the
+        watchdog looks once just inside it, and once just past it."""
+        self.clock.step(0.39)
+        self.clock.step(0.02)
+        self.over.wait()
 
     def _serve(self):
         try:
@@ -94,7 +148,7 @@ class _Server:
         try:
             c.recv(65536)
             if self.mode == "silent":
-                time.sleep(30)                      # accepted, never answers
+                self._stall()                       # accepted, never answers
                 return
             c.sendall(_HEAD)
             if self.mode == "anthropic_complete":
@@ -132,16 +186,18 @@ class _Server:
                     b'"content_block":{"type":"text","text":""}}\n\n'))
                 for _ in range(60):
                     c.sendall(_chunk(b'data: {"type":"ping"}\n\n'))
-                    time.sleep(0.05)
+                self.over.wait()
                 return
             if self.mode == "anthropic_garbage_then_pings":
                 # An unparseable frame is not the model answering
                 # either: the denylist counted it as progress, so a
                 # garbage-spraying provider bought the same 30s.
-                c.sendall(_chunk(b"data: not json at all\n\n"))
+                # It keeps coming: one such frame counted as progress would
+                # only move the window by its own arrival.
                 for _ in range(60):
+                    c.sendall(_chunk(b"data: not json at all\n\n"))
                     c.sendall(_chunk(b'data: {"type":"ping"}\n\n'))
-                    time.sleep(0.05)
+                self.over.wait()
                 return
             if self.mode == "anthropic_delta_says_message_stop":
                 # THE FIREWALL CASE: untrusted model TEXT containing the
@@ -163,7 +219,6 @@ class _Server:
                 # the provider was answering perfectly.
                 for frame in _DELTA_FREE[self.mode]:
                     c.sendall(_chunk(b"data: " + frame + b"\n\n"))
-                    time.sleep(0.15)
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
@@ -178,10 +233,16 @@ class _Server:
                 # (`_HEAD` is already sent above — sending it twice made
                 # http.client parse the second one as body.)
                 c.sendall(b"200\r\n")             # promises 512 bytes
+                if self.mode == "stall_MID_CHUNK":
+                    # One whole line first: once the client has taken it, it
+                    # is inside this chunk and wants the rest.
+                    c.sendall(b'data: {"type":"content_block_stop",'
+                              b'"index":0}\n')
                 c.sendall(b'data: {"type":"content_block_delta","index":0,'
                           b'"delta":{"type":"text_delta","text":"partial')
                 if self.mode == "stall_MID_CHUNK":
-                    time.sleep(30)                  # we abort it
+                    self.heard.wait(_HANG)
+                    self._stall()                   # we abort it
                 return                              # …or it hangs up
             if self.mode == "legal_large_frame":
                 # ~300 KB in ONE frame, the shape the vendor's own
@@ -229,7 +290,7 @@ class _Server:
                 # frame", resetting liveness and riding the full cap.
                 c.sendall(_chunk(
                     b'data: {"type":"error","error":"Overloaded"}\n\n'))
-                time.sleep(30)
+                self.over.wait()
                 return
             if self.mode == "error_socket_warm":
                 # The provider NAMES a 529 and keeps the connection
@@ -240,7 +301,7 @@ class _Server:
                 c.sendall(_chunk(
                     b'data: {"type":"error","error":{"type":'
                     b'"overloaded_error","message":"Overloaded"}}\n\n'))
-                time.sleep(30)                      # socket stays warm
+                self.over.wait()                    # socket stays warm
                 return
             if self.mode == "anthropic_cut_short":
                 # An ANONYMOUS hangup: no terminal frame and no error
@@ -264,7 +325,6 @@ class _Server:
                     c.sendall(_chunk(
                         b'data: {"type":"content_block_delta","index":0,'
                         b'"delta":{"type":"text_delta","text":"x"}}\n\n'))
-                    time.sleep(0.05)
             if self.mode == "dribble":
                 # A first token ARRIVES — so first-progress is satisfied
                 # and the budget under test is the HARD one — and then
@@ -273,8 +333,9 @@ class _Server:
                 # and it satisfies any per-recv socket timeout.
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
-                while True:
-                    time.sleep(0.1)
+                self.heard.wait(_HANG)
+                while not self.over.is_set():
+                    self.clock.step(0.1)
                     c.sendall(_chunk(b": keepalive\n"))
             if self.mode == "token_then_close":
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
@@ -283,14 +344,14 @@ class _Server:
             if self.mode == "token_then_hang":
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
-                time.sleep(30)
+                self.heard.wait(_HANG)
+                self._stall()
                 return
             if self.mode == "slow_but_healthy":
                 # Progresses INSIDE the first-progress budget and then
                 # keeps working past it — a long, legitimate answer.
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
-                time.sleep(0.5)
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"b"}}\n\n'))
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
@@ -330,6 +391,7 @@ class _Server:
                 pass
 
     def close(self):
+        self.over.set()
         self.wire.close()
 
 
@@ -449,7 +511,10 @@ class AnthropicAdapterTest(unittest.TestCase):
         """
         for mode in _DELTA_FREE:
             with self.subTest(stream=mode):
-                out = ClientSeamTest._call(self, mode, first=0.4, hard=3.0)
+                # 0.6 of the window before every frame: no single gap spends
+                # it, any two frames that do not count spend it together
+                out = ClientSeamTest._call(self, mode, first=1.0,
+                                           per_frame=0.6)
                 self.assertTrue(out["events"],
                                 f"{mode}: a documented stream carrying no "
                                 "delta was killed as if the provider had "
@@ -496,27 +561,59 @@ def _detail_for(exc):
 
 
 class ClientSeamTest(unittest.TestCase):
-    def _call(self, mode, *, first=0.4, hard=1.0, on_progress=None):
+    def _call(self, mode, *, first=0.4, hard=300.0, per_frame=0.0,
+              on_progress=None):
+        """One call, judged by the server's clock. `per_frame` moves that
+        clock before each frame the client takes. The call must end by
+        itself: its socket timeout (`hard` + 5 s, real) lies far past the
+        guard here, so a watchdog that names a cause and leaves the socket
+        open fails, whatever cause it named."""
         srv = _Server(mode)
         self.addCleanup(srv.close)
+        self.clock = srv.clock
+        out = []
+
+        def error_of(data):
+            if per_frame:
+                srv.clock.step(per_frame)
+            return ANTHROPIC.error_of(data)
+
+        def progress():
+            srv.heard.set()
+            if on_progress is not None:
+                on_progress()
+
+        def work():
+            try:
+                out.append(stream_call(
+                    host="127.0.0.1", port=srv.port, path="/v1/messages",
+                    headers={"content-type": "application/json"},
+                    body={"model": "test", "stream": True},
+                    on_progress=progress, clock=srv.clock,
+                    adapter=ANTHROPIC._replace(error_of=error_of),
+                    first_progress_seconds=first, hard_timeout_seconds=hard))
+            except BaseException as exc:            # noqa: BLE001 - re-raised
+                out.append(exc)
+
         with srv.wire.client_connection():
-            return stream_call(
-                host="127.0.0.1", port=srv.port, path="/v1/messages",
-                headers={"content-type": "application/json"},
-                body={"model": "test", "stream": True},
-                on_progress=on_progress or (lambda: None),
-                adapter=ANTHROPIC,
-                first_progress_seconds=first, hard_timeout_seconds=hard)
+            call = threading.Thread(target=work, name="u-step-probe",
+                                    daemon=True)
+            call.start()
+            call.join(_HANG)
+            if call.is_alive():
+                self.fail(f"{mode}: the call never ended "
+                          f"({srv.clock.elapsed:.2f} s on its own clock)")
+        [got] = out
+        if isinstance(got, BaseException):
+            raise got
+        return got
 
     def test_a_SILENT_provider_is_aborted_at_the_first_progress_budget(self):
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
             self._call("silent")
-        elapsed = time.monotonic() - started
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(elapsed, 1.0,
-                        f"waited {elapsed:.2f}s on a 0.4s budget — the 30s "
-                        "backstop is never the detection mechanism")
+        self.assertGreater(self.clock.elapsed, 0.4,
+                           "aborted a provider still inside its budget")
 
     def test_a_SOCKET_WARM_but_PROTOCOL_SILENT_stream_is_aborted(self):
         """RE-AIMED. Its first token arrives, then it emits only SSE
@@ -526,48 +623,31 @@ class ClientSeamTest(unittest.TestCase):
         against a 1.0s socket timeout); and because a comment is not a
         documented frame, it does not reset LIVENESS either. The budget
         that fires is the liveness one, which is the honest answer."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("dribble", first=0.2, hard=3.0)
-        elapsed = time.monotonic() - started
+            self._call("dribble", first=0.25)
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(elapsed, 2.0,
-                        f"a protocol-silent stream ran {elapsed:.2f}s — the "
-                        "socket timeout is per RECV and bounds no call")
+        self.assertLess(self.clock.elapsed, 0.35,
+                        f"a protocol-silent stream ran {self.clock.elapsed:.2f}s"
+                        " — the socket timeout is per RECV and bounds no call")
 
     def test_a_stream_that_NEVER_ENDS_is_capped_by_the_hard_timeout(self):
         """Once liveness RESETS on every real frame, a provider that
         keeps streaming can never trip it — so the total cap is the only
         thing left, and nothing witnessed it."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("never_ends", first=0.4, hard=1.0)
-        elapsed = time.monotonic() - started
+            self._call("never_ends", first=100.0, hard=300.0, per_frame=40.0)
         self.assertEqual(caught.exception.cause, "hard_timeout")
-        self.assertLess(elapsed, 2.5,
-                        f"an endless stream ran {elapsed:.2f}s past a 1.0s "
-                        "total cap")
+        self.assertEqual(self.clock.elapsed, 320.0,
+                         "the total cap is 300 s, and the clock moves by 40: "
+                         "the first look past the cap ends the call")
 
     def test_an_ABORTED_call_ENDS_ITS_THREAD(self):
         """The leak the runner structurally cannot fix. A client that
         merely returns leaves the worker parked on a socket for the life
         of the process."""
-        before = threading.active_count()
-        done = threading.Event()
-
-        def work():
-            try:
-                self._call("silent", first=0.3, hard=0.6)
-            except Exception:                       # noqa: BLE001
-                pass
-            finally:
-                done.set()
-
-        t = threading.Thread(target=work, name="u-step-probe")
-        t.start()
-        self.assertTrue(done.wait(3.0), "the call never ended")
-        t.join(2.0)
-        self.assertFalse(t.is_alive(), "the worker thread outlived its call")
+        with self.assertRaises(CallAborted):
+            self._call("silent")
+        # `_call` runs it on a thread of its own and fails if that outlives it.
         # Count ONLY the client's own watchdogs. The worker thread is
         # asserted directly above; the fake provider's handler is asleep
         # by design; and `test_pipeline` deliberately orphans `u-step-`
@@ -578,9 +658,8 @@ class ClientSeamTest(unittest.TestCase):
         def ours():
             return [x for x in threading.enumerate()
                     if x.name.startswith("u-client-")]
-        deadline = time.monotonic() + 3.0
-        while ours() and time.monotonic() < deadline:
-            time.sleep(0.05)
+        for thread in ours():
+            thread.join(_HANG)
         self.assertEqual(ours(), [],
                          f"threads left behind by an aborted call: {ours()}")
 
@@ -589,9 +668,9 @@ class ClientSeamTest(unittest.TestCase):
         that only returned a finished response could not tell 'the
         provider is thinking' from 'the provider is dead'."""
         seen = []
-        with self.assertRaises(CallAborted):
-            self._call("token_then_hang", first=0.3, hard=0.9,
-                       on_progress=lambda: seen.append(time.monotonic()))
+        with self.assertRaises(CallAborted) as caught:
+            self._call("token_then_hang", on_progress=lambda: seen.append(1))
+        self.assertEqual(caught.exception.cause, "first_progress")
         self.assertEqual(len(seen), 1,
                          "one progress frame arrived, so exactly one report "
                          "must reach the runner (per-frame contract since "
@@ -624,8 +703,7 @@ class ClientSeamTest(unittest.TestCase):
         (`progresses_once_then_dies` in test_pipeline pins that side).
         """
         seen = []
-        out = self._call("slow_but_healthy", first=1.0, hard=3.0,
-                         on_progress=lambda: seen.append(time.monotonic()))
+        self._call("slow_but_healthy", on_progress=lambda: seen.append(1))
         self.assertGreaterEqual(
             len(seen), 2,
             f"{len(seen)} progress report(s) reached the runner across a "
@@ -635,10 +713,10 @@ class ClientSeamTest(unittest.TestCase):
 
     def test_a_SLOW_but_HEALTHY_stream_is_NOT_aborted(self):
         """The converse: a legitimately slow answer that keeps emitting
-        frames must not be killed. The window is 1.0s and the gap 0.5s —
-        the parameters now express the property, because liveness RESETS
-        rather than switching off after the first frame."""
-        out = self._call("slow_but_healthy", first=1.0, hard=3.0)
+        frames must not be killed. The window is 1.0s, each gap 0.6s and
+        the stream 1.8s: only a window that RESETS on every frame lets it
+        through, and the watchdog has looked after each gap."""
+        out = self._call("slow_but_healthy", first=1.0, per_frame=0.6)
         # THREE frames now, not two: transport returns everything that
         # came over the wire, terminal frame included. It does not get to
         # decide which frames are "content" — that judgment belongs to
@@ -718,7 +796,7 @@ class ClientSeamTest(unittest.TestCase):
         of 8 steps dispatched, U1 abstaining as `transport_error`, the
         gate closing on the rest — every card reaching a human with
         nothing understood, and the breaker never opening to say so."""
-        out = self._call("anthropic_complete", first=1.0, hard=3.0)
+        out = self._call("anthropic_complete")
         self.assertEqual(len(out["events"]), 6,
                          "a complete Anthropic stream was discarded")
 
@@ -745,11 +823,11 @@ class ClientSeamTest(unittest.TestCase):
         """The denylist counted them as progress, so a garbage-spraying
         provider bought the same 7.5x budget — including `[DONE]`, the
         sentinel a whole commit removed from the transport."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_garbage_then_pings", first=0.4, hard=3.0)
+            self._call("anthropic_garbage_then_pings", first=0.4,
+                       per_frame=0.1)
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertLess(self.clock.elapsed, 0.6)
 
     def test_a_KEEP_ALIVE_is_not_the_model_answering(self):
         """§5.1's 4.0s budget exists to catch a provider that has not
@@ -758,23 +836,20 @@ class ClientSeamTest(unittest.TestCase):
         4.01s without them — 7.5x the law, and the immutable row then
         naming `hard_timeout` when the truth was that no token ever
         came. `is_terminal` moved to the adapter and this did not."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_pinging", first=0.4, hard=3.0)
-        elapsed = time.monotonic() - started
+            self._call("anthropic_pinging", first=0.4, per_frame=0.1)
         self.assertEqual(caught.exception.cause, "first_progress",
                          "a keep-alive was counted as the model answering")
-        self.assertLess(elapsed, 1.5,
-                        f"rode {elapsed:.2f}s of keep-alives against a "
-                        "0.4s first-progress budget")
+        self.assertLess(self.clock.elapsed, 0.8,
+                        f"rode {self.clock.elapsed:.2f}s of keep-alives "
+                        "against a 0.4s first-progress budget")
 
     def test_model_TEXT_containing_the_terminal_frame_does_not_end_it(self):
         """THE FIREWALL PROPERTY, and it had no witness in the commit
         whose whole subject was the terminator: `"message_stop" in data`
         passed all 235 tests, and it lets untrusted model text end the
         stream early and seal a truncated answer as complete."""
-        out = self._call("anthropic_delta_says_message_stop",
-                         first=1.0, hard=3.0)
+        out = self._call("anthropic_delta_says_message_stop")
         self.assertEqual(len(out["events"]), 4,
                          "the stream ended on model TEXT, not on the "
                          "provider's own terminal frame")
@@ -786,7 +861,7 @@ class ClientSeamTest(unittest.TestCase):
         different fact and has its own witness.)"""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated) as caught:
-            self._call("anthropic_cut_short", first=1.0, hard=3.0)
+            self._call("anthropic_cut_short")
         # WHICH frames, not merely that some exist: a mutation setting
         # `events` to a constant satisfied `assertTrue` and survived.
         events = caught.exception.events
@@ -801,22 +876,16 @@ class ClientSeamTest(unittest.TestCase):
         nowhere — the wrong cause AND the lost reason, on the one
         failure class a retry policy most wants to read."""
         from packages.spine.understand.client import ProviderStreamError
-        started = time.monotonic()
+        # The socket stays warm and the clock stands still, so nothing but
+        # the named error can end this call.
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("error_socket_warm", first=2.0, hard=5.0)
-        elapsed = time.monotonic() - started
+            self._call("error_socket_warm")
         self.assertEqual(caught.exception.kind, "overloaded_error")
-        self.assertLess(elapsed, 1.5,
-                        f"rode {elapsed:.2f}s after the provider had "
-                        "already said it was overloaded")
         # …AND when `error` is not a dict. `err or {}` looked equivalent
         # and was not: a bare string raised inside the try and was
         # swallowed as if the frame were ordinary.
-        started = time.monotonic()
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("error_not_a_dict", first=2.0, hard=5.0)
-        self.assertLess(time.monotonic() - started, 1.5,
-                        "a non-dict `error` was read as an ordinary frame")
+            self._call("error_not_a_dict")
         # AND WHAT IT SEALS. Asserting only that it raises let a mutant
         # invent a type for the malformed frame and survive. The record
         # must say the honest generic — the provider reported a failure
@@ -834,11 +903,11 @@ class ClientSeamTest(unittest.TestCase):
         # A LEGAL LARGE FRAME MUST SURVIVE. The 64 KB cap killed the
         # vendor's own documented `web_search_tool_result` shape — the
         # allowlist P0 inverted, inside its own cure.
-        out = self._call("legal_large_frame", first=2.0, hard=5.0)
+        out = self._call("legal_large_frame")
         self.assertEqual(len(out["events"]), 2)
         # …an over-cap single frame aborts…
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("one_giant_line", first=3.0, hard=8.0)
+            self._call("one_giant_line")
         self.assertEqual(caught.exception.kind, "oversized_frame")
 
     def test_the_TOTAL_is_bounded_even_when_every_frame_is_legal(self):
@@ -850,7 +919,7 @@ class ClientSeamTest(unittest.TestCase):
         trip the per-frame check."""
         from packages.spine.understand.client import ProviderStreamError
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("many_legal_frames", first=5.0, hard=20.0)
+            self._call("many_legal_frames")
         self.assertEqual(caught.exception.kind, "oversized_stream")
         # WHERE the cap sits, not merely that one exists. A LITERAL, not
         # `MAX_STREAM_BYTES` — a mutant moves the constant and any
@@ -899,7 +968,7 @@ class ClientSeamTest(unittest.TestCase):
         into the protected lane, and opened the breaker against a
         healthy provider."""
         with self.assertRaises(CallAborted) as caught:
-            self._call("stall_MID_CHUNK", first=0.4, hard=3.0)
+            self._call("stall_MID_CHUNK")
         self.assertEqual(caught.exception.cause, "first_progress")
 
     def test_a_provider_HANGUP_mid_chunk_is_a_TRUNCATION(self):
@@ -909,7 +978,7 @@ class ClientSeamTest(unittest.TestCase):
         cure had replaced."""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated):
-            self._call("hangup_MID_CHUNK", first=2.0, hard=5.0)
+            self._call("hangup_MID_CHUNK")
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         # The precondition is the harness's own now (founder ruling Q-21): a

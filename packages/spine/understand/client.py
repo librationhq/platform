@@ -692,7 +692,7 @@ CallResult = namedtuple("CallResult",
 def stream_call(*, host: str, port: int, path: str, headers: dict,
                 body: dict, on_progress, first_progress_seconds: float,
                 hard_timeout_seconds: float, adapter: Adapter,
-                tls: bool = False) -> dict:
+                tls: bool = False, clock=time.monotonic) -> dict:
     """POST a streaming request; return the assembled JSON payload.
 
     `on_progress` is called on EVERY progress-classified event (per-frame
@@ -700,6 +700,8 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     re-arms on it; it was once-only before, and the first streamed event is
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
+
+    `clock` is what both deadlines are judged by: a test moves it.
     """
     _require_port("port", port)
     _require_bool("tls", tls)
@@ -712,7 +714,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     )
     payload = json.dumps(body, allow_nan=False)
     cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
-    started = time.monotonic()
+    started = clock()
     conn = cls(host, port,
                timeout=_socket_timeout(first_progress_seconds,
                                        hard_timeout_seconds))
@@ -737,7 +739,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         # `BlockingIOError` — and anything lower raised `ValueError`.
         conn.sock.settimeout(max(0.05, hard_timeout_seconds) + 5.0)
         dog = _Watchdog(conn.sock, first_progress_seconds,
-                        hard_timeout_seconds, started=started)
+                        hard_timeout_seconds, clock=clock, started=started)
         dog.start()
         conn.request("POST", path, body=payload, headers=req_headers)
         resp = conn.getresponse()
