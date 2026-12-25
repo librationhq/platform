@@ -4083,14 +4083,33 @@ def assemble_signer(env=os.environ):
 
 
 def _log_beat(out: dict) -> None:
-    """One line per beat, and only when something moved or something
-    failed — a heartbeat that printed on every idle tick would bury the
-    beat that mattered. Counts and ids of RECORDS, never a person."""
+    """One line per beat, and the whole report only when something moved,
+    failed or waits on a person — a heartbeat that printed it on every idle
+    tick would bury the beat that mattered. Counts and ids of RECORDS,
+    never a person.
+
+    **AN IDLE BEAT PRINTS ONE FIGURE**, the elevated cards organ 9
+    withheld: ruling 75 says that count "is in every beat". Idle is read
+    from the values (#2000): zeros, empties and the words in `quiet`, at
+    any depth. Any other value is news, a word this function does not know
+    included, and so is a count under `unconfigured` (the handoff's unsent
+    pages) or that word beside an organ's counts (no on-call contact)."""
+    quiet = (("anchoring", "on"), ("anchoring", "unconfigured"),
+             ("reason", "window_open"))  # `_seal`'s; the page lane's by day
+
+    def news(key, value) -> bool:
+        if isinstance(value, dict):
+            return any(news(k, v) for k, v in value.items())
+        return bool(value) and (key, value) not in quiet
+
     interesting = {k: v for k, v in out.items()
                    if k != "errors" and v and not (
                        isinstance(v, dict) and set(v) <= {"unconfigured"})}
-    if not interesting and not out["errors"]:
-        return
+    if not out["errors"] and not news("", interesting):
+        withheld = interesting.get("workorder", {}).get("elevated_withheld")
+        if withheld is None:
+            return
+        interesting = {"workorder": {"elevated_withheld": withheld}}
     log.info("beat: %s", json.dumps(
         {**interesting, **({"errors": out["errors"]} if out["errors"]
                            else {})}, default=str))
