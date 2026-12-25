@@ -152,6 +152,10 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
             cur.execute("INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, contact_ref, channel, "
                         "ack_deadline) VALUES (%s, 'escalation_task', gen_random_uuid(), 'x', 'seam', now())", (other,))
         self.campus(tenant_id(18))
+        # One send is asserted below. The fixture's 0.4 s for the receiver's answer is shorter than a slow runner
+        # takes to give it; the send is then rightly `unknown` and made again. This test is about the role.
+        self.config["policy"].update(io_timeout_seconds=3.0)
+        self.save_config()
         dsn = self._login_role("alarm_worker_role", "GRANT spine_app TO {name}")
         self.observer("init")
         self.worker_once()
