@@ -520,15 +520,20 @@ class WallGuard:
 
     def __init__(self, canonical_map: dict[str, Any]) -> None:
         self._map = canonical_map
+        # `tier.classify` is a pure function of the path and the map, so each answer is kept for this guard. A refused
+        # name raises before it is kept, and so raises again on every ask.
+        self._founder: dict[str, bool] = {}
 
     def is_founder_path(self, rel: str) -> bool:
-        tier.require_portable_name(rel)
-        return tier.classify(rel, self._map)[0] == "WALL-FOUNDER"
+        if rel not in self._founder:
+            tier.require_portable_name(rel)
+            self._founder[rel] = tier.classify(rel, self._map)[0] == "WALL-FOUNDER"
+        return self._founder[rel]
 
     def is_founder_subtree(self, rel_dir: str) -> bool:
         """True iff every ordinary child inside rel_dir is WALL-FOUNDER (not merely an ancestor)."""
         tier.require_portable_name(rel_dir)
-        return tier.classify(f"{rel_dir}/__probe_child__", self._map)[0] == "WALL-FOUNDER"
+        return self.is_founder_path(f"{rel_dir}/__probe_child__")
 
     def public_label(self, rel: str) -> str:
         if self.is_founder_path(rel):
