@@ -12,9 +12,12 @@ of statements, never a clock. The ways one statement could go wrong:
   * a leaf the store refuses, with its neighbours or the checkpoint kept;
   * a worker lost between the leaves and the checkpoint, its leaves kept: the
     card would then read as anchored with no checkpoint over them;
-  * a second worker's leaves lost when the first one's are taken back.
+  * a second worker's leaves lost when the first one's are taken back;
+  * a statement the tests without a database do not know (`leaf_insert`).
 
-Fictional campuses, no network.
+Every checkpoint here is written as `spine_app`, the worker's own role, which
+row security binds. The fixtures and the counts are the superuser's. Fictional
+campuses, no network.
 """
 import pathlib
 import shutil
@@ -33,6 +36,7 @@ from packages.spine.store.anchor import checkpoint_card  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.merkle import leaf_hash  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.leaf_insert import LEAF_INSERT  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 
 LEAVES = "SELECT count(*) FROM spine.card_merkle WHERE tenant_id = %s"
@@ -50,8 +54,9 @@ class LeavesInOneInsert(unittest.TestCase):
         sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": d})
         cls.sign = staticmethod(sign)
 
-    def _connect(self, tenant):
-        conn = psycopg.connect(db_util.DSN, autocommit=True)
+    def _connect(self, tenant, role="postgres"):
+        conn = psycopg.connect(db_util.DSN, autocommit=True,
+                               options=f"-c role={role}")
         self.addCleanup(conn.close)
         conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
         return conn
@@ -80,18 +85,23 @@ class LeavesInOneInsert(unittest.TestCase):
         self.assertEqual(fold_staging(conn, tenant_id=tenant)["sealed"], n)
 
     def _checkpoint(self, conn, tenant, card, sign=None):
-        """checkpoint_card, and how many statements it sent about leaves."""
+        """checkpoint_card as the worker's role, and the statements it sent
+        about leaves, spaces apart."""
         sent, real = [], psycopg.Cursor.execute
 
         def execute(cur, query, *a, **k):
             if "INTO spine.card_merkle" in str(query):
-                sent.append(query)
+                sent.append(" ".join(query.split()))
             return real(cur, query, *a, **k)
-        with mock.patch.object(psycopg.Cursor, "execute", execute):
-            checkpoint_card(conn, tenant_id=tenant, card_id=card,
-                            sign=sign or self.sign,
-                            trusted_ca_pem=self.sign.pin)
-        return len(sent)
+        conn.execute("SET ROLE spine_app")
+        try:
+            with mock.patch.object(psycopg.Cursor, "execute", execute):
+                checkpoint_card(conn, tenant_id=tenant, card_id=card,
+                                sign=sign or self.sign,
+                                trusted_ca_pem=self.sign.pin)
+        finally:
+            conn.execute("RESET ROLE")
+        return sent
 
     def _is_the_chains(self, conn, tenant, card):
         """The stored leaves, in the order they were written, are the card's
@@ -113,18 +123,31 @@ class LeavesInOneInsert(unittest.TestCase):
         for n, events in ((1, 1), (2, 40), (3, 400)):
             with self.subTest(events=events):
                 conn, tenant, card = self._campus(n, events)
-                self.assertEqual(self._checkpoint(conn, tenant, card), 1)
+                self.assertEqual(
+                    len(self._checkpoint(conn, tenant, card)), 1)
                 self.assertEqual(self._is_the_chains(conn, tenant, card),
                                  events)
                 # one more event, its earlier leaves already there
                 self._events(conn, tenant, card, 1)
-                self.assertEqual(self._checkpoint(conn, tenant, card), 1)
+                self.assertEqual(
+                    len(self._checkpoint(conn, tenant, card)), 1)
                 self.assertEqual(self._is_the_chains(conn, tenant, card),
                                  events + 1)
                 # nothing new: a second checkpoint, no second leaf
                 self._checkpoint(conn, tenant, card)
                 self.assertEqual(self._count(conn, LEAVES, tenant), events + 1)
                 self.assertEqual(self._count(conn, CHECKPOINTS, tenant), 3)
+
+    def test_it_is_the_statement_the_STAND_INS_answer(self):
+        """The tests without a database take this text and no other. As the
+        worker's role, which row security binds."""
+        conn, tenant, card = self._campus(8, 2)
+        self.assertEqual(self._checkpoint(conn, tenant, card), [LEAF_INSERT])
+        self.assertEqual(self._is_the_chains(conn, tenant, card), 2)
+        worker_conn = self._connect(tenant, "spine_app")
+        self.assertEqual(worker_conn.execute(
+            "SELECT rolname::text, rolsuper OR rolbypassrls FROM pg_roles "
+            "WHERE rolname = current_user").fetchone(), ("spine_app", False))
 
     def test_ONE_REFUSED_LEAF_commits_NOTHING(self):
         """An event gone between the read and the write (its insert-only
@@ -155,7 +178,7 @@ class LeavesInOneInsert(unittest.TestCase):
         """The database ends its connection after the leaves are sent. The
         next worker still finds the card unanchored and writes them all."""
         conn, tenant, card = self._campus(7, 30)
-        lost, real = self._connect(tenant), psycopg.Cursor.execute
+        lost, real = self._connect(tenant, "spine_app"), psycopg.Cursor.execute
 
         def execute(cur, query, *a, **k):
             if "INTO spine.checkpoints" in str(query):
@@ -189,8 +212,8 @@ class LeavesInOneInsert(unittest.TestCase):
                                 trusted_ca_pem=self.sign.pin)
             except Exception as exc:  # noqa: BLE001 — reported below
                 failed.append(exc)
-        threads = [threading.Thread(target=run, args=(self._connect(tenant),))
-                   for _ in range(2)]
+        threads = [threading.Thread(target=run, args=(
+            self._connect(tenant, "spine_app"),)) for _ in range(2)]
         for t in threads:
             t.start()
         for t in threads:
@@ -201,7 +224,7 @@ class LeavesInOneInsert(unittest.TestCase):
         self.assertEqual(self._count(conn, CHECKPOINTS, tenant), 2)
 
         conn, tenant, card = self._campus(6, 60)
-        first, second = self._connect(tenant), self._connect(tenant)
+        first, second = [self._connect(tenant, "spine_app") for _ in range(2)]
         late = threading.Thread(
             target=checkpoint_card, args=(second,), kwargs=dict(
                 tenant_id=tenant, card_id=card, sign=self.sign,

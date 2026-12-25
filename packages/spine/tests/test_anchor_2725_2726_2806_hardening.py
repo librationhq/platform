@@ -87,6 +87,7 @@ from packages.spine.store.anchor import (  # noqa: E402
 )
 from packages.spine.store.fold import _canonical  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tests.leaf_insert import leaves_sent  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from verifier import verify_libration_export as cli_verifier  # noqa: E402
 
@@ -189,9 +190,7 @@ class _StubCursor:
             ]
             return
         if q.startswith("INSERT INTO spine.card_merkle"):
-            tid, cid, eids, leaves = params
-            for eid, leaf in zip(eids, leaves, strict=True):
-                self._conn.card_merkle.append((tid, cid, eid, bytes(leaf)))
+            self._conn.card_merkle.extend(leaves_sent(sql, params))
             self._rows = []
             return
         if "FROM spine.checkpoints" in q and "AND seq_from = %s AND seq_to = %s AND root_hash = %s" in q:
