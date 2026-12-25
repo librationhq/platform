@@ -984,8 +984,8 @@ class Decide(Tmp):
         self.assertEqual(p("pull_request", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
-        self.assertEqual(p("push", "QUEUE", self.F), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
-        self.assertEqual(p("push", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("push", "QUEUE", self.F), dict.fromkeys(decide.JOBS, False))
+        self.assertEqual(p("push", "QUEUE", self.NONE), dict.fromkeys(decide.JOBS, False))
         self.assertEqual(p("push", "NO-QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
         self.assertEqual(p("push", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         for flags in (self.F, self.NONE):  # QUEUE runs the suite on the merge group; NO-QUEUE runs it on PR and push
@@ -993,6 +993,11 @@ class Decide(Tmp):
                              ["merge_group"] if flags["suite"] else [])
             self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "NO-QUEUE", flags)["suite"]],
                              ["pull_request", "merge_group", "push"] if flags["suite"] else [])
+            # QUEUE runs fast on the pull request and the merge group, not again on the same commit on main
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "QUEUE", flags)["fast"]],
+                             ["pull_request", "merge_group"])
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "NO-QUEUE", flags)["fast"]],
+                             ["pull_request", "merge_group", "push"])
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
@@ -1966,10 +1971,10 @@ class ApprovalOnTheRoad(Tmp):
             with self.subTest(event=event):
                 self.plan({"Road/Tier.py": "1\n"}, event, mode)
 
-    def verdict(self, outputs, **results):
+    def verdict(self, outputs, jobs="attack,approval", **results):
         needs = {"tier": {"result": "success", "outputs": outputs}}
         needs.update({j: {"result": r, "outputs": {}} for j, r in results.items()})
-        done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "verdict", "--jobs", "attack,approval"],
+        done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "verdict", "--jobs", jobs],
                               capture_output=True, text=True, env=dict(os.environ, NEEDS=json.dumps(needs)))
         return done.returncode, done.stdout
 
@@ -2052,6 +2057,14 @@ class ApprovalOnTheRoad(Tmp):
         code, words = self.verdict({"run_attack": "false"}, attack="skipped", approval="skipped")
         self.assertEqual(code, 1); self.assertIn("approval: needed", words)
         self.assertEqual(self.verdict({"run_attack": "false", "run_approval": "false"}, attack="skipped", approval="skipped")[0], 0)
+
+    def test_a_push_to_main_in_queue_mode_runs_no_check_job_and_checks_passes(self):
+        for mode, fast in (("QUEUE", "false"), ("NO-QUEUE", "true")):
+            with self.subTest(mode=mode):
+                got, said = self.plan({"packages/spine/x.py": "1\n"}, "push", mode)
+                self.assertEqual((got["run_fast"], got["run_suite"], got["run_fixed"]), (fast, fast, fast))
+                code, words = self.verdict(got, "fast,suite,fixed", fast="skipped", suite="skipped", fixed="skipped")
+                self.assertEqual(code, 0 if mode == "QUEUE" else 1, words)  # a skipped job that was needed fails
 class DependencyLocks(Tmp):
     pin = "example==1.0 --hash=sha256:" + "a" * 64 + "\n"
     options = "--require-hashes\n--only-binary=:all:\n"
