@@ -49,7 +49,9 @@ into one that would be true of neither.
 layers a database read can prove on its own, CANONICAL and CHAIN, and the
 verifier's own code computes the first of them (`_canonical` is imported, not
 re-typed — a third copy of a byte-exact hashing rule is how a console comes
-to report `0 breaks` about a chain a skeptic's verifier rejects). The MERKLE
+to report `0 breaks` about a chain a skeptic's verifier rejects; the one
+shortcut, `_sealed_as_verifier`, answers only where the verifier must agree
+and leaves it every other event). The MERKLE
 root and the RFC-3161 anchor are **not** checked here and this read says so
 in `checked`: they need the export and a CA the reader pins out of band,
 which is the export button sitting beside this header (§5.7).
@@ -64,7 +66,9 @@ not taken**: see the report's law-ambiguity list.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+import sys
 import unicodedata
 import uuid
 from contextlib import contextmanager
@@ -83,9 +87,11 @@ _TX_INTRANS = _PgTransactionStatus.INTRANS
 # private by name and that is the point of naming it here: `store/fold.py`
 # writes these bytes and `proof/verify.py` re-derives them, and if this file
 # grew a third opinion the console could say "0 breaks" about a chain the
-# skeptic's verifier fails. The import direction is safe for the verifier's
+# skeptic's verifier fails (`_sealed_as_verifier` says why it is not one).
+# The import direction is safe for the verifier's
 # doctrine — it still imports nothing from a producer; a reader imports IT.
-from packages.spine.proof.verify import _canonical
+from packages.spine.proof.verify import (
+    MAX_BYTES, MAX_DEPTH, MAX_NODES, _canonical)
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
@@ -874,6 +880,52 @@ def _as_bytes(raw: object) -> bytes | None:
     return None
 
 
+#: `_canonical`'s own last step, without the copy and the checks before it.
+_dump = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=True, allow_nan=False).encode
+#: A NUL or a UTF-16 surrogate as `_dump` writes it. An emoji is written as
+#: two surrogates, so it matches too and takes the full check.
+_REFUSED_CHAR = re.compile(rb"\\u(?:0000|d[89a-f])").search
+#: No event this short can pass the verifier's two size limits: every value
+#: it counts takes a byte or more, and it counts at most two bytes for one.
+_SURELY_SMALL = min(MAX_NODES, MAX_BYTES // 2)
+
+
+def _sealed_as_verifier(envelope: dict, canonical: bytes) -> bool:
+    """Whether the verifier's `_canonical(envelope)` is `canonical`, the
+    stored bytes. A refusal is a no.
+
+    `_canonical` copies the event, checks every part of the copy and dumps
+    it; the copy and the checks are most of the work. They decide only
+    whether it REFUSES: when it does not, its bytes are `_dump`'s. So an event whose dump IS the stored bytes needs no more, if
+    those bytes show that no refusal was possible:
+      * a NUL or a surrogate: `_REFUSED_CHAR`;
+      * more than MAX_DEPTH containers deep: each writes one `{` or `[`;
+      * too many values or bytes: `_SURELY_SMALL`;
+      * NaN, an infinity, a cycle, a type JSON lacks, an integer past
+        Python's print limit: `_dump` refuses these itself. With that limit
+        off (0) the verifier has a cap of its own, and every event asks it;
+      * a subclass, or a key that is no string: not in the bytes, and not in
+        a row. The columns are the driver's own and a payload is what
+        `json.loads` returned.
+    EVERYTHING ELSE, a mismatch included, is `_canonical`'s to judge: this
+    can spare its work, never overrule it. `test_ledger_walk_work.py` holds
+    each line, and goes red when the verifier's rule changes."""
+    if (len(canonical) <= _SURELY_SMALL
+            and canonical.count(b"{") + canonical.count(b"[") <= MAX_DEPTH
+            and _REFUSED_CHAR(canonical) is None
+            and sys.get_int_max_str_digits() != 0):
+        try:
+            if _dump(envelope).encode() == canonical:
+                return True
+        except (ValueError, TypeError, RecursionError):
+            pass
+    try:
+        return _canonical(envelope) == canonical
+    except (ValueError, TypeError, RecursionError):
+        return False
+
+
 def _walk(rows) -> tuple[int, list[str]]:
     """Re-derive CANONICAL and CHAIN over the tenant's events in seq order.
 
@@ -896,11 +948,7 @@ def _walk(rows) -> tuple[int, list[str]]:
             "payload": r["payload"],
         }
         canonical = _as_bytes(r["canonical_bytes"])
-        try:
-            derived_canonical = _canonical(envelope)
-        except (ValueError, TypeError, RecursionError):
-            derived_canonical = None
-        if canonical is None or derived_canonical is None or derived_canonical != canonical:
+        if canonical is None or not _sealed_as_verifier(envelope, canonical):
             breaks.append(f"seq {r['seq']}: the sealed bytes do not reflect "
                           f"the event's own columns (canonical)")
         if i == 0:
