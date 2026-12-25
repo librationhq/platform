@@ -67,6 +67,18 @@ const DEFAULT_COMMAND_DEADLINE_MS = 30000
 const MAX_TIMEOUT_MS = 0x7fffffff
 const VERSION_OUTPUT_LIMIT_BYTES = 1024 * 1024
 const VERSION_PIPE_DRAIN_GRACE_MS = 50
+const CLOSE_GRACE_MS = 1000
+// After SIGKILL nothing more can be sent, so this only ends a hang.
+const KILLED_CLOSE_MS = 30000
+
+// Every limit of a browser run is kept on this clock. A test passes its own and moves it when the browser has done
+// what the limit is about, so that no limit is spent on starting processes.
+const systemClock = {
+  now: () => performance.now(),
+  setTimeout: (run, ms) => setTimeout(run, ms),
+  clearTimeout: timer => clearTimeout(timer),
+}
+const pause = (clock, ms) => new Promise(resolve => { clock.setTimeout(resolve, ms) })
 
 function parsePositiveMs(env, variableName, defaultMs) {
   const passed = env[variableName]
@@ -360,7 +372,7 @@ function startupClass(stderr) {
 
 // The headless shell does not apply --force-dark-mode to the media query.
 // Its private CDP pipe also sets the exact CSS viewport without an iframe.
-function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS) {
+function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS, clock = systemClock) {
   const pending = new Map()
   const decoder = new StringDecoder('utf8')
   let input = ''
@@ -377,12 +389,12 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
   const hasActivePending = () => [...pending.values()].some(call => call.method !== 'Browser.close')
   function stop(error) {
     failure ??= error
-    clearTimeout(pipeCloseTimer)
+    clock.clearTimeout(pipeCloseTimer)
     pipeCloseTimer = undefined
-    clearTimeout(exitDrainTimer)
+    clock.clearTimeout(exitDrainTimer)
     exitDrainTimer = undefined
     for (const { reject, timer } of pending.values()) {
-      clearTimeout(timer)
+      clock.clearTimeout(timer)
       reject(failure)
     }
     pending.clear()
@@ -398,7 +410,7 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
     if (!input.length && !hasActivePending()) return
     // Give Node a window to deliver child stderr and exit status first,
     // without waiting the full command deadline if the browser closed fd 4 while staying alive.
-    pipeCloseTimer = setTimeout(() => {
+    pipeCloseTimer = clock.setTimeout(() => {
       pipeCloseTimer = undefined
       if (failure || exited !== null) return
       if (input.length) {
@@ -412,7 +424,7 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
   function scheduleExitDrainFailure() {
     if (failure || exitDrainTimer || exited === null) return
     if (!input.length && !hasActivePending()) return
-    exitDrainTimer = setTimeout(() => {
+    exitDrainTimer = clock.setTimeout(() => {
       exitDrainTimer = undefined
       if (failure) return
       killProcessGroup(child, 'SIGKILL')
@@ -448,7 +460,7 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
   child.stdio[4].once('close', noteReplyPipeEnd)
   child.once('exit', (code, signal) => {
     exited = { code, signal }
-    clearTimeout(pipeCloseTimer)
+    clock.clearTimeout(pipeCloseTimer)
     pipeCloseTimer = undefined
     scheduleExitDrainFailure()
   })
@@ -488,7 +500,7 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
         }
         answered = true
         pending.delete(id)
-        clearTimeout(call.timer)
+        clock.clearTimeout(call.timer)
         if (error !== undefined) {
           if (typeof error === 'object' && error !== null && !Array.isArray(error)
               && typeof error.message === 'string') {
@@ -504,7 +516,7 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
       stop(new BrowserDiagnostic('Chromium returned an unreadable DevTools message.'))
     }
   })
-  return (method, params, sessionId, timeoutMs = commandTimeoutMs) => new Promise((resolve, reject) => {
+  const send = (method, params, sessionId, timeoutMs = commandTimeoutMs) => new Promise((resolve, reject) => {
     if (failure) {
       reject(failure)
       return
@@ -512,7 +524,7 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
     lastMethod = method
     const id = ++sequence
     const effectiveTimeoutMs = timeoutMs ?? commandTimeoutMs
-    const timer = setTimeout(() => {
+    const timer = clock.setTimeout(() => {
       pending.delete(id)
       const category = pipeClosed ? ' (DevTools pipe closed before the process exited)'
         : answered ? '' : ` (${startupClass(stderr)})`
@@ -524,29 +536,48 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
     else if (pipeClosed && method !== 'Browser.close') schedulePipeClosureFailure()
     child.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0')
   })
+  send.hasFailed = () => failure !== undefined
+  return send
 }
 
-async function closeChromium(child, closed, send) {
-  const running = () => child.pid && child.exitCode === null && child.signalCode === null
-  const waitForClose = () => Promise.race([closed, delay(1000, false, { ref: false })])
+// Whether `closed` came within `ms`. When this process stood still, the limit and the child's close are due together
+// and the event loop hands out the limit first. The close needs two more turns to arrive (the exit and the pipes' ends,
+// then the pipes' own close), so the limit counts only when they have passed without it.
+function closedWithin(closed, ms, clock) {
+  return new Promise((resolve) => {
+    const timer = clock.setTimeout(async () => {
+      for (let turn = 0; turn < 3; turn++) await new Promise(next => setImmediate(next))
+      resolve(false)
+    }, ms)
+    timer.unref?.()
+    void closed.then(() => {
+      clock.clearTimeout(timer)
+      resolve(true)
+    })
+  })
+}
+
+export async function closeChromium(child, closed, send, clock = systemClock) {
+  const running = child.pid && child.exitCode === null && child.signalCode === null
   // Chromium can close its DevTools pipe before replying to Browser.close.
   // Wait for the process and its inherited stdio, then escalate across its process group if necessary.
-  if (running()) void send('Browser.close').catch(() => {})
-  for (const signal of ['SIGTERM', 'SIGKILL']) {
-    if (await waitForClose()) {
+  // A pipe that has already failed carries no request to close, so there is no answer to give time for.
+  const unasked = running && send.hasFailed?.()
+  if (running && !unasked) void send('Browser.close').catch(() => {})
+  for (const [signal, graceMs] of [['SIGTERM', CLOSE_GRACE_MS], ['SIGKILL', CLOSE_GRACE_MS], [undefined, KILLED_CLOSE_MS]]) {
+    if (!(unasked && signal === 'SIGTERM') && await closedWithin(closed, graceMs, clock)) {
       killProcessGroup(child, 'SIGKILL')
       return
     }
-    if (child.pid) killProcessGroup(child, signal)
-  }
-  if (await waitForClose()) {
-    killProcessGroup(child, 'SIGKILL')
-    return
+    if (signal && child.pid) killProcessGroup(child, signal)
   }
   killProcessGroup(child, 'SIGKILL')
+  const state = child.signalCode ?? (child.exitCode === null ? 'still running' : `exit ${child.exitCode}`)
+  const open = child.stdio.flatMap((stream, fd) => stream && !stream.closed ? [fd] : [])
   for (const stream of child.stdio) stream?.destroy()
   child.unref()
-  throw new BrowserDiagnostic('Chromium did not close before the shutdown deadline. Its profile was retained.')
+  throw new BrowserDiagnostic('Chromium did not close before the shutdown deadline'
+    + ` (${state}, open pipes: ${open.join(' ') || 'none'}). Its profile was retained.`)
 }
 
 async function removeProfile(directory) {
@@ -565,7 +596,7 @@ async function removeProfile(directory) {
   }
 }
 
-async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS } = {}) {
+async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS, clock = systemClock } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
   let shutdown
   let detachSignals
@@ -613,8 +644,8 @@ async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND
         }
       }
     }
-    const send = chromiumPipe(child, onEvent, commandTimeoutMs)
-    shutdown = () => closeChromium(child, closed, send)
+    const send = chromiumPipe(child, onEvent, commandTimeoutMs, clock)
+    shutdown = () => closeChromium(child, closed, send, clock)
     let targetId
     const listed = await send('Target.getTargets')
     if (listed.targetInfos !== undefined && !Array.isArray(listed.targetInfos)) {
@@ -639,6 +670,7 @@ async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND
     }
     const sessionId = attached.sessionId
     const session = (method, params, timeoutMs) => send(method, params, sessionId, timeoutMs)
+    session.clock = clock
     await session('Network.enable')
     await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
     return await audit(directory, session, network)
@@ -667,8 +699,9 @@ function isTransientResponseBodyError(error) {
 }
 
 async function readDocumentBytes(session, network, { frameId, loaderId, url }, commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS) {
-  const deadline = performance.now() + commandTimeoutMs
-  const remainingBudget = () => Math.ceil(deadline - performance.now())
+  const { clock } = session
+  const deadline = clock.now() + commandTimeoutMs
+  const remainingBudget = () => Math.ceil(deadline - clock.now())
   let requestId = loaderId
   let entry = requestId ? network.requests.get(requestId) : undefined
   if (!entry) {
@@ -684,17 +717,12 @@ async function readDocumentBytes(session, network, { frameId, loaderId, url }, c
   if (entry && !entry.finished) {
     const waitMs = Math.min(2000, remainingBudget())
     if (waitMs > 0) {
-      const ac = new AbortController()
-      try {
-        await Promise.race([
-          new Promise(resolve => entry.waiters.push(resolve)),
-          delay(waitMs, undefined, { signal: ac.signal }).catch(error => {
-            if (error?.name !== 'AbortError') throw error
-          }),
-        ])
-      } finally {
-        ac.abort()
-      }
+      let timer
+      await new Promise((resolve) => {
+        entry.waiters.push(resolve)
+        timer = clock.setTimeout(resolve, waitMs)
+      })
+      clock.clearTimeout(timer)
     }
   }
   if (requestId) {
@@ -702,7 +730,7 @@ async function readDocumentBytes(session, network, { frameId, loaderId, url }, c
       if (wait) {
         const beforeWait = remainingBudget()
         if (beforeWait <= 0) break
-        await delay(Math.min(wait, beforeWait))
+        await pause(clock, Math.min(wait, beforeWait))
       }
       const callTimeoutMs = remainingBudget()
       if (callTimeoutMs <= 0) break
@@ -753,9 +781,10 @@ async function pollPage(
   expression,
   { timeoutMs = DEFAULT_COMMAND_DEADLINE_MS, timeoutMessage = 'Chromium did not return a completed accessibility audit.' } = {},
 ) {
-  const deadline = performance.now() + timeoutMs
+  const { clock } = session
+  const deadline = clock.now() + timeoutMs
   while (true) {
-    const remainingMs = Math.min(timeoutMs, Math.ceil(deadline - performance.now()))
+    const remainingMs = Math.min(timeoutMs, Math.ceil(deadline - clock.now()))
     if (remainingMs <= 0) break
     const effectiveMs = Math.max(1, remainingMs)
     let evaluated
@@ -773,14 +802,14 @@ async function pollPage(
     }
     const value = evaluated.result && typeof evaluated.result === 'object' ? evaluated.result.value : undefined
     if (value) return value
-    const waitMs = Math.ceil(deadline - performance.now())
+    const waitMs = Math.ceil(deadline - clock.now())
     if (waitMs <= 0) break
-    await delay(Math.min(50, waitMs))
+    await pause(clock, Math.min(50, waitMs))
   }
   throw new BrowserDiagnostic(timeoutMessage)
 }
 
-export async function runChromium(command, html, width, dark = false, { commandTimeoutMs } = {}) {
+export async function runChromium(command, html, width, dark = false, { commandTimeoutMs, clock } = {}) {
   const effectiveTimeoutMs = commandTimeoutMs === undefined
     ? parsePositiveMs(process.env, commandDeadlineVariable, DEFAULT_COMMAND_DEADLINE_MS)
     : (Number.isSafeInteger(commandTimeoutMs) && commandTimeoutMs > 0 && commandTimeoutMs <= MAX_TIMEOUT_MS
@@ -800,7 +829,7 @@ export async function runChromium(command, html, width, dark = false, { commandT
       throw new BrowserDiagnostic('Chromium returned an unreadable audit result.')
     }
     return JSON.parse(decodeURIComponent(output))
-  }, { commandTimeoutMs: effectiveTimeoutMs.limitMs })
+  }, { commandTimeoutMs: effectiveTimeoutMs.limitMs, clock })
 }
 
 function serverFindings(rows, reportRules) {
@@ -839,7 +868,7 @@ async function rendererFailure(result, reportRules) {
   }
 }
 
-async function auditServer(pages, memberReport, env = process.env) {
+export async function auditServer(pages, memberReport, env = process.env, clock = undefined) {
   if (pages === null || typeof pages !== 'object' || Array.isArray(pages)) {
     throw memberReport
       ? new BrowserDiagnostic('Server page input must be a JSON object.')
@@ -908,7 +937,7 @@ async function auditServer(pages, memberReport, env = process.env) {
         }
       }
     }
-  }, { commandTimeoutMs: commandDeadline.limitMs }).catch(error => {
+  }, { commandTimeoutMs: commandDeadline.limitMs, clock }).catch(error => {
     const findings = serverFindings(rows, reportRules)
     if (memberReport) {
       error.findings = findings
