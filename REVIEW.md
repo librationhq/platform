@@ -53,11 +53,11 @@ real past finding):
 - The verdict is yours. The maker or the orchestrator may send a finding back once with a reason: answer it.
   A dispute that stands is the founder's.
 - If you found none: say what you attacked, what you ran and what you did not run, in ten lines.
-- In every verdict, name the served model attested deterministically from the single-model reviewer transcript
-  (`road/verify_reviewer_model.py`; in a split-model session, attest the reviewer's own transcript), never claimed
-  in prose alone. If the attested model is missing, mixed, or differs from what the brief requested, record
-  `CANNOT JUDGE` and give that reason. An independent reviewer who built none of the change in a separate session
-  qualifies for any change when attested this way.
+- In every verdict, name on one line every served model, attested deterministically from the reviewer's own
+  transcript (`road/verify_reviewer_model.py`) in order of first appearance, never claimed in prose alone. If no
+  model is attested, or the one the brief requested is not among them, record `CANNOT JUDGE` and give that reason.
+  An independent reviewer who built none of the change in a separate session qualifies for any change when attested
+  this way, however many models served it.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
   After that verdict, the orchestrator assigns one independent reviewer in a fresh session to the same commit,
   at maximum available reasoning effort. The reviewer works under this charge and posts through the same reviewer
