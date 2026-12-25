@@ -23,9 +23,10 @@ from psycopg.conninfo import conninfo_to_dict
 #: (the measurements are in the pull request that added this). A page that is read
 #: loses nothing by a reload; 5 s refused far more of them than 10 s.
 CONNECT_SECONDS = 10
-#: What a person sends waits longer: none of the 4,700 connections measured took
-#: 20 s, and 10 s would have refused some. The report page says "Not yet
-#: received" and names whom to call for as long as it waits. The console's own
+#: What a person sends waits longer: on a busy database given 0.4 or 0.2 of a CPU
+#: no connection took 20 s, and 10 s would have refused some. It is a margin and
+#: not a promise: at 0.1 of a CPU some took longer than 20 s. The report page says
+#: "Not yet received" and names whom to call for as long as it waits. The console's own
 #: connections all wait this long: its reads and its acts (freeze, a notice's
 #: approval, a handoff claim) open through the same few lines.
 SEND_SECONDS = 20
