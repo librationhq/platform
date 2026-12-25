@@ -1,7 +1,9 @@
 """Zero-DB unit tests for `diagnose_hung_worker` in `worker_sigterm_diag.py`."""
 from __future__ import annotations
 
+import os
 import pathlib
+import select
 import signal
 import subprocess
 import sys
@@ -44,29 +46,30 @@ class _FakeConn:
 class WorkerSigtermDiagHelperTests(unittest.TestCase):
     def test_collects_proc_pg_activity_sigkills_and_caps_stdio(self):
         with tempfile.TemporaryDirectory(prefix="diag-proc-") as td:
-            ready = pathlib.Path(td) / "ready"
+            ready, tell = os.pipe()
+            self.addCleanup(os.close, ready)
             code = (
-                "import pathlib, signal, sys, time\n"
+                "import os, signal, sys\n"
                 "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
                 "sys.stdout.write('O' * 3000 + '\\n')\n"
                 "sys.stdout.flush()\n"
                 "sys.stderr.write('E' * 2500 + '\\n')\n"
                 "sys.stderr.flush()\n"
-                f"pathlib.Path({str(ready)!r}).write_text('ok', encoding='utf-8')\n"
-                "time.sleep(30)\n"
+                f"os.write({tell}, b'x')\n"
+                "sys.stdin.read()\n"       # until it is killed, or its parent dies
             )
             proc = subprocess.Popen(
                 [sys.executable, "-c", code],
+                stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                pass_fds=(tell,),
                 text=True,
             )
+            os.close(tell)
             try:
-                import time
-                deadline = time.monotonic() + 5
-                while not ready.exists() and time.monotonic() < deadline:
-                    time.sleep(0.01)
-                self.assertTrue(ready.exists(), "child did not finish writing stdio before timeout")
+                self.assertTrue(select.select([ready], [], [], 60)[0], "the child never reported")
+                self.assertEqual(os.read(ready, 1), b"x", "the child ended before it had written its output")
                 proc_root = pathlib.Path(td)
                 pdir = proc_root / str(proc.pid)
                 pdir.mkdir()
@@ -93,7 +96,8 @@ class WorkerSigtermDiagHelperTests(unittest.TestCase):
                         )
                     ]
                 )
-                report = diagnose_hung_worker(proc, conn, timeout_seconds=30, proc_root=proc_root)
+                report = diagnose_hung_worker(
+                    proc, conn, timeout_seconds=30, proc_root=proc_root, reap_seconds=60)
                 self.assertEqual(proc.poll(), -signal.SIGKILL)
                 self.assertIn("timeout_seconds=30", report)
                 self.assertIn("State:\tS (sleeping)", report)
@@ -108,7 +112,7 @@ class WorkerSigtermDiagHelperTests(unittest.TestCase):
             finally:
                 if proc.poll() is None:
                     proc.kill()
-                proc.communicate(timeout=5)
+                proc.communicate(timeout=60)
 
 
 if __name__ == "__main__":

@@ -50,7 +50,8 @@ def _reap_child(proc, *, timeout=5):
             pass
 
 
-def diagnose_hung_worker(proc, conn, *, timeout_seconds, proc_root=pathlib.Path("/proc")):
+def diagnose_hung_worker(proc, conn, *, timeout_seconds, proc_root=pathlib.Path("/proc"),
+                         reap_seconds=5):
     """Collect kernel signal/wait state, pg_stat_activity, and bounded stdio
     tails for a hung fictional-test worker subprocess, then SIGKILL and reap it.
     Only invoked after wait(timeout=...) raises TimeoutExpired."""
@@ -106,24 +107,24 @@ def diagnose_hung_worker(proc, conn, *, timeout_seconds, proc_root=pathlib.Path(
         pass
 
     try:
-        out, err = proc.communicate(timeout=5)
+        out, err = proc.communicate(timeout=reap_seconds)
         out_tail = _tail_text(out)
         err_tail = _tail_text(err)
     except subprocess.TimeoutExpired as exc:
-        marker = "<communicate timed out after 5s>"
+        marker = f"<communicate timed out after {reap_seconds}s>"
         body_limit = max(0, 2000 - len(marker) - 1)
         partial_out = _tail_text(exc.stdout, limit=body_limit)
         partial_err = _tail_text(exc.stderr, limit=body_limit)
         out_tail = f"{marker}\n{partial_out}" if partial_out else marker
         err_tail = f"{marker}\n{partial_err}" if partial_err else marker
         _close_stdio_streams(proc)
-        _reap_child(proc, timeout=5)
+        _reap_child(proc, timeout=reap_seconds)
     except (OSError, ValueError) as exc:
         out_tail = f"<communicate failed: {type(exc).__name__}>"
         err_tail = ""
         _close_stdio_streams(proc)
         if proc.poll() is None:
-            _reap_child(proc, timeout=5)
+            _reap_child(proc, timeout=reap_seconds)
 
     returncode = proc.poll()
     status_block = "\n  ".join(status_lines) if status_lines else "unavailable"
