@@ -168,11 +168,11 @@ class _LedgerFakeCursor:
             self.description = [_FakeCol("current_tenant")]
             self._rows = [(self._conn.session_tenant,)]
             return
-        if self._conn.force_empty_cte and "WITH " in norm and "FROM spine.events" in norm:
+        if self._conn.force_empty_cte and norm.startswith("WITH ") and "FROM spine.events" in norm:
             self.description = [_FakeCol("row_kind")]
             self._rows = []
             return
-        if "WITH " in norm and "FROM spine.events" in norm:
+        if norm.startswith("WITH ") and "FROM spine.events" in norm:
             self._conn.table_statements += 1
             self._conn.cte_statements += 1
             tid = str(params["t"])
