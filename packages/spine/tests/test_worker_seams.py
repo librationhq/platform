@@ -527,6 +527,45 @@ class ProcessEntryAnchors(unittest.TestCase):
         self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
 
 
+class TheWorkersSleep(unittest.TestCase):
+    """What the standing tests below take as given, with no database."""
+
+    def test_the_SLEEP_lasts_its_WHOLE_SPAN_and_ends_one_SLICE_after_a_STOP(self):
+        """F6 and F8 on a clock of the test's own: no stop, and the whole
+        span is slept, in slices of a second at most; a stop, and the sleep
+        ends with the slice it came in."""
+        for stop_at, slept in ((None, 30), (0, 0), (12, 12)):
+            now, naps = [1000.0], []
+
+            def nap(seconds):
+                naps.append(seconds)
+                now[0] += seconds
+                if stop_at is not None and now[0] >= 1000.0 + stop_at:
+                    worker._STOPPING = True
+            with self.subTest(stop_at=stop_at), \
+                    mock.patch.object(worker, "_STOPPING", stop_at == 0), \
+                    mock.patch.object(worker.time, "monotonic",
+                                      lambda: now[0]), \
+                    mock.patch.object(worker.time, "sleep", nap):
+                stopped = worker._sleep_unless_stopped(30)
+            self.assertEqual((stopped, sum(naps)), (stop_at is not None, slept))
+            self.assertLessEqual(max(naps, default=0), 1)
+
+    def test_a_WORLD_failure_backs_off_the_SHIPPED_30_SECONDS(self):
+        """The knob the standing tests set, at the value that ships."""
+        asked = []
+
+        def stopped(seconds):
+            asked.append(seconds)
+            return True
+        with mock.patch.object(worker, "_connect",
+                               side_effect=psycopg.OperationalError("down")), \
+                mock.patch.object(worker, "_sleep_unless_stopped", stopped):
+            self.assertEqual(worker.run_forever(
+                "unused", tenant_id=db_util.TENANT), {})
+        self.assertEqual(asked, [30])
+
+
 class StandingWorkerReconnects(unittest.TestCase):
     """G-J4-d. The failure modes, written before the cure:
 
