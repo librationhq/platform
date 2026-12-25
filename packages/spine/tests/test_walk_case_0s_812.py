@@ -4,7 +4,6 @@
 import os
 import pathlib
 import signal
-import time
 import unittest
 from unittest import mock
 
@@ -1840,8 +1839,9 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
         )
 
     def test_r6_p1_1_env_sig_5x16_stress_is_fast(self):
-        # 5 nested scopes x 16 local closures (~3.7 KB TSX): must stay linear
-        # and finish well under 1.0s (no O(N^5) blowup in envSig / valKey).
+        # 5 nested scopes x 16 local closures (~3.7 KB TSX): must stay linear (no O(N^5) blowup in envSig / valKey).
+        # Today a function is keyed by the id of its scope and no name is signed here. Keyed by the signature of its
+        # scope, with the cache, this takes 13,245 names. The CPU time bounds what no count sees.
         parts = [
             "async function post(u: string) { return fetch(u, { method: 'POST' }) }",
             "export function DeepNested({ url }: { url: string }) {",
@@ -1863,16 +1863,11 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
         parts.append("}")
         source = "\n".join(parts)
         self.assertGreater(len(source), 3000)
-        # Prime worker so we measure pure analysis latency.
+        # The worker starts and compiles the parser on its first screen: that is not the time of this one.
         case.screen_calls("fetch('/api/prime')")
-        t0 = time.monotonic()
-        calls = case.screen_calls(source)
-        elapsed = time.monotonic() - t0
+        calls, work = case.screen_calls_work(source, signed=30_000)
         self.assertEqual(calls, [("POST", "/api/deep-5x16-real")])
-        self.assertLess(
-            elapsed, 1.0,
-            f"5x16 nested closure TSX took {elapsed:.3f}s (expected < 1.0s)",
-        )
+        self.assertLess(work["cpu_seconds"], 1.0)
 
     def test_r6_p1_2_and_p2_1_extra_args_str_obj_and_round0_fn_summary(self):
         source = """
@@ -3154,18 +3149,15 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             lines.append("}")
             return "\n".join(lines)
 
-        # Prime worker so we measure pure analysis latency.
+        # The worker starts and compiles the parser on its first screen: that is not the time of this one.
         case.screen_calls("fetch('/api/prime')")
-        for width in (10, 16):
-            src = build_sibling_dag(5, width)
-            t0 = time.monotonic()
-            calls = case.screen_calls(src)
-            elapsed = time.monotonic() - t0
-            self.assertEqual(calls, [("POST", "/api/sibling-dag-real")])
-            self.assertLess(
-                elapsed, 1.5,
-                f"5x{width} sibling-scope closure DAG took {elapsed:.3f}s (expected < 1.5s)",
-            )
+        # Keyed by the signature of their scopes, with the cache, these take 12,000 and 30,432 names (today: none);
+        # without the cache each level multiplies the one below by the width and the analysis does not end.
+        for width, most in ((10, 24_000), (16, 60_000)):
+            with self.subTest(width=width):
+                calls, work = case.screen_calls_work(build_sibling_dag(5, width), signed=most)
+                self.assertEqual(calls, [("POST", "/api/sibling-dag-real")])
+                self.assertLess(work["cpu_seconds"], 1.5)
 
     def test_r9_p1_1_summary_does_not_mutate_def_scope_and_uses_href_skey(self):
         source = """
@@ -3591,7 +3583,7 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
-    def test_r9_p2_3_sibling_scope_closure_dag_8x24_under_300ms(self):
+    def test_r9_p2_3_sibling_scope_closure_dag_8x24_work_is_bounded(self):
         lines = [
             "async function post(u: string) { return fetch(u, { method: 'POST' }) }",
             "export function SiblingDag8x24() {",
@@ -3612,15 +3604,11 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
         )
         lines.append("}")
         src = "\n".join(lines)
+        # The worker starts and compiles the parser on its first screen: that is not the time of this one.
         case.screen_calls("fetch('/api/prime')")
-        t0 = time.monotonic()
-        calls = case.screen_calls(src)
-        elapsed = time.monotonic() - t0
+        calls, work = case.screen_calls_work(src, signed=320_000)  # 161,640 with the cache; see the 5x16 case
         self.assertEqual(calls, [("POST", "/api/sibling-dag-8x24-real")])
-        self.assertLess(
-            elapsed, 1.5,
-            f"8x24 sibling-scope closure DAG took {elapsed:.3f}s (expected < 1.5s)",
-        )
+        self.assertLess(work["cpu_seconds"], 1.5)
 
     def test_r9_p2_4a_sibling_deferred_closure_does_not_clobber_outer_let(self):
         source = """
@@ -4401,7 +4389,9 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
-        # Depth-18 binary calling DAG must stay well under 150ms (was ~9.7s without truncMemo)
+        # Depth-18 binary calling DAG: each function body is walked once in a round, not once for each of its 2^18
+        # call paths (was ~9.7s without truncMemo). Measured: 1,767 bodies and 70,902 names; without the memo
+        # 3,931,797 bodies, without the signature cache 2,053,464 names.
         dag_lines = [
             "async function post(u: string) { return fetch(u, { method: 'POST' }) }",
             "export function BinDag18() {",
@@ -4425,15 +4415,11 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
         )
         dag_lines.append("}")
         dag_src = "\n".join(dag_lines)
+        # The worker starts and compiles the parser on its first screen: that is not the time of this one.
         case.screen_calls("fetch('/api/prime')")
-        t0 = time.monotonic()
-        dag_calls = case.screen_calls(dag_src)
-        elapsed = time.monotonic() - t0
+        dag_calls, work = case.screen_calls_work(dag_src, bodies=5_000, signed=200_000)
         self.assertEqual(dag_calls, [("POST", "/api/r13-bin-dag-18")])
-        self.assertLess(
-            elapsed, 1.5,
-            f"depth-18 binary calling DAG took {elapsed:.3f}s (expected < 1.5s)",
-        )
+        self.assertLess(work["cpu_seconds"], 1.5)
 
     def test_r13_p2_1_nested_http_method_arbitrary_prop_name(self):
         source = """

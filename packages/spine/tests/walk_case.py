@@ -419,6 +419,14 @@ const ts = require(process.argv[2])
 
 const MAX_DEPTH = 120
 const MAX_FIXED_POINT_ROUNDS = 24
+// The analysis of one screen, measured for the tests that bound its growth: names signed by envSig, function bodies
+// walked past the depth at which a signature is cut (ensurePosSummary), and this process's own CPU time. A request may
+// say the most it allows; the analysis stops there, so a broken one ends at once.
+const work = { signed: 0, bodies: 0, cpu_seconds: 0 }
+let most = {}
+function spend(what) {
+  if (++work[what] > most[what]) throw new Error('more than ' + most[what] + ' ' + what)
+}
 const REACT_WRAPPER_NAMES = new Set(['memo', 'forwardRef', 'useCallback', 'useMemo'])
 
 function screenCalls(text) {
@@ -619,6 +627,7 @@ function screenCallsInner(text) {
         for (const name of namesIter) {
           if (seenNames.has(name)) continue
           seenNames.add(name)
+          spend('signed')
           const vs = s.bindings.get(name)
           const sig = valSetSig(vs, seenScopes, depth, myHits, slot, myTrunc)
           if (sig === '' && (!s.parent || s.parent.lookup(name) === null)) {
@@ -1657,6 +1666,7 @@ function screenCallsInner(text) {
       }
       prevCycleHit = truncCycleHit
       truncCycleHit = false
+      spend('bodies')
     }
     const startEpoch = mutEpoch
     pushUndoFrame()
@@ -4479,8 +4489,13 @@ rl.on('line', line => {
   if (!line.trim()) return
   try {
     const req = JSON.parse(line)
+    work.signed = work.bodies = 0
+    most = req.most || {}
+    const before = process.cpuUsage()
     const calls = screenCalls(req.text)
-    process.stdout.write(JSON.stringify({ calls }) + '\n')
+    const used = process.cpuUsage(before)
+    work.cpu_seconds = (used.user + used.system) / 1e6
+    process.stdout.write(JSON.stringify({ calls, work }) + '\n')
   } catch (err) {
     process.stdout.write(JSON.stringify({ error: String(err && err.stack || err) }) + '\n')
   }
@@ -4590,8 +4605,12 @@ class _TsWorker:
             if ready:
                 return proc.stdout.readline()
 
-    def analyze(self, text, *, timeout=15.0):
-        payload = json.dumps({"text": text}) + "\n"
+    def analyze(self, text, *, timeout=60.0):
+        return self.measure(text, {}, timeout=timeout)[0]
+
+    def measure(self, text, most, *, timeout=60.0):
+        """`(calls, work)` of a screen. The timeout only ends a hang."""
+        payload = json.dumps({"text": text, "most": most}) + "\n"
         with self._lock:
             reused = self._proc is not None and self._proc.poll() is None
             line = None
@@ -4631,7 +4650,7 @@ class _TsWorker:
             raise RuntimeError(f"Malformed response from TypeScript worker: {line!r}") from exc
         if "error" in answer:
             raise RuntimeError(f"TypeScript screen_calls error: {answer['error']}")
-        return [(method, template) for method, template in answer["calls"]]
+        return [(method, template) for method, template in answer["calls"]], answer["work"]
 
 
 _TS_WORKER = _TsWorker()
@@ -4655,6 +4674,14 @@ def screen_calls(text):
     GET. Comments, display props, shadowed bindings, and unfetched constants
     produce zero calls."""
     return _TS_WORKER.analyze(text)
+
+
+def screen_calls_work(text, **most):
+    """`screen_calls(text)` and the work the analysis took: `{"signed": names signed, "bodies": function bodies
+    walked, "cpu_seconds": CPU time of the worker}`. The analysis fails as soon as it passes a count given in `most`
+    (`signed=` or `bodies=`). The counts are the same on every machine. The CPU time is not, but the analysis only
+    computes, and the time either process waits for a CPU is not in it."""
+    return _TS_WORKER.measure(text, most)
 
 
 def route_of(method, template, app):
