@@ -572,6 +572,52 @@ function isSecondaryPointer(ev: {
   return ev.isPrimary === false && !isSyntheticDefaultPointer
 }
 
+/** WHERE THE MOUSE LAST WAS, noted once for every hold button of this panel.
+ *  Each button had its own window listeners for this, so one mouse move ran as
+ *  many handlers as there were rows. A button still knows only what happened
+ *  since it was drawn, because the confirm step refuses or takes a click by
+ *  it: `before` is the place noted when it was drawn, and `own` is a mouse
+ *  move that counts for this button alone, because it was drawn after the
+ *  touch that made that move an echo for the others. Until its effect has run
+ *  a drawn button has no note (null) and knows nothing. */
+type ParkedMouse = { before: ScreenPoint | null; own: ScreenPoint | null }
+let mouseAt: ScreenPoint | null = null
+let touchedAt = 0
+let holdsDrawn = 0
+const untouchedHolds = new Set<ParkedMouse>()
+
+function parkedPoint(hold: ParkedMouse | null): ScreenPoint | null {
+  if (hold === null) return null
+  return mouseAt === hold.before ? hold.own : mouseAt
+}
+
+function isTouchEcho(hold: ParkedMouse | null): boolean {
+  return hold !== null && !untouchedHolds.has(hold) && Date.now() - touchedAt <= CANCEL_DRAIN_MS
+}
+
+function notePointer(ev: PointerEvent) {
+  if (isSecondaryPointer(ev)) return
+  if (ev.pointerType === 'touch') {
+    touchedAt = Date.now()
+    untouchedHolds.clear()
+  } else if (hasPointCoords(ev)) {
+    mouseAt = { x: ev.clientX, y: ev.clientY }
+  }
+}
+
+function noteMouseMove(ev: MouseEvent) {
+  if (!hasPointCoords(ev)) return
+  const at: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+  if (Date.now() - touchedAt > CANCEL_DRAIN_MS) {
+    mouseAt = at
+    return
+  }
+  for (const hold of untouchedHolds) {
+    hold.before = mouseAt
+    hold.own = at
+  }
+}
+
 function HoldToSign({
   ready,
   sending,
@@ -636,8 +682,7 @@ function HoldToSign({
   const lastSettleSignal = useRef(settleSignal)
   const lastEffectSettle = useRef(settleSignal)
   const lastHoldTapPointRef = useRef<ScreenPoint | null>(null)
-  const lastParkedMousePointRef = useRef<ScreenPoint | null>(null)
-  const lastTouchAtRef = useRef(0)
+  const parkedMouse = useRef<ParkedMouse | null>(null)
   const parkedMouseAtOpenRef = useRef<ScreenPoint | null>(null)
   const parkedMouseMovedRef = useRef(true)
   const openTapPointRef = useRef<ScreenPoint | null>(null)
@@ -885,39 +930,20 @@ function HoldToSign({
   }, [sending, ready, clearConfirmPointerState])
 
   useEffect(() => {
-    const onGlobalPointerMove = (ev: PointerEvent) => {
-      if (isSecondaryPointer(ev)) return
-      if (ev.pointerType === 'touch') {
-        lastTouchAtRef.current = Date.now()
-        return
-      }
-      if (hasPointCoords(ev)) {
-        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
-      }
+    const hold: ParkedMouse = { before: mouseAt, own: null }
+    parkedMouse.current = hold
+    untouchedHolds.add(hold)
+    if (holdsDrawn++ === 0) {
+      window.addEventListener('pointermove', notePointer, { passive: true })
+      window.addEventListener('pointerdown', notePointer, { capture: true, passive: true })
+      window.addEventListener('mousemove', noteMouseMove, { passive: true })
     }
-    const onGlobalPointerDown = (ev: PointerEvent) => {
-      if (isSecondaryPointer(ev)) return
-      if (ev.pointerType === 'touch') {
-        lastTouchAtRef.current = Date.now()
-        return
-      }
-      if (hasPointCoords(ev)) {
-        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
-      }
-    }
-    const onGlobalMouseMove = (ev: MouseEvent) => {
-      if (Date.now() - lastTouchAtRef.current <= CANCEL_DRAIN_MS) return
-      if (hasPointCoords(ev)) {
-        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
-      }
-    }
-    window.addEventListener('pointermove', onGlobalPointerMove, { passive: true })
-    window.addEventListener('pointerdown', onGlobalPointerDown, { capture: true, passive: true })
-    window.addEventListener('mousemove', onGlobalMouseMove, { passive: true })
     return () => {
-      window.removeEventListener('pointermove', onGlobalPointerMove)
-      window.removeEventListener('pointerdown', onGlobalPointerDown, { capture: true })
-      window.removeEventListener('mousemove', onGlobalMouseMove)
+      untouchedHolds.delete(hold)
+      if (--holdsDrawn > 0) return
+      window.removeEventListener('pointermove', notePointer)
+      window.removeEventListener('pointerdown', notePointer, { capture: true })
+      window.removeEventListener('mousemove', noteMouseMove)
     }
   }, [])
 
@@ -1117,7 +1143,7 @@ function HoldToSign({
         }
         if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
           const curPinned = cancelDisplacedNonTouchRef.current
-          const anchor = lastMousePointRef.current || lastParkedMousePointRef.current
+          const anchor = lastMousePointRef.current || parkedPoint(parkedMouse.current)
           if (!curPinned) {
             cancelDisplacedNonTouchRef.current = { rects: [prevCancel], anchor }
           } else {
@@ -1199,7 +1225,7 @@ function HoldToSign({
       }
     }
     const onMouseMove = (ev: MouseEvent) => {
-      if (Date.now() - lastTouchAtRef.current <= CANCEL_DRAIN_MS || !hasPointCoords(ev)) return
+      if (isTouchEcho(parkedMouse.current) || !hasPointCoords(ev)) return
       noteNonTouchMove({ x: ev.clientX, y: ev.clientY })
     }
     const onWindowPointerDown = (ev: PointerEvent) => {
@@ -1535,8 +1561,9 @@ function HoldToSign({
     if (timer.current !== null) stop()
     confirmReadyAtRef.current = Date.now() + CANCEL_DRAIN_MS
     openTapPointRef.current = openPoint
-    if (openPoint === null && lastParkedMousePointRef.current !== null) {
-      parkedMouseAtOpenRef.current = lastParkedMousePointRef.current
+    const parkedAt = parkedPoint(parkedMouse.current)
+    if (openPoint === null && parkedAt !== null) {
+      parkedMouseAtOpenRef.current = parkedAt
       parkedMouseMovedRef.current = false
     } else {
       parkedMouseAtOpenRef.current = null
