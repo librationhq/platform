@@ -750,17 +750,85 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "conflicting_record_models")
 
-    def test_mixed_or_switched_served_models_mid_session_rejected(self):
-        mixed = _write_lines(self.dir, "mixed.jsonl", [
+    def _several(self):
+        """A session served by two models; the first to appear is the last by name, so a sorted list shows."""
+        return _write_lines(self.dir, "several.jsonl", [
             {"type": "turn_context", "payload": {"model": "model-beta-2"}},
             {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1"}},
             {"type": "assistant", "message": {"role": "assistant", "model": "model-beta-2"}},
         ])
-        res = vrm.verify_transcript(mixed)
+
+    def test_every_served_model_is_attested_in_order_of_first_appearance(self):
+        res = vrm.verify_transcript(self._several())
+        self.assertTrue(res.ok, res.reason)
+        self.assertIsNone(res.error_code)
+        self.assertEqual(res.served_models, ["model-beta-2", "model-alpha-1"])
+        self.assertIsNone(res.served_model)  # no one model is given out as the whole of the session
+        self.assertEqual(res.attested_records, 3)
+
+        code, out, _err = _run_cli(["--transcript", self._several()])
+        self.assertEqual(code, 0)
+        self.assertIn("served_model=model-beta-2, model-alpha-1 ", out)
+
+    def test_expected_model_must_be_one_of_several_served(self):
+        for expected in ("model-beta-2", "model-alpha-1"):
+            with self.subTest(expected=expected):
+                res = vrm.verify_transcript(self._several(), expected_model=expected)
+                self.assertTrue(res.ok, res.reason)
+        for absent in ("model-gamma-5.4", "model-beta", "model-alpha"):
+            with self.subTest(absent=absent):
+                res = vrm.verify_transcript(self._several(), expected_model=absent)
+                self.assertFalse(res.ok)
+                self.assertEqual(res.error_code, "expected_model_mismatch")
+                self.assertEqual(res.served_models, ["model-beta-2", "model-alpha-1"])
+
+    def test_verdict_must_name_every_served_model_and_no_other(self):
+        for named in ("model-beta-2, model-alpha-1", "model-beta-2,model-alpha-1", "`model-beta-2`, `model-alpha-1`"):
+            with self.subTest(named=named):
+                vpath = _write_lines(self.dir, "all.txt", ["VERDICT: PASS", f"Served model: {named}"])
+                code, out, _err = _run_cli(["--transcript", self._several(), "--verdict-file", vpath, "--json"])
+                self.assertEqual(code, 0, out)
+                self.assertEqual(json.loads(out)["verdict_model"], "model-beta-2, model-alpha-1")
+
+        for label, lines, exp_code in (
+            ("only_the_first", ["Served model: model-beta-2"], "verdict_model_mismatch"),
+            ("only_the_second", ["Served model: model-alpha-1"], "verdict_model_mismatch"),
+            ("another_order", ["Served model: model-alpha-1, model-beta-2"], "verdict_model_mismatch"),
+            ("one_that_never_served", ["Served model: model-beta-2, model-alpha-1, model-gamma-5.4"], "verdict_model_mismatch"),
+            ("one_named_twice", ["Served model: model-beta-2, model-alpha-1, model-beta-2"], "verdict_model_mismatch"),
+            ("a_line_each", ["Served model: model-beta-2", "Served model: model-alpha-1"], "verdict_multiple_served_models"),
+            ("an_empty_name", ["Served model: model-beta-2, model-alpha-1,"], "verdict_invalid_served_model"),
+            ("prose_in_the_list", ["Served model: model-beta-2, then model-alpha-1"], "verdict_invalid_served_model"),
+            ("none_named", ["Commit: abcdef12"], "verdict_missing_served_model"),
+        ):
+            for verdict in ("PASS", "CANNOT JUDGE"):
+                with self.subTest(label=label, verdict=verdict):
+                    vpath = _write_lines(self.dir, "some.txt", [f"VERDICT: {verdict}", *lines])
+                    code, out, _err = _run_cli(["--transcript", self._several(), "--verdict-file", vpath, "--json"])
+                    self.assertEqual(code, 1)
+                    self.assertEqual(json.loads(out)["error_code"], exp_code)
+
+        # A verdict cannot add a model to a session that one model served.
+        single = _write_lines(self.dir, "single.jsonl", [
+            {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1"}},
+        ])
+        res = vrm.verify_transcript(single, verdict_text="VERDICT: PASS\nServed model: model-alpha-1, model-beta-2\n")
         self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "mixed_served_models")
-        self.assertIsNone(res.served_model)
-        self.assertEqual(res.served_models, ["model-alpha-1", "model-beta-2"])
+        self.assertEqual(res.error_code, "verdict_model_mismatch")
+
+    def test_no_attested_model_is_refused_whatever_the_verdict_names(self):
+        unattested = _write_lines(self.dir, "unattested.jsonl", [
+            {"type": "user", "model": "model-beta-2", "message": {"role": "user", "content": "Review this change"}},
+            {"type": "assistant", "message": {"role": "assistant", "content": "Served model: model-beta-2, model-alpha-1"}},
+        ])
+        vpath = _write_lines(self.dir, "claims.txt", ["VERDICT: PASS", "Served model: model-beta-2, model-alpha-1"])
+        for extra in ([], ["--expected-model", "model-beta-2"], ["--verdict-file", vpath]):
+            with self.subTest(extra=extra[:1]):
+                code, out, _err = _run_cli(["--transcript", unattested, *extra, "--json"])
+                self.assertEqual(code, 1)
+                payload = json.loads(out)
+                self.assertEqual(payload["error_code"], "no_attested_model")
+                self.assertEqual(payload["served_models"], [])
 
     def test_expected_model_and_verdict_file_enforcement(self):
         transcript = _write_lines(self.dir, "ok.jsonl", [

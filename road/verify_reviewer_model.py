@@ -8,9 +8,13 @@ Reads a JSONL harness transcript strictly (fail-closed) and extracts served-mode
 structured harness metadata fields on allowlisted assistant/response/session records — never from untrusted
 user, tool, or assistant prose text. Never prints raw transcript or verdict body content.
 
+Any number of models may have served the session: all are listed, in order of first appearance. The verdict's one
+`Served model:` line names exactly that list, separated by commas; MODEL must be among them. In the JSON output
+`served_models` is the whole list, and `served_model` is null unless exactly one model served.
+
 Exit codes:
     0  served-model attestation verified
-    1  attestation or policy verification failed (missing/mixed model, expected/verdict mismatch, verdict error)
+    1  attestation or policy verification failed (missing model, expected/verdict mismatch, verdict error)
     2  usage, I/O, or transcript format/parse error
 
 Standard library only; runs on Python 3.12+."""
@@ -136,6 +140,11 @@ def is_valid_model_id(value: object) -> bool:
     return bool(_ASCII_LETTER_RE.search(segments[-1]))
 
 
+def _model_list(models: Iterable[str]) -> str:
+    """The models as one line names them. No identifier holds a comma, so two lists never read the same."""
+    return ", ".join(models)
+
+
 def _strip_leading_bom(text: str) -> str:
     return text[1:] if text.startswith("\ufeff") else text
 
@@ -212,7 +221,8 @@ def _read_regular_utf8_file(path: str | os.PathLike[str], max_bytes: int) -> str
 
 
 def parse_verdict_text(text: str) -> tuple[str, str]:
-    """Extract `(verdict, declared_served_model)` strictly from a findings/verdict document."""
+    """Extract `(verdict, declared_served_models)` strictly from a findings/verdict document; the second is the
+    declared list as `_model_list` writes it."""
     lines = _split_lines_strict(_strip_leading_bom(text))
     if not lines:
         raise AttestationError("verdict_missing_header", "verdict file is empty", EXIT_VERIFICATION_FAILED)
@@ -266,16 +276,19 @@ def parse_verdict_text(text: str) -> tuple[str, str]:
             f"verdict declares {len(matches)} served-model lines; expected exactly one",
             EXIT_VERIFICATION_FAILED,
         )
-    raw_value = matches[0].strip(" \t")
-    if len(raw_value) >= 2 and raw_value[0] == "`" and raw_value[-1] == "`":
-        raw_value = raw_value[1:-1]
-    if not is_valid_model_id(raw_value):
-        raise AttestationError(
-            "verdict_invalid_served_model",
-            "verdict `Served model:` value is not a valid model identifier",
-            EXIT_VERIFICATION_FAILED,
-        )
-    return verdict, raw_value
+    declared: list[str] = []
+    for raw_value in matches[0].split(","):
+        raw_value = raw_value.strip(" \t")
+        if len(raw_value) >= 2 and raw_value[0] == "`" and raw_value[-1] == "`":
+            raw_value = raw_value[1:-1]
+        if not is_valid_model_id(raw_value):
+            raise AttestationError(
+                "verdict_invalid_served_model",
+                "verdict `Served model:` value is not a valid model identifier, or several separated by commas",
+                EXIT_VERIFICATION_FAILED,
+            )
+        declared.append(raw_value)
+    return verdict, _model_list(declared)
 
 
 def _is_synthetic_api_error_record(record: dict[str, object]) -> bool:
@@ -335,8 +348,9 @@ def _extract_models_from_containers(
 
 
 def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
-    """Parse JSONL transcript lines strictly and return `(sorted_served_models, attested_records, total_records)`."""
-    observed: set[str] = set()
+    """Parse JSONL transcript lines strictly and return `(served_models, attested_records, total_records)`, the
+    models in order of first appearance."""
+    observed: dict[str, None] = {}
     attested_records = 0
     total_records = 0
 
@@ -388,7 +402,7 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                 continue
             record_models = _extract_models_from_containers([("record", record)], lineno=lineno, rec_type=rec_type)
             if len(record_models) == 1:
-                observed.update(record_models)
+                observed.update(dict.fromkeys(record_models))
                 attested_records += 1
             continue
 
@@ -400,7 +414,7 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                 continue
             record_models = _extract_models_from_containers([("payload", payload)], lineno=lineno, rec_type=rec_type)
             if len(record_models) == 1:
-                observed.update(record_models)
+                observed.update(dict.fromkeys(record_models))
                 attested_records += 1
             continue
 
@@ -477,12 +491,12 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
             rec_type=rec_type if isinstance(rec_type, str) else None,
         )
         if len(record_models) == 1:
-            observed.update(record_models)
+            observed.update(dict.fromkeys(record_models))
             attested_records += 1
 
     if total_records == 0:
         raise AttestationError("empty_transcript", "transcript contains no records", EXIT_IO_ERROR)
-    return sorted(observed), attested_records, total_records
+    return list(observed), attested_records, total_records
 
 
 def _failure_result(
@@ -570,17 +584,8 @@ def verify_transcript(
             expected_model=expected_model,
         )
 
-    if len(served_models) > 1:
-        return _failure_result(
-            error_code="mixed_served_models",
-            reason=f"multiple served models observed in session: {', '.join(served_models)}",
-            served_models=served_models,
-            attested_records=attested_records,
-            total_records=total_records,
-            expected_model=expected_model,
-        )
-
-    sole_model = served_models[0]
+    sole_model = served_models[0] if len(served_models) == 1 else None
+    attested = _model_list(served_models)
 
     verdict: str | None = None
     verdict_model: str | None = None
@@ -599,10 +604,10 @@ def verify_transcript(
                 total_records=total_records,
                 expected_model=expected_model,
             )
-        if verdict_model != sole_model:
+        if verdict_model != attested:
             return _failure_result(
                 error_code="verdict_model_mismatch",
-                reason=f"verdict declares {verdict_model} but transcript attests {sole_model}",
+                reason=f"verdict declares {verdict_model} but transcript attests {attested}",
                 served_model=sole_model,
                 served_models=served_models,
                 attested_records=attested_records,
@@ -612,10 +617,10 @@ def verify_transcript(
                 expected_model=expected_model,
             )
 
-    if expected_model is not None and sole_model != expected_model:
+    if expected_model is not None and expected_model not in served_models:
         return _failure_result(
             error_code="expected_model_mismatch",
-            reason=f"expected {expected_model} but transcript attests {sole_model}",
+            reason=f"expected {expected_model} but transcript attests {attested}",
             served_model=sole_model,
             served_models=served_models,
             attested_records=attested_records,
@@ -635,7 +640,7 @@ def verify_transcript(
         verdict_model=verdict_model,
         expected_model=expected_model,
         error_code=None,
-        reason=f"verified served_model={sole_model} attested_records={attested_records}",
+        reason=f"verified served_model={attested} attested_records={attested_records}",
     )
 
 
@@ -658,7 +663,7 @@ def _exit_code_for(result: VerificationResult) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--transcript", required=True, help="path to JSONL harness transcript")
-    parser.add_argument("--expected-model", default=None, help="expected served model requested by the brief")
+    parser.add_argument("--expected-model", default=None, help="model the brief requested; must be among those served")
     parser.add_argument("--verdict-file", default=None, help="path to reviewer findings/verdict file")
     parser.add_argument(
         "--max-bytes",
