@@ -2400,7 +2400,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                      dual_control_now: datetime | None = None,
                      priority_tier: str | None = None,
                      only_notice_ids: Collection[str] | None = None,
-                     exclude_notice_ids: Collection[str] | None = None) -> list[dict]:
+                     exclude_notice_ids: Collection[str] | None = None,
+                     refusals_told: dict[str, str] | None = None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -2435,6 +2436,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
 
     "Due" is measured on `send_clock`, the beat's send clock, or on
     `wall_clock()` read once when a direct caller passes none.
+
+    `refusals_told` is one beat's memory over its send passes, `{notice: the
+    reason}`, read and written here: a notice refused again for the same reason
+    is in the return again, and is not written and sealed a second time.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     _assert_session_tenant_conn(conn, tenant_id)
@@ -2770,6 +2775,11 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             # UPDATE is lawful): a row refused every morning for a week
             # must not be byte-identical to one merely pending. The
             # sealed word for this fact awaits ratification (Q-34).
+            refusal = {"notice_id": str(notice_id), "epoch_refused": str(exc)}
+            if (refusals_told is not None
+                    and refusals_told.get(str(notice_id)) == str(exc)):
+                released.append(refusal)
+                continue
             with conn.transaction(), conn.cursor() as cur:
                 if fictional_only:
                     parent = lock_notice_parent(
@@ -2802,8 +2812,9 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                 _seal(cur, tenant_id, str(card_id),
                       "delivery.release_refused",
                       {"notice_id": str(notice_id), "reason": str(exc)})
-            released.append({"notice_id": str(notice_id),
-                             "epoch_refused": str(exc)})
+            if refusals_told is not None:
+                refusals_told[str(notice_id)] = str(exc)
+            released.append(refusal)
             continue
         finally:
             _release_thaw_lease(conn, tenant_id=tenant_id,

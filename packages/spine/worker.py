@@ -281,7 +281,8 @@ from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
 from packages.spine.notify.aggregate_cap import _UUID_REGEX
-from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
+from packages.spine.notify.budget import (EARLY_SEND_SECONDS,
+                                         SEND_BUDGET_SECONDS, SendBudget)
 from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import (
@@ -377,7 +378,9 @@ Understanding = namedtuple(
 #: sharper reason: understanding is EIGHT model calls per card under a 30s
 #: per-round backstop, so an unbounded first organ would starve the
 #: dispatch that follows it. The queue is not dropped, only deferred to
-#: the next beat. No ratified value exists; this is a knob.
+#: the next beat. No ratified value exists; this is a knob. (Ten cards are
+#: still minutes of reading, so an approved notice no longer waits for all of
+#: them: `beat` sends before the first card and between cards, `before_card`.)
 CARDS_PER_BEAT = 10
 
 #: The standing interval. Unratified and deliberately a knob: no canon
@@ -761,7 +764,7 @@ def _card_intake_distress(conn, tenant_id: str, card_id: str) -> bool:
 
 
 def _understand(conn, *, tenant_id: str, understanding: Understanding,
-                now: datetime, se_now=None) -> dict:
+                now: datetime, se_now=None, before_card=None) -> dict:
     """Walk every pending card through the REAL pipeline, then draft.
 
     Per-card isolation inside the organ: one card whose model call dies
@@ -769,6 +772,9 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     wherever the pipeline left it (`understanding` on a mid-pass failure,
     which `walk.py` already declares as a strand with no automated
     recovery), and the beat carries the reason.
+
+    `before_card()` is called before each card, before serious-event mode is
+    asked again for it: the beat sends there what a human approved.
     """
     _require_optional_callable(se_now, name="se_now")
     check_se_now = se_now if se_now is not None else (lambda: now)
@@ -791,6 +797,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     suspended_mode_id: str | None = None
     for card_id, input_refs in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
+        if before_card is not None:
+            before_card()
         # Canon E9.2 (#3533): re-check campus-wide serious-event mode at every
         # card boundary using a live clock in production so mid-batch activation
         # strictly after beat start suspends remaining cards.
@@ -1269,15 +1277,71 @@ def _merge_released_entries(released: list, additions: list) -> None:
                 existing[k] = v
 
 
+def _approved_notices(conn, *, tenant_id: str) -> set[str]:
+    """The notices a human approved that no pass has moved to the wire yet: an
+    ordinary one, or a confession its named human armed."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT notice_id FROM spine.notices "
+                    "WHERE tenant_id = %s AND state = 'approved'",
+                    (tenant_id,))
+        return {str(row[0]) for row in cur.fetchall()}
+
+
+#: What a pass reads as STANDING, not as moved: a row that waits is met again
+#: by the next pass, so the later pass's word is the beat's.
+_STANDING = frozenset({
+    "over_budget", "not_attempted", "unroutable", "waiting", "exhausted",
+    "ended", "expiry_refused", "deferred_ordinary",
+    # an ask the ride-back's own checks left `approved`
+    "contended", "door_busy", "frozen", "quiet_hours"})
+
+
+def _merge_passes(first: dict, second: dict) -> dict:
+    """Two passes of the lifecycle or the dispatch organ in one beat, as one
+    report of the same shape: what moved adds up, what stands is the later
+    pass's, and a notice or a rail item both passes met is listed once."""
+    out = {k: v for k, v in first.items() if k not in _STANDING}
+    for key, value in second.items():
+        prior = out.get(key)
+        if type(value) is int and type(prior) is int:
+            out[key] = prior + value
+        elif isinstance(value, dict) and isinstance(prior, dict):
+            out[key] = _merge_passes(prior, value)
+        elif key == "refused" and isinstance(value, list):
+            met = {r["outbox_id"] for r in value}
+            out[key] = [r for r in prior or []
+                        if r["outbox_id"] not in met] + value
+        elif key == "released" and isinstance(value, list):
+            later = {r["notice_id"]: r for r in value}
+            out[key] = [_merge_passes(r, later.pop(r["notice_id"]))
+                        if r["notice_id"] in later else r
+                        for r in prior or []] + list(later.values())
+        elif key == "dispatched" and isinstance(value, list):
+            # the later pass has met this notice's waiting rows again
+            again = {r["notice_id"] for r in second.get("released", ())}
+            out[key] = [{k: v for k, v in r.items() if k not in _STANDING}
+                        if r["notice_id"] in again else r
+                        for r in prior or []] + value
+        elif isinstance(value, list) and isinstance(prior, list):
+            out[key] = prior + value
+        else:
+            out[key] = value
+    return out
+
+
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None,
-              send_clock: datetime | None = None, budget=None) -> dict:
+              send_clock: datetime | None = None, budget=None,
+              skip_outbox_ids: frozenset[str] = frozenset(),
+              refusals_told: dict[str, str] | None = None) -> dict:
     """Arm, drain, release. Every send rides the REAL fence — on BOTH
     wires (ruling 71): the email seam goes wherever the SMS seam goes.
 
-    The pending set is read ONCE per beat and each item is attempted at
+    The pending set is read ONCE per pass and each item is attempted at
     most once, so an item the fence permanently refuses cannot spin inside
-    a single beat (across beats it retries — the declared no-dead-letter
+    a single pass, and a refusal never causes another pass (`beat`; across
+    passes and beats it retries — the declared no-dead-letter
     gap, which is `dispatch.py`'s and not this worker's to invent a cure
     for).
 
@@ -1290,9 +1354,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     shows it on every beat until the row leaves. Each is absent otherwise.
 
     **ONE SEND CLOCK FOR ALL FIVE SEND PATHS.** `send_clock` is the
-    instant the beat read for this organ; the send, the resume, the sweep,
+    instant the beat read for this pass; the send, the resume, the sweep,
     the reconcile and the release all compare and stamp with it. A direct
     caller that passes none gets `wall_clock()` once, here.
+
+    `skip_outbox_ids` are the rail items this pass leaves for a later one of
+    the same beat; `refusals_told` is `release_deferred`'s.
     """
     send_clock = send_clock or wall_clock()
     claimant = require_visible_single_line(claimant, field="claimant")
@@ -1393,6 +1460,9 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             oid for oid in pending_raw_ids
             if oid.lower() not in suppressed_dup_ids
         ]
+    if skip_outbox_ids:
+        pending_ids = [oid for oid in pending_ids if oid not in skip_outbox_ids]
+    told_kw = {} if refusals_told is None else {"refusals_told": refusals_told}
     # #945: when the beat runs under a per-beat send budget, unify strict
     # priority tiers across normal mode AND Serious-Event Mode, running
     # `_resume_stranded` BEFORE `release_deferred` in each tier so crashed
@@ -1466,7 +1536,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                           exclude: set[str] | None = None) -> bool:
         if _budget_stopped(budget):
             return False
-        kw: dict = {}
+        kw: dict = dict(told_kw)
         if priority_tier is not None:
             kw["priority_tier"] = priority_tier
         if exclude:
@@ -1656,7 +1726,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                             adapter=adapter,
                                             email_adapter=email_adapter,
                                             send_clock=send_clock,
-                                            budget=budget)
+                                            budget=budget, **told_kw)
             except NotFictional:
                 return _enclosure_stop()
         else:
@@ -1698,6 +1768,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                 conn, tenant_id=tenant_id, adapter=adapter,
                                 email_adapter=email_adapter, send_clock=send_clock,
                                 budget=budget, only_notice_ids=exact_targets,
+                                **told_kw,
                             )
                         except NotFictional:
                             return _enclosure_stop()
@@ -1713,7 +1784,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                         more_released = release_deferred(
                             conn, tenant_id=tenant_id, adapter=adapter,
                             email_adapter=email_adapter, send_clock=send_clock,
-                            budget=budget,
+                            budget=budget, **told_kw,
                             **({"exclude_notice_ids": exclude_pass2}
                                if exclude_pass2 else {}),
                         )
@@ -3254,8 +3325,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
 
     **`send_clock` IS NOT `now`.** It is the one instant the dispatch
     organ's five send paths compare and stamp with. Left out (as
-    `run_forever` leaves it), the organ reads the wall clock once, when it
-    runs; a test may inject one, and it must carry a UTC offset. It is
+    `run_forever` leaves it), the organ reads the wall clock once, each time
+    it runs; a test may inject one, and it must carry a UTC offset. It is
     never derived from `now`, so a fixture date never decides a person's
     quiet hours.
     """
@@ -3326,7 +3397,11 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                          if merge is not None and name in out else report)
         if error is not None:
             prior = out["errors"].get(name)
-            out["errors"][name] = error if prior is None else f"{prior}; {error}"
+            if prior is None:
+                out["errors"][name] = error
+            # a send pass that fails as the one before it did is told once
+            elif merge is not _merge_passes or error not in prior:
+                out["errors"][name] = f"{prior}; {error}"
         # THE WORLD, NOT THE ORGAN (G-J4-d; maker 4547, door 4553, #3475):
         # a dead/broken connection fails every organ and every beat after this
         # one, and only `run_forever` reconnects, so it leaves the beat in
@@ -3399,35 +3474,87 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         if _conn_is_dead(conn):
             raise psycopg.OperationalError(
                 "the connection closed during serious-event expiry")
+    # ── A NOTICE A HUMAN APPROVED DOES NOT WAIT FOR THE READING ──
+    # Understanding is up to `CARDS_PER_BEAT` cards of three model rounds:
+    # minutes. So the two sending organs also run INSIDE it: before the first
+    # card always, and before a later card when a notice stands approved that
+    # no pass of this beat has met. They run again in their own place below,
+    # so what came due while the reports were read goes out on this beat. A
+    # beat with no report to read has the one pass it always had.
+    # EVERY PASS IS THE WHOLE PAIR, so the expiry comes before every send.
+    # Each has its own send clock and budget; all of them together have
+    # `SEND_BUDGET_SECONDS`, so no page and no report waits longer behind the
+    # sends than it did (`notify/budget.py`).
+    # A refused item is tried again only in the last pass, so a refusal cannot
+    # spin and a freeze lifted meanwhile is still met on this beat; and a
+    # refused release is sealed once a beat (`refusals_told`).
+    spent = [0.0]
+    met: set[str] | None = None
+    refusals_told: dict[str, str] = {}
+
+    def dispatch_pass(early):
+        budget = send_budget if send_budget is not None else SendBudget(
+            SEND_BUDGET_SECONDS - spent[0], stop=_stop_requested,
+            yield_after=EARLY_SEND_SECONDS - spent[0] if early else None)
+        try:
+            # THE SEND CLOCK IS READ HERE, inside the organ's own call, so
+            # only a dispatch organ that runs reads it.
+            # ponytail: one instant serves the whole pass, so each
+            # statement's stamp is early by the pass's elapsed time at it
+            # (milliseconds with the fakes, and growing with a real
+            # provider's fan-out); the upgrade is a per-item read, which the
+            # one-clock-per-pass rule does not allow today.
+            return _dispatch(conn, tenant_id=tenant_id, adapter=sms_adapter,
+                             email_adapter=email_adapter, claimant=claimant,
+                             send_clock=(send_clock if send_clock is not None
+                                         else wall_clock()),
+                             budget=budget, refusals_told=refusals_told,
+                             skip_outbox_ids=frozenset(
+                                 r["outbox_id"] for r in out.get(
+                                     "dispatch", {}).get("refused", ()))
+                             if early else frozenset())
+        finally:
+            if send_budget is None:
+                spent[0] += budget.elapsed()
+
+    def send_pass(early=False):
+        # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets
+        # a chance at the wire on this pass. The fence would refuse it anyway
+        # — this is the half that ENDS it instead of leaving it refused
+        # forever.
+        organ("lifecycle", lambda: _expire(conn, tenant_id=tenant_id),
+              merge=_merge_passes)
+        # ponytail: gated on the SMS seam alone. SMS is the primary and
+        # `run_send` mints an SMS row for every person, so an email-only
+        # campus would strand them `unroutable`; an email-only gate lands with
+        # the first campus that has no SMS provider.
+        organ("dispatch", lambda: dispatch_pass(early), sms_adapter,
+              "adapter (the SMS seam — no provider exists at T0)",
+              merge=_merge_passes)
+
+    def before_card():
+        nonlocal met
+        if sms_adapter is None or spent[0] >= EARLY_SEND_SECONDS:
+            return
+        try:
+            approved = _approved_notices(conn, tenant_id=tenant_id)
+        except Exception as exc:  # noqa: BLE001 — the look, never the reading
+            if _is_fatal_world(conn, exc):
+                raise
+            out["errors"].setdefault(
+                "dispatch", f"approved notices: {type(exc).__name__}: {exc}")
+            return
+        if met is None or approved - met:
+            send_pass(early=True)
+        met = approved | (met or set())
+
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now,
-                              **se_now_kw),
+                              before_card=before_card, **se_now_kw),
           understanding,
           "understanding (call · prompts · model · release · breaker)")
-    # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets a
-    # chance at the wire on this beat. The fence would refuse it anyway —
-    # this is the half that ENDS it instead of leaving it refused forever.
-    organ("lifecycle", lambda: _expire(conn, tenant_id=tenant_id))
-    # ponytail: gated on the SMS seam alone. SMS is the primary and
-    # `run_send` mints an SMS row for every person, so an email-only
-    # campus would strand them `unroutable`; an email-only gate lands with
-    # the first campus that has no SMS provider.
-    # THE SEND CLOCK IS READ HERE, inside the organ's own call, so only a
-    # dispatch organ that runs reads it, after the slow organs above.
-    # ponytail: one instant serves the whole organ, so each statement's
-    # stamp is early by the organ's elapsed time at it (milliseconds with
-    # the fakes, and growing with a real provider's fan-out); the upgrade is
-    # a per-item read, which the one-clock-per-beat rule does not allow today.
-    organ("dispatch",
-          lambda: _dispatch(conn, tenant_id=tenant_id, adapter=sms_adapter,
-                            email_adapter=email_adapter, claimant=claimant,
-                            send_clock=(send_clock if send_clock is not None
-                                        else wall_clock()),
-                            budget=(send_budget if send_budget is not None
-                                    else SendBudget(SEND_BUDGET_SECONDS,
-                                                    stop=_stop_requested))),
-          sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
+    send_pass()
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
     # ── institutional retention clock & shredder (issue #854) ── BEFORE

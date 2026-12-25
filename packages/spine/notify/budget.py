@@ -20,6 +20,16 @@ notices, the resumed ones, the released ones and the ride-back asks. `send.py` o
 clock of its own (`tests/test_send_clock.py`). A witness hands in a budget on its own clock, so the inequality is
 witnessed by construction, never by how fast a machine is.
 
+**A BEAT WITH REPORTS TO READ SENDS IN MORE THAN ONE PASS, AND EACH PASS HAS ITS OWN CLOCK AND ITS OWN BUDGET.**
+Reading ten reports can take minutes, so one stamp and one budget over all of it would break the inequality above:
+the last pass would move rows with a stamp already past the sweep, and a second worker would steal its live calls.
+So `worker.beat` reads the send clock and builds a budget again for each pass, and hands each pass only what the
+passes before it left of `SEND_BUDGET_SECONDS`: sending holds back the rest of the beat (the pages above all) no
+longer than it did in one pass. The passes among the reports share `EARLY_SEND_SECONDS` of it, by `yield_after`; the
+rest is kept for the pass after the last report. An early pass that has used its share YIELDS, which reads as a stop
+and never as a spent budget: a spent budget fails the rows that have waited past `send.NOT_ATTEMPTED_BOUND`, and
+this beat still has seconds to send them in.
+
 **IT ALSO HEARS A STOP.** A SIGTERM is honoured between organs (`worker.beat`); the budget the worker builds reads
 the same flag, so a stop asked during a fan-out moves no further row.
 
@@ -34,15 +44,21 @@ import time
 #: founder's): seconds a beat's dispatch organ may keep handing rows to the wire. See the inequality above.
 SEND_BUDGET_SECONDS = 30.0
 
+#: PROVISIONAL (ruling 72; not yet registered, as above): how much of it the send passes among a beat's reports may
+#: use. The rest is for the pass after the last report, so a long fan-out begun early cannot leave nothing for an
+#: urgent notice approved while the reports were read.
+EARLY_SEND_SECONDS = 20.0
+
 
 class SendBudget:
     """`spent()` once `seconds` have passed on `clock` since construction, or once `stop()` says so.
 
     `clock` is a monotonic clock (the process's by default; a witness passes its own); `stop` is the worker's stop
-    flag, or None."""
+    flag, or None. `yield_after`: seconds after which this pass yields to a later one of the same beat (above)."""
 
-    def __init__(self, seconds: float, *, clock=time.monotonic, stop=None):
+    def __init__(self, seconds: float, *, clock=time.monotonic, stop=None, yield_after: float | None = None):
         self._seconds, self._clock, self._stop = float(seconds), clock, stop
+        self._yield_after = yield_after
         self._started = clock()
         self._stopped = False
 
@@ -52,8 +68,12 @@ class SendBudget:
         per beat, which times each page try's wire calls on it and never asks `spent()`."""
         return self._clock
 
+    def elapsed(self) -> float:
+        """Seconds since this budget began: what its pass cost the beat."""
+        return self._clock() - self._started
+
     def stopped(self) -> bool:
-        """True when the worker's stop flag (`stop()`) fired (#945): distinct
+        """True when the worker's stop flag (`stop()`) fired (#945), or this pass has yielded: distinct
         from time exhaustion so a stopping worker moves no further row (F9)
         while a live worker whose time budget was spent elsewhere may still
         fail rows already past `NOT_ATTEMPTED_BOUND` without opening a wire.
@@ -63,9 +83,12 @@ class SendBudget:
         if self._stop is not None and bool(self._stop()):
             self._stopped = True
             return True
+        if self._yield_after is not None and self.elapsed() >= self._yield_after:
+            self._stopped = True
+            return True
         return False
 
     def spent(self) -> bool:
         if self.stopped():
             return True
-        return self._clock() - self._started >= self._seconds
+        return self.elapsed() >= self._seconds
