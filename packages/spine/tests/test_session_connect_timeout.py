@@ -80,7 +80,7 @@ class SilentDatabase(unittest.TestCase):
 
     def test_the_connect_site_carries_the_bound_and_the_operators_own_bound_wins(self):
         plain = "postgresql://fictional@db.example.edu/fictional"
-        for dsn, env, expected in ((plain, {}, {"connect_timeout": bound.CONNECT_SECONDS}),
+        for dsn, env, expected in ((plain, {}, {"connect_timeout": bound.SEND_SECONDS}),
                                    (plain + "?connect_timeout=30", {}, {}),
                                    (plain, {"PGCONNECT_TIMEOUT": "30"}, {})):
             with self.subTest(dsn=dsn, env=env), \

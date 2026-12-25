@@ -23,9 +23,11 @@ from psycopg.conninfo import conninfo_to_dict
 #: (the measurements are in the pull request that added this). A page that is read
 #: loses nothing by a reload; 5 s refused far more of them than 10 s.
 CONNECT_SECONDS = 10
-#: What a member sends waits longer: none of the 4,700 connections measured took
+#: What a person sends waits longer: none of the 4,700 connections measured took
 #: 20 s, and 10 s would have refused some. The report page says "Not yet
-#: received" and names whom to call for as long as it waits.
+#: received" and names whom to call for as long as it waits. The console's own
+#: connections all wait this long: its reads and its acts (freeze, a notice's
+#: approval, a handoff claim) open through the same few lines.
 SEND_SECONDS = 20
 
 _WAIT: ContextVar[int | None] = ContextVar("_api_connect_wait", default=CONNECT_SECONDS)
