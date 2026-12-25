@@ -535,15 +535,20 @@ def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
             )
             _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
                         card_id=card_id)
+            # `=` or `IS NULL` for the card, so that `dek_envelope_unique`
+            # finds the one key. It cannot serve `IS NOT DISTINCT FROM`: with
+            # that, this read every key of the person, and `anonymous` is every
+            # nameless report of the campus.
             cur.execute(
                 "SELECT dek_id, wrapped_dek, shredded_at FROM spine.dek_registry "
                 "WHERE tenant_id = %s "
                 "AND (person_ref = %s "
                 "     OR (%s = 'anonymous' AND person_ref = '')) "
                 "AND data_class = %s "
-                "AND card_id IS NOT DISTINCT FROM %s "
+                "AND card_id " + ("IS NULL " if card_id is None else "= %s ") +
                 "ORDER BY (shredded_at IS NOT NULL) DESC, (person_ref = '') ASC",
-                (tenant_id, person_ref, person_ref, data_class, card_id))
+                (tenant_id, person_ref, person_ref, data_class,
+                 *(() if card_id is None else (card_id,))))
             row = cur.fetchone()
             if row is not None:
                 dek_id, wrapped_dek, shredded_at = row
@@ -709,11 +714,12 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
                 card_row = cur.fetchone()
                 if card_row is not None:
                     card_base, card_overlay = card_row[0], card_row[1]
-            # `IS NOT DISTINCT FROM` for the card, as `ensure_envelope`
-            # has always used: S7-1's card-less slice (an un-anchored
-            # appeal) is architecture-real and `= NULL` would match none
-            # of it. Ordered so a failure is reproducible rather than
-            # whichever class the planner reached first.
+            # `IS NOT DISTINCT FROM` for the card: S7-1's card-less slice
+            # (an un-anchored appeal) is architecture-real and `= NULL`
+            # would match none of it. No index serves that comparison, so
+            # this reads every key of the person; `ensure_envelope` asks in
+            # two forms instead. Ordered so a failure is reproducible rather
+            # than whichever class the planner reached first.
             #
             # **AND THAT IS TRUE OF THIS QUERY ONLY — SAID HERE BECAUSE A
             # READER WOULD OTHERWISE TAKE IT FOR THE WHOLE FUNCTION.**
