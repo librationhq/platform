@@ -215,7 +215,8 @@ class RetentionClockPagesPg(unittest.TestCase):
         arrives = self._page(first["clocks_page"]["next_after"])["clocks"][0]["card_id"]
         out = []
         look = threading.Thread(target=lambda: out.append(self._page()))
-        with psycopg.connect(db_util.DSN) as other, psycopg.connect(db_util.DSN) as writer:
+        campus = {"options": f"-c app.tenant_id={T_OTHER}"}
+        with psycopg.connect(db_util.DSN, **campus) as other, psycopg.connect(db_util.DSN, **campus) as writer:
             other.execute("SELECT 1 FROM spine.cards WHERE card_id = %s FOR UPDATE", (arrives,))
             writer.execute("UPDATE spine.cards SET implicated_refs = ARRAY['dean-pages'] WHERE card_id = %s", (elevated,))
             writer.execute("UPDATE spine.reports SET shield_level = 'elevated' WHERE card_id = %s", (elevated,))
@@ -238,7 +239,8 @@ class RetentionClockPagesPg(unittest.TestCase):
         self.assertNotIn(elevated, shown)
 
     def test_a_clock_read_that_fails_in_the_database_leaves_the_rest_and_the_record(self):
-        r = self.client.post(f"{URL}/legal-holds", json={"scope": {"kind": "tenant"}, "reason": "Fictional matter"})
+        held = {"kind": "card", "card_id": self._page()["clocks"][0]["card_id"]}
+        r = self.client.post(f"{URL}/legal-holds", json={"scope": held, "reason": "Fictional matter"})
         self.assertEqual(r.status_code, 200, r.text)
         before = self._q("SELECT clock_timestamp()")[0][0]
 
