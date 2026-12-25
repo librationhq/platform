@@ -11,7 +11,7 @@ from packages.spine.tests import accessibility_browser_fixtures as fixtures
 
 
 class SlowBrowserVersionCheck(unittest.TestCase):
-    """A browser slower than five seconds passes when no limit is passed."""
+    """A browser slower than five seconds passes when no limit is passed, and with the limit our audits pass."""
 
     @classmethod
     def setUpClass(cls):
@@ -37,6 +37,8 @@ class SlowBrowserVersionCheck(unittest.TestCase):
 
         cls._cases = {
             "default_limit": (make_browser("fictional-chromium-default"), True, None),
+            "cold_runner_limit": (
+                make_browser("fictional-chromium-cold-runner"), True, fixtures.COLD_RUNNER_VERSION_DEADLINE_MS),
         }
 
         def run_case(item):
@@ -74,6 +76,11 @@ class SlowBrowserVersionCheck(unittest.TestCase):
 
     def test_a_browser_slower_than_five_seconds_passes_when_no_limit_is_passed(self):
         observed, launched = self._outcomes["default_limit"]
+        self.assertEqual(observed, (1, fixtures.STARTED + "\n"))
+        self.assertTrue(launched)
+
+    def test_a_browser_slower_than_five_seconds_passes_with_the_cold_runner_limit(self):
+        observed, launched = self._outcomes["cold_runner_limit"]
         self.assertEqual(observed, (1, fixtures.STARTED + "\n"))
         self.assertTrue(launched)
 
