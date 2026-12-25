@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 
 const DEAN = {
   operator_id: '00000000-0000-4000-8000-0000000000aa',

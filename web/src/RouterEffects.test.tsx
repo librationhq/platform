@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from './router'
+import './console/ConsoleShell' // before the first test: /console loads it on demand
 
 afterEach(() => {
   cleanup()

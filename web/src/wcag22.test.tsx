@@ -26,6 +26,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from './router'
+import './console/ConsoleShell' // before the first test: /console loads it on demand
 
 // `web/vitest.config.ts` (a WALL-CHECKS file) narrows `css.include` to the two
 // console sheets, so `tokens.css?raw` is stubbed to `''` under Vitest. Read

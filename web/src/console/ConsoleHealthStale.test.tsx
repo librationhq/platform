@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 import { ConsoleHealth, type ConsoleHealthSnapshot } from './ConsoleHealth'
 import { Drafts, SeatMemoryScope, SessionEnds, useSeatMemory } from './session'
 import { HOLD_MS, StaleTasks, type Seat, type StaleTaskRow } from './StaleTasks'

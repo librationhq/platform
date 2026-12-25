@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { at, deferred, response } from './FrontDoor.fixture'
+import './console/ConsoleShell' // before the first test: /console loads it on demand
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 

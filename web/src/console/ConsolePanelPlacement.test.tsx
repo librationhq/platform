@@ -7,6 +7,7 @@ import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 import { CaseRoom } from './CaseRoom'
 import { Dispatch, type OpenDispatch } from './Dispatch'
 import { Escalations } from './Escalations'

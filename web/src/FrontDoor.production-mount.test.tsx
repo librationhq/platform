@@ -3,6 +3,7 @@ import { act, fireEvent, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { expect, it, vi } from 'vitest'
 import { banners, closedFetch, errorLedger, lineContract, norm, observeRoot, PENDING, staticDocument, UNCONFIRMED } from './FrontDoor.fixture'
+import './console/ConsoleShell' // before the first test: /console loads it on demand
 
 it('FD-PM: actual main retains static nodes and confirms only committed help navigation', async () => {
   const restoreDocument = staticDocument()

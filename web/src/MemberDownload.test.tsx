@@ -7,29 +7,43 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const SOURCES = import.meta.glob<string>(['./**/*.{ts,tsx,css,json}', '!./**/*.test.tsx'],
   { query: '?raw', import: 'default', eager: true })
 
-/** Every file `main.tsx` brings with it: what a browser must have before the report form is drawn. */
-function memberDownload(): Set<string> {
+const TESTS = import.meta.glob<string>('./**/*.test.tsx', { query: '?raw', import: 'default', eager: true })
+
+/** Every file that `start` brings with it before its own first line runs. */
+function reachedFrom(start: string): Set<string> {
   const reached = new Set<string>()
   const visit = (file: string) => {
     if (reached.has(file)) return
     reached.add(file)
-    const text = SOURCES[file].replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
+    const text = (SOURCES[file] ?? TESTS[file]).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
     for (const [, types, from] of text.matchAll(/^(?:import|export)(\s+type\b)?[^'"();]*['"](\.[^'"]+)['"]/gm)) {
-      if (types) continue
+      if (types || from.endsWith('?raw')) continue // no code comes with either
       const base = new URL(from, `http://x/${file}`).pathname.replace(/^\//, './')
       const found = [base, `${base}.ts`, `${base}.tsx`].find((name) => name in SOURCES)
       if (!found) throw new Error(`${file} imports ${from}, which this test cannot find`)
       visit(found)
     }
   }
-  visit('./main.tsx')
+  visit(start)
   return reached
 }
 
+// What a browser must have before the report form is drawn.
 it('a member downloads no part of the console but the memory that keeps an operator\'s unsent words', () => {
-  const reached = [...memberDownload()]
+  const reached = [...reachedFrom('./main.tsx')]
   expect(reached).toContain('./ReportPage.tsx') // the walk works
   expect(reached.filter((file) => file.startsWith('./console/'))).toEqual(['./console/session.ts'])
+})
+
+// Otherwise the first opening of /console inside a test also loads the console, a third of a second on a quiet
+// machine and more than the second that `findBy` and `waitFor` allow on a busy one.
+it('a test that opens /console through the router has the console loaded before it starts', () => {
+  const opens = Object.keys(TESTS).filter((file) => file !== './MemberDownload.test.tsx'
+    && /['"`]\/console\b/.test(TESTS[file])
+    && (reachedFrom(file).has('./router.tsx') || /import\(['"][./]*(?:router|main)['"]\)/.test(TESTS[file])))
+  expect(opens).toContain('./console/Appeals.test.tsx') // the search works
+  expect(opens.filter((file) => !reachedFrom(file).has('./console/ConsoleShell.tsx')),
+    'add: import \'./console/ConsoleShell\'').toEqual([])
 })
 
 beforeEach(() => {
