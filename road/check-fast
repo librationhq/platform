@@ -31,7 +31,9 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   dependency watch  offline baseline qualification by default; live advisory queries with --live-advisories
   tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs; left to
                   the suite's jobs on a merge group whose own paths ask for the suite: they run these modules too,
-                  and `checks` does not pass without them
+                  and `checks` does not pass without them. On a pull request that a merge queue follows and that
+                  needs no road tests, the slow ones the change does not reach (road/reach.py) are named here and
+                  left to the merge group, which runs every module and never chooses
 
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the
 change starts from) already breaks the rule, as the old files do, the line is a report; once main keeps the
@@ -42,7 +44,7 @@ import argparse, concurrent.futures, hashlib, json, os, re, shlex, stat, subproc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import advisories, agent_objects, codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
+import advisories, agent_objects, codeowners, dependencies, expected_failures, reach, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -183,6 +185,15 @@ def suite_runs_these_tests(changes, *, event_name=None, tree=None):
         return tier.compute(changes, path_map)["needs"]["suite"] is True
     except Exception:
         return False
+
+
+def tests_to_run(tree, changes, modules, run_road):
+    """-> (the modules the `tests` line runs, the slow ones it leaves to the merge group and names). It leaves some out
+    only on a pull request that a merge queue follows, and only when the road tests do not run: every other event, and
+    a pull request without a queue, may be the last run before main. What cannot be read leaves nothing out."""
+    if run_road or os.environ.get("GITHUB_EVENT_NAME") != "pull_request" or os.environ.get("ROAD_MODE") != "QUEUE":
+        return modules, []
+    return reach.choose(tree, changes, modules, suite.read_weights())
 
 
 def road_workers(cpus=None, alone=False):
@@ -657,8 +668,8 @@ def command(tree, words):
         (done.stdout + done.stderr).strip().splitlines()[-15:])
 
 
-def tests(tree, modules, workers):
-    """The no-database modules over `workers` processes. -> (verdict, words)"""
+def tests(tree, modules, workers, left=()):
+    """The no-database modules over `workers` processes; `left`: those not run here. -> (verdict, words)"""
     groups = [g for g in suite.deal(modules, suite.read_weights(), workers) if g]
     had_canary = TWIN_CANARY_SETTING in os.environ
     saved_canary = os.environ.pop(TWIN_CANARY_SETTING, None)
@@ -669,6 +680,8 @@ def tests(tree, modules, workers):
         if had_canary:
             os.environ[TWIN_CANARY_SETTING] = saved_canary
     said = f"{len(modules)} modules that reach no database, {sum(d[1] for d in done)} tests, {len(groups)} processes"
+    if left:
+        said += f"; {len(left)} slow modules this change does not reach, left to the merge group: {' '.join(left)}"
     red = [d for d in done if d[0] != 0 or d[1] == 0]  # a process that ran nothing has not passed
     if red or not done:
         return "FAIL", said + "\n      " + "\n      ".join(
@@ -947,8 +960,8 @@ def main(argv=None, *, _allow_execve=False):
         road_budget = road_workers(cpus, alone=elsewhere) if run_road else 0
         with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
             tests_began = time.monotonic()
-            mine = [m for m in lean if m not in pii]
-            running = None if elsewhere else pool.submit(tests, tree, mine, cpus)
+            mine, left = tests_to_run(tree, found[1], [m for m in lean if m not in pii], run_road)
+            running = None if elsewhere else pool.submit(tests, tree, mine, cpus, left)
             line("tier", lambda: check_tier(found))
             line("scan", lambda: check_scan(tree, found, history, names))
             line("expected failures", lambda: check_expected_failures(tree, found, history, base_tests))

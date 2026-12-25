@@ -138,7 +138,7 @@ manifest, no signing, no second record.
   main after the merge.** If main moved in between, the second run is the one that tells, and a red main is
   reverted (below). Where the repository has a merge queue the first run is of the exact candidate; the run on
   main stays until a queue has been seen to run it. Agents do not run the heavy suite on their own machine and
-  do not wait in busy loops: they ask for CI's answer.
+  do not wait in busy loops: they ask for CI's answer. `fast` may leave slow tests to the merge group, which runs all.
 - **The record of a landing** is its pull request (the four statements the entry file asks for), its CI run and
   the attacker's tests. Nothing else is kept.
 - **One concern per pull request**, landed as one commit.
