@@ -4,8 +4,9 @@ Before this, every breaker question and answer opened a connection of its own:
 14 for one report, 126 for nine. The worker's breaker now keeps one
 (`health_store.KeptConnection`). One failed breaker call sends a card to
 `triage_review` for good, so each test below drives one way a kept connection
-could fail a person that a fresh one could not: it died, it went silent, it
-was left inside a transaction, or a hung step was still holding it.
+could fail a person that a fresh one could not: it died, it went silent (long
+ago or a moment ago), it was left inside a transaction, a hung step was still
+holding it, or the limit on its check cut off an operation.
 
 Real PostgreSQL, as the application role (`spine_app`), and always the breaker
 the worker really builds (`worker.durable_health`).
@@ -114,15 +115,22 @@ class TheWorkersBreakerKeepsOneConnection(unittest.TestCase):
     def setUp(self):
         self.conn.execute("DELETE FROM spine.provider_health")
         self.dials = 0
-        real = psycopg.connect
+        real = psycopg.Connection.connect.__func__
 
-        def counted(conninfo="", **kwargs):
+        def counted(cls, conninfo="", **kwargs):
             self.dials += NAME in conninfo
-            return real(conninfo, **kwargs)
+            return real(cls, conninfo, **kwargs)
 
-        patch = mock.patch.object(psycopg, "connect", counted)
-        patch.start()
-        self.addCleanup(patch.stop)
+        # Both ways to dial: the class's `connect`, which every subclass
+        # inherits, and `psycopg.connect`, bound to the original on import.
+        inherited = mock.patch.object(psycopg.Connection, "connect",
+                                      classmethod(counted))
+        inherited.start()
+        self.addCleanup(inherited.stop)
+        plain = mock.patch.object(psycopg, "connect",
+                                  psycopg.Connection.connect)
+        plain.start()
+        self.addCleanup(plain.stop)
 
     # ── the seams ───────────────────────────────────────────────────────
     def _breaker(self, dsn=APP_DSN, **more):
@@ -257,6 +265,12 @@ class TheWorkersBreakerKeepsOneConnection(unittest.TestCase):
         forwarder, health = self._forwarded()
         health.record(True, 1)
         forwarder.silence()
+        # The check would let go of the silent path in a second; without its
+        # limit the record hangs there, as one hangs whose path goes silent
+        # after the check.
+        limit = mock.patch.object(health_store, "KEPT_CHECK_SECONDS", 3600)
+        limit.start()
+        self.addCleanup(limit.stop)
         hung = self._thread(health.record, True, 2)
         self.assertTrue(forwarder.swallowed.wait(SOON),
                         "the record never used the kept connection")
@@ -291,17 +305,97 @@ class TheWorkersBreakerKeepsOneConnection(unittest.TestCase):
         self.assertEqual(self._outcomes(), [[True, 1], [True, 3]])
 
     def test_a_connection_that_went_SILENT_while_idle_is_not_trusted(self):
-        """A network path that forgets an idle connection says nothing: an
-        empty query down it waits for minutes. So one that has been idle
-        longer than `KEPT_IDLE_SECONDS` is replaced without being asked."""
+        """A network path that forgets an idle connection says nothing. One
+        that has been idle longer than `KEPT_IDLE_SECONDS` is replaced without
+        being asked: here an answer would be waited for without a limit."""
         forwarder, health = self._forwarded()
         health.record(True, 1)
         forwarder.silence()
-        with mock.patch.object(health_store, "KEPT_IDLE_SECONDS", 0):
+        with mock.patch.multiple(health_store, KEPT_IDLE_SECONDS=0,
+                                 KEPT_CHECK_SECONDS=3600):
             after = self._thread(health.record, True, 2)
             after.join(SOON)
         self.assertFalse(after.is_alive(), "the record waited on a dead path")
         self.assertEqual(self._outcomes(), [[True, 1], [True, 2]])
+
+    def test_a_connection_that_went_SILENT_between_cards_costs_no_card(self):
+        """The KILLED test's twin: the path forgets the breaker's connection,
+        says nothing, and serves new ones. `admit()` meets it first, and a
+        step's time runs from before its `admit()`: a wait there spends it, so
+        the step is given up while the model is answering."""
+        forwarder, health = self._forwarded()
+        self._report("The lounge door will not lock any more.")
+        self.assertEqual(self._beat(health)["understood"], 1)
+        forwarder.silence()
+
+        def kernel():
+            # Linux gives a silent path up after 15 minutes at the least. 8 s
+            # stand for it: more than the 6 s a step has to show progress.
+            forwarder.swallowed.wait()
+            time.sleep(8)
+            for end in forwarder.silent:
+                with contextlib.suppress(OSError):
+                    end.shutdown(socket.SHUT_RDWR)
+
+        threading.Thread(target=kernel, daemon=True).start()
+        card = self._report("The third floor washing machine leaks water.")
+        answer = loop._confident
+
+        def in_a_second(step):  # a model needs a moment
+            time.sleep(step == "u1")
+            return answer(step)
+
+        # However slow the machine, the connection was used a moment ago.
+        with mock.patch.object(health_store, "KEPT_IDLE_SECONDS", 3600,
+                               create=True), \
+                mock.patch.object(loop, "_confident", in_a_second):
+            self._beat(health)
+        given_up = self.conn.execute(
+            "SELECT step, output->>'cause' FROM spine.ai_runs WHERE card_id "
+            "= %s AND output->>'cause' IN ('first_progress', 'hard_timeout')",
+            (card,)).fetchall()
+        base = self.conn.execute("SELECT base FROM spine.cards WHERE card_id "
+                                 "= %s", (card,)).fetchone()[0]
+        self.assertEqual((given_up, [ok for ok, _ in self._outcomes()
+                                     if not ok]), ([], []),
+                         "(steps given up, failures held against the provider)"
+                         " though the model answered within a second; the card "
+                         f"is now {base!r}")
+
+    def test_a_connection_that_went_SILENT_a_moment_ago_holds_up_no_call(self):
+        """The path forgets this connection just after its last use and serves
+        new ones. A connection per call is answered at once in that state; the
+        kept one must not make the worker's beat wait out the kernel first."""
+        forwarder, health = self._forwarded()
+        health.record(True, 1)
+        forwarder.silence()
+        after = self._thread(health.record, True, 2)
+        after.join(SOON)
+        held = after.is_alive()
+        forwarder.cut()  # lets a held thread end, inside this test
+        self.assertFalse(held, "the call waited on a path that forgot its "
+                         "connection, while a new connection was served")
+        self.assertEqual(self._outcomes(), [[True, 1], [True, 2]])
+
+    def test_a_record_WAITING_for_its_turn_outlives_the_checks_limit(self):
+        """The limit is the check's alone. A record that waits for the row
+        longer than that still lands, on a connection just opened (the first
+        round) and on the kept one (the second)."""
+        health = self._breaker()
+        health.record(True, 0)  # the row to wait for
+        health = self._breaker()
+        for turn in (1, 2):
+            with self.conn.transaction():
+                self.conn.execute(
+                    "SELECT 1 FROM spine.provider_health FOR UPDATE")
+                waiting = self._thread(health.record, True, turn)
+                self._until("the record waiting on the row", lambda: [
+                    wait for _, _, wait in self._backends()] == ["Lock"])
+                time.sleep(health_store.KEPT_CHECK_SECONDS + 1)
+            waiting.join(SOON)
+            self.assertFalse(waiting.is_alive())
+            self.assertEqual(self._outcomes()[-1], [True, turn])
+        self.assertEqual(len(self._outcomes()), 3)
 
     def test_the_connection_is_CLOSED_when_the_worker_ends(self):
         """Closed, not merely lost: `sessions_abandoned` is the server's count
