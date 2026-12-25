@@ -105,6 +105,8 @@ _MERKLE_B64 = ("leaf_hash",)
 _CHECKPOINT_B64 = ("root_hash",)
 _MISSING = object()
 _MAX_TRUSTED_CA_PEM_BYTES = 1_048_576  # 1 MiB, matches store/anchor.py
+#: The most rows the worker's self-check writes, or parses, at a time.
+_PAGE_ROWS = 500
 _SNAPSHOT_ISOLATION_LEVELS = ("repeatable read", "serializable")
 
 
@@ -467,15 +469,16 @@ def verify_export_for_terminal_seal(
         strict_card_id=True,
         caller="terminal seal verification",
     )
-    raw_bundle = {
+    # Each form of the chain is let go as the next is made: the rows as their
+    # page is written, the page as it is parsed. Nobody reads them again, and
+    # each is as large as the campus's whole history.
+    pages, export_sha256 = _write_pages({
         "format_version": FORMAT_VERSION,
         "events": events,
         "card_merkle": card_merkle,
         "checkpoints": checkpoints,
-    }
-    export_bytes = serialize_export_bytes(raw_bundle)
-    export_sha256 = hashlib.sha256(export_bytes).hexdigest()
-    bundle = parse_export_bytes(export_bytes)
+    })
+    bundle = parse_export_bytes(pages)
     verdict = verify_export(bundle, trusted_ca_pem=validated_ca)
     proved_selections: set[tuple[str, str]] = set()
     if verdict.ok:
@@ -987,11 +990,56 @@ def serialize_export_bytes(export: dict) -> bytes:
     ).encode("utf-8")
 
 
-def parse_export_bytes(data: bytes | str) -> dict:
-    """Parse serialized export JSON bytes or text into the bytes-bearing form
-    `verify_export` consumes, matching `read_export` with zero disk I/O."""
+def _write_pages(export: dict) -> tuple[list[str], str]:
+    """`export`'s file in pages, and the sha256 of the file whole, as
+    `serialize_export_bytes` gives it. EMPTIES the lists in `export`: a row
+    goes once its page is written.
+
+    A page is itself an export file, of one key and at most `_PAGE_ROWS` of
+    its rows, so `json.dumps` writes a row at the same depth and indent as in
+    the whole file. Without the braces and brackets where one page meets the
+    next, and with a comma there, the pages ARE the whole file."""
+    pages: list[str] = []
+    sha = hashlib.sha256()
+    before = "{"
+    for key in sorted(export):
+        value = export[key]
+        start = len("{")
+        while type(value) is list and len(value) > _PAGE_ROWS:
+            pages.append(json.dumps({key: value[:_PAGE_ROWS]}, sort_keys=True,
+                                    indent=2, ensure_ascii=True))
+            del value[:_PAGE_ROWS]
+            sha.update((before + pages[-1][start:-len("\n  ]\n}")]).encode())
+            before, start = ",", len(f'{{\n  "{key}": [')
+        pages.append(json.dumps({key: value}, sort_keys=True,
+                                indent=2, ensure_ascii=True))
+        if type(value) is list:
+            value.clear()
+        sha.update((before + pages[-1][start:-len("\n}")]).encode())
+        before = ","
+    sha.update(b"\n}\n")
+    return pages, sha.hexdigest()
+
+
+def _parse_pages(pages: list[str]) -> dict:
+    """What `json.loads` gives for the whole file `_write_pages` cut into
+    `pages`. EMPTIES `pages`: each goes once it is parsed."""
+    export: dict = {}
+    while pages:
+        for key, value in json.loads(pages.pop(0)).items():
+            if key in export:
+                export[key] += value
+            else:
+                export[key] = value
+    return export
+
+
+def parse_export_bytes(data: bytes | str | list[str]) -> dict:
+    """Parse serialized export JSON bytes or text, or the pages of
+    `_write_pages`, into the bytes-bearing form `verify_export` consumes,
+    matching `read_export` with zero disk I/O."""
     try:
-        export = json.loads(data)
+        export = _parse_pages(data) if type(data) is list else json.loads(data)
     except RecursionError:
         nested: list[Any] = []
         for _ in range(MAX_DEPTH):
