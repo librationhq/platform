@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const SOURCES = import.meta.glob<string>(['./**/*.{ts,tsx,css,json}', '!./**/*.test.tsx'],
+const SOURCES = import.meta.glob<string>(['./**/*.{ts,tsx,mjs,css,json}', '!./**/*.test.tsx'],
   { query: '?raw', import: 'default', eager: true })
 
 const TESTS = import.meta.glob<string>('./**/*.test.tsx', { query: '?raw', import: 'default', eager: true })
