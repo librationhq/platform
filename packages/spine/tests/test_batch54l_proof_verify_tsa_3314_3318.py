@@ -39,6 +39,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from packages.spine.proof import tsa  # noqa: E402
+from packages.spine.proof import verify as proof_verify  # noqa: E402
 from packages.spine.proof.verify import (  # noqa: E402
     MAX_DEPTH,
     _TOO_DEEP,
@@ -52,6 +53,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     tenant_root,
 )
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 from packages.spine.tests.local_tsa import (  # noqa: E402
     WIDE,
     _generate_local_tsa,
@@ -1122,19 +1124,24 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
 
     def test_finding_2_clean_40_level_diamond_dag_rejected_fast_without_dos(self):
         """[P1] Clean (no NUL/surrogates) 40-level binary diamond DAG must fail
-        unusable in < 50 ms via bottom-up expanded node count cap."""
+        unusable via the bottom-up expanded node count cap, after a walk of its 41
+        distinct containers (about 120 checks), not of its 2^40 paths. The same
+        refusal after an expanding walk takes over a million checks."""
+
+        def refuse(bundle):
+            with work_count.calls_of(proof_verify, "_is_exact_container", 1_000):
+                res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
+            self.assertFalse(res.ok, res)
+            self.assertEqual(res.failed_layer, "unusable", res)
+            self.assertEqual(res.detail, proof_verify._TOO_LARGE, res)
+
         dag: object = {"leaf": "clean"}
         for _ in range(40):
             dag = [dag, dag]
 
         bundle = self._honest_bundle()
         bundle["events"][0]["payload"] = dag
-        t0 = time.monotonic()
-        res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
-        elapsed_ms = (time.monotonic() - t0) * 1000.0
-        self.assertFalse(res.ok, res)
-        self.assertEqual(res.failed_layer, "unusable", res)
-        self.assertLess(elapsed_ms, 50.0, f"40-level diamond DAG took {elapsed_ms:.1f}ms")
+        refuse(bundle)
 
         # Also test diamond DAG via dict values and via tuple keys
         dict_dag: object = "clean"
@@ -1142,22 +1149,14 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
             dict_dag = {"a": dict_dag, "b": dict_dag}
         b_dict_dag = self._honest_bundle()
         b_dict_dag["events"][0]["payload"] = dict_dag
-        t1 = time.monotonic()
-        res2 = verify_export(b_dict_dag, trusted_ca_pem=self.ca_pem)
-        self.assertFalse(res2.ok, res2)
-        self.assertEqual(res2.failed_layer, "unusable", res2)
-        self.assertLess((time.monotonic() - t1) * 1000.0, 50.0)
+        refuse(b_dict_dag)
 
         tup_dag: object = "clean"
         for _ in range(40):
             tup_dag = (tup_dag, tup_dag)
         b_tup_dag = self._honest_bundle()
         b_tup_dag["events"][0]["payload"] = {"t": tup_dag}
-        t2 = time.monotonic()
-        res3 = verify_export(b_tup_dag, trusted_ca_pem=self.ca_pem)
-        self.assertFalse(res3.ok, res3)
-        self.assertEqual(res3.failed_layer, "unusable", res3)
-        self.assertLess((time.monotonic() - t2) * 1000.0, 50.0)
+        refuse(b_tup_dag)
 
     def test_finding_3_huge_int_over_4300_digits_returns_unusable_never_raises(self):
         """[P1] >4300-digit exact int (10**5000) in any field must return unusable, never raise."""
