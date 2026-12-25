@@ -83,7 +83,8 @@ class AssetDelivery:
 
         headers = rules(raw)
         headers["etag"] = tag = headers["etag"][:-1] + '-gzip"'
-        if tags and (tags.strip() == "*" or tag in [t.strip().removeprefix("W/") for t in tags.split(",")]):
+        kept = [t.strip().removeprefix("W/") for t in (tags or "").split(",")]
+        if kept == ["*"] or tag in kept:
             status = 304
         body = b""
         if status == 304:
