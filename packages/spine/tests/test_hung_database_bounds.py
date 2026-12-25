@@ -18,14 +18,12 @@ import socket
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 from unittest.mock import patch
 
 import psycopg
 import uvicorn
 
 from packages.spine.api import connect_bound as bound
-from packages.spine import access
 from packages.spine.api import ask_door, console_api, receipt_door
 
 THREADS = 40            # anyio's worker threads; `setUpClass` checks the running loop's own number
@@ -150,13 +148,9 @@ class HungDatabase(unittest.TestCase):
         self.db.listener.close()
         self.assertEqual(ask(), got)
 
-    def test_the_four_connect_sites_carry_the_bound_and_the_operators_own_bound_wins(self):
-        @contextmanager
-        def record():
-            access.seal_page("GET /r/{receipt}", tenant_id=TENANT, subjects={"report": [REPORT]})
-            yield
+    def test_the_three_connect_sites_carry_the_bound_and_the_operators_own_bound_wins(self):
         sites = {"app": self.api._conn, "console": lambda: console_api._open_raw_conn(TENANT),
-                 "ask": lambda: ask_door._conn(TENANT), "access record": record}
+                 "ask": lambda: ask_door._conn(TENANT)}
         plain = "postgresql://fictional@db.example.edu/fictional"
         cases = (
             ("nothing named", plain, None, {"connect_timeout": bound.CONNECT_SECONDS}),

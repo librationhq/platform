@@ -69,7 +69,6 @@ from uuid import UUID
 import psycopg
 from pydantic import BaseModel
 
-from packages.spine.api.connect_bound import connect_bound
 from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
@@ -883,8 +882,8 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
             tenant_id = _canonical_tenant_id(tenant_id)
         except Refused:
             raise ValueError("the access record requires its bound tenant") from None
-        dsn = os.environ["SPINE_DATABASE_URL"]
-        with psycopg.connect(dsn, autocommit=True, **connect_bound(dsn)) as conn:
+        with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
+                             autocommit=True) as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, false)",

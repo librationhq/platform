@@ -11,11 +11,12 @@ import os
 
 from psycopg.conninfo import conninfo_to_dict
 
-#: Engineering's choice, not a ratified number. Above it: a connection to a slow
-#: but live database opens well inside it (measured in the pull request that
-#: added it), and a lost first packet is sent again after 1 s and 3 s. Below it:
-#: the report page gives up on its own confirmation after 10 s (`SEAL_WAIT_MS`).
-CONNECT_SECONDS = 5
+#: Engineering's choice, not a ratified number. A slow but LIVE database must not
+#: be refused: with the database starved of CPU, 5 s cut off connections that
+#: would have opened and 10 s did not (measured in the pull request that added
+#: this). No longer, because the report page gives up on its own confirmation
+#: after 10 s (`SEAL_WAIT_MS`).
+CONNECT_SECONDS = 10
 
 
 def connect_bound(dsn: str) -> dict[str, int]:
