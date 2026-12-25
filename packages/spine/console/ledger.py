@@ -245,15 +245,19 @@ def serves_actor_ref(kind: str) -> bool:
     """Only a seat's and a machine's line is named on this read."""
     return kind in ("seat", "machine")
 
-_EVENTS = """
+_TENANT_EVENTS = """
 SELECT statement_timestamp() AS observed_at,
        event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
        payload, canonical_bytes, prev_hash, row_hash, recorded_at
 FROM spine.events
-WHERE tenant_id = %(t)s AND seq >= %(start)s
+WHERE tenant_id = %(t)s"""
+
+_EVENTS = _TENANT_EVENTS + """ AND seq >= %(start)s
 ORDER BY seq
 FETCH FIRST %(page)s ROWS WITH TIES
 """
+
+_UNNUMBERED_EVENTS = _TENANT_EVENTS + " AND seq IS NULL"
 
 #: Rows of the chain a ledger read asks for at a time. 500 hold about 2 MB for
 #: each reader. 1,000 hold twice that and spare 40 of 80 statements on a chain
@@ -267,20 +271,19 @@ SELECT current_setting('app.reader_seat', true),
        current_setting('app.operator_id', true)
 """
 
+#: No row: there is no such card here. A row says whom an elevated card
+#: implicates; NULL or empty, and the card is withheld from nobody.
 _ELEVATED_IMPLICATED = """
-SELECT c.implicated_refs
+SELECT CASE WHEN EXISTS (
+           SELECT 1
+           FROM spine.reports r
+           WHERE r.tenant_id = %(t)s
+             AND r.card_id = c.card_id
+             AND r.shield_level = 'elevated'
+       ) THEN c.implicated_refs END AS implicated_refs
 FROM spine.cards c
 WHERE c.tenant_id = %(t)s
   AND c.card_id = %(card_id)s
-  AND c.implicated_refs IS NOT NULL
-  AND cardinality(c.implicated_refs) > 0
-  AND EXISTS (
-      SELECT 1
-      FROM spine.reports r
-      WHERE r.tenant_id = %(t)s
-        AND r.card_id = c.card_id
-        AND r.shield_level = 'elevated'
-  )
 """
 
 _TENANT_OPERATORS = """
@@ -732,6 +735,10 @@ def _assert_not_implicated_elevated(
     `app.operator_id`) matches `spine.cards.implicated_refs` on an elevated
     card — directly or via tenant-scoped `spine.operators` handle <-> UUID
     alias matching inside the same read snapshot.
+
+    A card that is not there is refused here too, after the same statements
+    as one that is withheld: a refusal must not tell the two apart by its
+    time. (A card's row is written before its first event and never deleted.)
     """
     cur.execute(_READER_GUCS)
     guc_row = cur.fetchone() or ()
@@ -742,18 +749,17 @@ def _assert_not_implicated_elevated(
         return
     cur.execute(_ELEVATED_IMPLICATED, {"t": tenant_id, "card_id": str(card_id)})
     row = cur.fetchone()
-    if row is None or not row[0]:
+    if row is not None and not row[0]:
         return
-
-    def _fetch_ops():
-        cur.execute(_TENANT_OPERATORS, {"t": tenant_id})
-        return cur.fetchall()
-
+    cur.execute(_TENANT_OPERATORS, {"t": tenant_id})
+    operators = cur.fetchall()
+    if row is None:
+        raise LookupError("card_not_found")
     _check_implicated_claims(
         caller_parts=caller_parts,
         has_unparseable_caller=has_unparseable_caller,
         implicated_refs=row[0],
-        operators_iter=_fetch_ops,
+        operators_iter=lambda: operators,
     )
 
 
@@ -797,8 +803,9 @@ def _event_pages(cur, tenant_id: str):
     there the pages are one state of the chain, whatever is sealed between
     them. A caller's open transaction may be READ COMMITTED and keeps its one
     statement. `observed_at` is each page's own clock; an answer has one, its
-    first row's. WITH TIES: UNIQUE (tenant_id, seq) allows no second row under
-    one number, and a forger who dropped it must not hide one at an edge."""
+    first row's. WITH TIES, and the rows without a number last: UNIQUE and NOT
+    NULL allow neither a second row under one number nor a row with none, and
+    a forger who dropped them must not hide a row that way."""
     start = -2**63  # the least bigint: no row lies before the first page
     while True:
         cur.execute(_EVENTS, {"t": tenant_id, "start": start, "page": _PAGE})
@@ -809,8 +816,10 @@ def _event_pages(cur, tenant_id: str):
                 "ledger read refused: a page of events did not move forward")
         yield from page
         if len(page) < _PAGE:
-            return
+            break
         start = page[-1]["seq"] + 1
+    cur.execute(_UNNUMBERED_EVENTS, {"t": tenant_id})
+    yield from (dict(zip(cols, r)) for r in cur.fetchall())
 
 
 # ponytail: the whole tenant chain, read and walked per ledger read, and held
@@ -1024,7 +1033,10 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
     The caller turns that into ONE flat refusal (`console_api.py`): a card that
     does not exist, a card in another campus, a card nothing has sealed yet,
     and an elevated card implicating the caller must be indistinguishable from
-    outside, or the route is an enumeration oracle.
+    outside, or the route is an enumeration oracle. Their time must not tell
+    either: the first two and the last ask the same of the database and read
+    no event. The third is found by the walk, and only by a reader from whom
+    that card is not withheld.
     """
     with _read_snapshot(conn) as (cur, single_tx_snapshot):
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE VALIDATING `card_id` OR

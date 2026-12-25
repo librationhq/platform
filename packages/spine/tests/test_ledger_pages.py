@@ -16,7 +16,9 @@ and keep this card's lines. The ways that can fail, each with its witness:
   * a page that does not move forward is read for ever;
   * a connection that breaks between two pages leaves half an answer;
   * the as-recorded cutoff decides more than which lines are shown: whether
-    the card is there, how far the chain is walked, which clock is served.
+    the card is there, how far the chain is walked, which clock is served;
+  * a card withheld from its reader is refused by other work than a card that
+    does not exist, so that the time of the refusal says which it was.
 
 No database: `_Conn` serves rows the way PostgreSQL would and answers the
 paged statement only in the exact words pinned here. What the words mean to
@@ -36,6 +38,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.console import ledger  # noqa: E402
+from packages.spine.tests import (  # noqa: E402
+    test_console_ledger_2353_w6_3 as elevated)
 from packages.spine.tests.test_ledger_walk_work import (  # noqa: E402
     CANONICAL, CARD, GENESIS, HASH, PREV, TENANT, _row)
 
@@ -50,13 +54,14 @@ COLUMNS = ("event_id", "tenant_id", "seq", "card_id", "literal", "actor_type",
            "recorded_at")
 STATUS = psycopg.pq.TransactionStatus
 
-#: The paged statement, word for word.
+#: The paged statement, and the one after the last page, word for word.
 PAGED = (
     "SELECT statement_timestamp() AS observed_at, "
     "event_id, tenant_id, seq, card_id, literal, actor_type, "
     "actor_ref, payload, canonical_bytes, prev_hash, row_hash, recorded_at "
     "FROM spine.events WHERE tenant_id = %(t)s AND seq >= %(start)s "
     "ORDER BY seq FETCH FIRST %(page)s ROWS WITH TIES")
+UNNUMBERED = PAGED.partition(" AND seq")[0] + " AND seq IS NULL"
 
 
 class _Conn:
@@ -122,18 +127,22 @@ class _Cursor:
             self.out = [(TENANT,)]
         elif "current_setting('app.reader_seat'" in words:
             self.out = [(None,) * 4]
+        elif words == UNNUMBERED:
+            conn.said.append("unnumbered")
+            self.out = [conn.fresh(r) for r in rows if r["seq"] is None]
         elif "FROM spine.events" in words:
             conn.said.append("events")
             conn.pages += 1
             if conn.pages > 1 and conn.between_pages:
                 conn.between_pages(conn)
                 rows = conn.seen()
-            rows = sorted(rows, key=lambda r: r["seq"])
+            rows = sorted(rows, key=lambda r: (r["seq"] is None, r["seq"]))
             if "LIMIT" in words or "FETCH" in words:
                 if words != PAGED:
                     raise AssertionError(f"not the statement: {words}")
                 if not conn.ignores_bounds:
-                    rows = [r for r in rows if r["seq"] >= params["start"]]
+                    rows = [r for r in rows if r["seq"] is not None
+                            and r["seq"] >= params["start"]]
                     page = rows[:params["page"]]
                     rows = page + [r for r in rows[params["page"]:]
                                    if r["seq"] == page[-1]["seq"]]
@@ -270,6 +279,24 @@ class EveryRowIsStillWalked(unittest.TestCase):
                 self.assertEqual((walked, breaks), (15, 4))
                 self.assertEqual(first, PREV.format(seq))
 
+    def test_a_row_without_a_number_is_walked_last(self):
+        """NOT NULL forbids it, as UNIQUE the second row. One statement in seq
+        order gave it after every other row, and so do the pages."""
+        for n in (1, 3, 4, 9):
+            rows = _chain(n, mine=lambda seq: True)
+            planted = _row(99, rows[-1]["row_hash"], {"n": "planted"},
+                           recorded_at=AT, card_id=OTHER)
+            rows.append({**planted, "seq": None})
+            for read in (_read, _recorded):
+                with self.subTest(n=n, read=read.__name__), _paged(4):
+                    served = read(_Conn(rows))
+                    chain = getattr(served, "chain", None) or \
+                        served.chain_at_read
+                    self.assertEqual(
+                        (len(served.entries), chain.entries, chain.breaks,
+                         chain.first_break),
+                        (n, n + 1, 1, CANONICAL.format(None)))
+
     def test_numbers_that_do_not_start_at_one(self):
         rows = _chain(9)
         for r, seq in zip(rows, (-2**63, -5, 0, 1, 2, 40, 41, 2**62, 2**63 - 2)):
@@ -294,7 +321,7 @@ class ThePagesSeeOneSnapshot(unittest.TestCase):
         self.assertEqual(conn.said, [
             "BEGIN",
             "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
-            "events", "events", "events", "END"])
+            "events", "events", "events", "unnumbered", "END"])
 
     def test_what_is_sealed_or_changed_between_two_pages_is_not_in_it(self):
         def meanwhile(conn):
@@ -389,7 +416,7 @@ class TheCutoffOnlyChoosesLines(unittest.TestCase):
         self.assertEqual(conn.said, [
             "BEGIN",
             "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
-            *["events"] * 4, "END"])
+            *["events"] * 4, "unnumbered", "END"])
 
     def test_a_callers_open_transaction_keeps_its_one_statement(self):
         conn = _Conn([])
@@ -403,6 +430,52 @@ class TheCutoffOnlyChoosesLines(unittest.TestCase):
                          ([4], []))
         self.assertEqual((served.observed_at, served.chain_at_read.entries),
                          (CLOCK, 14))
+
+
+class ARefusalDoesNotSayWhich(unittest.TestCase):
+    """A card withheld from its reader and a card that does not exist are one
+    404 in words. They are one in work, too: what each asks of the database is
+    compared, never a clock."""
+    READS = (
+        lambda conn, card, **who: ledger.read_ledger(
+            conn, tenant_id=elevated.T1, card_id=card, **who),
+        lambda conn, card, **who: ledger.read_ledger_as_recorded(
+            conn, tenant_id=elevated.T1, card_id=card,
+            recorded_before=elevated.AFTER_EVENT, **who))
+
+    def asked(self, read, card, **who):
+        conn = elevated._make_stub_conn()
+        with self.assertRaises(LookupError) as caught:
+            read(conn, card, **who)
+        self.assertEqual(caught.exception.args, ("card_not_found",))
+        return [sql for sql, _ in conn.executed]
+
+    def test_both_ask_the_same_and_neither_reads_an_event(self):
+        for name, who in (
+                ("by handle", {"reader_seat": "dean-rivera",
+                               "operator_id": elevated.OP_DEAN_ID}),
+                ("by another name", {"operator_id": elevated.OP_DEAN_ID}),
+                ("by its id", {"reader_seat": "r-okafor"})):
+            for i, read in enumerate(self.READS):
+                with self.subTest(implicated=name, read=i):
+                    withheld = self.asked(read, elevated.CARD_ELEV, **who)
+                    missing = self.asked(read, elevated.CARD_ABSENT, **who)
+                    self.assertEqual(missing, withheld)
+                    self.assertFalse(
+                        [q for q in withheld if "spine.events" in q])
+
+    def test_a_card_with_nothing_sealed_is_still_refused(self):
+        """Its reader may see that card: the walk finds no event of it."""
+        bare = str(UNKNOWN)
+        for i, read in enumerate(self.READS):
+            conn = elevated._make_stub_conn()
+            conn.cards[elevated.T1, bare] = {
+                "elevated": False, "implicated_refs": None}
+            with self.subTest(read=i), \
+                    self.assertRaises(LookupError) as caught:
+                read(conn, bare, reader_seat="dean-rivera")
+            self.assertEqual(caught.exception.args, ("card_not_found",))
+            self.assertGreater(conn.events_queries, 0)
 
 
 class TheReadEnds(unittest.TestCase):
