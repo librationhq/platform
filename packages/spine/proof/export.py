@@ -96,7 +96,8 @@ from packages.spine.proof.export_subjects import (
     read_snapshot_subject_sum,
 )
 from packages.spine.proof.verify import (
-    FORMAT_VERSION, MAX_DEPTH, VerifyResult, _find_string_defect, verify_export)
+    _NON_EXACT_VALUE, FORMAT_VERSION, MAX_BYTES, MAX_DEPTH, VerifyResult,
+    _find_string_defect, verify_export)
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
@@ -105,8 +106,12 @@ _MERKLE_B64 = ("leaf_hash",)
 _CHECKPOINT_B64 = ("root_hash",)
 _MISSING = object()
 _MAX_TRUSTED_CA_PEM_BYTES = 1_048_576  # 1 MiB, matches store/anchor.py
-#: The most rows the worker's self-check writes, or parses, at a time.
+#: The most rows the worker's self-check reads, writes or parses at a time.
 _PAGE_ROWS = 500
+#: What `verify_export` counts for an event row beside its canonical bytes and
+#: the same content as JSON: the ids, the hashes and the names of the columns.
+#: Only says when to ask it (`_read_newest_events`), so it need not be exact.
+_ROW_BYTES = 156
 _SNAPSHOT_ISOLATION_LEVELS = ("repeatable read", "serializable")
 
 
@@ -298,12 +303,92 @@ def _validate_trusted_ca_pem(trusted_ca_pem: Any) -> bytes:
     return trusted_ca_pem
 
 
+_READ_EVENTS = (
+    "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
+    "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
+    "FROM spine.events WHERE tenant_id = %s ")
+
+
+def _event(row: tuple) -> dict:
+    (eid, tid, seq, cid, lit, at, ar, payload, canon, prev, rh) = row
+    return {
+        "event_id": str(eid), "tenant_id": str(tid), "seq": seq,
+        "card_id": str(cid) if cid is not None else None,
+        "literal": lit, "actor_type": at, "actor_ref": ar,
+        "payload": payload,
+        "canonical_bytes": _enc(bytes(canon)),
+        "prev_hash": _enc(bytes(prev)) if prev is not None else None,
+        "row_hash": _enc(bytes(rh)),
+    }
+
+
+class _SureRefusal(Exception):
+    """The verifier refuses this campus whatever its unread rows hold.
+    Carries the verifier's own `VerifyResult`."""
+
+
+def _refused_already(newest: list[dict]) -> VerifyResult | None:
+    """What `verify_export` says of the whole campus, if the `newest` events
+    alone decide it; else None. EMPTIES `newest`.
+
+    **THE VERIFIER DECIDES.** It walks a bundle from its newest event back
+    and refuses at the first defect, or once it has counted `MAX_BYTES`. In
+    the place of the older events stands one value that no parsed file can
+    hold: it costs what any event costs at the door and is always refused.
+    So any OTHER refusal was given before the verifier got past that door,
+    and no older event can change it. That is the verifier: the parser before
+    it raises `ValueError` for text no file can hold, and names such an event
+    among the `newest`, where the whole file could name an older one."""
+    pages, _sha = _write_pages({
+        "format_version": FORMAT_VERSION, "events": newest,
+        "card_merkle": [], "checkpoints": []})
+    bundle = parse_export_bytes(pages)
+    # a file past the parser's own depth has no events, and is refused as it is
+    bundle.get("events", []).insert(0, [_MISSING])
+    verdict = verify_export(bundle, trusted_ca_pem=b"no token is reached")
+    return None if verdict.detail == _NON_EXACT_VALUE else verdict
+
+
+def _read_newest_events(cur, tenant_id: str) -> tuple[list[dict], bool]:
+    """The tenant's events by `seq`, read `_PAGE_ROWS` at a time from the
+    newest back; and whether older ones were left unread, which is so once
+    those read are more than the verifier reads. For the worker's self-check
+    ONLY: it needs ONE snapshot over all its statements.
+
+    A page starts below the last row read by `(seq, event_id)`, so even two
+    rows of one seq are both read, and the verifier names them."""
+    events: list[dict] = []
+    counted, below = 0, (2**63 - 1, "ffffffff-ffff-ffff-ffff-ffffffffffff")
+    while True:
+        cur.execute(
+            f"{_READ_EVENTS}AND (seq, event_id) < (%s, %s) "
+            f"ORDER BY seq DESC, event_id DESC LIMIT {_PAGE_ROWS}",
+            (tenant_id, *below))
+        page = cur.fetchall()
+        keys = [(row[2], str(row[0])) for row in page]
+        if any(key >= below for key in keys):  # or this would never end
+            raise RuntimeError(
+                f"the events of tenant {tenant_id} were not read in order: "
+                f"a page below seq {below[0]} does not start below it")
+        for row in page:
+            events.append(_event(row))
+            # as the verifier counts: the canonical bytes, their content once
+            # more as JSON without commas, and the columns outside them
+            counted += 2 * len(row[8]) - bytes(row[8]).count(b",") + _ROW_BYTES
+        last = len(page) < _PAGE_ROWS
+        if last or counted > MAX_BYTES:
+            events.sort(key=lambda e: (e["seq"], e["event_id"]))
+            return events, not last
+        below = min(keys)
+
+
 def _read_chain_rows(
     cur,
     *,
     tenant_id: str,
     card_id: Any,
     strict_card_id: bool = True,
+    stop_when_refused: bool = False,
     before_card_id_check: Callable[[], None] | None = None,
     after_card_id_check: Callable[[], None] | None = None,
 ) -> tuple[str, list[dict], list[dict], list[dict]]:
@@ -317,6 +402,11 @@ def _read_chain_rows(
     `after_card_id_check` or any table reads, so an unbound or wrong-tenant
     session is always refused before secondary argument validation or table
     reads and no caller can ever trigger a double-`str(card_id)` split.
+
+    `stop_when_refused` (the worker's self-check, through
+    `_read_chain_snapshot`, and nobody else) raises `_SureRefusal` as soon as
+    the newest events alone make the verifier refuse. The two refusals above
+    still come first.
     """
     # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
     # GUC unset RLS empties every read below, and an empty chain would be
@@ -342,32 +432,26 @@ def _read_chain_rows(
     )
     if after_card_id_check is not None:
         after_card_id_check()
-    cur.execute(
-        "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
-        "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
-        "FROM spine.events WHERE tenant_id = %s ORDER BY seq",
-        (tenant_id,),
-    )
-    events = []
-    for (eid, tid, seq, cid, lit, at, ar, payload, canon,
-         prev, rh) in cur.fetchall():
-        events.append({
-            "event_id": str(eid), "tenant_id": str(tid), "seq": seq,
-            "card_id": str(cid) if cid is not None else None,
-            "literal": lit, "actor_type": at, "actor_ref": ar,
-            "payload": payload,
-            "canonical_bytes": _enc(bytes(canon)),
-            "prev_hash": _enc(bytes(prev)) if prev is not None else None,
-            "row_hash": _enc(bytes(rh)),
-        })
-    if not any(e["card_id"] == card_str for e in events):
+    if stop_when_refused:
+        events, older_unread = _read_newest_events(cur, tenant_id)
+    else:
+        cur.execute(f"{_READ_EVENTS}ORDER BY seq", (tenant_id,))
+        events, older_unread = [_event(row) for row in cur.fetchall()], False
+    has_events = any(e["card_id"] == card_str for e in events)
+    if older_unread and not has_events:
+        cur.execute("SELECT 1 FROM spine.events WHERE tenant_id = %s "
+                    "AND card_id = %s LIMIT 1", (tenant_id, card_str))
+        has_events = cur.fetchone() is not None
+    if not has_events:
         raise ValueError(
             f"card {card_str} has no events in tenant {tenant_id} — "
             "there is nothing to export")
+    # beside events left unread these two only say whether there is a row
+    limit = " LIMIT 1" if older_unread else ""
     cur.execute(
         "SELECT card_id, event_id, leaf_hash FROM "
         "spine.card_merkle WHERE tenant_id = %s "
-        "ORDER BY card_id, event_id",
+        f"ORDER BY card_id, event_id{limit}",
         (tenant_id,),
     )
     card_merkle = [{"card_id": str(c), "event_id": str(e),
@@ -376,7 +460,7 @@ def _read_chain_rows(
     cur.execute(
         "SELECT checkpoint_id, root_hash, tsa1_ref, seq_from, "
         "seq_to FROM spine.checkpoints WHERE tenant_id = %s "
-        "ORDER BY issued_at, checkpoint_id",
+        f"ORDER BY issued_at, checkpoint_id{limit}",
         (tenant_id,),
     )
     # seq_from/seq_to travel so the verifier can recompute the signed
@@ -393,6 +477,13 @@ def _read_chain_rows(
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
             "nothing; refusing to mint a proof that proves nothing")
+    if older_unread:
+        refusal = _refused_already(events)
+        if refusal is not None:
+            raise _SureRefusal(refusal)
+        # the count was wrong and the verifier wants the older rows: all of
+        # them, in one statement, as an export reads them
+        return _read_chain_rows(cur, tenant_id=tenant_id, card_id=card_str)
     return card_str, events, card_merkle, checkpoints
 
 
@@ -408,7 +499,9 @@ def _read_chain_snapshot(
     `REPEATABLE READ READ ONLY` transaction whenever `conn` is `IDLE`
     (regardless of `autocommit`), verifying `SHOW transaction_isolation` is
     `'repeatable read'` or `'serializable'` when `conn` is already `INTRANS`,
-    and failing closed on abnormal states such as `INERROR`."""
+    and failing closed on abnormal states such as `INERROR`. Raises
+    `_SureRefusal` as `_read_chain_rows` does with `stop_when_refused`, whose
+    pages of events need that one snapshot."""
     mode = _conn_snapshot_mode(conn, caller=caller)
     if mode == "open_readonly":
         with conn.transaction():
@@ -421,6 +514,7 @@ def _read_chain_snapshot(
                     tenant_id=tenant_id,
                     card_id=card_id,
                     strict_card_id=strict_card_id,
+                    stop_when_refused=True,
                 )
                 return events, card_merkle, checkpoints
     with conn.cursor() as cur:
@@ -431,6 +525,7 @@ def _read_chain_snapshot(
             tenant_id=tenant_id,
             card_id=card_id,
             strict_card_id=strict_card_id,
+            stop_when_refused=True,
         )
         return events, card_merkle, checkpoints
 
@@ -457,18 +552,26 @@ def verify_export_for_terminal_seal(
     event payloads, or person data, and accepting zero caller-supplied
     bundle-receiving callbacks.
 
+    A campus the verifier is sure to refuse from its newest events alone is
+    refused without reading the rest: its verdict, `""` for the sha256 (there
+    is no file) and no selections.
+
     Because nothing is exported out of process, this internal self-check stays
     strictly internal to terminal sealing without returning any export bundle.
     """
     validated_ca = _validate_trusted_ca_pem(trusted_ca_pem)
     canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
-    events, card_merkle, checkpoints = _read_chain_snapshot(
-        conn,
-        tenant_id=canon_tenant,
-        card_id=card_id,
-        strict_card_id=True,
-        caller="terminal seal verification",
-    )
+    try:
+        events, card_merkle, checkpoints = _read_chain_snapshot(
+            conn,
+            tenant_id=canon_tenant,
+            card_id=card_id,
+            strict_card_id=True,
+            caller="terminal seal verification",
+        )
+    except _SureRefusal as sure:
+        # no file was made, so there is no hash of one
+        return sure.args[0], "", set()
     # Each form of the chain is let go as the next is made: the rows as their
     # page is written, the page as it is parsed. Nobody reads them again, and
     # each is as large as the campus's whole history.

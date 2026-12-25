@@ -116,6 +116,15 @@ class _Cursor:
             ("spine.events", "spine.card_merkle", "spine.checkpoints"))
             if f"FROM {name} " in " ".join(sql.split()))
         self._rows = list(self._make_rows()[table])
+        if table == 0:
+            self._rows.sort(key=lambda row: (row[2], row[0]))
+        if "(seq, event_id) < (%s, %s)" in sql:  # a page, from the newest back
+            self._rows = [r for r in self._rows if (r[2], r[0]) < params[1:]]
+            self._rows = self._rows[::-1][:int(sql.rpartition("LIMIT ")[2])]
+        elif "card_id = %s LIMIT 1" in sql:
+            self._rows = [(1,) for r in self._rows if r[3] == params[1]][:1]
+        elif "LIMIT 1" in sql:
+            self._rows = self._rows[:1]
 
     def fetchone(self):
         return self._rows[0] if self._rows else None
@@ -135,8 +144,8 @@ class _Conn:
 
 def _whole_file_way(conn, card):
     """The check with every form of the chain whole and kept: the reference."""
-    events, card_merkle, checkpoints = proof_export._read_chain_snapshot(
-        conn, tenant_id=TENANT, card_id=card)
+    _card, events, card_merkle, checkpoints = proof_export._read_chain_rows(
+        conn.cursor(), tenant_id=TENANT, card_id=card)
     data = (json.dumps({
         "format_version": proof_verify.FORMAT_VERSION, "events": events,
         "card_merkle": card_merkle, "checkpoints": checkpoints,
@@ -201,9 +210,6 @@ class TheAnswerIsTheWholeFiles(unittest.TestCase):
         def drop(table, n):
             return lambda rows: rows[table].pop(n)
 
-        def swap(rows):
-            rows[0][4], rows[0][9] = rows[0][9], rows[0][4]
-
         def token(value):
             def damage(rows):
                 k, root, _t, first, last = rows[2][1]
@@ -226,8 +232,9 @@ class TheAnswerIsTheWholeFiles(unittest.TestCase):
             "an event missing in the middle": drop(0, 7),
             "the first event missing": drop(0, 0),
             "the last event missing": drop(0, -1),
-            "two events swapped": swap,
-            "a repeated event": lambda rows: rows[0].insert(5, rows[0][4]),
+            # the table's UNIQUE (tenant_id, seq) forbids it; no page may hide it
+            "two events of one seq": lambda rows: rows[0].insert(
+                5, (CARDS[0], *rows[0][4][1:])),
             "a leaf missing": drop(1, 3),
             "a checkpoint missing": drop(2, 0),
             "a refused token": token(BAD),
@@ -256,15 +263,13 @@ class TheAnswerIsTheWholeFiles(unittest.TestCase):
                 rows = _campus(14)
                 damage(rows)
                 heard[name] = self._same(rows)
-        # the verifier sorts by seq: a swap alone is no damage to it
-        self.assertEqual([name for name, a in heard.items() if a[0] is True],
-                         ["two events swapped"])
+        self.assertEqual([n for n, a in heard.items() if a[0] is True], [])
         self.assertIn("surrogate", heard["a surrogate"][1])
         self.assertIn(
             "digits",
             heard["a surrogate, then an integer json does not write"][1])
         # the damages reach different refusals, or the comparison is empty
-        self.assertGreaterEqual(len({a[:2] for a in heard.values()}), 9, heard)
+        self.assertGreaterEqual(len({a[:2] for a in heard.values()}), 8, heard)
         self.assertEqual(
             self._same(_campus(14), "44444444-2222-4222-8222-222222222222")[0],
             "ValueError")

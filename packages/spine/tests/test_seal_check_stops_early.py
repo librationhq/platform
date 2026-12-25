@@ -1,0 +1,234 @@
+"""The worker's own check before it closes a card stops reading the campus once
+the verifier is sure to refuse it, and says what it says over the whole campus.
+
+THE VERIFIER DECIDES, never the count that says when to ask it: words, layer and
+the order of refusals are the whole file's (`_whole_file_way`), whatever the
+unread rows hold. The hash differs: without a file there is none. So does what
+is said of a row that no file can hold, which is refused before the verifier.
+
+No database here; the same over a real one: `test_seal_check_stops_early_pg`.
+"""
+from __future__ import annotations
+
+import random
+import unittest
+from unittest import mock
+
+from packages.spine.proof import export as proof_export
+from packages.spine.proof import verify as proof_verify
+from packages.spine.tests import test_seal_check_pages as pages
+from packages.spine.tests.test_seal_check_pages import (
+    AWKWARD, CARDS, TENANT, _answer, _by_pages, _campus, _event, _nested,
+    _whole_file_way)
+
+NOBODY = "44444444-2222-4222-8222-222222222222"
+
+
+class _Counting(pages._Cursor):
+    """The stand-in cursor, noting each statement and the rows it handed out."""
+
+    log: list = []
+
+    def execute(self, sql, params=None):
+        super().execute(sql, params)
+        self.log.append((" ".join(sql.split()), params, len(self._rows)))
+
+
+class StopsEarly(unittest.TestCase):
+    def setUp(self):
+        self.log = []
+        for target, name, stand_in in (
+                (proof_verify, "_token_refusal", lambda *_: None),
+                (proof_verify, "_gen_time", lambda *_: None),
+                (pages, "_Cursor", type("C", (_Counting,), {"log": self.log})),
+                (proof_export, "_PAGE_ROWS", 4)):
+            patcher = mock.patch.object(target, name, stand_in)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _limits(self, size, nodes=proof_verify.MAX_NODES):
+        patcher = mock.patch.multiple(proof_verify, MAX_BYTES=size, MAX_NODES=nodes)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        other = mock.patch.object(proof_export, "MAX_BYTES", size, create=True)
+        other.start()
+        self.addCleanup(other.stop)
+
+    def _events_read(self):
+        return sum(n for sql, _p, n in self.log if "canonical_bytes" in sql)
+
+    def _check(self, rows, card=CARDS[1]):
+        """Both ways; and how many events the check read, or None for all."""
+        expected = _answer(_whole_file_way, rows, card)
+        self.log.clear()
+        got = _answer(_by_pages, rows, card)
+        early = len(got) == 5 and got[3] == ""
+        if early:
+            self.assertEqual((got[:3], got[4]), (expected[:3], expected[4]))
+            self.assertIs(got[0], False)
+        else:
+            self.assertEqual(got, expected)
+        return got, self._events_read() if early else None
+
+    def test_an_oversized_campus_is_refused_without_reading_it_all(self):
+        self._limits(20_000)
+        read = {}
+        for count in (60, 120, 240):
+            got, read[count] = self._check(_campus(count))
+            self.assertEqual(got[1], "unusable")
+            self.assertIn("bytes", got[2])
+        # what is read does not grow with the campus
+        self.assertEqual(read[60], read[240], read)
+        self.assertIsNotNone(read[60])
+        self.assertLess(read[60], 40)
+        # and neither do the other two tables
+        self.assertEqual([n for sql, _p, n in self.log if "ORDER BY issued_at"
+                          in sql or "card_merkle" in sql], [1, 1])
+
+    def test_what_the_unread_rows_hold_does_not_change_the_words(self):
+        self._limits(20_000)
+        for n, name in ((0, "oldest"), (30, "unread"), (100, "newest page"),
+                        (118, "newest")):
+            for value in (float("inf"), _nested(120), "other"):
+                with self.subTest(at=name, value=str(value)[:9]):
+                    rows = _campus(120)
+                    _event(rows, n, payload={"n": value})
+                    self.assertIsNotNone(self._check(rows)[1])
+
+    def test_a_defect_the_verifier_meets_first_is_still_what_it_names(self):
+        self._limits(20_000)
+        rows = _campus(120)
+        _event(rows, 110, payload={"n": float("inf")})
+        self.assertIn("non-finite", self._check(rows)[0][2])
+
+    def test_no_events_and_no_checkpoint_still_come_first(self):
+        self._limits(20_000)
+        rows = _campus(120)
+        self.assertIn("has no events", self._check(rows, NOBODY)[0][1])
+        rows[2].clear()
+        self.assertIn("has no events", self._check(rows, NOBODY)[0][1])
+        self.assertIn("has no checkpoint", self._check(rows)[0][1])
+        # and before a defect that parsing the newest rows would raise
+        _event(rows, 119, payload={"n": "\ud800"})
+        self.assertIn("has no checkpoint", self._check(rows)[0][1])
+
+    def test_a_card_only_among_the_unread_rows_has_events(self):
+        self._limits(20_000)
+        rows = _campus(120)
+        _event(rows, 0, card_id=NOBODY)
+        got, read = self._check(rows, NOBODY)
+        self.assertEqual(got[1], "unusable")
+        self.assertIsNotNone(read)
+
+    def test_a_wrong_count_asks_and_then_reads_it_all(self):
+        """Canonical bytes far longer than their row, or a constant too large:
+        the verifier does not refuse for size, so nothing is stopped."""
+        self._limits(60_000)
+        rows = _campus(30)
+        with mock.patch.object(proof_export, "_ROW_BYTES", 50_000, create=True):
+            got, read = self._check(rows)
+        self.assertEqual((got[0], read), (True, None))
+        self.assertEqual(len(got[4]), 6)
+
+    def test_the_value_limit_alone_stops_nothing(self):
+        """An older row could still make the byte limit fire first."""
+        self._limits(proof_verify.MAX_BYTES, 500)
+        got, read = self._check(_campus(120))
+        self.assertIn("values", got[2])
+        self.assertIsNone(read)
+
+    def test_random_damage_at_random_limits(self):
+        r = random.Random(11)
+        stopped = 0
+        for n in range(150):
+            rows = _campus(r.randrange(20, 70), payload=lambda seq: (
+                AWKWARD if seq % 9 == 0 else {"n": seq}))
+            for _ in range(r.randrange(3)):
+                at = r.randrange(len(rows[0]))
+                _event(rows, at, **r.choice((
+                    {"payload": {"n": float("inf")}},
+                    {"payload": {"n": _nested(r.choice((90, 97, 98, 120)))}},
+                    {"row_hash": b"x" * 32},
+                    {"canonical_bytes": b"{}"},
+                    {"canonical_bytes": b"," * 9_000},
+                    {"canonical_bytes": b"x" * 9_000})))
+            if r.random() < 0.1:
+                rows[2].clear()
+            with self.subTest(n=n), mock.patch.object(
+                    proof_export, "_PAGE_ROWS", r.randrange(1, 9)):
+                size, nodes = r.randrange(5_000, 90_000), r.choice(
+                    (10**6, r.randrange(200, 4_000)))
+                with mock.patch.multiple(proof_verify, MAX_BYTES=size,
+                                         MAX_NODES=nodes), \
+                        mock.patch.object(proof_export, "MAX_BYTES", size, create=True):
+                    stopped += self._check(
+                        rows, r.choice((*CARDS, NOBODY)))[1] is not None
+        self.assertGreater(stopped, 20)
+
+    def test_an_unread_row_that_no_file_can_hold_is_not_met(self):
+        """Another answer, and a refusal both ways: the driver, or `json`,
+        raised on such a row before the verifier ran."""
+        self._limits(20_000)
+        rows = _campus(120)
+        _event(rows, 3, payload={"n": 10**5000})
+        self.assertEqual(_answer(_whole_file_way, rows)[0], "ValueError")
+        got = _answer(_by_pages, rows)
+        self.assertEqual((*got[:2], *got[3:4]), (False, "unusable", ""))
+
+    def test_two_rows_no_file_can_hold_are_refused_in_other_words(self):
+        """One old and unread, one new: `ValueError` both ways, but each names
+        the one it meets."""
+        self._limits(20_000)
+        rows = _campus(120)
+        _event(rows, 3, payload={"n": 10**5000})
+        _event(rows, 118, payload={"n": "a\x00"})
+        whole = _answer(_whole_file_way, rows)
+        early = _answer(_by_pages, rows)
+        self.assertEqual((whole[0], early[0]), ("ValueError", "ValueError"))
+        self.assertIn("digits", whole[1])
+        self.assertIn("NUL", early[1])
+
+    def test_a_read_that_does_not_move_forward_is_refused(self):
+        class Stuck(_Counting):
+            log = self.log
+
+            def execute(self, sql, params=None):
+                if "(seq, event_id) <" in sql:
+                    if len(self.log) > 50:
+                        raise AssertionError("it would never end")
+                    params = (params[0], 2**63 - 1, "f" * 36)
+                super().execute(sql, params)
+
+        with mock.patch.object(pages, "_Cursor", Stuck):
+            self.assertEqual(
+                _answer(_by_pages, _campus(12))[0], "RuntimeError")
+
+    def test_only_the_worker_s_check_reads_in_pages(self):
+        """An export reads the events in the one statement it always did."""
+        rows = _campus(12)
+        proof_export._read_chain_rows(
+            pages._Conn(lambda: rows).cursor(), tenant_id=TENANT,
+            card_id=CARDS[1])
+        self.assertEqual(
+            [sql for sql, _p, _n in self.log if "spine.events" in sql],
+            ["SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
+             "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
+             "FROM spine.events WHERE tenant_id = %s ORDER BY seq"])
+        in_pages = mock.Mock(side_effect=AssertionError("in pages"))
+        with mock.patch.multiple(
+                proof_export, _read_newest_events=in_pages,
+                read_bulk_export_threshold=lambda cur: 150,
+                read_snapshot_subject_sum=lambda cur, **_: 0):
+            conn = pages._Conn(lambda: rows)
+            who = {"tenant_id": TENANT, "card_id": CARDS[1]}
+            self.assertEqual(
+                len(proof_export.export_card(conn, **who)["events"]), 12)
+            self.assertEqual(
+                len(proof_export.export_card_scoped(conn, **who)["events"]), 4)
+            proof_export.plan_bulk_export(conn, **who)
+            with self.assertRaisesRegex(AssertionError, "in pages"):
+                _by_pages(conn, CARDS[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
