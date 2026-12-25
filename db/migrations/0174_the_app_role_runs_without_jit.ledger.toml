@@ -1,0 +1,6 @@
+# One role default, `jit = off` for spine_app, and a comment on that role.
+# Drops, replaces, widens and grants nothing; adds no ENABLE ALWAYS TRIGGER
+# and no ENABLE ROW LEVEL SECURITY.
+weakenings = []
+always_triggers = 0
+enable_rls = 0
