@@ -13,13 +13,13 @@ import socket
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import psycopg
 from fastapi.testclient import TestClient
 
 from packages.spine.api import connect_bound as bound
-from packages.spine.api import session
+from packages.spine.api import oidc, session
 
 BOUND = 90              # a failure bound, under psycopg's 130 s
 TENANT = "00000000-0000-4000-8000-000000000001"
@@ -89,6 +89,33 @@ class SilentDatabase(unittest.TestCase):
                 with session._conn():
                     pass
                 connect.assert_called_once_with(dsn, autocommit=True, **expected)
+
+    def test_the_end_of_the_earlier_session_is_recorded_however_late_its_connection_opens(self):
+        """A sign-in through the campus provider ends the session this browser
+        held before, on a second connection. It never breaks the sign-in, so
+        nobody hears that it failed: given up on, that session stayed open."""
+        state, seat, ends, opened = "fictional-state", (SEAT, "dean-rivera", "Dean Rivera", "Meridian Ridge"), [], []
+
+        def connect(dsn, *, connect_timeout=130, **_):
+            opened.append(connect_timeout)
+            if len(opened) == 2 and connect_timeout < 60:       # the second one opens after 60 s
+                raise psycopg.errors.ConnectionTimeout("connection timeout expired")
+            conn = MagicMock()
+            cur = conn.cursor.return_value.__enter__.return_value
+            cur.execute.side_effect = lambda sql, params=None: "session_ends" in sql and ends.append(params[0])
+            cur.fetchone.side_effect = lambda: seat if "oidc_subject" in cur.execute.call_args.args[0] else (TENANT,)
+            return conn
+        earlier = session.mint_token(SEAT, TENANT)
+        cookies = {session.SESSION_COOKIE: earlier, session.OIDC_FLOW_COOKIE: session._mint_flow(state, "fictional-nonce")}
+        provider = oidc.Provider(issuer="https://idp.example.edu", client_id="fictional", client_secret="fictional")
+        with patch.multiple(oidc, provider=lambda: provider, discover=MagicMock(), exchange_code=MagicMock(),
+                            fetch_jwks=MagicMock(), validate_id_token=lambda *_, **__: "fictional-subject"), \
+                patch.object(psycopg, "connect", connect):
+            reply = TestClient(self.api.app, cookies=cookies).get(
+                f"/api/console/session/oidc/callback?code=fictional&state={state}", follow_redirects=False)
+        self.assertEqual(reply.status_code, 303)
+        self.assertEqual(ends, [session._verify_token(earlier)["sid"]])
+        self.assertEqual(opened[0], bound.SEND_SECONDS)         # who signs in is watched: that wait is bounded
 
 
 if __name__ == "__main__":
