@@ -350,6 +350,30 @@ class SpendTest(unittest.TestCase):
             "THE METER DID NOT MOVE on a vendor-billed aborted call — "
             "H5's whole finding")
 
+    def test_a_TERMINATED_call_counts_BOTH_TURNS_of_a_Prompt(self):
+        """`Prompt` is a pair, so `len(prompt)` is 2 whatever was sent: every
+        cut-off call in production sealed ONE input token, and the ceiling
+        never saw its price (#1604)."""
+        from packages.spine.understand.client import CallAborted
+        from packages.spine.understand.runs import Prompt
+        tid = self._fresh_tenant()
+        card = self._card(tid)
+
+        def aborting(step, prompt, on_progress):
+            raise CallAborted("first_progress")
+
+        P.run_pipeline(
+            self.conn, tenant_id=tid, card_id=card, call=aborting,
+            prompts=lambda step, so_far: Prompt("s" * 800, "u" * 4000),
+            input_refs=["report:1"], taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT tokens_in, tokens_out, tokens_estimated "
+                "FROM spine.ai_runs WHERE tenant_id = %s AND card_id = %s "
+                "AND step = 'u1'", (tid, card))
+            self.assertEqual(cur.fetchone(), (1200, 0, True))
+
     def test_a_TRUNCATED_stream_prices_the_text_that_ACTUALLY_ARRIVED(self):
         """**THE M4 DOOR'S BLOCKING 1, WITNESSED.** The first cut's
         delivered-output counter was DEAD CODE — `StreamTruncated.events`
