@@ -99,4 +99,11 @@ resource "aws_ecs_service" "heartbeat" {
     security_groups  = [aws_security_group.heartbeat.id]
     assign_public_ip = false
   }
+
+  # The deploy workflow moves the image, outside this text. Without this line
+  # the next apply, for any reason, puts the first image back.
+  # Other changes to the task above reach the worker with the next deploy.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 }

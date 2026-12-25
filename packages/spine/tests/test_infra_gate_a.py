@@ -265,6 +265,128 @@ class TestGateANetworkAndEgress(unittest.TestCase):
         self.assertRegex(hb_svc, r'assign_public_ip\s*=\s*false\b')
 
 
+def _whole_infra() -> str:
+    """Every line of infra/ that tofu would read, without comments. It refuses the forms the readers here cannot see."""
+    unread = [p.name for p in INFRA.iterdir() if p.name.endswith(('.tofu', '.tf.json', '.tofu.json'))]
+    if unread:
+        raise AssertionError(f'tofu reads these files and this test does not: {unread}')
+    text = _strip_hcl_comments('\n'.join(p.read_text(encoding='utf-8') for p in sorted(INFRA.glob('*.tf'))))
+    if re.search(r'(?m)^\s*(/\*|module\b)', text):
+        raise AssertionError('a block comment or a module hides text from this test')
+    if len(re.findall(r'(?m)^\s*resource\b', text)) != len(_resources(text)):
+        raise AssertionError('write a resource as: resource "kind" "name" {')
+    return text
+
+
+def _resources(text: str) -> list[tuple[str, str]]:
+    return re.findall(r'(?m)^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{', text)
+
+
+def _lines(block: str, name: str) -> list[str]:
+    """Every value that `name = value` has in this block."""
+    return re.findall(rf'(?m)^\s*{name}\s*=\s*(\S.*?)\s*$', block)
+
+
+class TestGateAKeepsItsPromises(unittest.TestCase):
+    """Encryption, backups, the alarm, the log and the running image: a change made for another reason may not drop them.
+
+    14 days, 90 days and 5 errors are build guesses, not ruled numbers (rds.tf, fargate.tf and cloudwatch.tf say so).
+    If the founder sets another one, change it here in the same pull request."""
+
+    def _one(self, kind: str, name: str) -> str:
+        """The one block of this name in all of infra/, so that an override file cannot undo it."""
+        blocks = _extract_blocks(_whole_infra(), 'resource', kind, name)
+        self.assertEqual(len(blocks), 1, f'{kind}.{name}')
+        return blocks[0]
+
+    def _is(self, block: str, name: str, value: str) -> None:
+        self.assertEqual(_lines(block, name), [value], name)
+
+    def _number(self, block: str, name: str) -> int:
+        found = _lines(block, name)
+        self.assertEqual(len(found), 1, name)
+        self.assertRegex(found[0], r'^\d+$', f'{name} must be a plain number')
+        return int(found[0])
+
+    def test_the_database_is_encrypted_backed_up_and_hard_to_delete(self):
+        rds = self._one('aws_db_instance', 'spine')
+        self._is(rds, 'storage_encrypted', 'true')
+        self.assertGreaterEqual(self._number(rds, 'backup_retention_period'), 14)
+        self._is(rds, 'delete_automated_backups', 'false')
+        self._is(rds, 'deletion_protection', 'true')
+        self._is(rds, 'skip_final_snapshot', 'false')
+        self._is(rds, 'manage_master_user_password', 'true')
+
+    def test_the_server_error_alarm_can_fire_and_names_its_topic(self):
+        alarm = self._one('aws_cloudwatch_metric_alarm', 'api_5xx')
+        self._is(alarm, 'namespace', '"AWS/AppRunner"')
+        self._is(alarm, 'metric_name', '"5xxStatusResponses"')
+        self._is(alarm, 'statistic', '"Sum"')
+        self._is(alarm, 'comparison_operator', '"GreaterThanOrEqualToThreshold"')
+        self.assertLessEqual(self._number(alarm, 'threshold'), 5)
+        self.assertLessEqual(self._number(alarm, 'period') * self._number(alarm, 'evaluation_periods'), 300)
+        self._is(alarm, 'alarm_actions', '[aws_sns_topic.alarms.arn]')
+        self.assertIn(_lines(alarm, 'actions_enabled'), ([], ['true']))
+
+    def test_the_beat_runs_and_its_log_is_kept(self):
+        self._is(self._one('aws_ecs_service', 'heartbeat'), 'desired_count', '1')
+        self.assertGreaterEqual(self._number(self._one('aws_cloudwatch_log_group', 'heartbeat'), 'retention_in_days'), 90)
+
+    def test_an_apply_does_not_put_an_old_image_back(self):
+        """deploy-gate-a.yml moves both images outside tofu; the text still names the first one."""
+        for kind, name, kept in (
+            ('aws_ecs_service', 'heartbeat', 'task_definition'),
+            ('aws_apprunner_service', 'api', 'source_configuration[0].image_repository[0].image_identifier'),
+        ):
+            lifecycle = _extract_blocks(self._one(kind, name), 'lifecycle')
+            self.assertEqual(len(lifecycle), 1, name)
+            self._is(lifecycle[0], 'ignore_changes', f'[{kept}]')
+
+
+class TestGateAStandingCost(unittest.TestCase):
+    """What an environment pays for by the hour or the month, before anybody uses it, is this list and no more.
+
+    Red here is a question, not a refusal: is the dearer text meant? If it is, change the list in the same pull request.
+    There are no prices here: no test can see a provider change one."""
+
+    #: Billed while it exists. Each with the lines that set its size.
+    STANDING = {
+        ('aws_nat_gateway', 'spine'): {},
+        ('aws_eip', 'nat'): {},
+        ('aws_db_instance', 'spine'): {
+            'instance_class': '"db.t4g.small"', 'multi_az': 'false', 'allocated_storage': '20', 'storage_type': '"gp3"'},
+        ('aws_ecs_service', 'heartbeat'): {'desired_count': '1', 'launch_type': '"FARGATE"'},
+        ('aws_ecs_task_definition', 'heartbeat'): {'cpu': '"256"', 'memory': '"512"'},
+        ('aws_apprunner_service', 'api'): {'cpu': '"0.25 vCPU"', 'memory': '"0.5 GB"'},
+        ('aws_cloudwatch_metric_alarm', 'api_5xx'): {},
+        **{('aws_secretsmanager_secret', name): {} for name in (
+            'session_secret', 'fireworks_api_key', 'database_url', 'tenant_id', 'page_base_url', 'migrate_database_url')},
+    }
+    #: Kinds without a price of their own while nobody uses them.
+    FREE = re.compile(
+        r'aws_iam_\w+|aws_vpc|aws_subnet|aws_internet_gateway|aws_route_table|aws_route_table_association'
+        r'|aws_security_group|aws_db_subnet_group|aws_apprunner_vpc_connector|aws_apprunner_custom_domain_association'
+        r'|aws_ecs_cluster|aws_cloudwatch_log_group|aws_sns_topic|aws_sns_topic_subscription|aws_ecr_repository'
+        r'|aws_s3_bucket|aws_s3_bucket_(versioning|object_lock_configuration|public_access_block|policy'
+        r'|server_side_encryption_configuration)|aws_secretsmanager_secret_policy')
+    #: Optional lines and blocks that add a standing price to an item above.
+    PAID_OPTIONS = re.compile(
+        r'\b(iops|storage_throughput|max_allocated_storage|additional_storage_volumes?|dedicated_log_volume'
+        r'|performance_insights_\w+|database_insights_mode|monitoring_interval|ephemeral_storage'
+        r'|auto_scaling_configuration_arn|secondary_\w+|containerInsights)\b')
+
+    def test_no_new_larger_or_repeated_item_is_billed(self):
+        text = _whole_infra()
+        billed = [item for item in _resources(text) if not self.FREE.fullmatch(item[0])]
+        self.assertEqual(sorted(billed), sorted(self.STANDING), 'a kind that is free while unused belongs in FREE')
+        for (kind, name), sizes in self.STANDING.items():
+            block = _extract_blocks(text, 'resource', kind, name)[0]
+            self.assertNotRegex(block, r'(?m)^\s*(count|for_each)\s*=', f'{kind}.{name} is repeated')
+            for line, value in sizes.items():
+                self.assertEqual(_lines(block, line), [value], f'{kind}.{name}: {line}')
+        self.assertEqual([m.group() for m in self.PAID_OPTIONS.finditer(text)], [], 'an option with a price of its own')
+
+
 class TestGateAFargateArchitecture(unittest.TestCase):
     """[P0-1b]: Fargate heartbeat matches deploy-gate-a.yml's single-arch linux/amd64 image."""
 
