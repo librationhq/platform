@@ -1,0 +1,8 @@
+# Two plain B-tree indexes on spine.ai_runs, (tenant_id, created_at) and
+# (tenant_id, card_id), so the model-confidence detector, the monthly spend
+# gate and console.card_evidence stop reading every run ever written.
+# Additive only: drops, replaces, widens and grants nothing; adds no ENABLE
+# ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = []
+always_triggers = 0
+enable_rls = 0
