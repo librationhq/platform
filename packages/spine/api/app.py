@@ -691,6 +691,10 @@ from packages.spine.api.ask_door import (  # noqa: E402
     router as ask_router,
 )
 app.include_router(ask_router)
+# The built files under /assets go out compressed and with cache rules, and no
+# other answer is touched. Innermost, so the two below still see every request.
+from packages.spine.api.asset_delivery import AssetDelivery  # noqa: E402
+app.add_middleware(AssetDelivery)
 # Issue #2579: streaming request-body byte caps on every HTTP door BEFORE
 # body buffering (256 KiB general cap; 16 KiB on the 3 emergency-handoff
 # routes). Registered before `DoorPolicy` so `DoorPolicy` stays outermost and
@@ -3684,7 +3688,9 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
             # No build shipped. 404 is the honest answer; an empty page or a
             # placeholder would be this process pretending to have a console.
             raise HTTPException(status_code=404)
-        return FileResponse(index)
+        # Asked for again on every visit: this page names the build's files, so a
+        # browser that kept it would go on running the build before a deploy.
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     console_spa._console_index = index
     rebuild = False
