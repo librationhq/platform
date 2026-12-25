@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import time
 import unittest
 from unittest import mock
 
@@ -27,6 +26,7 @@ from packages.spine.route.apply import (
     commit_action,
 )
 from packages.spine.statespec.model import Base, CardState
+from packages.spine.tests import work_count
 from verifier import verify_libration_export as cli_verifier
 
 
@@ -35,9 +35,10 @@ CARD = "00000000-0000-4000-8000-00000000c703"
 ACTOR = {"type": "system_job", "ref": "route.resolve"}
 HUMAN_ACTOR = {"type": "human", "ref": "dean-rivera"}
 
-# Generous CI-safe wall-clock ceiling (in seconds) proving O(budget) rejection
-# rather than exponential expansion (k=28 has 536,870,911 expanded nodes).
-_DAG_REJECT_MAX_SECONDS = 0.5
+# The most calls a refusal may cost: 40 for each node of the budget. It proves O(budget) rejection rather than
+# exponential expansion (k=28 has 536,870,911 expanded nodes). Measured: 58,703 to 114,878 with the node budget,
+# 1.5 million and more without it. A clock was no proof: without the budget the byte cap refuses k=18 in 0.1 s.
+_DAG_REJECT_MAX_CALLS = 40 * apply_mod._MAX_PAYLOAD_NODES
 
 
 class _FakeCursor:
@@ -309,7 +310,7 @@ class Issue2703DepthCompatibilityTest(unittest.TestCase):
 
 class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
     """Defect 2: Shared-DAG amplification and memory/size DoS must raise
-    `ValueError` in milliseconds with zero writes."""
+    `ValueError` within the budget's work, with zero writes."""
 
     def _assert_commit_rejected_before_write(self, payload):
         conn = _FakeConn(CardState(base=Base.TRIAGED))
@@ -321,34 +322,38 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
             write_spy.assert_not_called()
         self.assertEqual(conn.cur.writes, [])
 
+    def _assert_refused_by_the_node_budget(self, payload):
+        with work_count.calls(_DAG_REJECT_MAX_CALLS):
+            with self.assertRaisesRegex(ValueError, "nodes"):
+                _prepare_staged_payload("route.resolved", payload)
+
+    def _assert_refused_before_it_is_serialized(self, payload):
+        """The byte budget refuses while it measures: `json.dumps` sees single strings within the budget, and never
+        the payload, whose text would be many times the budget."""
+        real, given = json.dumps, []
+
+        def dumps(value, *args, **kwargs):
+            given.append(value)
+            return real(value, *args, **kwargs)
+
+        with mock.patch.object(apply_mod.json, "dumps", dumps):
+            with self.assertRaisesRegex(ValueError, "serialized size"):
+                _prepare_staged_payload("route.resolved", payload)
+        self.assertEqual({type(value) for value in given} - {str}, set())
+        self.assertLessEqual(sum(map(len, given)), apply_mod._MAX_PAYLOAD_BYTES)
+
     def test_k18_shared_binary_dags_rejected_quickly_before_write(self):
         for kind in ("list", "dict", "tuple", "mixed"):
             payload = _binary_dag(18, kind)
             with self.subTest(k=18, kind=kind):
-                t0 = time.perf_counter()
-                with self.assertRaises(ValueError):
-                    _prepare_staged_payload("route.resolved", payload)
-                elapsed = time.perf_counter() - t0
-                self.assertLess(
-                    elapsed,
-                    _DAG_REJECT_MAX_SECONDS,
-                    f"k=18 {kind} DAG took {elapsed:.3f}s",
-                )
+                self._assert_refused_by_the_node_budget(payload)
                 self._assert_commit_rejected_before_write(payload)
 
     def test_k28_shared_binary_dags_rejected_quickly_before_write(self):
         for kind in ("list", "dict", "tuple", "mixed"):
             payload = _binary_dag(28, kind)
             with self.subTest(k=28, kind=kind):
-                t0 = time.perf_counter()
-                with self.assertRaises(ValueError):
-                    _prepare_staged_payload("route.resolved", payload)
-                elapsed = time.perf_counter() - t0
-                self.assertLess(
-                    elapsed,
-                    _DAG_REJECT_MAX_SECONDS,
-                    f"k=28 {kind} DAG took {elapsed:.3f}s",
-                )
+                self._assert_refused_by_the_node_budget(payload)
                 self._assert_commit_rejected_before_write(payload)
 
     def test_high_fanout_shallow_dag_rejected_quickly(self):
@@ -358,11 +363,7 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         lvl4 = [lvl3] * 100
         payload = {"dag": lvl4, "_actor": dict(ACTOR)}
 
-        t0 = time.perf_counter()
-        with self.assertRaises(ValueError):
-            _prepare_staged_payload("route.resolved", payload)
-        elapsed = time.perf_counter() - t0
-        self.assertLess(elapsed, _DAG_REJECT_MAX_SECONDS)
+        self._assert_refused_by_the_node_budget(payload)
         self._assert_commit_rejected_before_write(payload)
 
     def test_exact_node_budget_boundary(self):
@@ -391,11 +392,7 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         big = "a" * 200_000
         payload = {"items": [big] * 200, "_actor": dict(ACTOR)}
 
-        t0 = time.perf_counter()
-        with self.assertRaises(ValueError):
-            _prepare_staged_payload("route.resolved", payload)
-        elapsed = time.perf_counter() - t0
-        self.assertLess(elapsed, _DAG_REJECT_MAX_SECONDS)
+        self._assert_refused_before_it_is_serialized(payload)
         self._assert_commit_rejected_before_write(payload)
 
     def test_unicode_escape_expansion_and_oversized_string_rejected(self):
@@ -437,10 +434,7 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         # Under 4300 digits individually, but repeated to exceed byte budget.
         big_int = 10**4000
         amplified_ints = {"nums": [big_int] * 300, "_actor": dict(ACTOR)}
-        t0 = time.perf_counter()
-        with self.assertRaises(ValueError):
-            _prepare_staged_payload("route.resolved", amplified_ints)
-        self.assertLess(time.perf_counter() - t0, _DAG_REJECT_MAX_SECONDS)
+        self._assert_refused_before_it_is_serialized(amplified_ints)
         self._assert_commit_rejected_before_write(amplified_ints)
 
     def test_small_lawful_shared_dag_and_sibling_invariants_preserved(self):
