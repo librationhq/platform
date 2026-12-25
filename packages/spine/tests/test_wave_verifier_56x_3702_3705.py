@@ -40,6 +40,7 @@ Fictional data only (`@example.edu`).
 from __future__ import annotations
 
 import base64
+import contextlib
 import copy
 import hashlib
 import io
@@ -49,7 +50,6 @@ import pathlib
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -68,6 +68,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     tenant_root,
 )
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 from packages.spine.tests.local_tsa import (  # noqa: E402
     WIDE,
     _generate_local_tsa,
@@ -243,6 +244,51 @@ def _run_standalone_main(argv: list[str]) -> tuple[int, str]:
         with redirect_stdout(buf):
             rc = standalone.main()
     return rc, buf.getvalue()
+
+
+def _shape(value):
+    """What a bundle is as it is stored: its distinct containers, their references to children (a dict's keys too),
+    and its distinct strings. A shared child is one container however often it is referred to."""
+    containers, strings, references, todo = {}, set(), 0, [value]
+    while todo:
+        v = todo.pop()
+        if type(v) is str:
+            strings.add(id(v))
+        elif type(v) in (dict, list, tuple) and id(v) not in containers:
+            containers[id(v)] = v
+            children = [*v, *v.values()] if type(v) is dict else v
+            references += len(children)
+            todo.extend(children)
+    return len(containers), references, len(strings)
+
+
+@contextlib.contextmanager
+def _within_the_shape_of(case, mod, value):
+    """In the block, verifier `mod` may look at each stored container and reference twice (on the way in and on the
+    way out) and measure each distinct string once, and it may never serialize anything but a piece of one string.
+    Losing the memo, the string cache, or the order "measure, then serialize" is red; a clock saw none of them
+    (the walk without its memo still ended within 2 ms on most of these bombs)."""
+    containers, references, strings = _shape(value)
+    real, given = json.dumps, []
+
+    def dumps(piece, *args, **kwargs):
+        given.append(piece)
+        return real(piece, *args, **kwargs)
+
+    with (
+        work_count.calls_of(mod, "_is_exact_container", 2 * (containers + references) + 8),
+        work_count.calls_of(mod, "_scalar_json_bytes", 2 * references + 8),
+        work_count.calls_of(mod, "_str_json_bytes", strings + 1),
+        mock.patch.object(mod.json, "dumps", dumps),
+    ):
+        yield
+    case.assertEqual({type(piece) for piece in given} - {str}, set())
+    case.assertLessEqual(max(map(len, given), default=0), 65_536)
+
+
+def _materialize_within_its_shape(case, mod, bomb, **kwargs):
+    with _within_the_shape_of(case, mod, bomb):
+        return mod._materialize_exact(bomb, **kwargs)
 
 
 class _Wave56XBase(unittest.TestCase):
@@ -499,7 +545,8 @@ class TestIssue3704MaterializeExact(_Wave56XBase):
 
     def test_dag_byte_amplification_bombs_rejected_fast_in_both_verifiers(self):
         """50 KB depth-10 (51 MB), 50 KB depth-18 (13.1 GB), flat shared-str
-        repetition, and astral Unicode expansion bombs must be rejected fast (< 100 ms)."""
+        repetition, and astral Unicode expansion bombs must be rejected within the
+        work of the bundle as it is stored, not as it expands."""
         blob_50k = "A" * 50_000
 
         # 1. Depth-10 list DAG: 2^10 * 50 KB = 51.2 MB (~2047 nodes << MAX_NODES)
@@ -539,37 +586,35 @@ class TestIssue3704MaterializeExact(_Wave56XBase):
             ("single_oversized_str", {"p": huge_scalar}),
         ):
             with self.subTest(bomb=label):
-                t0 = time.monotonic()
-                m_in, e_in = in_tree._materialize_exact(bomb)
-                dt_in = (time.monotonic() - t0) * 1000.0
-                self.assertIsNone(m_in, f"in-tree admitted {label}")
+                m_in, e_in = _materialize_within_its_shape(self, in_tree, bomb)
+                # not assertIsNone: its message would print the expanded bomb
+                self.assertTrue(m_in is None, f"in-tree admitted {label}")
                 self.assertIsNotNone(e_in)
                 self.assertIn("bytes", e_in)
-                self.assertLess(dt_in, 100.0, f"in-tree took {dt_in:.1f}ms on {label}")
 
-                t1 = time.monotonic()
-                m_st, e_st = standalone._materialize_exact(bomb)
-                dt_st = (time.monotonic() - t1) * 1000.0
-                self.assertIsNone(m_st, f"standalone admitted {label}")
+                m_st, e_st = _materialize_within_its_shape(self, standalone, bomb)
+                self.assertTrue(m_st is None, f"standalone admitted {label}")
                 self.assertIsNotNone(e_st)
                 self.assertIn("bytes", e_st)
-                self.assertLess(dt_st, 100.0, f"standalone took {dt_st:.1f}ms on {label}")
 
                 with self.assertRaises(ValueError):
                     in_tree._canonical(bomb)
                 with self.assertRaises(ValueError):
                     standalone.canonical(bomb)
 
-        # End-to-end verify_export() rejects depth-18 13.1 GB bomb as unusable
+        # End-to-end verify_export() rejects depth-18 13.1 GB bomb as unusable, before it walks the strings of the
+        # expanded bundle or starts openssl
         b_bomb = self._honest_bundle()
         b_bomb["events"][0]["payload"] = {"dag": dag18}
-        t2 = time.monotonic()
-        res = in_tree.verify_export(b_bomb, trusted_ca_pem=self.ca_pem)
-        dt_e2e = (time.monotonic() - t2) * 1000.0
+        with (
+            _within_the_shape_of(self, in_tree, b_bomb),
+            work_count.calls_of(in_tree, "_find_string_defect", 0),
+            work_count.calls_of(in_tree.subprocess, "run", 0),
+        ):
+            res = in_tree.verify_export(b_bomb, trusted_ca_pem=self.ca_pem)
         self.assertFalse(res.ok, res)
         self.assertEqual(res.failed_layer, "unusable", res)
         self.assertIn("bytes", res.detail, res)
-        self.assertLess(dt_e2e, 100.0, f"verify_export took {dt_e2e:.1f}ms")
 
     def test_moderate_shared_references_under_cap_still_verify_green(self):
         """A legitimate bundle with moderate shared strings under MAX_BYTES still passes."""
@@ -992,13 +1037,10 @@ class TestWave56XBoundaryKillers(_Wave56XBase):
         ):
             for mod_name, mod in (("in_tree", in_tree), ("standalone", standalone)):
                 with self.subTest(bomb=label, mod=mod_name):
-                    t0 = time.monotonic()
-                    mat, err = mod._materialize_exact(bomb, allow_bytes=allow_b)
-                    dt_ms = (time.monotonic() - t0) * 1000.0
-                    self.assertIsNone(mat)
+                    mat, err = _materialize_within_its_shape(self, mod, bomb, allow_bytes=allow_b)
+                    self.assertTrue(mat is None, f"{mod_name} admitted {label}")
                     self.assertIsNotNone(err)
                     self.assertIn("bytes", err)
-                    self.assertLess(dt_ms, 100.0)
 
     def test_group_e_top_level_scalar_str_and_bytes_cap(self):
         """Group E: top-level str and bytes scalars obey exact MAX_BYTES cap."""
@@ -1054,11 +1096,9 @@ class TestWave56XBoundaryKillers(_Wave56XBase):
 
         for mod_name, mod in (("in_tree", in_tree), ("standalone", standalone)):
             with self.subTest(mod=mod_name):
-                t0 = time.monotonic()
-                mt, et = mod._materialize_exact(tup_dag)
-                self.assertIsNone(mt)
+                mt, et = _materialize_within_its_shape(self, mod, tup_dag)
+                self.assertTrue(mt is None, f"{mod_name} admitted the tuple DAG")
                 self.assertIn("bytes", et)
-                self.assertLess((time.monotonic() - t0) * 1000.0, 100.0)
 
                 ml_ok, el_ok = mod._materialize_exact(list_at_cap)
                 self.assertIsNotNone(ml_ok)
