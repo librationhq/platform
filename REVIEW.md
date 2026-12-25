@@ -55,7 +55,7 @@ real past finding):
 - If you found none: say what you attacked, what you ran and what you did not run, in ten lines.
 - In every verdict, name on one line every served model, attested deterministically from the reviewer's own
   transcript (`road/verify_reviewer_model.py`) in order of first appearance, never claimed in prose alone. If no
-  model is attested, or the one the brief requested is not among them, record `CANNOT JUDGE` and give that reason.
+  model is attested, or the one the brief requested answered nothing, record `CANNOT JUDGE` and give that reason.
   An independent reviewer who built none of the change in a separate session qualifies for any change when attested
   this way, however many models served it.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.

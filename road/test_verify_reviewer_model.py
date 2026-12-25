@@ -782,6 +782,73 @@ class TestTranscriptVerification(unittest.TestCase):
                 self.assertEqual(res.error_code, "expected_model_mismatch")
                 self.assertEqual(res.served_models, ["model-beta-2", "model-alpha-1"])
 
+    @staticmethod
+    def _turn(model):
+        return {"type": "turn_context", "payload": {"model": model}}
+
+    @staticmethod
+    def _answer(**model):
+        return {"type": "assistant", "message": {"role": "assistant", "content": "Done", **model}}
+
+    def _assert_requested(self, records, requested, ok):
+        res = vrm.verify_transcript(_write_lines(self.dir, "asked.jsonl", records), expected_model=requested)
+        self.assertEqual(res.ok, ok, res.reason)
+        self.assertEqual(res.error_code, None if ok else "expected_model_mismatch")
+
+    def test_a_requested_model_that_answered_nothing_is_refused(self):
+        """Settings say what was asked for, an error record that nothing was answered: neither is an answer."""
+        asked, other = "model-beta-2", "model-alpha-1"
+        turn, answer = self._turn, self._answer
+        session = {"type": "session_meta", "payload": {"model": asked}}
+        error = {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": asked}}
+        for case, records, ok in (
+            ("turn_settings_every_answer_names_another", [turn(asked), answer(model=other), answer(model=other)], False),
+            ("session_settings_every_answer_names_another", [session, answer(model=other)], False),
+            ("session_settings_every_turn_set_to_another", [session, turn(other), answer(), turn(other), answer()], False),
+            ("settings_after_the_last_answer", [answer(model=other), turn(asked)], False),
+            ("an_error_record_every_answer_names_another", [error, answer(model=other)], False),
+            ("an_error_record_under_its_own_settings", [turn(asked), {**error, "message": {}}, turn(other), answer()], False),
+            ("it_answered_too_by_name", [turn(asked), answer(model=asked), answer(model=other), turn(asked)], True),
+            ("it_answered_too_by_its_turns_settings", [turn(asked), answer(), turn(other), answer()], True),
+            ("only_settings_name_a_model", [session, turn(asked), answer()], True),
+            ("settings_and_no_answer", [session], True),
+        ):
+            with self.subTest(case=case):
+                self._assert_requested(records, asked, ok)
+
+    def test_an_answer_naming_no_model_is_by_the_latest_settings_before_it(self):
+        asked, other = "model-beta-2", "model-alpha-1"
+        turn = self._turn
+        for shape, unnamed in (
+            ("assistant", self._answer()),
+            ("bare_assistant_role", {"role": "assistant", "content": "Done"}),
+            ("response", {"type": "response", "payload": {"type": "message", "role": "assistant"}}),
+            ("response_item", {"type": "response_item", "payload": {"type": "message", "role": "assistant"}}),
+            ("planner_response", {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Done"}),
+        ):
+            for case, records, ok in (
+                ("its_own_turn", [turn(asked), unnamed, turn(other), unnamed], True),
+                ("settings_replaced_before_it", [turn(asked), turn(other), unnamed], False),
+                ("settings_only_after_it", [unnamed, turn(asked), self._answer(model=other)], False),
+                ("settings_that_name_no_model_change_nothing",
+                 [turn(asked), {"type": "session_meta", "payload": {"model": None}}, unnamed, turn(other), unnamed], True),
+            ):
+                with self.subTest(shape=shape, case=case):
+                    self._assert_requested(records, asked, ok)
+
+    def test_every_named_model_counts_when_no_answer_gets_one(self):
+        first, second = "model-beta-2", "model-alpha-1"
+        turn, answer = self._turn, self._answer
+        error = {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": second}}
+        for case, records in (
+            ("settings_and_no_answer", [turn(first), turn(second)]),
+            ("the_only_answer_comes_before_any_settings", [answer(), turn(first), turn(second)]),
+            ("settings_and_an_error_record", [turn(first), error]),
+        ):
+            for requested, ok in ((first, True), (second, True), ("model-gamma-5.4", False)):
+                with self.subTest(case=case, requested=requested):
+                    self._assert_requested(records, requested, ok)
+
     def test_verdict_must_name_every_served_model_and_no_other(self):
         for named in ("model-beta-2, model-alpha-1", "model-beta-2,model-alpha-1", "`model-beta-2`, `model-alpha-1`"):
             with self.subTest(named=named):
