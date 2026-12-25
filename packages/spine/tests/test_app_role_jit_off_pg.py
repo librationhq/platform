@@ -134,10 +134,18 @@ class AppRoleJitOffPgTest(unittest.TestCase):
                 self.assertLess(time.monotonic(), deadline, "the second never waited")
                 time.sleep(0.02)
             self.assertTrue(other.is_alive(), f"the second did not wait: {failed}")
+            self.assertEqual(self.admin.execute(
+                "SELECT classid::regclass::text, objid::regrole::text, mode "
+                "FROM pg_locks WHERE pid = %s AND NOT granted", (pid,)).fetchall(),
+                [("pg_authid", "spine_app", "ShareUpdateExclusiveLock")],
+                "the second waits for something other than the role itself")
             first.commit()
             other.join(30)
             self.assertFalse(other.is_alive())
         self.assertEqual(failed, [])
+        self.assertEqual(self.admin.execute(
+            "SELECT shobj_description('spine_app'::regrole, 'pg_authid')").fetchone(),
+            (None,), "0174 left a comment on the role")
 
 
 if __name__ == "__main__":

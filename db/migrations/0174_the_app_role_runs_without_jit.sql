@@ -14,24 +14,25 @@
 -- one. A login as spine_app does, in every database of the server. It is a
 -- default: a session may still SET jit = on for itself.
 --
--- WHY THE COMMENT COMES FIRST. A role belongs to the server, not to one
--- database. Two databases of one server applying a bare ALTER ROLE … SET at
--- once collide ('tuple concurrently updated', or a duplicate key). COMMENT ON
--- ROLE takes PostgreSQL's lock on the role and holds it to COMMIT, so the
--- second waits for the first instead. Keep the order.
+-- WHY A STATEMENT THAT CHANGES NOTHING COMES FIRST. A role belongs to the
+-- server, not to one database. Two databases of one server applying a bare
+-- ALTER ROLE … SET at once collide ('tuple concurrently updated', or a
+-- duplicate key). COMMENT ON ROLE takes PostgreSQL's lock on the role and
+-- holds it to COMMIT, so the second waits for the first instead. It is there
+-- for that lock alone: no migration comments on spine_app, so IS NULL leaves
+-- the role as it was (it would clear a comment someone set by hand). Keep it,
+-- and keep it first.
 --
 -- WHO MAY APPLY IT. The role that applied 0116 already may: it created
 -- spine_app. Any other needs CREATEROLE with ADMIN OPTION on spine_app, or
 -- superuser.
 --
--- This file sets one role default, comments on the role, and records its own
--- row in `spine.schema_migrations`, and nothing else.
+-- This file sets one role default and records its own row in
+-- `spine.schema_migrations`, and nothing else.
 
 BEGIN;
 
-COMMENT ON ROLE spine_app IS
-    'The role the application logs in as, bound by row security (0116). '
-    'Its sessions start with jit off (0174).';
+COMMENT ON ROLE spine_app IS NULL;
 
 ALTER ROLE spine_app SET jit = off;
 

@@ -704,10 +704,8 @@ class TemplateDatabase(unittest.TestCase):
                  "PUBLICATION witness_f WITH (connect = false, enabled = false, "
                  "create_slot = false, slot_name = NONE)"],
                 ["DROP SUBSCRIPTION witness_f"]),
-            # a role no migration comments on (0174 comments on spine_app), so
-            # NULL is what it had
-            "comment": (["COMMENT ON ROLE spine_graph_owner IS 'witness_f'"],
-                        ["COMMENT ON ROLE spine_graph_owner IS NULL"]),
+            "comment": (["COMMENT ON ROLE spine_app IS 'witness_f'"],
+                        ["COMMENT ON ROLE spine_app IS NULL"]),
             "template1 table": (["CREATE TABLE public.witness_f ()"],
                                 ["DROP TABLE public.witness_f"]),
             "template1 function": (
