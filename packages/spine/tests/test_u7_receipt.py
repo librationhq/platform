@@ -5,6 +5,7 @@ import time
 import unittest
 
 from evals.tranche import u7_receipt
+from packages.spine.tests import work_count
 
 CHANNELS = frozenset({
     "campus_email", "coordinator_relay", "member_sms", "member_web",
@@ -293,14 +294,20 @@ class LinearScalingAndR25ToR32DoS(unittest.TestCase):
         for name, builder in shapes:
             for n in (100, 400, 1200, 2000):
                 payload = builder(n)
-                t0 = time.perf_counter()
-                receipt = u7_receipt._Receipt(CHANNELS)
-                receipt.text(payload)
-                obs = receipt.result("partial" if receipt.partial else "complete")
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 with self.subTest(shape=name, n=n):
-                    self.assertEqual(obs, NO_CLAIM)
-                    self.assertLess(elapsed_ms, 50.0, f"{name} N={n} took {elapsed_ms:.2f}ms")
+                    receipt = u7_receipt._Receipt(CHANNELS)
+                    # At most ten lines of the parser for each character (measured: 6.4), at every size.
+                    with work_count.lines(10 * len(payload) + 1000):
+                        receipt.text(payload)
+                    self.assertEqual(receipt.result("partial" if receipt.partial else "complete"), NO_CLAIM)
+                    # Time inside a regex or a `str` method shows in no line. The parser only computes, in this
+                    # thread, so its CPU time bounds that; the least of three leaves out a cold cache or a GC pass.
+                    cpu_ms = []
+                    for _ in range(3):
+                        t0 = time.thread_time()
+                        u7_receipt._Receipt(CHANNELS).text(payload)
+                        cpu_ms.append((time.thread_time() - t0) * 1000.0)
+                    self.assertLess(min(cpu_ms), 50.0, f"{name} N={n} took {min(cpu_ms):.2f}ms of CPU")
                     if len(payload) > 256:
                         self.assertEqual(u7_receipt.recognize(payload, CHANNELS), UNAVAILABLE)
 
