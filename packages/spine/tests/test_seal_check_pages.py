@@ -112,6 +112,12 @@ class _Cursor:
         if "current_tenant" in sql:
             self._rows = [(TENANT,)]
             return
+        if "spine.card_merkle m JOIN spine.events e" in sql:
+            events, leaves, _checkpoints = self._make_rows()
+            own = {row[0] for row in events if row[3] == params[2]}
+            self._rows = [(1,) for row in leaves
+                          if row[0] == params[1] and row[1] in own][:1]
+            return
         table = next(n for n, name in enumerate(
             ("spine.events", "spine.card_merkle", "spine.checkpoints"))
             if f"FROM {name} " in " ".join(sql.split()))

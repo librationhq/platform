@@ -1,7 +1,8 @@
 """The worker's own check before it closes a card, over a real PostgreSQL and as
 the shipped role `spine_app` (row security forced): the events read in pages are
 one snapshot of one campus, the same file as an export's, and each page comes
-off the (tenant_id, seq) index. `test_seal_check_stops_early` holds the rest.
+off the (tenant_id, seq) index. Once it stops early, no statement reads more on
+an older campus. `test_seal_check_stops_early` holds the rest.
 
 All data is fictional (`example.edu`).
 """
@@ -13,6 +14,7 @@ import os
 import shutil
 import tempfile
 import unittest
+import uuid
 from unittest import mock
 
 import psycopg
@@ -104,10 +106,10 @@ class SealCheckReadsOneSnapshotInPages(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def _check(self, tenant=CAMPUS):
+    def _check(self, tenant=CAMPUS, card=None):
         return proof_export.verify_export_for_terminal_seal(
-            self.conn, tenant_id=tenant, card_id=self.cards[CAMPUS][0],
-            trusted_ca_pem=self.ca)
+            self.conn, tenant_id=tenant,
+            card_id=card or self.cards[CAMPUS][0], trusted_ca_pem=self.ca)
 
     def _file_sha(self):
         return hashlib.sha256(proof_export.serialize_export_bytes(
@@ -174,7 +176,9 @@ class SealCheckReadsOneSnapshotInPages(unittest.TestCase):
         self.assertLess(len(self._pages()), 3)
         self.assertIs(self.conn.info.transaction_status,
                       psycopg.pq.TransactionStatus.IDLE)
+        self.assertEqual(self.conn.prepare_threshold, 5)
         self.assertTrue(self._check()[0].ok)
+        self.assertEqual(self.conn.prepare_threshold, 5)
 
     def test_another_campus_is_refused_before_a_page_is_read(self):
         with self.assertRaises(Exception):
@@ -182,31 +186,90 @@ class SealCheckReadsOneSnapshotInPages(unittest.TestCase):
         self.assertEqual(self._pages(), [])
 
     def test_a_page_comes_off_the_index(self):
-        """The product's own statement, first page and later, with the plan for
-        its values and the generic one that psycopg's prepared one may get."""
-        for tenant in (CAMPUS, OTHER):
-            self._seal(tenant, self.cards[tenant][2], events=3_000)
-        self.admin.execute("ANALYZE spine.events")
+        """The product's own statement, first page and later, and it is never
+        prepared: PostgreSQL may plan a prepared one for a campus of average
+        size, and beside small ones that read and sorted every older event of
+        a large one for each page."""
+        for _ in range(2):  # the table holds more than the campus asked for
+            tenant, card, _others = self._raw_campus()
+            self._grow(tenant, card, 1, 3_000)
         self._page_rows(500)
-        self.assertTrue(self._check()[0].ok)
+        self._check(tenant, card)
         pages = self._pages()
         self.assertGreater(len(pages), 6)
-        statement = pages[0][0]
-        for n in (1, 2, 3):
-            statement = statement.replace("%s", f"${n}", 1)
-        self.conn.execute(f"PREPARE page (uuid, bigint, uuid) AS {statement}")
-        for mode in ("force_custom_plan", "force_generic_plan"):
-            self.conn.execute(f"SET plan_cache_mode = {mode}")
-            for _query, (tenant, seq, event_id) in (pages[0], pages[3]):
-                plan = "\n".join(r[0] for r in self.conn.execute(
-                    "EXPLAIN (ANALYZE, BUFFERS) EXECUTE page "
-                    f"('{tenant}', {seq}, '{event_id}')").fetchall())
-                with self.subTest(mode=mode, below=seq):
-                    self.assertRegex(
-                        plan, "Index Scan Backward using events_tenant_id_seq_key")
-                    self.assertRegex(plan, r"Index Cond: .*seq <= ")
-                    self.assertNotIn("Seq Scan", plan)
-                    self.assertNotIn("Bitmap", plan)
+        self.assertEqual([q for (q,) in self.conn.execute(
+            "SELECT statement FROM pg_prepared_statements").fetchall()
+            if "FROM spine." in q], [])
+        for query, bounds in (pages[0], pages[3]):
+            plan = "\n".join(r[0] for r in self.conn.execute(
+                f"EXPLAIN (ANALYZE, BUFFERS) {query}", bounds,
+                prepare=False).fetchall())
+            with self.subTest(below=bounds[1]):
+                self.assertRegex(
+                    plan, "Index Scan Backward using events_tenant_id_seq_key")
+                self.assertRegex(plan, r"Index Cond: .*seq <= ")
+                self.assertNotIn("Seq Scan", plan)
+                self.assertNotIn("Bitmap", plan)
+
+    def _raw_campus(self):
+        """A new campus with two cards, and the session is its own."""
+        tenant = str(uuid.uuid4())
+        self.admin.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s, %s, 'Fictional College', true)",
+            (tenant, f"stops-early-{tenant}"))
+        self.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (tenant,))
+        return tenant, self._card(tenant), self._card(tenant)
+
+    def _grow(self, tenant, card, first, last):
+        """Events as a year leaves them, each with a leaf and a checkpoint,
+        straight into the tables: no chain, for what is asked of the server."""
+        self.admin.execute(
+            "WITH e AS (INSERT INTO spine.events (tenant_id, seq, card_id, "
+            "literal, actor_type, actor_ref, payload, canonical_bytes, "
+            "row_hash) SELECT %s, n, %s, 'delivery.endpoint_suppressed', "
+            "'system_job', 'send-worker', jsonb_build_object('note', "
+            "repeat('x', 300)), convert_to(repeat('x', 300), 'UTF8'), "
+            "sha256(n::text::bytea) FROM generate_series(%s::int, %s::int) n "
+            "RETURNING *), c AS (INSERT INTO spine.checkpoints (tenant_id, "
+            "seq_from, seq_to, root_hash) SELECT tenant_id, 1, seq, row_hash "
+            "FROM e) INSERT INTO spine.card_merkle (tenant_id, card_id, "
+            "event_id, leaf_hash) SELECT tenant_id, card_id, event_id, "
+            "row_hash FROM e", (tenant, card, first, last))
+        for table in ("events", "card_merkle", "checkpoints"):
+            self.admin.execute(f"ANALYZE spine.{table}")
+
+    def _rows_read(self):
+        """What the server reads for each statement of the check, handed out
+        or not: the rows of every scan, those a filter drops included."""
+        def scans(node):
+            own = (node["Actual Rows"] + node.get("Rows Removed by Filter", 0)
+                   ) * node["Actual Loops"] if "Scan" in node["Node Type"] else 0
+            return own + sum(scans(n) for n in node.get("Plans", ()))
+
+        plans = psycopg.ClientCursor(self.conn)
+        return [(q, scans(plans.execute(
+            f"EXPLAIN (ANALYZE, FORMAT JSON) {q}", p).fetchone()[0][0]["Plan"]))
+            for q, p in list(self.log) if "FROM spine." in q]
+
+    def test_an_early_stop_reads_no_more_of_an_older_campus(self):
+        """Not one statement of it, for a card whose events are all old."""
+        tenant, card, others = self._raw_campus()
+        self._grow(tenant, others, 1, 1_000)
+        self._grow(tenant, card, 1_001, 1_010)  # neither the first nor the last
+        self._page_rows(100)
+        for first, last in ((1_011, 5_000), (5_001, 10_000)):
+            self._grow(tenant, others, first, last)
+            self.log.clear()
+            with self.subTest(events=last), \
+                    mock.patch.object(proof_verify, "MAX_BYTES", 200_000), \
+                    mock.patch.object(proof_export, "MAX_BYTES", 200_000):
+                verdict, sha, _selections = self._check(tenant, card)
+                self.assertEqual((verdict.failed_layer, sha), ("unusable", ""))
+                read = self._rows_read()
+                self.assertGreater(len(read), 4)
+                self.assertEqual([r for r in read if r[1] > 300], [])
 
 
 if __name__ == "__main__":

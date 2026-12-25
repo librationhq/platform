@@ -82,7 +82,7 @@ class StopsEarly(unittest.TestCase):
         self.assertIsNotNone(read[60])
         self.assertLess(read[60], 40)
         # and neither do the other two tables
-        self.assertEqual([n for sql, _p, n in self.log if "ORDER BY issued_at"
+        self.assertEqual([n for sql, _p, n in self.log if "spine.checkpoints"
                           in sql or "card_merkle" in sql], [1, 1])
 
     def test_what_the_unread_rows_hold_does_not_change_the_words(self):
@@ -119,6 +119,37 @@ class StopsEarly(unittest.TestCase):
         got, read = self._check(rows, NOBODY)
         self.assertEqual(got[1], "unusable")
         self.assertIsNotNone(read)
+
+    def test_its_leaves_say_that_an_old_card_has_events(self):
+        """Only a card without them is looked for among the unread events,
+        which no index helps with."""
+        self._limits(20_000)
+        looked = []
+        for leaf in (True, False):
+            rows = _campus(120)
+            _event(rows, 0, card_id=NOBODY)
+            if leaf:
+                rows[1].append((NOBODY, rows[0][0][0], b"x" * 32))
+            self.assertEqual(self._check(rows, NOBODY)[0][1], "unusable")
+            looked.append([sql for sql, _p, _n in self.log if sql.startswith(
+                "SELECT 1 FROM spine.events ")])
+        self.assertEqual([len(sqls) for sqls in looked], [0, 1])
+        # a leaf whose event is another card's says nothing
+        rows = _campus(120)
+        rows[1].append((NOBODY, rows[0][0][0], b"x" * 32))
+        self.assertIn("has no events", self._check(rows, NOBODY)[0][1])
+
+    def test_it_does_not_ask_before_the_verifier_is_sure(self):
+        """A count a few bytes a row above the verifier's own would ask too
+        soon and then read the whole campus, on every pass of the worker."""
+        rows = _campus(300)
+        for size in range(60_000, 120_000, 5_900):
+            with self.subTest(size=size), \
+                    mock.patch.object(proof_export, "_PAGE_ROWS", 1), \
+                    mock.patch.object(proof_verify, "MAX_BYTES", size), \
+                    mock.patch.object(proof_export, "MAX_BYTES", size,
+                                      create=True):
+                self.assertIsNotNone(self._check(rows)[1])
 
     def test_a_wrong_count_asks_and_then_reads_it_all(self):
         """Canonical bytes far longer than their row, or a constant too large:
@@ -202,6 +233,23 @@ class StopsEarly(unittest.TestCase):
         with mock.patch.object(pages, "_Cursor", Stuck):
             self.assertEqual(
                 _answer(_by_pages, _campus(12))[0], "RuntimeError")
+
+    def test_nothing_is_prepared_and_the_connection_is_left_as_it_was(self):
+        """PostgreSQL may plan a prepared page for a campus of average size."""
+        rows = _campus(60)
+        for size, card, answer in ((10**9, CARDS[1], True),
+                                   (20_000, CARDS[1], False),
+                                   (20_000, NOBODY, "ValueError")):
+            with self.subTest(answer=answer):
+                self._limits(size)
+                conn, seen = pages._Conn(lambda: rows), []
+                conn.prepare_threshold = 5
+                conn.cursor = lambda conn=conn, real=conn.cursor: (
+                    seen.append(conn.prepare_threshold) or real())
+                self.assertEqual(
+                    _answer(lambda _conn, c: _by_pages(conn, c), rows, card)[0],
+                    answer)
+                self.assertEqual((seen, conn.prepare_threshold), ([None], 5))
 
     def test_only_the_worker_s_check_reads_in_pages(self):
         """An export reads the events in the one statement it always did."""
