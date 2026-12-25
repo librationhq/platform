@@ -6,8 +6,8 @@ holds the loop, without one). As `spine_app`, row security binding:
   * an event sealed by another connection between two pages is in neither the
     count nor the breaks, and is there on the next read;
   * the paged answer is the one-statement answer, at every page size;
-  * the as-recorded read, too: at any cutoff, and with one clock, which is not
-    earlier than the snapshot and is the first page's;
+  * the as-recorded read, too: at any cutoff, and with one clock, the first
+    page's;
   * a second row under one number, planted at a page's edge by someone who
     dropped the constraint, is still walked, and so is a row with no number;
   * each page is an index scan that reads a page, prepared or not;
@@ -57,7 +57,7 @@ class _Watched:
 
     def __init__(self, conn, before_page=None):
         self.conn, self.before_page = conn, before_page
-        self.isolation, self.asked = [], []
+        self.isolation, self.asked, self.clocks = [], [], []
         self.info, self.transaction = conn.info, conn.transaction
 
     def cursor(self):
@@ -66,7 +66,7 @@ class _Watched:
 
         class Cursor:
             description = property(lambda _: cur.description)
-            fetchone, fetchall = cur.fetchone, cur.fetchall
+            fetchone = cur.fetchone
 
             def __enter__(self):
                 return self
@@ -82,6 +82,12 @@ class _Watched:
                     if outer.before_page:
                         outer.before_page(len(outer.isolation))
                 return run(sql, params)
+
+            def fetchall(self):
+                rows = cur.fetchall()
+                if rows and cur.description[0].name == "observed_at":
+                    outer.clocks.append(rows[0][0])
+                return rows
         return Cursor()
 
 
@@ -177,11 +183,9 @@ class LedgerPagesPgTest(unittest.TestCase):
                 self.assertEqual(caught.exception.args, ("card_not_found",))
 
     def test_as_recorded_one_snapshot_and_the_first_pages_clock(self):
-        before, clocks = self._count(), []
+        before = self._count()
 
         def seal(page):
-            clocks.append(self.su.execute(
-                "SELECT clock_timestamp()").fetchone()[0])
             if page == 2:
                 self._stage(self.card, "between two as-recorded pages")
                 fold_staging(self.su, tenant_id=T1)
@@ -193,9 +197,12 @@ class LedgerPagesPgTest(unittest.TestCase):
             self.assertEqual(set(watched.isolation), {"repeatable read"})
             self.assertEqual((said.chain_at_read.entries,
                               said.chain_at_read.breaks), (before, 0))
-            # after the first page was asked for, before the second was
-            self.assertLessEqual(clocks[0], said.observed_at)
-            self.assertLess(said.observed_at, clocks[1])
+            # What the pages themselves served is compared, never another
+            # reading of the server's clock: its host may set that back.
+            first, *later = watched.clocks
+            self.assertGreater(len(later), 1)
+            self.assertEqual(said.observed_at, first)
+            self.assertNotIn(first, later)
             self.assertEqual(said.chain_at_read.at, said.observed_at)
             self.assertEqual(
                 len(self._recorded(conn, 20, far).entries),
