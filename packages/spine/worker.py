@@ -4088,12 +4088,16 @@ def _log_beat(out: dict) -> None:
     tick would bury the beat that mattered. Counts and ids of RECORDS,
     never a person.
 
-    **AN IDLE BEAT PRINTS ONE FIGURE**, the elevated cards organ 9
-    withheld: ruling 75 says that count "is in every beat". Idle is read
-    from the values (#2000): zeros, empties and the words in `quiet`, at
-    any depth. Any other value is news, a word this function does not know
-    included, and so is a count under `unconfigured` (the handoff's unsent
-    pages) or that word beside an organ's counts (no on-call contact)."""
+    **AN IDLE BEAT PRINTS ONLY `kept`**: the elevated cards organ 9
+    withheld, because ruling 75 says that count "is in every beat", and the
+    terminal organ's `resolved` and `returned`, because a line without them
+    "could not say whether the return leg ran at all" (`_terminal`, door
+    4525 A3). An organ that did not run has no figure, so none is printed.
+    Idle is read from the values (#2000): zeros, empties and the words in
+    `quiet`, at any depth. Any other value is news, a word this function
+    does not know included, and so is a count under `unconfigured` (the
+    handoff's unsent pages) or that word beside an organ's counts (no
+    on-call contact)."""
     quiet = (("anchoring", "on"), ("anchoring", "unconfigured"),
              ("reason", "window_open"))  # `_seal`'s; the page lane's by day
 
@@ -4106,10 +4110,14 @@ def _log_beat(out: dict) -> None:
                    if k != "errors" and v and not (
                        isinstance(v, dict) and set(v) <= {"unconfigured"})}
     if not out["errors"] and not news("", interesting):
-        withheld = interesting.get("workorder", {}).get("elevated_withheld")
-        if withheld is None:
+        kept = {"terminal": ("resolved", "returned"),
+                "workorder": ("elevated_withheld",)}
+        interesting = {organ: {k: v for k, v in report.items()
+                               if k in kept[organ]}
+                       for organ, report in interesting.items()
+                       if organ in kept}
+        if not interesting:
             return
-        interesting = {"workorder": {"elevated_withheld": withheld}}
     log.info("beat: %s", json.dumps(
         {**interesting, **({"errors": out["errors"]} if out["errors"]
                            else {})}, default=str))

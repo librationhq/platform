@@ -1,9 +1,10 @@
 """What the worker's beat log says when nothing happened, and when something did (issue #2000).
 
 `_log_beat` promises one line only when something moved or failed. Reports made only of zeros counted as news, so
-every idle beat printed its whole report. An idle beat now prints one figure, the elevated cards withheld from the
-work-order organ, because founder ruling 75 says that count "is in every beat"; every other beat prints its full
-line.
+every idle beat printed its whole report. An idle beat now prints the elevated cards withheld from the work-order
+organ, because founder ruling 75 says that count "is in every beat", and, when the terminal organ ran, its `resolved`
+and `returned`, because `_terminal` says that a line without them "could not say whether the return leg ran at all"
+(door 4525 A3); every other beat prints its full line.
 
 Real beats through `run_forever(once=True)`, on PostgreSQL, as the application role `spine_app`.
 """
@@ -23,8 +24,9 @@ from packages.spine.tests import wired_campus as wc
 from packages.spine.tests.local_tsa import _generate_local_tsa
 
 T1 = db_util.TENANT
-#: All an idle beat may print.
+#: All an idle beat may print: of a worker without a signer, whose terminal organ does not run, and of one with it.
 IDLE = {"workorder": {"elevated_withheld": 0}}
+IDLE_SIGNED = {"terminal": {"resolved": 0, "returned": 0}, **IDLE}
 
 
 def _never(*_args, **_kw):
@@ -112,12 +114,23 @@ class IdleBeatLog(unittest.TestCase):
         self.assertEqual(out["understanding"].keys(), {"unconfigured"}, out)
         self.assertEqual(lines, [IDLE])
 
-    def test_an_idle_beat_of_a_CONFIGURED_worker_prints_only_the_ruled_count(self):
+    def test_an_idle_beat_of_a_CONFIGURED_worker_prints_the_ruled_count_and_the_terminals_two(self):
         for regime in ("after_hours", "business_hours"):
             with self.subTest(regime):
                 out, lines = self._beat(**self._seams(regime))
                 self.assertEqual([k for k, v in out.items() if type(v) is dict and "unconfigured" in v], [], out)
-                self.assertEqual(lines, [IDLE])
+                self.assertEqual(lines, [IDLE_SIGNED])
+
+    def test_an_idle_line_says_that_the_terminal_and_its_return_leg_ran(self):
+        """The first review's two cases: with only a signer the line carries what the terminal organ reported, and it
+        differs from the line of a worker without one, which can close no case."""
+        out, [signs] = self._beat(sign=self.sign, trusted_ca_pem=self.sign.pin)
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
+        said = signs.get("terminal", {})
+        self.assertEqual((said.get("resolved"), said.get("returned")), (0, 0), signs)
+        out, [bare] = self.bare
+        self.assertEqual(out["terminal"].keys(), {"unconfigured"}, out)
+        self.assertNotEqual(signs, bare, "no idle line shows that this worker can seal no proof")
 
     # ── something did: the full line, unchanged ──────────────────────────
     def test_ANY_value_an_idle_report_does_not_hold_prints_the_full_line(self):
