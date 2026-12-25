@@ -4,7 +4,7 @@
 `spine.event_staging` and `spine.events` once PER DELIVERY the campus had ever
 sent. It now reads each source once and groups it. This check decides whether a
 notice goes out or waits for a second human, so the proof is a comparison: the
-statements it replaced are kept here, whole, as the reference, and both must
+statements it replaced are kept in `cap_statements`, whole, and both must
 return the same rows and lead to the same decision over generated histories,
 as `spine_app` with row-level security binding and as the superuser.
 
@@ -35,6 +35,8 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
+from packages.spine.tests.cap_statements import (  # noqa: E402
+    reference_source2, reference_thaw)
 
 NOW = datetime(2026, 8, 25, 14, 0, tzinfo=timezone.utc)
 WINDOW = 86400
@@ -50,159 +52,6 @@ INSTANTS = (
     CUTOFF - timedelta(days=9), CUTOFF - timedelta(hours=1),
     NOW + timedelta(hours=2),
 )
-
-
-# -- the reference: the two statements as they stood before this change ------
-
-def _reference_lateral(bound: bool) -> str:
-    es_attempted = agg._safe_jsonb_timestamptz("es.payload->>'attempted_at'")
-    ev_attempted = agg._safe_jsonb_timestamptz("ev.payload->>'attempted_at'")
-    ts_in_win = agg._in_window_sql("ts", enforce_upper_bound=bound)
-    return (
-        "LEFT JOIN LATERAL ("
-        "    SELECT max(ts) AS attempted_at, "
-        f"           max(ts) FILTER (WHERE {ts_in_win}) AS attempted_in_window_at "
-        "    FROM ("
-        f"        SELECT COALESCE({es_attempted}, es.created_at) AS ts "
-        "        FROM spine.event_staging es "
-        "        WHERE es.tenant_id = %(t)s "
-        "          AND es.literal = 'delivery.state_changed' "
-        "          AND es.card_id = n.card_id "
-        "          AND es.payload->>'to' = 'sending' "
-        "          AND es.payload->>'delivery_id' = d.delivery_id::text "
-        "          AND NOT EXISTS ("
-        "              SELECT 1 FROM spine.staging_quarantine sq "
-        "              WHERE sq.tenant_id = es.tenant_id "
-        "                AND sq.staging_row->>'staging_id' = es.staging_id::text"
-        "          ) "
-        "        UNION ALL "
-        f"        SELECT COALESCE({ev_attempted}, ev.recorded_at) AS ts "
-        "        FROM spine.events ev "
-        "        WHERE ev.tenant_id = %(t)s "
-        "          AND ev.literal = 'delivery.state_changed' "
-        "          AND ev.card_id = n.card_id "
-        "          AND ev.payload->>'to' = 'sending' "
-        "          AND ev.payload->>'delivery_id' = d.delivery_id::text"
-        "    ) wa_src"
-        ") wa ON TRUE"
-    )
-
-
-def _reference_predicates(bound: bool) -> tuple[str, str, str, str]:
-    created_in = agg._in_window_sql("d.created_at", enforce_upper_bound=bound)
-    accepted_in = (
-        f"(d.accepted_at IS NOT NULL AND "
-        f"{agg._in_window_sql('d.accepted_at', enforce_upper_bound=bound)})"
-    )
-    wire_updated_in = (
-        f"(d.accepted_at IS NULL "
-        f"AND ("
-        f"  ((d.state = ANY(%(wire_states)s) "
-        f"    OR (d.state = ANY(%(wire_sealed_states)s) AND d.attempt_count > 0)) "
-        f"   AND wa.attempted_in_window_at IS NOT NULL) "
-        f"  OR (wa.attempted_at IS NULL "
-        f"      AND (d.state = ANY(%(wire_states)s) "
-        f"           OR (d.state = ANY(%(wire_attempted_states)s) "
-        f"               AND d.attempt_count > 0)) "
-        f"      AND {agg._in_window_sql('d.updated_at', enforce_upper_bound=bound)})"
-        f"))"
-    )
-    wire_effective_ts = (
-        "(CASE WHEN wa.attempted_in_window_at IS NOT NULL "
-        "THEN wa.attempted_in_window_at ELSE d.updated_at END)"
-    )
-    return created_in, accepted_in, wire_updated_in, wire_effective_ts
-
-
-def _reference_thaw(bound: bool) -> str:
-    created_in, accepted_in, wire_updated_in, _ = _reference_predicates(bound)
-    return (
-        f"SELECT d.recipient_ref, "
-        f"       (d.state = 'queued' "
-        f"        OR ((d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "
-        f"            AND ({created_in} OR {accepted_in} OR {wire_updated_in}))) "
-        f"         AS active_for_thaw, "
-        f"       d.delivery_id::text, "
-        f"       (d.state = 'queued') AS is_queued "
-        f"FROM spine.delivery_projections d "
-        f"JOIN spine.notices n "
-        f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
-        f"{_reference_lateral(bound)} "
-        f"WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid"
-    )
-
-
-def _reference_source2(bound: bool) -> str:
-    created_in, accepted_in, wire_updated_in, wire_effective_ts = (
-        _reference_predicates(bound))
-    effective_proj_ts = (
-        f"max(GREATEST("
-        f"CASE WHEN {created_in} THEN d.created_at ELSE '-infinity'::timestamptz END, "
-        f"CASE WHEN {accepted_in} THEN d.accepted_at ELSE '-infinity'::timestamptz END, "
-        f"CASE WHEN {wire_updated_in} THEN {wire_effective_ts} ELSE '-infinity'::timestamptz END"
-        f"))"
-    )
-    outbox_hold_notice_uuid = agg._outbox_notice_uuid("o_hold")
-    outbox_dc_notice_uuid = agg._outbox_notice_uuid("o_dc")
-    return (
-        f"SELECT d.notice_id::text, {effective_proj_ts}, "
-        f"       a.approver_ref, a.artifact, "
-        f"       array_agg(DISTINCT d.recipient_ref), "
-        f"       EXISTS ("
-        f"           SELECT 1 FROM spine.dual_control_requests dcr "
-        f"           WHERE dcr.tenant_id = %(t)s::uuid "
-        f"             AND dcr.power_kind = 'over_cap_send' "
-        f"             AND dcr.zone IS NULL "
-        f"             AND dcr.target_ref = lower(d.notice_id::text) "
-        f"             AND dcr.state = 'consumed' "
-        f"             AND dcr.second_actor_ref IS NOT NULL "
-        f"             AND lower(dcr.second_actor_ref) <> lower(dcr.first_actor_ref) "
-        f"             AND dcr.second_operator_id IS NOT NULL "
-        f"             AND dcr.second_operator_id <> dcr.first_operator_id "
-        f"             AND ("
-        f"                 EXISTS ("
-        f"                     SELECT 1 FROM spine.outbox o_dc "
-        f"                     WHERE o_dc.tenant_id = dcr.tenant_id "
-        f"                       AND o_dc.side_effect_type = 'notice.dispatch' "
-        f"                       AND o_dc.state IN ('executed', 'acknowledged') "
-        f"                       AND {outbox_dc_notice_uuid} = d.notice_id "
-        f"                       AND lower(COALESCE(o_dc.claimed_epoch->'policy_cap'->>'dual_control_request_id', '')) = dcr.request_id::text"
-        f"                 ) "
-        f"                 OR ("
-        f"                     s.recipient_count IS NOT NULL "
-        f"                     AND a.rendering_hash IS NOT NULL "
-        f"                     AND dcr.action_payload->'recipient_count' = to_jsonb(s.recipient_count) "
-        f"                     AND dcr.action_payload->>'artifact_hash' = encode(a.rendering_hash, 'hex')"
-        f"                 )"
-        f"             )"
-        f"       ) AS dc_two_human "
-        f"FROM spine.delivery_projections d "
-        f"JOIN spine.notices n "
-        f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
-        f"{_reference_lateral(bound)} "
-        f"LEFT JOIN spine.approvals a "
-        f"  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
-        f" AND a.card_id = n.card_id "
-        f"LEFT JOIN spine.impact_snapshots s "
-        f"  ON s.tenant_id = n.tenant_id "
-        f" AND s.card_id = n.card_id "
-        f" AND s.snapshot_id = {agg._SNAPSHOT_UUID} "
-        f"WHERE d.tenant_id = %(t)s "
-        f"  AND d.notice_id <> %(n)s::uuid "
-        f"  AND (d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "
-        f"  AND (d.state <> 'queued' OR d.attempt_count > 0 OR NOT EXISTS ("
-        f"           SELECT 1 FROM spine.outbox o_hold "
-        f"           WHERE o_hold.tenant_id = d.tenant_id "
-        f"             AND o_hold.side_effect_type = 'notice.dispatch' "
-        f"             AND {outbox_hold_notice_uuid} = d.notice_id "
-        f"             AND o_hold.state <> 'dead_letter' "
-        f"             AND jsonb_typeof(o_hold.payload_ref->'aggregate_cap_hold') = 'object' "
-        f"             AND (o_hold.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb"
-        f"       )) "
-        f"  AND ({created_in} OR {accepted_in} OR {wire_updated_in}) "
-        f"GROUP BY d.notice_id, a.approver_ref, a.artifact, a.rendering_hash, s.recipient_count "
-        f"ORDER BY d.notice_id"
-    )
 
 
 # -- running the check with one statement or the other -----------------------
@@ -250,7 +99,7 @@ def _check(conn, tenant: str, notice: str, *, cap: int, bound: bool,
 
 def _to_reference(bound: bool):
     return lambda kind, _sql: (
-        _reference_thaw(bound) if kind == "thaw" else _reference_source2(bound))
+        reference_thaw(bound) if kind == "thaw" else reference_source2(bound))
 
 
 # -- histories ---------------------------------------------------------------
