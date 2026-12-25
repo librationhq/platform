@@ -10,13 +10,13 @@ import stat
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import clocks  # noqa: E402
 import decide  # noqa: E402
 import scan  # noqa: E402
 import tier  # noqa: E402
@@ -567,25 +567,36 @@ class WholeRepoAndScaling(unittest.TestCase):
         self.assertEqual(findings, [])
 
     def test_64kb_adversarial_inputs_linear_time(self):
+        """Each text costs in proportion to its length, whole or in pieces, and little CPU (road/clocks.py)."""
+        def of(unit):
+            return lambda n: (unit * (n // len(unit) + 1))[:n]
+
+        url = "https://example.edu" + _U + _ALICE
         payloads = {
-            "backslashes": "\\" * 65536,
-            "slashes": "/" * 65536,
-            "urls": ("https://example.edu" + _U + _ALICE + " ") * 2048,
-            "ansi": ("\x1b[31mabc\x1b[0m" * 6000)[:65536],
-            "unclosed_osc": ("\x1b]8;;hello" * 6600)[:65536],
-            "percent": (("%2f" + "Users" + "%20") * 6000)[:65536],
-            "json_esc": ((r"\\" + "Users" + r"\\" + _ALICE + r"\n") * 4096)[:65536],
-            "file_slashes": _FILE + "/" * 65529,
-            "csi_url_flood": ("\x1b[34m" * 10000) + "https://example.edu" + _U + _ALICE,
-            "ipv6_url_flood": (("https://a@[2001:db8::1]" + _U + _ALICE + " ") * 2048)[:65536],
-            "userinfo_at_flood": ("https://a@" * 6600)[:65536],
+            "backslashes": of("\\"),
+            "slashes": of("/"),
+            "urls": of(url + " "),
+            "ansi": of("\x1b[31mabc\x1b[0m"),
+            "unclosed_osc": of("\x1b]8;;hello"),
+            "percent": of("%2f" + "Users" + "%20"),
+            "json_esc": of(r"\\" + "Users" + r"\\" + _ALICE + r"\n"),
+            "file_slashes": lambda n: _FILE + "/" * (n - len(_FILE)),
+            # the same runs in a line that names a home folder: without the word no home-path pattern is searched at all
+            "slashes_and_the_word": lambda n: "/" * (n - 5) + " home",
+            "file_slashes_and_the_word": lambda n: _FILE + "/" * (n - len(_FILE) - 5) + " home",
+            "backslashes_and_the_word": lambda n: "c:" + "\\" * (n - 7) + " home",
+            "csi_url_flood": lambda n: "\x1b[34m" * (n // 5 - 20) + url,
+            "ipv6_url_flood": of("https://a@[2001:db8::1]" + _U + _ALICE + " "),
+            "userinfo_at_flood": of("https://a@"),
         }
-        for name, payload in payloads.items():
+
+        def clean(text):
+            return lambda: self.assertEqual(scan.scan_text("stress", text), [])
+
+        for name, text in payloads.items():
             with self.subTest(name=name):
-                t0 = time.perf_counter()
-                self.assertEqual(scan.scan_text("stress", payload[:65536]), [])
-                elapsed = time.perf_counter() - t0
-                self.assertLess(elapsed, 0.5, f"{name} took {elapsed:.3f}s")
+                self.assertLessEqual(len(text(65536)), 65536)
+                clocks.check_growth(self, lambda n: clean(text(n)), 65536, name)
 
 
 if __name__ == "__main__":
