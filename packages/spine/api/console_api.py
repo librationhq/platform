@@ -5377,7 +5377,7 @@ def console_close_work_order(
 # INSERT alongside incumbent imports. Existing route bodies remain byte-exact.
 import asyncio
 import threading
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future
 from contextvars import copy_context
 
 from fastapi import Request, Response
@@ -5473,7 +5473,6 @@ def _require_non_shield_handoff_operator(
 #: Engineering's choice: a whole shift pressing at the same moment is let in to be
 #: told who won, and a silent database costs at most this many more connections.
 HANDOFF_ACT_THREADS = 8
-_handoff_act_threads = ThreadPoolExecutor(HANDOFF_ACT_THREADS, "handoff-act")
 _handoff_act_free = threading.BoundedSemaphore(HANDOFF_ACT_THREADS)
 
 
@@ -5492,13 +5491,24 @@ async def _perform_handoff_act(act):
     sender who leaves does not stop an act that has begun."""
     if not _handoff_act_free.acquire(blocking=False):
         raise _handoff_http(None)
+    done = Future()
+    done.set_running_or_notify_cancel()     # begun: a cancelled request does not undo it
+
+    def perform():
+        try:
+            result = act()
+        except BaseException as exc:
+            _handoff_act_free.release()
+            done.set_exception(exc)
+        else:
+            _handoff_act_free.release()
+            done.set_result(result)
     try:
-        begun = _handoff_act_threads.submit(copy_context().run, act)
+        threading.Thread(target=copy_context().run, args=(perform,), name="handoff-act").start()
     except BaseException:
         _handoff_act_free.release()
         raise
-    begun.add_done_callback(lambda _: _handoff_act_free.release())
-    return await asyncio.wrap_future(begun)
+    return await asyncio.wrap_future(done)
 
 
 @router.post("/emergency-handoff/artifacts")
