@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -686,6 +686,30 @@ class ClientSeamTest(unittest.TestCase):
         self.assertEqual(deadline, 101.0,
                          "a hard timeout earlier than the first-progress "
                          "budget must still bound the call")
+
+    def test_a_frame_BETWEEN_the_watchdog_s_two_readings_does_not_end_the_call(self):
+        """The watchdog reads its clock and its deadline, one after the other.
+        A thread may be stopped between the two, and the stream goes on: here
+        1.5 s of it, a frame every half second against a window of 1.0 s."""
+        from packages.spine.understand.client import _Watchdog
+        now, stream = [1000.0], [0.5, 0.5, 0.5]
+
+        def and_the_stream_goes_on(got):
+            while stream:
+                now[0] += stream.pop()
+                dog._last_progress = now[0]     # what `progressed` does
+            return got
+
+        dog = _Watchdog(MagicMock(), first_progress=1.0, hard_timeout=300.0,
+                        clock=lambda: and_the_stream_goes_on(now[0]),
+                        started=1000.0)
+        deadline = dog._deadline
+        dog._deadline = lambda: and_the_stream_goes_on(deadline())
+        dog._stop.wait = lambda _seconds: dog.cancel()   # one look is enough
+        dog._watch()
+        self.assertEqual(stream, [], "nothing came between the readings")
+        self.assertIsNone(dog.cause, "a live stream was cut off")
+        dog._sock.shutdown.assert_not_called()
 
     def test_a_REAL_ANTHROPIC_stream_is_not_discarded_as_truncated(self):
         """THE P0. `[DONE]` is OpenAI's sentinel; the Anthropic Messages

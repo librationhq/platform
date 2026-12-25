@@ -388,12 +388,16 @@ class _Watchdog:
 
     def _watch(self) -> None:
         while not self._stop.is_set():
-            deadline, cause = self._deadline()
+            # THE CLOCK FIRST, then the deadline. Read the other way round, a
+            # frame that lands between the two moves the deadline after it was
+            # read and the clock past the old one, and a stream that has just
+            # proved it is alive is cut off as `first_progress`.
             try:
                 now = _require_finite_number("clock()", self._clock())
-                remaining = deadline - now
             except Exception:
-                remaining = float("nan")
+                now = float("nan")
+            deadline, cause = self._deadline()
+            remaining = deadline - now
             if not math.isfinite(remaining) or remaining <= 0:
                 self.cause = cause
                 # SHUTDOWN, not close: this is what makes the blocked
