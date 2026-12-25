@@ -3,11 +3,30 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import './router' // loaded here, so that the first test that opens it does not spend its own time on that
 
 const SOURCES = import.meta.glob<string>(['./**/*.{ts,tsx,mjs,css,json}', '!./**/*.test.tsx'],
   { query: '?raw', import: 'default', eager: true })
 
 const TESTS = import.meta.glob<string>('./**/*.test.tsx', { query: '?raw', import: 'default', eager: true })
+
+const read = new Map<string, string[]>()
+/** The files that `file` imports itself. Each is read once: many walks below pass through the same large ones. */
+function importedBy(file: string): string[] {
+  const known = read.get(file)
+  if (known) return known
+  const files: string[] = []
+  const text = (SOURCES[file] ?? TESTS[file]).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
+  for (const [, types, from] of text.matchAll(/^(?:import|export)(\s+type\b)?[^'"();]*['"](\.[^'"]+)['"]/gm)) {
+    if (types || from.endsWith('?raw')) continue // no code comes with either
+    const base = new URL(from, `http://x/${file}`).pathname.replace(/^\//, './')
+    const found = [base, `${base}.ts`, `${base}.tsx`].find((name) => name in SOURCES)
+    if (!found) throw new Error(`${file} imports ${from}, which this test cannot find`)
+    files.push(found)
+  }
+  read.set(file, files)
+  return files
+}
 
 /** Every file that `start` brings with it before its own first line runs. */
 function reachedFrom(start: string): Set<string> {
@@ -15,14 +34,7 @@ function reachedFrom(start: string): Set<string> {
   const visit = (file: string) => {
     if (reached.has(file)) return
     reached.add(file)
-    const text = (SOURCES[file] ?? TESTS[file]).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
-    for (const [, types, from] of text.matchAll(/^(?:import|export)(\s+type\b)?[^'"();]*['"](\.[^'"]+)['"]/gm)) {
-      if (types || from.endsWith('?raw')) continue // no code comes with either
-      const base = new URL(from, `http://x/${file}`).pathname.replace(/^\//, './')
-      const found = [base, `${base}.ts`, `${base}.tsx`].find((name) => name in SOURCES)
-      if (!found) throw new Error(`${file} imports ${from}, which this test cannot find`)
-      visit(found)
-    }
+    importedBy(file).forEach(visit)
   }
   visit(start)
   return reached
