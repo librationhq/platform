@@ -3,7 +3,7 @@
 The three emergency-handoff POSTs are `async def` for one reason, the bounded
 body read, and called blocking psycopg on the loop: one act waiting on the
 database stopped every request in the process, `/healthz` included. The loop
-also queued the acts behind one another, so moving them to worker threads makes
+also queued the acts behind one another, so giving them threads of their own makes
 two acts in one process truly parallel for the first time; the database's own
 locks must then pick the winner, and the other must be told the truth.
 
@@ -26,6 +26,7 @@ from uuid import uuid4
 
 import uvicorn
 
+from packages.spine.api.console_api import HANDOFF_ACT_THREADS
 from packages.spine.tests import db_util
 from packages.spine.tests.governed_handoff_common import (
     handoff_body, handoff_fold, handoff_isolated_store_fixture, handoff_login,
@@ -59,7 +60,7 @@ class HandoffActsLeaveTheLoop(unittest.TestCase):
         cls.addClassCleanup(stop)
 
     def setUp(self):
-        self.pool = ThreadPoolExecutor(8)
+        self.pool = ThreadPoolExecutor(HANDOFF_ACT_THREADS + 2)
         self.addCleanup(self.pool.shutdown)
 
     # ── the apparatus ──────────────────────────────────────────────────────
@@ -249,6 +250,32 @@ class HandoffActsLeaveTheLoop(unittest.TestCase):
                     self.assertEqual(self._count(written), before + 1)
                     self.assertEqual(self._http("POST", path, seat, body)[0], 200)   # her replay reads it back
                     self.assertEqual(self._count(written), before + 1)
+
+    def test_an_act_that_finds_no_thread_free_is_refused_at_once_and_its_replay_is_performed(self):
+        """Every thread of the acts' own is held in the database, so an act that
+        waited for one could not be answered before the test lets them go."""
+        for act in PERFORMERS:
+            with self.subTest(act=act):
+                path, body, written, _ = self._path_and_body(act)
+                seat, before = self._seat(), self._count(written)
+                holder = "claim" if act != "claim" else "revoke"
+                nothing = {"claim": f"/api/console/emergency-handoffs/{uuid4()}/claim",
+                           "revoke": f"/api/console/emergency-handoff/artifacts/{uuid4()}/revoke"}[holder]
+                with self._hold(holder) as release:
+                    taken = [self.pool.submit(self._http, "POST", nothing, seat, {
+                        "request_id": str(uuid4()), "reason": "Fictional safety exercise."})
+                        for _ in range(HANDOFF_ACT_THREADS)]
+                    self._waiting(HANDOFF_ACT_THREADS)
+                    refused = self._http("POST", path, seat, body)
+                    self._waiting(HANDOFF_ACT_THREADS)      # none had come free when it was answered
+                    at_refusal = self._count(written)
+                    release()
+                    self.assertEqual(refused, (503, {"detail": UNCONFIRMED}))
+                    self.assertEqual(at_refusal, before)
+                    self.assertEqual({reply.result()[0] for reply in taken}, {404})
+                self.assertEqual(self._count(written), before)      # and it was not performed later
+                self.assertIn(self._http("POST", path, seat, body)[0], (200, 201))
+                self.assertEqual(self._count(written), before + 1)
 
 
 if __name__ == "__main__":

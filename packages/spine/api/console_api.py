@@ -5375,8 +5375,12 @@ def console_close_work_order(
 
 
 # INSERT alongside incumbent imports. Existing route bodies remain byte-exact.
+import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+
 from fastapi import Request, Response
-from starlette.concurrency import run_in_threadpool
 from packages.spine.triage import handoff as governed_handoff
 
 
@@ -5465,11 +5469,38 @@ def _require_non_shield_handoff_operator(
     return operator
 
 
-# The three acts below are `async` for the bounded body read alone. The parse and
-# the database run on a worker thread: on the event loop, one act waiting on the
-# database stopped every request in the process, `/healthz` included. Acts in one
-# process are therefore parallel; the store's own locks pick the winner. A client
-# that leaves does not stop an act that has begun.
+#: How many handoff acts one process performs at once, on threads of their own.
+#: Engineering's choice: a whole shift pressing at the same moment is let in to be
+#: told who won, and a silent database costs at most this many more connections.
+HANDOFF_ACT_THREADS = 8
+_handoff_act_threads = ThreadPoolExecutor(HANDOFF_ACT_THREADS, "handoff-act")
+_handoff_act_free = threading.BoundedSemaphore(HANDOFF_ACT_THREADS)
+
+
+async def _perform_handoff_act(act):
+    """Begin `act` on a thread of its own AT ONCE, or refuse it with nothing done.
+
+    The three acts below are `async` for the bounded body read alone. On the event
+    loop, one act waiting on the database stopped every request in the process,
+    `/healthz` included. On the shared worker threads an act could wait its turn
+    behind forty other requests and be performed after its sender had given up. So
+    nothing is awaited between the last byte of the body, read from a sender who is
+    still there, and the start of the act; with no thread free the answer is this
+    door's own 503, and the page keeps the request identifier to replay.
+
+    Acts in one process are parallel: the store's own locks pick the winner. A
+    sender who leaves does not stop an act that has begun."""
+    if not _handoff_act_free.acquire(blocking=False):
+        raise _handoff_http(None)
+    try:
+        begun = _handoff_act_threads.submit(copy_context().run, act)
+    except BaseException:
+        _handoff_act_free.release()
+        raise
+    begun.add_done_callback(lambda _: _handoff_act_free.release())
+    return await asyncio.wrap_future(begun)
+
+
 @router.post("/emergency-handoff/artifacts")
 async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
@@ -5483,7 +5514,7 @@ async def console_handoff_ratify(req: Request, response: Response,
                 _forbid_shield_seat(conn, tenant_id, operator)
                 return governed_handoff.ratify_artifact(
                     conn, tenant_id=tenant_id, operator=operator, body=body)
-        status, result = await run_in_threadpool(act)
+        status, result = await _perform_handoff_act(act)
         response.status_code = status
         return result
     except governed_handoff.HandoffRefused as exc:
@@ -5519,7 +5550,7 @@ async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
                 return governed_handoff.revoke_artifact(
                     conn, tenant_id=tenant_id, operator=operator,
                     artifact_id=str(artifact_id), body=body)
-        return await run_in_threadpool(act)
+        return await _perform_handoff_act(act)
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
 
@@ -5569,6 +5600,6 @@ async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
                 return governed_handoff.claim_handoff(
                     conn, tenant_id=tenant_id, operator=operator,
                     episode_id=str(episode_id), body=body)
-        return await run_in_threadpool(act)
+        return await _perform_handoff_act(act)
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
