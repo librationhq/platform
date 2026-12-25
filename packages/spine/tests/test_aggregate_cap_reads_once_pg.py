@@ -742,19 +742,22 @@ class AggregateCapWorkPgTest(unittest.TestCase):
 
 
 class OrdinaryNoticeAfterALargeOnePgTest(unittest.TestCase):
-    """A notice to a few people goes out in the first beat after it is
-    approved, weeks after the campus once told very many."""
+    """Weeks after the campus once told very many people, the check before an
+    ordinary notice is still small. Driven through the worker's own beat.
 
-    #: The large notice. The check used to cost its people times the chain, so
-    #: the cost falls with the square of this number: at 1,000 it is some
-    #: millions of rows a check, far over the ceiling, while the rows take
-    #: under a second to write. (At 5,000 the check outlasted the claim's 60 s
-    #: lease and the ordinary notice was refused.)
+    What this proves is the work of the check. At this size the notice went
+    out in the first beat with the old lookup too; that it goes out is
+    asserted because a small check that lets nothing through is no cure."""
+
+    #: The large notice's people. The old lookup cost them times the campus's
+    #: seals, so its rows fall with the square of this number: about three
+    #: million a check at 1,000, sixty times the ceiling, and the rows still
+    #: take under a second to write.
     PEOPLE = 1000
     #: Rows one check may handle. The grouped read stays under half of it.
     CEILING = 50_000
 
-    def test_it_is_sent_in_the_first_beat_and_the_check_stays_small(self):
+    def test_the_check_stays_small_and_the_notice_goes_out(self):
         db_util.start_db()
         self.addCleanup(db_util.stop_db)
         owner = psycopg.connect(db_util.DSN, autocommit=True)
