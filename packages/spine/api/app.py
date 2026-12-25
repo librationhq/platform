@@ -53,7 +53,8 @@ from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
 from packages.spine.api import (
     body_limit, json_strict, receipt_door, session, webhook_auth)
-from packages.spine.api.connect_bound import connect_bound
+from packages.spine.api.connect_bound import (
+    SEND_SECONDS, connect_bound, connect_wait)
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake import carrier_idempotency
@@ -1176,7 +1177,7 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID | str) -> DeflectionSe
     contest. This private function is not a public route."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     report_id_str = require_canonical_uuid(report_id, field="report_id")
-    with _conn() as conn:
+    with connect_wait(None), _conn() as conn:
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -1467,7 +1468,7 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
     st = None
     status_read = False
     try:
-        with _conn() as conn:
+        with connect_wait(SEND_SECONDS), _conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
@@ -1789,7 +1790,7 @@ def create_report(
     if body.appeal is not None:
         return _appeal(body)
     tenant_id = _env_tenant_id()
-    with _conn() as conn:
+    with connect_wait(SEND_SECONDS), _conn() as conn:
         outcome = _receive_ordinary_web_report(
             conn, tenant_id=tenant_id,
             content_text=body.content_text, reporter_ref=body.reporter_ref,
@@ -1953,7 +1954,7 @@ def _appeal(body: ReportIn) -> ReportOut:
     report's. Nothing is sealed here (ruling 160): a page that never
     confirms is paged by pass 1c's clock, as before.)"""
     tenant_id = _env_tenant_id()
-    with _conn() as conn:
+    with connect_wait(SEND_SECONDS), _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
@@ -2329,7 +2330,7 @@ def sms_inbound(
     keyword = _sms_keyword(body.body)
 
     if body.carrier_message_id is not None:
-        with _conn() as conn:
+        with connect_wait(None), _conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
@@ -2404,7 +2405,7 @@ def sms_inbound(
     # emergency lane, not the normal one; the keyword mark still rides
     # provenance, and the HELP reply is still the one returned for it.)
 
-    with _conn() as conn:
+    with connect_wait(None), _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
@@ -2479,7 +2480,7 @@ def email_events(
             422, "unknown ESP event — this record knows only "
                  f"{', '.join(ESP_EVENTS)}, and refuses to guess what a "
                  "provider meant about a person's message")
-    with _conn() as conn:
+    with connect_wait(None), _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
@@ -2593,7 +2594,7 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
     anti-oracle.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _conn() as conn:
+    with connect_wait(None), _conn() as conn:
         _sms_consent_on_conn(conn, tenant_id, endpoint, opted_out=opted_out)
 
 
@@ -2620,7 +2621,7 @@ def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
     unseated DRAFT, which cannot render there (ruling 201), so `sms_inbound`
     falls back to seated SMS STOP (`_sms_consent` + `SMS_STOP_REPLY`, #2322)."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _conn() as conn:
+    with connect_wait(None), _conn() as conn:
         return _sms_stop_all_on_conn(conn, tenant_id, endpoint)
 
 
@@ -3324,7 +3325,7 @@ def ride_back_answer(token: _CanonicalPageToken, word: str) -> HTMLResponse:
     if canonical_token is None:
         raise HTTPException(404, "no such notice page")
     tenant_id = _env_tenant_id()
-    with _conn() as conn:
+    with connect_wait(SEND_SECONDS), _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
@@ -3357,7 +3358,7 @@ def _email_stop(token: str, *, record: bool) -> None:
     if delivery_id is None:
         raise HTTPException(404, EMAIL_STOP_REFUSED)
     try:
-        with _conn() as conn:
+        with connect_wait(SEND_SECONDS), _conn() as conn:
             with conn.transaction(), conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))

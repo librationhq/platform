@@ -65,7 +65,8 @@ from starlette.concurrency import run_in_threadpool
 
 from packages.spine import access, record_requests, ride_back
 from packages.spine.api import receipt_door, session
-from packages.spine.api.connect_bound import connect_bound
+from packages.spine.api.connect_bound import (
+    SEND_SECONDS, connect_bound, connect_wait)
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import (
     FORBIDDEN_SINGLE_LINE_CHARS_RE,
@@ -805,7 +806,7 @@ def _require_fictional(tenant_id: str) -> HTMLResponse | None:
     held open while `tripwire_hit` executes (#3129)."""
     is_synthetic = False
     try:
-        with _conn(tenant_id) as conn:
+        with connect_wait(SEND_SECONDS), _conn(tenant_id) as conn:
             if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
             is_synthetic = True
@@ -849,7 +850,7 @@ def _file(words: str, base: str, *, fictional_checked: bool = False) -> HTMLResp
     filed: tuple[str, str] | None = None
     still_synthetic = True
     try:
-        with _conn(tenant_id) as conn:
+        with connect_wait(SEND_SECONDS), _conn(tenant_id) as conn:
             if record_requests.fictional(conn, tenant_id) is not True:
                 still_synthetic = False
                 return not_here()
@@ -1173,7 +1174,7 @@ def _report(words: str, *, fictional_checked: bool = False) -> HTMLResponse:
                          "</p>", status=422)
     still_synthetic = True
     try:
-        with _conn(tenant_id) as conn:
+        with connect_wait(SEND_SECONDS), _conn(tenant_id) as conn:
             if record_requests.fictional(conn, tenant_id) is not True:
                 still_synthetic = False
                 return not_here()
