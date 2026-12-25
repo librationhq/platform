@@ -13,8 +13,8 @@ from psycopg.conninfo import conninfo_to_dict
 
 #: Engineering's choice, not a ratified number. A slow but LIVE database must not
 #: be refused: with the database starved of CPU, 5 s cut off connections that
-#: would have opened and 10 s did not (measured in the pull request that added
-#: this). No longer, because the report page gives up on its own confirmation
+#: would have opened, and 10 s cut off none until the load was doubled (measured
+#: in the pull request that added this). No longer, because the report page gives up on its own confirmation
 #: after 10 s (`SEAL_WAIT_MS`).
 CONNECT_SECONDS = 10
 
