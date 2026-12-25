@@ -120,7 +120,8 @@ class SpaBrowserAccessibilityTest(unittest.TestCase):
         self.assertIsNotNone(node, "Node is required to run the SPA accessibility audit")
         run = _run_spa_driver(
             [node, "src/a11y.chromium.mjs", "--spa"],
-            env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES},
+            # One command walks every surface at one width: it has longer than one surface may take (20 s in the page).
+            env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES, COMMAND_DEADLINE_VARIABLE: "60000"},
             timeout=AUDIT_DEADLINE_SECONDS,
         )
         result = json.loads(run.stdout) if run.stdout.strip() else {}
