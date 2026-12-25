@@ -38,11 +38,19 @@ witness.
   next process, or stays beside it.
 - (vii) A FAILED REMOVAL IS SILENT, or the failure changes the exit status: a
   leak nobody hears of, or a verdict the hook decided.
+- (k) ONE EXEC FOR MANY FILES. A file reaches into the next (an open
+  transaction, a session setting, a temporary table, a psql variable), a
+  failure names the wrong file or loses its notices, or the files after a
+  failure still run.
+- (l) A CUT DELIVERY. Bytes are lost or added on the way, or the connection is
+  cut under a running file, and what is left is taken for the whole.
 
 Split across `test_db_template.py` and `test_db_template_part2.py` (which holds
 `test_g` and `test_i_a` through `test_vii` verbatim) to keep CI modules balanced.
 """
+import contextlib
 import hashlib
+import io
 import os
 import subprocess
 import tempfile
@@ -314,7 +322,10 @@ class ContainerOwnership(unittest.TestCase):
         return subprocess.CompletedProcess(args, 0, b"", b"")
 
     def test_stock_launch_publishes_loopback_and_uses_the_create_id(self):
-        db_util.start_db()
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            db_util.start_db()
+        self.assertRegex(said.getvalue(), r"\Adb_util: cold build in \d+\.\d s\n\Z")
         create = next(args for args in self.commands if args[1] in ("create", "run"))
         self.assertEqual(create[create.index("-p") + 1], f"127.0.0.1:{db_util.PORT}:5432")
         pre_ps, create, start, ready, migrate = self.commands
@@ -327,7 +338,7 @@ class ContainerOwnership(unittest.TestCase):
         self.assertEqual(create[create.index("--label") + 1], self.checkout_label)
         self.assertEqual(start, ("docker", "start", self.OWNED))
         self.assertEqual(ready[:4], ("docker", "exec", self.OWNED, "pg_isready"))
-        self.assertEqual(migrate[:5], ("docker", "exec", "-i", self.OWNED, "psql"))
+        self.assertEqual(migrate[:5], ("docker", "exec", "-i", self.OWNED, "sh"))
         db_util.remove_container()
         self.assertEqual(self.commands[-1], ("docker", "rm", "-f", "-v", self.OWNED))
         self.assertIsNone(self.current)
@@ -494,11 +505,16 @@ class TemplateDatabase(unittest.TestCase):
         last = Path(db_util.MIGRATIONS[-1])
         copied = scratch / last.name
         copied.write_bytes(last.read_bytes())
-        submitted = []
+        submitted, execs = [], []
         real_run = db_util._run
         def observe(*args, **kwargs):
-            if 'psql' in args and kwargs.get('stdin') is not None:
-                submitted.append(kwargs['stdin'])
+            rest = kwargs.get('stdin')
+            if rest is not None:
+                execs.append(args[4])
+                # `sh` gets many files end to end, and their sizes as arguments.
+                for size in map(int, args[9:]) if args[4] == 'sh' else [len(rest)]:
+                    submitted.append(rest[:size])
+                    rest = rest[size:]
             return real_run(*args, **kwargs)  # actual consumer/psql, not results mocked
         with mock.patch.object(db_util, 'MIGRATIONS', [*db_util.MIGRATIONS[:-1], copied]):
             captured = db_util._capture()
@@ -510,6 +526,8 @@ class TemplateDatabase(unittest.TestCase):
                          [source.source for source in captured.migrations])
         self.assertEqual([hashlib.sha256(data).hexdigest() for data in submitted if data in originals],
                          [source.sha for source in captured.migrations])
+        self.assertEqual(execs, ['sh', 'psql', 'sh'],
+                         "the files before the bridge, the bridge, the files after it")
         conn = self._connect()
         self.assertIsNone(conn.execute("SELECT to_regclass('public.capture_reopened')").fetchone()[0])
         self.assertEqual(conn.execute("SELECT file_sha256 FROM spine.schema_migrations WHERE version=%s",
@@ -833,6 +851,71 @@ class TemplateDatabase(unittest.TestCase):
         db_util.start_db()
         self.assertEqual(_container_id(), built,
                          "step_clock/reset_clock dirtied cluster state and forced a rebuild")
+
+    def _apply(self, **files):
+        """Run these texts as migration files on the standing container."""
+        db_util._initialize_container(db_util._started_id, SimpleNamespace(bridge=None, migrations=[
+            SimpleNamespace(version="9000", name=f"{name}.sql", source=text.encode())
+            for name, text in files.items()]))
+
+    def _tables(self):
+        return {name for name, in self._connect().execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
+
+    def test_k_a_FILE_keeps_to_itself_and_a_FAILURE_stops_the_rest(self):
+        db_util.start_db()
+        leaves_all_open = (
+            "DO $$BEGIN RAISE NOTICE 'said by the first'; END$$;\n"
+            "SET search_path = pg_catalog;\nCREATE TEMP TABLE witness_temp ();\n"
+            "\\set ON_ERROR_STOP 0\nBEGIN;\nCREATE TABLE public.witness_open ();\n")
+        with self.assertRaises(RuntimeError) as failed:
+            self._apply(first=leaves_all_open, no_newline="CREATE TABLE public.witness_k ()",
+                        quote="DO $$BEGIN RAISE NOTICE 'its own'; END$$;\nSELECT 'open",
+                        after="CREATE TABLE public.witness_after ();")
+        self.assertRegex(str(failed.exception),
+                         r"(?s)\Aquote\.sql failed: NOTICE:  its own\n.*unterminated quoted string")
+        self.assertNotIn("said by the first", str(failed.exception))
+        self.assertEqual(self._tables(), {"witness_k"})
+        self._apply(first=leaves_all_open, second=(
+            "DO $$BEGIN IF to_regclass('pg_temp.witness_temp') IS NOT NULL\n"
+            " OR current_setting('search_path') = 'pg_catalog'\n"
+            " OR to_regclass('public.witness_open') IS NOT NULL\n"
+            " THEN RAISE EXCEPTION 'the first file reached the second'; END IF; END$$;"))
+        with self.assertRaisesRegex(RuntimeError, r"\Amissing\.sql failed: ERROR: .*no_such_function"):
+            self._apply(first=leaves_all_open,
+                        missing="SELECT no_such_function();\nCREATE TABLE public.witness_after ();")
+        self.assertEqual(self._tables(), {"witness_k"})
+        with (mock.patch.object(db_util, "_FILE_LIMIT", 1),
+              self.assertRaisesRegex(RuntimeError, r"\Aslow\.sql failed: stopped after 1 s\n\Z")):
+            self._apply(slow="SELECT pg_sleep(60);", after="CREATE TABLE public.witness_after ();")
+        self.assertEqual(self._tables(), {"witness_k"})
+
+    def test_k_the_psql_is_the_SERVERS_OWN_and_not_the_wrapper(self):
+        db_util.start_db()
+        with self.assertRaisesRegex(RuntimeError, r"\Apath\.sql failed: /usr/lib/postgresql/\d+/bin/psql\n"):
+            self._apply(path='\\! readlink -f "$(command -v psql)" >&2\nSELECT no_such_function();\n')
+
+    def test_l_a_CUT_DELIVERY_is_refused(self):
+        db_util.start_db()
+        real_run = db_util._run
+        files = dict(one="CREATE TABLE public.witness_l ();", two="SELECT 1;")
+        for name, cut in {"one byte lost": lambda sent: sent[:-1], "one byte extra": lambda sent: sent + b";",
+                          "nothing arrived": lambda sent: b""}.items():
+            def deliver(*args, stdin=None, **kwargs):
+                return real_run(*args, stdin=stdin and cut(stdin), **kwargs)
+            with self.subTest(name):
+                with (mock.patch.object(db_util, "_run", deliver),
+                      self.assertRaisesRegex(RuntimeError, r"\Amigration files not delivered: ")):
+                    self._apply(**files)
+                self.assertEqual(self._tables(), set())
+
+        def disconnect(*args, **kwargs):
+            """What the CLI gives back when the daemon's stream ends under the second file: exit 0."""
+            r = real_run(*args, **kwargs)
+            return SimpleNamespace(returncode=0, stdout=r.stdout.removesuffix(b"done\n"), stderr=b"")
+        with (mock.patch.object(db_util, "_run", disconnect),
+              self.assertRaisesRegex(RuntimeError, r"\Atwo\.sql failed: docker exec ended early")):
+            self._apply(**files)
 
 
 if __name__ == "__main__":
