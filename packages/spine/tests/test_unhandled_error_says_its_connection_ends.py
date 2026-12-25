@@ -57,7 +57,7 @@ class UnhandledErrorConnection(unittest.TestCase):
             self.fail(f"{method} {path} got no answer: {lost!r}\nthe server said: {self.said.read()[-2000:]}")
         return answer
 
-    def connect(self):
+    def client(self):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=120)
         self.addCleanup(connection.close)
         return connection
@@ -68,12 +68,12 @@ class UnhandledErrorConnection(unittest.TestCase):
             for method in METHODS:
                 for accept in ("text/html", "application/json"):
                     with self.subTest(path=path, method=method, accept=accept):
-                        connection = self.connect()
+                        connection = self.client()
                         self.assertEqual(self.answer(connection, method, path, accept).status, 500)
                         self.assertEqual(self.answer(connection, "GET", "/healthz").status, 200)
 
     def test_every_other_answer_keeps_its_connection(self):
-        connection = self.connect()
+        connection = self.client()
         for path, status in (("/healthz", 200), ("/ask/no/such/page", 404), ("/healthz", 200)):
             answer = self.answer(connection, "GET", path)
             self.assertEqual((answer.status, answer.getheader("Connection")), (status, None), path)
