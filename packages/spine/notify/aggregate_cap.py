@@ -1281,9 +1281,9 @@ def _in_window_sql(
 
 
 def _wire_attempt_lateral_sql(*, enforce_upper_bound: bool, one_notice: bool = False) -> str:
-    """Return the FROM item `d` + `wa`: every delivery of the campus except the
-    candidate's (`one_notice=True`: only the candidate's) with its notice's
-    card and approval, and `wa`, the immutable `delivery.state_changed`
+    """Return the FROM items `d`, `n` and `wa`: every delivery of the campus
+    except the candidate's (`one_notice=True`: only the candidate's), `n`, its
+    notice's card and approval, and `wa`, the immutable `delivery.state_changed`
     (`to='sending'`) handoff timestamps of that delivery on that card.
 
     Reads both `spine.event_staging` (retaining every staged row permanently,
@@ -1361,7 +1361,9 @@ def _wire_attempt_lateral_sql(*, enforce_upper_bound: bool, one_notice: bool = F
         f"{staged}{sealed}"
         "    OFFSET 0"
         ") d CROSS JOIN LATERAL ("
-        "    SELECT d.attempted_at, d.attempted_in_window_at) wa"
+        "    SELECT d.attempted_at, d.attempted_in_window_at) wa "
+        "CROSS JOIN LATERAL ("
+        "    SELECT d.tenant_id, d.card_id, d.approval_id) n"
     )
 
 
@@ -1778,11 +1780,11 @@ def _check_windowed_aggregate_cap_body(
         f"       ) AS dc_two_human "
         f"FROM {_wire_attempt_lateral_sql(enforce_upper_bound=enforce_upper_bound)} "
         f"LEFT JOIN spine.approvals a "
-        f"  ON a.tenant_id = d.tenant_id AND a.approval_id = d.approval_id "
-        f" AND a.card_id = d.card_id "
+        f"  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+        f" AND a.card_id = n.card_id "
         f"LEFT JOIN spine.impact_snapshots s "
-        f"  ON s.tenant_id = d.tenant_id "
-        f" AND s.card_id = d.card_id "
+        f"  ON s.tenant_id = n.tenant_id "
+        f" AND s.card_id = n.card_id "
         f" AND s.snapshot_id = {_SNAPSHOT_UUID} "
         f"WHERE d.delivery_id IS NOT NULL "
         f"  AND (d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "

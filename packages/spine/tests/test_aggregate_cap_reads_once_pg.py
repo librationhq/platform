@@ -756,6 +756,9 @@ class OrdinaryNoticeAfterALargeOnePgTest(unittest.TestCase):
     PEOPLE = 1000
     #: Rows one check may handle. The grouped read stays under half of it.
     CEILING = 50_000
+    #: The ordinary notice's people, in the fictional 555-01xx range.
+    PHONES = ("+12015550100", "+12015550101", "+12015550102",
+              "+12015550103", "+12015550104", "+12015550105")
 
     def test_the_check_stays_small_and_the_notice_goes_out(self):
         db_util.start_db()
@@ -831,7 +834,7 @@ class OrdinaryNoticeAfterALargeOnePgTest(unittest.TestCase):
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at) "
                 "VALUES (%s, %s, 'sms', %s, 'sis.contacts', %s, %s)",
-                (tenant, f"resident-{index}", f"+1201555010{index}", now, now))
+                (tenant, f"resident-{index}", self.PHONES[index], now, now))
         notice = assess_and_draft(
             owner, tenant_id=tenant, card_id=card, entities=[space],
             owner_ref="ops-lead", now=now, urgency="urgent")["notice_id"]
