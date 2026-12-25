@@ -40,7 +40,8 @@ except ModuleNotFoundError:
 DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
 _APPLY_PROBE_NAME = getattr(tier, "APPLY_PROBE_NAME", re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py\Z"))
 _BINDING_NAME = "INSERT_ONLY_TABLES"
-_CHILD_WAIT_TIMEOUT = 1.0
+_CHILD_WAIT_TIMEOUT = 1.0  # after an unexpected end of the RPC: the probe is refused either way, this waits for its exit code
+_CHILD_EXIT_HANG = 60.0  # after `done`: ends a hang only. A sound probe on a stalled machine may leave late
 _SD_METHOD_PROBE = functools.singledispatchmethod(lambda self, _x: None).__get__(object(), object)
 _DISPATCH_CODES = frozenset(
     code
@@ -297,7 +298,7 @@ def _run_probe_in_child(path, query):
             op = msg.get("op")
             if op == "done":
                 try:
-                    rc = proc.wait(timeout=_CHILD_WAIT_TIMEOUT)
+                    rc = proc.wait(timeout=_CHILD_EXIT_HANG)
                 except subprocess.TimeoutExpired:
                     raise RuntimeError(f"{path.name} probe did not exit after done (timed out)") from None
                 if rc != 0:
