@@ -746,26 +746,43 @@ def _code_contains(outer: CodeType, target: CodeType) -> bool:
     return False
 
 
+#: What `type` itself records of a class. A metaclass may redefine `__hash__`,
+#: `__eq__`, `__dict__`, `__subclasses__` or attribute access; asked through the
+#: class, it could break the walk below or hide a class from it.
+_class_dict = type.__dict__["__dict__"].__get__
+_class_mro = type.__dict__["__mro__"].__get__
+_ABC_DATA: type = type(_class_dict(Mapping)["_abc_impl"])
+
+
+def _registered_classes(cls: type) -> list[type]:
+    """The classes registered with an ABC, read past its own metaclass."""
+    for base in _class_mro(cls):
+        impl = _class_dict(base).get("_abc_impl")
+        if type(impl) is _ABC_DATA:
+            refs = abc._get_dump(types.SimpleNamespace(_abc_impl=impl))[0]
+            return [sub for ref in refs if (sub := ref()) is not None]
+    return []
+
+
 def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
+    """Every loaded set, mapping and view class is walked, classes this
+    product never wrote included, so each is known by identity alone."""
     stack: list[type] = [AbstractSet, Mapping, MappingView]
-    seen: set[type] = set()
+    seen: dict[int, type] = {}  # holds each class, so that its id stays its own
     while stack:
         cls = stack.pop()
-        if cls in seen:
+        if id(cls) in seen:
             continue
-        seen.add(cls)
-        for attr in cls.__dict__.values():
+        seen[id(cls)] = cls
+        for attr in _class_dict(cls).values():
+            if issubclass(type(attr), type):
+                continue  # a class has no code of its own, and may refuse to say so
             fn = getattr(attr, "__func__", attr)
             fn_code = getattr(fn, "__code__", None)
             if isinstance(fn_code, CodeType) and _code_contains(fn_code, code):
                 return True
-        stack.extend(cls.__subclasses__())
-        if isinstance(cls, abc.ABCMeta):
-            reg = abc._get_dump(cls)[0]
-            for ref in reg:
-                vsub = ref()
-                if isinstance(vsub, type) and vsub not in seen:
-                    stack.append(vsub)
+        stack.extend(type.__subclasses__(cls))
+        stack.extend(_registered_classes(cls))
     return False
 
 
