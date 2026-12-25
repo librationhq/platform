@@ -33,7 +33,7 @@ export const calm = {
   '/api/console/oncall/roster': { revision: null, primary: null, backup: null },
   '/api/console/pages/manual-required': { pages: [], prompt: 'No manual path needed.' },
   // issue 3743: institutional retention schedules, holds, and clocks (empty)
-  '/api/console/retention': {
+  '/api/console/retention?clocks_after=': {
     active_policy: null, policy_history: [], pending_proposals: [],
     legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
     can_manage_person_holds: true,

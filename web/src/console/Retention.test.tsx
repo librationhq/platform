@@ -159,7 +159,7 @@ describe('Retention panel (issue 3743)', () => {
   it('silently hides on 403 and fails closed without false calm on 500 or malformed JSON', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse({ detail: 'forbidden' }, 403))
     const { container, unmount } = renderRetention(SEAT_DEAN)
-    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith('/api/console/retention'))
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith('/api/console/retention?clocks_after='))
     expect(container.querySelector('section.holds')).toBeNull()
     unmount()
 
@@ -1319,7 +1319,7 @@ describe('Retention panel (issue 3743)', () => {
       if (init?.method === 'POST' && url.includes(`/legal-holds/${HOLD_1}/lift`)) {
         return new Promise<Response>((res) => { resolvePost = res })
       }
-      if (url === '/api/console/retention') {
+      if (url === '/api/console/retention?clocks_after=') {
         if (failReads) return Promise.resolve(jsonResponse({ detail: 'retention read down' }, 500))
         return Promise.resolve(jsonResponse(sampleListing({
           legal_holds: holdOpen ? sampleListing().legal_holds : [],
@@ -1404,7 +1404,7 @@ describe('Retention panel (issue 3743)', () => {
       if (init?.method === 'POST') {
         return new Promise<Response>((res) => { writes.push(res) })
       }
-      if (url === '/api/console/retention') return Promise.resolve(jsonResponse(sampleListing()))
+      if (url === '/api/console/retention?clocks_after=') return Promise.resolve(jsonResponse(sampleListing()))
       throw new Error(`unexpected ${url}`)
     })
 
@@ -1475,7 +1475,7 @@ describe('Retention panel (issue 3743)', () => {
 
   it('[R2-F4] mid-hold abort (scroll, resize, visualViewport, popstate, contextmenu, blur) suppresses trailing click when pointer releases >450ms later, while fresh tap opens confirmstep', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-      if (String(input) === '/api/console/retention') return Promise.resolve(jsonResponse(sampleListing()))
+      if (String(input) === '/api/console/retention?clocks_after=') return Promise.resolve(jsonResponse(sampleListing()))
       throw new Error(`unexpected ${String(input)}`)
     })
 

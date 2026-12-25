@@ -59,7 +59,7 @@ function consoleFixtures(frozen: boolean): Record<string, unknown> {
       spend_this_month_usd: 1.25, mind: 'configured',
     },
     '/api/console/stale': { tasks: [] },
-    '/api/console/retention': {
+    '/api/console/retention?clocks_after=': {
       active_policy: null, policy_history: [], pending_proposals: [],
       legal_holds: [], clocks: [], can_manage_policy: true,
       can_manage_holds: true, can_manage_person_holds: true,

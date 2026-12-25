@@ -111,6 +111,13 @@ MIN_PROPOSAL_TTL_SECONDS = 60
 MAX_PROPOSAL_TTL_SECONDS = 86400
 DEFAULT_PROPOSAL_TTL_SECONDS = 86400
 MAX_REASON_LENGTH = 2000
+#: One look at the console's retention screen. The access record of a look names every
+#: report and card it showed and holds 4,096 values at most (`access._MAX_JSON_NODES`).
+CLOCK_PAGE_SIZE = 100
+_CLOCK_CURSOR_RE = re.compile(
+    r"\A([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6})Z_"
+    r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\Z"
+)
 #: Card-free event literal admitted under 0136's `card_scope` (`card_id IS NULL
 #: AND payload ? 'scope'`), matching `packages/spine/dual_control.py`.
 POLICY_PROPOSAL_EVENT_LITERAL = "access.holder_registered"
@@ -2545,6 +2552,64 @@ def list_retention_clocks(
     card_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """List retention clocks and open pauses visible to `viewer_ref` with W6-3 filtering."""
+    return _read_retention_clocks(
+        conn,
+        tenant_id=tenant_id,
+        viewer_ref=viewer_ref,
+        viewer_operator_id=viewer_operator_id,
+        card_id=card_id,
+    )["clocks"]
+
+
+def page_retention_clocks(
+    conn,
+    *,
+    tenant_id: str,
+    viewer_ref: str,
+    viewer_operator_id: str | None = None,
+    card_id: str | None = None,
+    after: tuple[datetime, str] | None = None,
+    keep_clock_id: str | None = None,
+) -> dict[str, Any]:
+    """`CLOCK_PAGE_SIZE` clocks of `list_retention_clocks`, from the first one past `after`.
+
+    `total` and `before` count what this seat may see (W6-3), never what is hidden.
+    `kept` is `keep_clock_id` when the seat may see it and it is not on the page.
+    """
+    return _read_retention_clocks(
+        conn,
+        tenant_id=tenant_id,
+        viewer_ref=viewer_ref,
+        viewer_operator_id=viewer_operator_id,
+        card_id=card_id,
+        page=(after, keep_clock_id),
+    )
+
+
+def clock_page_cursor(expires_at: datetime, clock_id: str) -> str:
+    """A clock's place in the list. The place, not the row: a resume moves the row."""
+    at = _require_aware_utc(expires_at, "expires_at")
+    return f"{at.replace(tzinfo=None).isoformat(timespec='microseconds')}Z_{clock_id}"
+
+
+def parse_clock_page_cursor(raw: str) -> tuple[datetime, str]:
+    """Read what `clock_page_cursor` wrote, or raise `ValueError`."""
+    match = _CLOCK_CURSOR_RE.fullmatch(raw)
+    if match is None:
+        raise ValueError("not the cursor of a page of retention clocks")
+    return datetime.fromisoformat(match[1]).replace(tzinfo=timezone.utc), match[2]
+
+
+def _read_retention_clocks(
+    conn,
+    *,
+    tenant_id: str,
+    viewer_ref: str,
+    viewer_operator_id: str | None,
+    card_id: str | None,
+    page: tuple[tuple[datetime, str] | None, str | None] | None = None,
+) -> dict[str, Any]:
+    nothing = {"clocks": [], "total": 0, "before": 0, "next_after": None, "kept": None}
     tid = _canonical_uuid(tenant_id, "tenant_id")
     filter_card = _canonical_uuid(card_id, "card_id") if card_id is not None else None
     _assert_read_committed_attr(conn, action="list_retention_clocks")
@@ -2579,7 +2644,7 @@ def list_retention_clocks(
             )
             clock_rows = cur.fetchall()
             if not clock_rows:
-                return []
+                return nothing
 
             report_ids: set[str] = set()
             direct_card_ids: set[str] = set()
@@ -2642,7 +2707,20 @@ def list_retention_clocks(
                 )
 
             if not visible_clocks:
-                return []
+                return nothing
+
+            # Cut after the W6-3 filter: a page is full, and its counts are true, for this seat.
+            total, before, next_after, kept_id = len(visible_clocks), 0, None, None
+            if page is not None:
+                after, keep_id = page
+                if after is not None:
+                    before = sum((c[6], c[0]) <= after for c in visible_clocks)
+                cut = visible_clocks[before : before + CLOCK_PAGE_SIZE]
+                if before + len(cut) < total:
+                    next_after = clock_page_cursor(cut[-1][6], cut[-1][0])
+                kept = [c for c in visible_clocks if c[0] == keep_id and c not in cut]
+                kept_id = keep_id if kept else None
+                visible_clocks = cut + kept
 
             vis_clock_ids = [c[0] for c in visible_clocks]
             vis_report_ids = sorted({c[2] for c in visible_clocks if c[2] is not None})
@@ -2713,7 +2791,13 @@ def list_retention_clocks(
                         "open_pauses": open_pauses_out,
                     }
                 )
-    return out
+    return {
+        "clocks": [c for c in out if c["clock_id"] != kept_id],
+        "total": total,
+        "before": before,
+        "next_after": next_after,
+        "kept": next((c for c in out if c["clock_id"] == kept_id), None),
+    }
 
 
 def attach_report_clock(

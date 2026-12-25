@@ -324,7 +324,7 @@ export function createKeyboardReachHarness(
       return Response.json(seriousEventPosture)
     }
 
-    if (url === '/api/console/retention' && method === 'GET') {
+    if (url === '/api/console/retention?clocks_after=' && method === 'GET') {
       if (!signedIn) return Response.json({}, { status: 401 })
       return Response.json({}, { status: 403 })
     }

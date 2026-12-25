@@ -1041,7 +1041,7 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
     pages: [],
     prompt: 'No manual path needed.',
   },
-  '/api/console/retention': {
+  '/api/console/retention?clocks_after=': {
     active_policy: null,
     policy_history: [],
     pending_proposals: [],
