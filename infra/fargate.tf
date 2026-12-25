@@ -102,7 +102,9 @@ resource "aws_ecs_service" "heartbeat" {
 
   # The deploy workflow moves the image, outside this text. Without this line
   # the next apply, for any reason, puts the first image back.
-  # Other changes to the task above reach the worker with the next deploy.
+  # So seat the first real image BEFORE this service is created: once it
+  # exists, a change to the task above reaches the worker only with the next
+  # deploy, or when this service is replaced.
   lifecycle {
     ignore_changes = [task_definition]
   }
