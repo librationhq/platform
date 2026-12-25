@@ -3669,7 +3669,7 @@ def durable_health(dsn: str, conn):
     is the one assertion an in-memory breaker cannot pass.
     `test_pipeline.py::walk_known` still enumerates rather than type-checks,
     and that honest limit is why that witness exists."""
-    return DbProviderHealth(lambda: psycopg.connect(dsn, autocommit=True),
+    return DbProviderHealth(dsn,
                             provider=health_provider(conn))
 
 
