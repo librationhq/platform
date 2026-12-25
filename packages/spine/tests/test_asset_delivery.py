@@ -3,7 +3,8 @@
 A first visit downloaded the whole script uncompressed, and no answer said how long it may be kept, so a
 browser guessed and could go on showing an old page after a deploy. The ways the cure can fail, one test each:
 a corrected file frozen in a browser for a year, an error kept, a personal answer compressed (BREACH), a file
-cut off by a leaving visitor and kept for everybody, memory that grows with the spelling of a path.
+cut off by a leaving visitor and kept for everybody, memory that grows with the spelling of a path or with the
+number of first visitors, a path whose cost grows faster than its length.
 
 No database: the real app, with a fictional build mounted by its own `mount_console`."""
 import asyncio
@@ -13,6 +14,9 @@ import importlib
 import os
 import pathlib
 import tempfile
+import threading
+import time
+import tracemalloc
 import unittest
 from unittest import mock
 
@@ -226,6 +230,79 @@ class AssetDeliveryTest(unittest.TestCase):
         asyncio.run(self._wire(f"/assets/{JS}", "GET", GZIP, {}, gone=True))
         status, _, body = self.wire(f"/assets/{JS}")
         self.assertEqual((status, gzip.decompress(body)), (200, FILES[JS].encode()))
+
+    def test_a_file_replaced_with_the_same_size_and_time_is_new_in_both_forms(self):
+        """`cp -p`, `rsync -t` and a build with fixed times keep the time; a corrected number keeps the size."""
+        file = self.dist / "assets" / PLAIN
+        before = file.stat()
+        self.wire(f"/assets/{PLAIN}")
+        new = FILES[PLAIN].replace("black", "white").encode()
+        file.write_bytes(new)
+        os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
+        self.assertEqual(self.wire(f"/assets/{PLAIN}", headers={})[2], new)
+        self.assertEqual(gzip.decompress(self.wire(f"/assets/{PLAIN}")[2]), new)
+
+    def test_the_memory_holds_one_form_for_each_file(self):
+        folder = self.dist / "assets"
+        for n in range(4):  # replaced under the same name, as a new file each time
+            (folder / "new").write_text(f".fictional {{ order: {n} }}")
+            os.replace(folder / "new", folder / PLAIN)
+            self.assertIn(b"order: %d" % n, gzip.decompress(self.wire(f"/assets/{PLAIN}")[2]))
+        if (folder / PLAIN.upper()).exists():  # a file system that folds case: every spelling is this file
+            for n in range(1, 16):
+                name = "".join(c.upper() if n >> i & 1 else c for i, c in enumerate(PLAIN[:4])) + PLAIN[4:]
+                self.assertEqual(self.wire(f"/assets/{name}")[1].get("content-encoding"), "gzip")
+        layer = api.app.middleware_stack
+        while not isinstance(layer, asset_delivery.AssetDelivery):
+            layer = layer.app
+        self.assertEqual(len(layer._packed), 1)
+
+    def test_many_first_visitors_at_once_hold_the_file_in_memory_once(self):
+        """After a start everybody is a first visitor. Forty who each read the whole file held it forty times."""
+        whole, threads = len(FILES["large.js"]), set()
+
+        def pack(*args, **kwargs):
+            threads.add(threading.get_ident())
+            return gzip_compress(*args, **kwargs)
+
+        async def together():
+            await self._wire(f"/assets/{CSS}", "GET", GZIP, {})  # imports and the stack are not counted
+            tracemalloc.start()
+            try:
+                before = tracemalloc.get_traced_memory()[0]
+                answers = await asyncio.gather(
+                    *(self._wire("/assets/large.js", "HEAD", GZIP, {}) for _ in range(40)))
+                return {a[0] for a in answers}, tracemalloc.get_traced_memory()[1] - before
+            finally:
+                tracemalloc.stop()
+
+        gzip_compress = gzip.compress
+        with mock.patch.object(asset_delivery.gzip, "compress", side_effect=pack):
+            status, peak = asyncio.run(together())
+        self.assertEqual(status, {200})
+        self.assertLess(peak, 6 * whole, "bytes held at the worst moment, for a file of %d" % whole)
+        self.assertNotIn(threading.get_ident(), threads, "compressed on the event loop, while everybody waits")
+
+    def test_a_strangers_long_path_costs_what_its_length_costs(self):
+        """`/assets/-----…-----/../<file>` is that file. A pattern that starts again at every `-` and reads the
+        rest each time costs the square of the length, on the one event loop: 15,000 dashes took 0.7 s.
+        CPU of this process and not the clock, the least of three: four times the length may not cost eight."""
+        def cpu(text, count, headers):
+            path, best = "/assets/" + text * (count // len(text)) + "/../" + JS, float("inf")
+            for _ in range(3):
+                began = time.process_time()
+                status, got, _ = self.wire(path, headers=headers)
+                best = min(best, time.process_time() - began)
+            return status, got["cache-control"], best
+
+        for text in ("-", "-aaaaaaa", "-aaaaaaA.", "a.", ".js"):
+            for headers, want in (({"Range": "bytes=0-0"}, 206), (GZIP, 200),
+                                  ({"If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT"}, 304)):
+                with self.subTest(text=text, status=want):
+                    (_, _, short), (status, kept, long) = (cpu(text, n, headers) for n in (4_000, 16_000))
+                    self.assertLess(long, 8 * short + 0.02)
+                    # a spelling no page of ours uses is the same file, and is asked for again each time
+                    self.assertEqual((status, kept), (want, "no-cache"))
 
     def test_a_reader_who_takes_nothing_holds_a_piece_and_not_the_file(self):
         _, _, body = self.wire("/assets/large.js")

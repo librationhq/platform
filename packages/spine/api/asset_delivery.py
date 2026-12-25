@@ -5,16 +5,20 @@ Nothing outside /assets is touched: an API answer, `/n/`, `/r/` and `/ask` hold 
 compressing those next to text a stranger chooses tells the stranger about them (BREACH). So this is not
 Starlette's `GZipMiddleware`, which compresses every answer."""
 import gzip
+import os
 import re
 
+import anyio
 from starlette.datastructures import Headers, MutableHeaders
 
+#: One flat, short name. Any other spelling of a path (`/assets/./x.js`, `/assets/-----/../x.js`) is served as the
+#: file it is and asked for again each time: it fills no memory, and no other pattern reads what a stranger wrote.
+_FLAT = re.compile(r"/assets/[A-Za-z0-9_.-]{1,100}+")
 #: A name the build made: eight characters of its hash, one of them a capital. A hand-made name
 #: (`member.css`, `notice-guidance.css`) must not match: its words can be corrected under the same name, and a
 #: browser would go on showing the old ones for a year. A hash with no capital (1 in 65) is only asked for again.
-HASHED = re.compile(r"-(?=[a-z0-9_-]*[A-Z])[A-Za-z0-9_-]{8}\.[a-z0-9]+\Z")
-#: One flat name, so that `/assets/./x.js` or `/assets//x.js` cannot fill the memory with copies of one file.
-_PACKABLE = re.compile(r"/assets/[A-Za-z0-9_.-]+\.(?:js|css)")
+#: Each part has a fixed length or cannot give back what it took, so the cost is that of the name's length.
+HASHED = re.compile(r"-(?=[a-z0-9_-]{0,7}+[A-Z])[A-Za-z0-9_-]{8}\.[a-z0-9]++\Z")
 _NOT_ON_304 = ("accept-ranges", "content-length", "content-type", "last-modified")
 _PIECE = 64 * 1024
 
@@ -33,7 +37,8 @@ def _accepts_gzip(headers: Headers) -> bool:
 class AssetDelivery:
     def __init__(self, app):
         self.app = app
-        self._packed: dict[str, tuple[str, bytes]] = {}  # path: (the file's tag, its gzip form)
+        self._packed: dict[str, tuple[tuple, bytes]] = {}  # file: (its version, its gzip form)
+        self._one = anyio.CapacityLimiter(1)
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "") if scope["type"] == "http" else ""
@@ -44,12 +49,13 @@ class AssetDelivery:
             await self.app(scope, receive, send)
             return
 
-        asked, packable = Headers(scope=scope), _PACKABLE.fullmatch(path)
+        asked, flat = Headers(scope=scope), _FLAT.fullmatch(path)
+        packable = flat and path.endswith((".js", ".css"))
 
         def rules(raw) -> MutableHeaders:
             headers = MutableHeaders(raw=list(raw))
             headers["cache-control"] = (
-                "public, max-age=31536000, immutable" if HASHED.search(path) else "no-cache")
+                "public, max-age=31536000, immutable" if flat and HASHED.search(path) else "no-cache")
             if packable:
                 headers["vary"] = "Accept-Encoding"
             return headers
@@ -64,34 +70,28 @@ class AssetDelivery:
             await self.app(scope, receive, with_rules)
             return
 
-        # HEAD costs one look at the file and says which version it is; the file is read only when that
-        # version has no gzip form yet. The tag in `If-None-Match` is ours, so it is compared here.
+        # The tag in `If-None-Match` is ours, so it is compared here and not by `StaticFiles`.
         tags = asked.get("if-none-match")
         skip = (b"if-none-match", b"if-modified-since") if tags else ()
-        plain = {**scope, "headers": [(k, v) for k, v in scope["headers"] if k.lower() not in skip]}
-        status, raw, _ = await self._answer({**plain, "method": "HEAD"}, receive)
-        if status == 200 and self._tag(path) != Headers(raw=raw)["etag"]:
-            status, raw, whole = await self._answer({**plain, "method": "GET"}, receive)
-            file = Headers(raw=raw)
-            if status == 200 and len(whole) != int(file["content-length"]):
-                status = None  # this visitor left and cut the read short: half a file is never kept
-            elif status == 200 and self._tag(path) != file["etag"]:  # nobody else was quicker
-                self._packed[path] = (file["etag"], gzip.compress(whole, 6, mtime=0))
-        if status not in (200, 304):
-            await self.app(scope, receive, send)  # an error, answered as it always was
-            return
-
+        status, raw, file = await self._found(
+            {**scope, "headers": [(k, v) for k, v in scope["headers"] if k.lower() not in skip]}, receive)
         headers = rules(raw)
-        headers["etag"] = tag = headers["etag"][:-1] + '-gzip"'
-        kept = [t.strip().removeprefix("W/") for t in (tags or "").split(",")]
-        if kept == ["*"] or tag in kept:
+        tag = headers.get("etag", "")[:-1] + '-gzip"'
+        held = [t.strip().removeprefix("W/") for t in (tags or "").split(",")]
+        if status == 200 and (held == ["*"] or tag in held):
             status = 304
         body = b""
+        if status == 200 and file:  # one visitor makes the form, in a thread; the others wait and hold nothing
+            body = await anyio.to_thread.run_sync(self._form, file, limiter=self._one)
+        if status != 304 and not body:  # an error, or a file that has just gone: answered as it always was
+            await self.app(scope, receive, with_rules)
+            return
+
+        headers["etag"] = tag
         if status == 304:
             for name in _NOT_ON_304:
                 del headers[name]
         else:
-            body = self._packed[path][1]
             del headers["accept-ranges"]
             headers["content-encoding"], headers["content-length"] = "gzip", str(len(body))
         await send({"type": "http.response.start", "status": status, "headers": headers.raw})
@@ -102,17 +102,30 @@ class AssetDelivery:
             await send({"type": "http.response.body", "body": body[at:at + _PIECE], "more_body": True})
         await send({"type": "http.response.body", "body": b""})
 
-    def _tag(self, path):
-        return self._packed[path][0] if path in self._packed else None
-
-    async def _answer(self, scope, receive):
-        start, body = {}, []
+    async def _found(self, scope, receive):
+        """What `StaticFiles` answers, with the file's place on the disk instead of its bytes (ASGI `pathsend`)."""
+        start, file = {}, None
 
         async def keep(message):
+            nonlocal file
             if message["type"] == "http.response.start":
                 start.update(message)
-            else:
-                body.append(message.get("body", b""))
+            file = message.get("path", file)
 
-        await self.app(scope, receive, keep)
-        return start.get("status"), start.get("headers", []), b"".join(body)
+        extensions = {**(scope.get("extensions") or {}), "http.response.pathsend": {}}
+        await self.app({**scope, "method": "GET", "extensions": extensions}, receive, keep)
+        return start.get("status"), start.get("headers", []), file
+
+    def _form(self, file: str) -> bytes:
+        """The file's gzip form, made once for each version of it. `_one` lets one thread in at a time."""
+        try:
+            with open(file, "rb") as opened:
+                seen = os.fstat(opened.fileno())
+                # Not the tag's time and size alone: a copy can keep both, and never the time of the change.
+                version = (seen.st_size, seen.st_mtime_ns, seen.st_ctime_ns)
+                name = file.lower()  # where a file system folds case, every spelling is this one file
+                if self._packed.get(name, (None,))[0] != version:
+                    self._packed[name] = version, gzip.compress(opened.read(), 6, mtime=0)
+                return self._packed[name][1]
+        except OSError:
+            return b""
