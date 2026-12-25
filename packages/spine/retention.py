@@ -2727,15 +2727,20 @@ def _read_retention_clocks(
                     kept = [c for c in visible_clocks if c[0] == keep_id and c not in cut]
                     # Judged again under the locks: a card elevated since the first look goes, and
                     # the page is cut anew. It ends, because every round takes a clock away.
-                    hidden_now = _elevated_implicated_card_ids(
-                        cur,
-                        tenant_id=tid,
-                        card_ids=sorted({c[3] for c in cut + kept if c[3] is not None}),
-                        raw_handle=viewer_ref,
-                        actor=actor,
-                        operator_id=effective_op_id,
-                        session_gucs=session_gucs,
-                    )
+                    with conn.transaction() as locks:
+                        hidden_now = _elevated_implicated_card_ids(
+                            cur,
+                            tenant_id=tid,
+                            card_ids=sorted({c[3] for c in cut + kept if c[3] is not None}),
+                            raw_handle=viewer_ref,
+                            actor=actor,
+                            operator_id=effective_op_id,
+                            session_gucs=session_gucs,
+                        )
+                        if hidden_now:
+                            # This round's locks go back first: the next round's cards would
+                            # else be locked after reports, against the canonical order.
+                            raise psycopg.Rollback(locks)
                     if not hidden_now:
                         break
                     visible_clocks = [c for c in visible_clocks if c[3] not in hidden_now]

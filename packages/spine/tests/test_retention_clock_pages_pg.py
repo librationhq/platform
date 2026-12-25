@@ -31,7 +31,7 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T_MAIN = "00000000-0000-4000-8000-000000003917"
 T_OTHER = "00000000-0000-4000-8000-000000003918"
-CLOCKS, HIDDEN = 2_050, 60
+CLOCKS, HIDDEN, OTHER_CLOCKS = 2_050, 60, 102
 URL = "/api/console/retention"
 
 
@@ -63,7 +63,7 @@ class RetentionClockPagesPg(unittest.TestCase):
                 cur.execute(
                     "CREATE TEMP TABLE seed AS SELECT n, gen_random_uuid() AS card_id, "
                     "gen_random_uuid() AS report_id, n <= %s AS hidden FROM generate_series(1, %s) n",
-                    (HIDDEN if tid == T_MAIN else 0, CLOCKS if tid == T_MAIN else 5))
+                    (HIDDEN if tid == T_MAIN else 0, CLOCKS if tid == T_MAIN else OTHER_CLOCKS))
                 cur.execute(
                     "INSERT INTO spine.cards (tenant_id, card_id, implicated_refs) "
                     "SELECT %s, card_id, CASE WHEN hidden THEN ARRAY['dean-pages'] END FROM seed", (tid,))
@@ -196,25 +196,46 @@ class RetentionClockPagesPg(unittest.TestCase):
         self.assertTrue(page["clocks_page"]["readable"])
         self.assertEqual(free, [CLOCKS - 100 - 1, CLOCKS - 100], "only the cards and reports of the page are held")
 
-    def test_a_card_whose_elevation_is_under_way_is_waited_for_and_not_shown(self):
+    def _await_blocked_by(self, writer, look):
+        """Until the look in the other thread waits for `writer`; it may not end before."""
+        deadline = time.monotonic() + 60
+        while not self._q(
+                "SELECT 1 FROM pg_stat_activity WHERE usename = 'spine_app' AND %s = ANY(pg_blocking_pids(pid))",
+                (writer.info.backend_pid,)):
+            self.assertTrue(look.is_alive(), "the look ended without waiting for the writer")
+            self.assertLess(time.monotonic(), deadline, "the look neither ended nor waited")
+            time.sleep(0.05)
+
+    def test_a_card_elevated_while_the_page_is_read_is_not_shown_and_the_new_cut_keeps_no_old_lock(self):
+        """The look waits for an elevation under way, then cuts the page anew. While it waits for the card that
+        came onto the page, it holds no report and no later card: cards, then reports, or two could deadlock."""
         self._sit("dean-pages", T_OTHER)
-        card = self._page()["clocks"][2]["card_id"]
+        first = self._page()
+        elevated = first["clocks"][2]["card_id"]
+        arrives = self._page(first["clocks_page"]["next_after"])["clocks"][0]["card_id"]
         out = []
-        with psycopg.connect(db_util.DSN) as writer:
-            writer.execute("UPDATE spine.cards SET implicated_refs = ARRAY['dean-pages'] WHERE card_id = %s", (card,))
-            writer.execute("UPDATE spine.reports SET shield_level = 'elevated' WHERE card_id = %s", (card,))
-            look = threading.Thread(target=lambda: out.append(self._page()))
+        look = threading.Thread(target=lambda: out.append(self._page()))
+        with psycopg.connect(db_util.DSN) as other, psycopg.connect(db_util.DSN) as writer:
+            other.execute("SELECT 1 FROM spine.cards WHERE card_id = %s FOR UPDATE", (arrives,))
+            writer.execute("UPDATE spine.cards SET implicated_refs = ARRAY['dean-pages'] WHERE card_id = %s", (elevated,))
+            writer.execute("UPDATE spine.reports SET shield_level = 'elevated' WHERE card_id = %s", (elevated,))
             look.start()
-            deadline = time.monotonic() + 60
-            while look.is_alive() and not self._q(
-                    "SELECT 1 FROM pg_stat_activity WHERE usename = 'spine_app' AND wait_event_type = 'Lock'"):
-                self.assertLess(time.monotonic(), deadline, "the look neither ended nor waited")
-                time.sleep(0.05)
-            self.assertTrue(look.is_alive(), "the look showed a card without waiting for its writer")
+            self._await_blocked_by(writer, look)
             writer.commit()
+            self._await_blocked_by(other, look)
+            reports = other.execute(
+                "SELECT 1 FROM spine.reports WHERE tenant_id = %s FOR UPDATE SKIP LOCKED", (T_OTHER,)).fetchall()
+            later = other.execute(
+                "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id > %s FOR UPDATE SKIP LOCKED",
+                (T_OTHER, arrives)).fetchall()
+            all_later = other.execute(
+                "SELECT count(*) FROM spine.cards WHERE tenant_id = %s AND card_id > %s", (T_OTHER, arrives)).fetchone()[0]
         look.join(60)
-        self.assertEqual(out[0]["clocks_page"]["total"], 4)
-        self.assertNotIn(card, [c["card_id"] for c in out[0]["clocks"]])
+        self.assertEqual((len(reports), len(later)), (OTHER_CLOCKS, all_later))
+        shown = [c["card_id"] for c in out[0]["clocks"]]
+        self.assertEqual((len(shown), out[0]["clocks_page"]["total"]), (100, OTHER_CLOCKS - 1))
+        self.assertIn(arrives, shown)
+        self.assertNotIn(elevated, shown)
 
     def test_a_clock_read_that_fails_in_the_database_leaves_the_rest_and_the_record(self):
         r = self.client.post(f"{URL}/legal-holds", json={"scope": {"kind": "tenant"}, "reason": "Fictional matter"})

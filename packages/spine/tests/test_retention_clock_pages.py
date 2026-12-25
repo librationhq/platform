@@ -80,7 +80,11 @@ class _Campus:
 
     @contextmanager
     def transaction(self):
-        yield self
+        held = {table: set(ids) for table, ids in self.locked.items()}
+        try:
+            yield self
+        except psycopg.Rollback:
+            self.locked = held
 
     def cursor(self):
         return _Cursor(self)
@@ -293,8 +297,9 @@ class RetentionClockPagesTest(unittest.TestCase):
         rest = [i for i in order if i not in (order[5], order[100])]
         self.assertEqual([c["clock_id"] for c in page["clocks"]], rest[:100])
         self.assertEqual((page["clocks_page"]["before"], page["clocks_page"]["total"]), (0, 248))
-        self.assertEqual(self.campus.staged[0]["subjects"]["card"],
-                         sorted([HOLD_CARD, *(c["card_id"] for c in page["clocks"])]))
+        shown = sorted([HOLD_CARD, *(c["card_id"] for c in page["clocks"])])
+        self.assertEqual(self.campus.staged[0]["subjects"]["card"], shown)
+        self.assertEqual(sorted(self.campus.locked["cards"]), shown, "a cut that was given up keeps no lock")
         self.assertEqual(self._page(page["clocks_page"]["next_after"])["clocks"][0]["clock_id"], rest[100])
 
     def test_the_clock_a_seat_acted_on_comes_with_the_page_it_left(self):
