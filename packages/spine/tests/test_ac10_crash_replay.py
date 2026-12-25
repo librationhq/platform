@@ -101,7 +101,8 @@ not measured here.
 
 **WHAT THIS HARNESS DOES NOT REACH, NAMED.** The notice-level rail sits
 above every intent: a death after `run_send`'s `claim_for_send` leaves the
-outbox item `claimed` forever (`worker.py`'s "No dead-letter, no reaper"),
+outbox item `claimed` until a later beat puts it back
+(`dispatch.return_expired_claims`, walked by `test_claims_come_back_pg`),
 and a death after `run_send`'s `proceed_to_wire` and before the
 dispatch transaction leaves it `executed` with the notice `approved` —
 `resume_send` refuses an approved notice and 0097's unique index refuses a

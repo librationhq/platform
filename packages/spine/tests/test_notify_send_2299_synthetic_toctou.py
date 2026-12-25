@@ -425,6 +425,8 @@ class _SendLockStore:
                 self.writes.append("outbox:claimed->pending")
                 self.order.append("release outbox:pending")
                 self.rowcount = 1
+        elif sql.startswith("UPDATE spine.outbox o SET state = 'pending'"):
+            assert "o.lease_expires_at <=" in sql  # `return_expired_claims`: no lease has run out here
         elif sql.startswith("INSERT INTO spine.outbox"):
             self.writes.append("outbox:armed")
             self.order.append("write outbox:armed")
