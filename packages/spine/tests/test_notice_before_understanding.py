@@ -343,6 +343,17 @@ class ReadingAndSending(unittest.TestCase):
         self.assertEqual(self.sent, [])
         self.assertEqual(out["stopped_before"][:3], ["lifecycle", "dispatch", "last_inch"])
 
+    def test_a_stop_asked_DURING_an_early_pass_texts_nobody_further(self):
+        notice, _ = self.approved(5)
+        self.reports(1)
+        self.addCleanup(setattr, worker, "_STOPPING", False)
+
+        def stop_at_the_second_text():
+            worker._STOPPING = worker._STOPPING or len(self.sent) == 2
+        self.on_send = stop_at_the_second_text
+        self.beat()
+        self.assertEqual(self.states(notice), ["dispatched"] * 2 + ["queued"] * 3)
+
 
 class OneReport(unittest.TestCase):
     """(9) `_merge_passes`, without a database."""
