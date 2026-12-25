@@ -193,16 +193,17 @@ class HungDatabase(unittest.TestCase):
         self.assertEqual(ask(), got)
 
     def test_the_three_connect_sites_carry_the_bound_and_the_operators_own_bound_wins(self):
-        sites = {"app": self.api._conn, "console": lambda: console_api._open_raw_conn(TENANT),
-                 "ask": lambda: ask_door._conn(TENANT)}
+        sites = {"app": (self.api._conn, bound.CONNECT_SECONDS),
+                 "console": (lambda: console_api._open_raw_conn(TENANT), bound.SEND_SECONDS),
+                 "ask": (lambda: ask_door._conn(TENANT), bound.CONNECT_SECONDS)}
         plain = "postgresql://fictional@db.example.edu/fictional"
         cases = (
-            ("nothing named", plain, None, {"connect_timeout": bound.CONNECT_SECONDS}),
+            ("nothing named", plain, None, None),
             ("the DSN, as a URL", plain + "?connect_timeout=30", None, {}),
             ("the DSN, as pairs", "host=db.example.edu connect_timeout=0", None, {}),
             ("the environment", plain, "30", {}),
         )
-        for site, opened in sites.items():
+        for site, (opened, seconds) in sites.items():
             for named, dsn, env, expected in cases:
                 with self.subTest(site=site, named=named), \
                         patch.dict(os.environ, SPINE_DATABASE_URL=dsn,
@@ -210,7 +211,8 @@ class HungDatabase(unittest.TestCase):
                         patch.object(psycopg, "connect") as connect:
                     with opened():
                         pass
-                    connect.assert_called_once_with(dsn, autocommit=True, **expected)
+                    connect.assert_called_once_with(
+                        dsn, autocommit=True, **({"connect_timeout": seconds} if expected is None else expected))
 
 
 if __name__ == "__main__":
