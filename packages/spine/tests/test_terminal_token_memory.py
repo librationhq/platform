@@ -157,8 +157,9 @@ class TheTokenMemory(unittest.TestCase):
     def setUp(self):
         self.openssl = _Openssl()
         # past every date in a token signed now: a token stamped in the
-        # second it is checked is remembered from the next check on
-        self.openssl.at = time.time() + 60
+        # second it is checked is remembered from the next check on. By an
+        # hour: with a minute, a machine that stalled for longer was red
+        self.openssl.at = time.time() + HOUR
         for name in ("subprocess", "time"):
             patch = mock.patch.object(verify, name, self.openssl)
             patch.start()
@@ -368,7 +369,7 @@ class TheTokenMemory(unittest.TestCase):
         would outlast them, so it is not kept at all, and not looked
         ahead for either."""
         end = DAYS * 24 * HOUR
-        for n, checked, each, seen in ((8, 60, 3, 0),
+        for n, checked, each, seen in ((8, HOUR, 3, 0),
                                        (9, end - 4 * HOUR, 2, 4 * 2)):
             with self.subTest(checked=checked):
                 now = time.time()
@@ -524,7 +525,7 @@ class TheClock(unittest.TestCase):
             patch = mock.patch.object(verify, name, self.openssl)
             patch.start()
             self.addCleanup(patch.stop)
-        self.t0 = int(time.time()) + 60
+        self.t0 = int(time.time()) + HOUR  # as above
         self.openssl.at = self.t0
 
     def _token(self, **certificates):
@@ -586,10 +587,10 @@ class TheClock(unittest.TestCase):
                 self._at_every_instant(token, pin, lambda h: h > 11), 3)
 
     def test_a_CLOCK_SET_BACK_while_openssl_answers(self):
-        """The signer's certificate began ten minutes ago; the clock goes
-        back an hour as openssl's first answer comes. Before that beginning
+        """The signer's certificate began two hours ago; the clock goes back
+        three as openssl's first answer comes. Before that beginning
         the token is refused, whatever was remembered."""
-        token, pin = self._token(ca=[(-9, 999)], signer=(-1 / 6, 999))
+        token, pin = self._token(ca=[(-9, 999)], signer=(-2, 999))
         memory, answer = verify.TokenMemory(), self.openssl.run
         asked = []
 
@@ -597,7 +598,7 @@ class TheClock(unittest.TestCase):
             asked.extend(int(args[i + 1]) for i, a in enumerate(args)
                          if a == "-attime")
             got = answer(args, **kwargs)
-            self.openssl.at = self.t0 - HOUR
+            self.openssl.at = self.t0 - 3 * HOUR
             return got
         with mock.patch.object(self.openssl, "run", step):
             self.assertIsNone(self._ask(token, pin, memory)[0])
@@ -605,7 +606,7 @@ class TheClock(unittest.TestCase):
         since, until, _ = memory._kept[memory.key(
             b"verified", token, self.DIGEST, pin)]
         self.assertEqual((asked, since), ([since, until], self.t0))
-        self.openssl.at = self.t0 - HOUR / 2
+        self.openssl.at = self.t0 - 5 * HOUR / 2
         self.assertEqual(self._ask(token, pin, None)[0], "ts-verify failed")
         self.assertEqual(self._ask(token, pin, memory)[0], "ts-verify failed")
 
