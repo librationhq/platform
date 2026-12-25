@@ -27,6 +27,7 @@ import axe from 'axe-core'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
+import { HOLD_MS } from './Dispatch'
 import type { ComponentProps } from 'react'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
@@ -34,6 +35,9 @@ import { Holds } from './Holds'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { router } from '../router'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 // The masthead no longer renders a constant — it renders whatever
 // `GET /api/console/session/whoami` resolves the signed session to (§11-A14
@@ -750,7 +754,7 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     fireEvent.pointerDown(btn)
     expect(btn.className).toContain('holding')
     fireEvent.pointerUp(btn)
-    await new Promise((r) => setTimeout(r, FREEZE_HOLD_MS + 200))
+    await pass(FREEZE_HOLD_MS + 200)
     expect(throws(calls)).toHaveLength(0)
   }, 20000)
 
@@ -761,11 +765,12 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'a burst main in Cadwell Commons' } })
     fireEvent.pointerDown(btn)
+    await fullHold(FREEZE_HOLD_MS)
     const post = await waitFor(() => {
       const c = throws(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: FREEZE_HOLD_MS * 3 })
+    })
     expect(post.url).toContain('/api/console/send-posture/freeze')
     expect(post.url).not.toContain('/lift')
     expect(post.init!.method).toBe('POST')
@@ -789,7 +794,7 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'a reason' } })
     fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, FREEZE_HOLD_MS + 200))
+    await pass(FREEZE_HOLD_MS + 200)
     expect(throws(calls)).toHaveLength(0)
     expect(btn.className).not.toContain('holding')
   }, 20000)
@@ -855,11 +860,12 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'the main is capped' } })
     fireEvent.pointerDown(btn)
+    await fullHold(FREEZE_HOLD_MS)
     const post = await waitFor(() => {
       const c = throws(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: FREEZE_HOLD_MS * 3 })
+    })
     expect(post.url).toContain('/send-posture/freeze/lift')
     expect(JSON.parse(String(post.init!.body)))
       .toEqual({
@@ -896,11 +902,12 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'the west stair is impassable' } })
     fireEvent.pointerDown(btn)
+    await fullHold(FREEZE_HOLD_MS)
     const post = await waitFor(() => {
       const c = throws(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: FREEZE_HOLD_MS * 3 })
+    })
     expect(post.url).toContain('/api/console/send-posture/freeze')
     expect(post.url).not.toContain('/lift')
   }, 20000)
@@ -926,8 +933,8 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'a burst main' } })
     fireEvent.pointerDown(btn)
-    await waitFor(() => expect(sendsValue()!.textContent).toBe('frozen'),
-                  { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(sendsValue()!.textContent).toBe('frozen'))
     // owner · reason · time — the three the founder named, each on its own row
     // and each gated on its own value (DON'T 6: never a key with a blank).
     expect(screen.getByText('Thrown by')).toBeTruthy()
@@ -954,9 +961,9 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'I also think we should stop' } })
     fireEvent.pointerDown(btn)
+    await fullHold(FREEZE_HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.freezebox .refused')).toBeTruthy(),
-                  { timeout: FREEZE_HOLD_MS * 3 })
+      expect(container.querySelector('.freezebox .refused')).toBeTruthy())
     expect(container.querySelector('.freezebox .refused')!.textContent)
       .toContain('ALREADY frozen')
     expect(container.querySelector('.breakage')).toBeNull()
@@ -984,10 +991,10 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'the flood cleared' } })
     fireEvent.pointerDown(btn)
+    await fullHold(FREEZE_HOLD_MS)
     await waitFor(() =>
       expect(container.querySelector('.freezebox .refused')?.textContent)
-        .toContain('smoke in the west stairwell'),
-                  { timeout: FREEZE_HOLD_MS * 3 })
+        .toContain('smoke in the west stairwell'))
     expect(sendsValue()!.textContent).toBe('frozen')
     expect(container.textContent).toContain('ops-lead')
     expect(container.textContent).toContain('smoke in the west stairwell')
@@ -1273,12 +1280,13 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     expect(document.activeElement).toBe(
       view.container.querySelector('.freezereview p.refused[role="status"]'))
     fireEvent.click(btnB)
-    await new Promise((r) => setTimeout(r, Math.floor(FREEZE_HOLD_MS / 10)))
+    await pass(Math.floor(FREEZE_HOLD_MS / 10))
     fireEvent.click(btnB)
     expect(reasonCalls()).toEqual([{ freeze_episode: EP_A, decision: 'confirmed' }])
 
     // After the deliberate pause (FREEZE_HOLD_MS), Confirm re-arms for episode B.
-    await waitFor(() => expect(btnB.disabled).toBe(false), { timeout: FREEZE_HOLD_MS + 1500 })
+    await pass(FREEZE_HOLD_MS)
+    expect(btnB.disabled).toBe(false)
     fireEvent.click(btnB)
     await waitFor(() =>
       expect(view.container.querySelector('.freezereview')).toBeNull())
@@ -1335,9 +1343,9 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       fireEvent.change(container.querySelector('.reasonin')!,
                        { target: { value: 'a reason' } })
       fireEvent.pointerDown(btn)
+      await fullHold(FREEZE_HOLD_MS)
       await waitFor(() =>
-        expect(container.querySelector('.freezebox .refused')).toBeTruthy(),
-                    { timeout: FREEZE_HOLD_MS * 3 })
+        expect(container.querySelector('.freezebox .refused')).toBeTruthy())
       const said = container.querySelector('.freezebox .refused')!.textContent
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
@@ -2655,10 +2663,7 @@ describe('attack on issue 1111 round two: witnesses that pass on the head', () =
 })
 
 describe('PANEL-SITTING-1 — Storm card navigation stays in-shell and preserves SeatMemoryScope', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-    window.history.replaceState({}, '', '/')
-  })
+  afterEach(() => window.history.replaceState({}, '', '/'))
 
   it('opens and switches cards via pushState/popstate without remounting SeatMemoryScope or losing drafts and in-flight locks',
     async () => {
@@ -2823,10 +2828,8 @@ describe('PANEL-SITTING-1 — Storm card navigation stays in-shell and preserves
       const freezeBtn = screen.getByRole('button', { name: /Hold to stop every send/ }) as HTMLButtonElement
       expect(freezeBtn.disabled).toBe(false)
 
-      vi.useFakeTimers()
       fireEvent.pointerDown(freezeBtn)
-      act(() => { vi.advanceTimersByTime(FREEZE_HOLD_MS) })
-      vi.useRealTimers()
+      await fullHold(FREEZE_HOLD_MS)
       await waitFor(() => expect(freezePosts).toHaveLength(1))
       expect(freezeBtn.disabled).toBe(true)
 
@@ -3012,11 +3015,12 @@ describe('the stopped-beat alarm (0163) — a DRAFT sentence from the page row, 
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'campus line cleared' } })
     fireEvent.pointerDown(btn)
+    await fullHold(FREEZE_HOLD_MS)
     await waitFor(() => {
       expect(beatAlarmReads).toBe(2)
       expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
         .toContain('not sent yet: no delivery pass has reached it, or no seam is set')
-    }, { timeout: FREEZE_HOLD_MS * 3 })
+    })
   }, 20000)
 
   // D17: "no alarm row" must only ever mean the read answered. The sibling
@@ -3174,11 +3178,12 @@ describe('the stopped-beat alarm (0163) — a DRAFT sentence from the page row, 
         .toContain('not yet acknowledged.')
     })
     fireEvent.pointerDown(screen.getByRole('button', { name: /acknowledge/i }))
+    await fullHold(HOLD_MS)
     await waitFor(() => {
       expect(acked).toBe(true)
       expect(beatAlarmReads).toBeGreaterThanOrEqual(2)
       expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
         .toContain('acknowledged by dean-rivera.')
-    }, { timeout: 5000 })
+    })
   }, 15000)
 })

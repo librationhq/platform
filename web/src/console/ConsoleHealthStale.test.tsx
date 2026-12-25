@@ -20,6 +20,9 @@ import { router } from '../router'
 import { ConsoleHealth, type ConsoleHealthSnapshot } from './ConsoleHealth'
 import { Drafts, SeatMemoryScope, SessionEnds, useSeatMemory } from './session'
 import { HOLD_MS, StaleTasks, type Seat, type StaleTaskRow } from './StaleTasks'
+import { hangLimitsOnly } from '../testClock.fixture'
+
+hangLimitsOnly()
 
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 const WHOAMI_DEAN = {

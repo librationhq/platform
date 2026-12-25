@@ -30,6 +30,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HOLD_MS, Holds } from './Holds'
 import { SessionEnds } from './session'
 import type { CardHolds, Seat } from './Holds'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
 const NOTICE = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -417,11 +420,12 @@ describe('§7.5 — the hold IS the ceremony, on all four acts', () => {
     const btn = holdFor(container, label)
     typeReason(btn, 'the matter is genuinely handled')
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toBe(path)
     // THE LOAD-BEARING NEGATIVE: the body carries the reason and nothing
     // else — the human is the session's, and every one of these bodies
@@ -436,11 +440,12 @@ describe('§7.5 — the hold IS the ceremony, on all four acts', () => {
     const btn = holdFor(container, 'discharge the obligation')
     typeReason(btn, '  the wing was empty  ')
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(JSON.parse(String(post.init!.body)).reason)
       .toBe('  the wing was empty  ')
   })
@@ -451,7 +456,7 @@ describe('§7.5 — the hold IS the ceremony, on all four acts', () => {
     const btn = holdFor(container, 'answer the clock')
     typeReason(btn, '​')
     fireEvent.pointerDown(btn)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(posts(calls)).toEqual([])
   })
 
@@ -461,7 +466,7 @@ describe('§7.5 — the hold IS the ceremony, on all four acts', () => {
     typeReason(btn, 'she reached the line')
     fireEvent.pointerDown(btn)
     fireEvent.pointerUp(btn)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(posts(calls)).toEqual([])
   })
 
@@ -472,11 +477,11 @@ describe('§7.5 — the hold IS the ceremony, on all four acts', () => {
        typeReason(btn, 'the outage is over')
        fireEvent.keyDown(btn, { key: 'Enter' })
        fireEvent.keyUp(btn, { key: 'Enter' })
-       await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+       await pass(HOLD_MS + 120)
        expect(posts(calls)).toEqual([])
        fireEvent.keyDown(btn, { key: ' ' })
-       await waitFor(() => expect(posts(calls).length).toBe(1),
-                     { timeout: HOLD_MS * 3 })
+       await fullHold(HOLD_MS)
+       await waitFor(() => expect(posts(calls).length).toBe(1))
      })
 
   it('the ring is EXEMPT from reduced motion — deliberation is not '
@@ -602,11 +607,12 @@ describe('a TEXTED emergency — a named person logs an attempt of their own', (
       + 'the handoff')
     typeReason(btn, 'rang back from the campus desk; no answer')
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
     expect(JSON.parse(String(post.init!.body)))
       .toEqual({ reason: 'rang back from the campus desk; no answer' })
@@ -722,11 +728,12 @@ describe('a WEB card whose page never confirmed — a named human records '
       .toBe(1)
     typeReason(btn, 'rang the campus desk line back; no answer')
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
   })
 
@@ -1018,11 +1025,12 @@ describe('an appeal\'s bare card — the seat records what it tried',
         .toBe(1)
       typeReason(btn, 'rang the campus desk line back; no answer')
       fireEvent.pointerDown(btn)
+      await fullHold(HOLD_MS)
       const post = await waitFor(() => {
         const c = posts(calls)[0]
         expect(c).toBeTruthy()
         return c!
-      }, { timeout: HOLD_MS * 3 })
+      })
       expect(post.url).toBe(`/api/console/cards/${CARD}/contact-attempted`)
     })
 
@@ -1055,8 +1063,8 @@ describe('an act answered 401 asks the session seam', () => {
     const btn = holdFor(container, 'discharge the obligation')
     typeReason(btn, 'nobody in the building')
     fireEvent.pointerDown(btn)
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
-                  { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
     expect(container.querySelector('.escact .refused')).toBeTruthy()
     expect(container.textContent).toContain('audience 0')
     expect(posts(calls)).toHaveLength(1)

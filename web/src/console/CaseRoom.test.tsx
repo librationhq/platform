@@ -16,6 +16,9 @@ import { CaseRoom, HOLD_MS } from './CaseRoom'
 import { SessionEnds } from './session'
 import type { CardNotices, CardNotice, Seat } from './CaseRoom'
 import { DRAFT_MARK, WITHHELD_WHY_LABELS } from './WithheldWhy'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const CARD = '11111111-2222-4333-8444-555555555555'
 const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -682,7 +685,7 @@ describe('§7.5 — the hold IS the ceremony', () => {
     fireEvent.pointerDown(btn)
     expect(btn.className).toContain('holding')
     fireEvent.pointerUp(btn)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(0)
   })
 
@@ -692,11 +695,12 @@ describe('§7.5 — the hold IS the ceremony', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'the outage affects Cadwell Commons' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = calls.find((x) => x.url.includes('/approve'))
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
     expect(body).toEqual({
@@ -715,7 +719,7 @@ describe('§7.5 — the hold IS the ceremony', () => {
                      { target: { value: 'a reason' } })
     const btn = container.querySelector('.signhold')!
     fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(0)
     expect(btn.className).not.toContain('holding')
   })
@@ -754,9 +758,9 @@ describe('§7.5 — the hold IS the ceremony', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'a reason' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.theact .refused')).toBeTruthy(),
-                  { timeout: HOLD_MS * 3 })
+      expect(container.querySelector('.theact .refused')).toBeTruthy())
     // the server's own sentence, not narrowed — and never the alarm register.
     expect(container.querySelector('.theact .refused')!.textContent)
       .toContain('an approval MOVES a draft')
@@ -805,9 +809,9 @@ describe('§7.5 — the hold IS the ceremony', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'reviewed after edit' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.theact .refused')).toBeTruthy(),
-                  { timeout: HOLD_MS * 3 })
+      expect(container.querySelector('.theact .refused')).toBeTruthy())
     expect(container.querySelector('.theact .refused')!.textContent)
       .toContain('changed or was not reviewed')
     // Re-read landed in place, showing the updated draft words while keeping
@@ -819,9 +823,9 @@ describe('§7.5 — the hold IS the ceremony', () => {
       .toContain('changed or was not reviewed')
     // A second hold now posts the freshly read digest.
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(2),
-                  { timeout: HOLD_MS * 3 })
+      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(2))
     const secondBody = JSON.parse(
       String(calls.filter((c) => c.url.includes('/approve'))[1].init!.body))
     expect(secondBody.rendering_hash).toBe(FRESH_DIGEST)
@@ -878,13 +882,15 @@ describe('§7.5 — the hold IS the ceremony', () => {
 
     // 1st hold -> 409 -> starts slow refresh #1 (reads === 2)
     fireEvent.pointerDown(container.querySelector('.signhold')!)
-    await waitFor(() => expect(reads).toBe(2), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(reads).toBe(2))
 
     // 2nd hold while refresh #1 is still in flight -> 409 -> fast refresh #2 (reads === 3, DIGEST_V3)
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
       expect(container.querySelector('.draftwell')!.textContent)
-        .toContain(bodyV3), { timeout: HOLD_MS * 3 })
+        .toContain(bodyV3))
 
     // Now the older slow refresh #1 resolves late with stale bodyV2 / DIGEST_V2.
     await act(async () => {
@@ -901,9 +907,9 @@ describe('§7.5 — the hold IS the ceremony', () => {
     // Fresher bodyV3 and DIGEST_V3 MUST still stand!
     expect(container.querySelector('.draftwell')!.textContent).toContain(bodyV3)
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(3),
-                  { timeout: HOLD_MS * 3 })
+      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(3))
     const thirdBody = JSON.parse(
       String(calls.filter((c) => c.url.includes('/approve'))[2].init!.body))
     expect(thirdBody.rendering_hash).toBe(DIGEST_V3)
@@ -1036,7 +1042,7 @@ describe('D-078 — refusal is signing\'s EQUAL (§7.5\'s ceremony, twice)', () 
     fireEvent.pointerDown(btn)
     expect(btn.className).toContain('holding')
     fireEvent.pointerUp(btn)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(calls.filter((c) => c.url.includes('/reject'))).toHaveLength(0)
   })
 
@@ -1045,11 +1051,12 @@ describe('D-078 — refusal is signing\'s EQUAL (§7.5\'s ceremony, twice)', () 
     fireEvent.change(container.querySelector('.refuseact .reasonin')!,
                      { target: { value: 'the draft names the wrong building' } })
     fireEvent.pointerDown(container.querySelector('.refuseact .signhold')!)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = calls.find((x) => x.url.includes('/reject'))
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toContain(`/notices/${N1}/reject`)
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
@@ -1065,7 +1072,7 @@ describe('D-078 — refusal is signing\'s EQUAL (§7.5\'s ceremony, twice)', () 
                      { target: { value: 'a reason' } })
     const btn = container.querySelector('.refuseact .signhold')!
     fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(calls.filter((c) => c.url.includes('/reject'))).toHaveLength(0)
     expect(btn.className).not.toContain('holding')
   })
@@ -1133,9 +1140,9 @@ describe('D-078 — refusal is signing\'s EQUAL (§7.5\'s ceremony, twice)', () 
     fireEvent.change(container.querySelector('.refuseact .reasonin')!,
                      { target: { value: 'a reason' } })
     fireEvent.pointerDown(container.querySelector('.refuseact .signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.refuseact .refused')).toBeTruthy(),
-                  { timeout: HOLD_MS * 3 })
+      expect(container.querySelector('.refuseact .refused')).toBeTruthy())
     // the server's own sentence, not narrowed — and never the alarm register.
     expect(container.querySelector('.refuseact .refused')!.textContent)
       .toContain('the statespec')
@@ -1325,9 +1332,9 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       fireEvent.change(container.querySelector('.reasonin')!,
                        { target: { value: 'a reason' } })
       fireEvent.pointerDown(container.querySelector('.signhold')!)
+      await fullHold(HOLD_MS)
       await waitFor(() =>
-        expect(container.querySelector('.theact .refused')).toBeTruthy(),
-                    { timeout: HOLD_MS * 3 })
+        expect(container.querySelector('.theact .refused')).toBeTruthy())
       const said = container.querySelector('.theact .refused')!.textContent
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
@@ -1344,9 +1351,9 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       fireEvent.change(container.querySelector('.refuseact .reasonin')!,
                        { target: { value: 'a reason' } })
       fireEvent.pointerDown(container.querySelector('.refuseact .signhold')!)
+      await fullHold(HOLD_MS)
       await waitFor(() =>
-        expect(container.querySelector('.refuseact .refused')).toBeTruthy(),
-                    { timeout: HOLD_MS * 3 })
+        expect(container.querySelector('.refuseact .refused')).toBeTruthy())
       const said = container.querySelector('.refuseact .refused')!.textContent
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
@@ -1373,8 +1380,8 @@ describe('an act answered 401 asks the session seam', () => {
     fireEvent.change(container.querySelector(`${scope}.reasonin`)!,
                      { target: { value: 'a reason' } })
     fireEvent.pointerDown(container.querySelector(`${scope}.signhold`)!)
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
-                  { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
     expect(container.querySelector(`${scope}.refused`)).toBeTruthy()
   })
 })
@@ -1420,9 +1427,9 @@ describe('issue 636 — seat without approval authority hides Sign and Refuse an
     fireEvent.change(container.querySelector(`${scope}.reasonin`)!,
                      { target: { value: 'attempting act' } })
     fireEvent.pointerDown(container.querySelector(`${scope}.signhold`)!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector(`${scope}.refused`)).toBeTruthy(),
-                  { timeout: HOLD_MS * 3 })
+      expect(container.querySelector(`${scope}.refused`)).toBeTruthy())
     expect(container.querySelector(`${scope}.refused`)!.textContent).toBe(msg)
   })
 

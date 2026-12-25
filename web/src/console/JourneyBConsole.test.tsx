@@ -80,6 +80,9 @@ import type { DispatchFollowUp, DispatchPage, OpenDispatch } from './Dispatch'
 import type { Escalation } from './Escalations'
 import type { CardHolds } from './Holds'
 import type { CardLedger } from './Ledger'
+import { hangLimitsOnly } from '../testClock.fixture'
+
+hangLimitsOnly()
 
 const NOW = new Date('2026-11-30T14:00:00Z')
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60000).toISOString()

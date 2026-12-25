@@ -20,6 +20,9 @@ import { Dispatch, HOLD_MS } from './Dispatch'
 import { SessionEnds } from './session'
 import type { DispatchAssignment, DispatchPage, OpenDispatch, Seat }
   from './Dispatch'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const PAGE = 'cccccccc-0000-4000-8000-000000000001'
 const ASSIGNMENT = 'dddddddd-0000-4000-8000-000000000001'
@@ -283,11 +286,12 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('acknowledge the page'))!
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toContain(`/pages/${PAGE}/acknowledge`)
     // THE LOAD-BEARING NEGATIVE: the body carries NOTHING — the actor is
     // the session's, and the server forbids a body that names one.
@@ -305,11 +309,12 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('acknowledge the assignment'))!
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toContain(`/assignments/${ASSIGNMENT}/acknowledge`)
     expect(JSON.parse(String(post.init!.body))).toEqual({})
   })
@@ -353,11 +358,12 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
                      { target: { value: ' radioed in from the roof ' } })
     expect(btn.disabled).toBe(false)
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toContain(
       `/assignments/${ASSIGNMENT}/acknowledge-on-behalf`)
     const body = JSON.parse(String(post.init!.body))
@@ -390,11 +396,12 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     expect(mins.value).toBe('30')
     expect(btn.disabled).toBe(false)
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toContain(`/assignments/${ASSIGNMENT}/reassign`)
     expect(JSON.parse(String(post.init!.body))).toEqual({
       assignee_ref: 'grounds-night', ack_minutes: 30,
@@ -417,11 +424,12 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
                      { target: { value: '30' } })
     expect(btn.disabled).toBe(false)
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     // the pasted id travels TRIMMED, into the card's own path.
     expect(post.url).toContain(`/cards/${CARD}/assign`)
     const body = JSON.parse(String(post.init!.body))
@@ -447,7 +455,7 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     fireEvent.pointerDown(btn)
     expect(btn.className).toContain('holding')
     fireEvent.pointerUp(btn)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(posts(calls)).toHaveLength(0)
   })
 
@@ -456,7 +464,7 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('acknowledge the page'))!
     fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(posts(calls)).toHaveLength(0)
     expect(btn.className).not.toContain('holding')
   })
@@ -477,10 +485,11 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     // one read on mount, the POST, then a SECOND read — a surface that
     // removed the row from its own memory would show a claim about the
     // lane instead of the lane.
+    await fullHold(HOLD_MS)
     await waitFor(() => {
       expect(calls.filter((c) => !c.init || c.init.method !== 'POST').length)
         .toBeGreaterThan(1)
-    }, { timeout: HOLD_MS * 4 })
+    })
   })
 
   it('shows the server\'s refusal quietly and leaves the row STANDING',
@@ -491,9 +500,9 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('acknowledge the page'))!
     fireEvent.pointerDown(btn)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.escact .refused')).toBeTruthy(),
-                  { timeout: HOLD_MS * 3 })
+      expect(container.querySelector('.escact .refused')).toBeTruthy())
     // the server's own sentence, never narrowed — a colleague already
     // answered it is the most useful thing this surface can say.
     expect(container.querySelector('.escact .refused')!.textContent)
@@ -534,11 +543,12 @@ describe('PG-2 — the manual obligation is visible and recorded by a seat', () 
     const hold = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('record manual path'))!
     fireEvent.pointerDown(hold)
+    await fullHold(HOLD_MS)
     const sent = await waitFor(() => {
       const call = posts(calls)[0]
       expect(call).toBeTruthy()
       return call!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(sent.url).toContain(`/pages/${PAGE}/manual-fallback`)
     expect(JSON.parse(String(sent.init!.body))).toEqual({ outcome: 'attempted' })
     expect(String(sent.init!.body)).not.toContain(SEAT.handle)
@@ -561,11 +571,12 @@ describe('PG-2 — the manual obligation is visible and recorded by a seat', () 
       (el) => el.textContent!.includes('record manual path')) as HTMLButtonElement
     expect(armed.disabled).toBe(false)
     fireEvent.pointerDown(armed)
+    await fullHold(HOLD_MS)
     const sent = await waitFor(() => {
       const call = posts(calls)[0]
       expect(call).toBeTruthy()
       return call!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(JSON.parse(String(sent.init!.body))).toEqual({
       outcome: 'reached', reached_ref: 'switchboard-night',
     })
@@ -592,8 +603,9 @@ describe('PG-2 — the manual obligation is visible and recorded by a seat', () 
     const hold = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('record manual path'))!
     fireEvent.pointerDown(hold)
+    await fullHold(HOLD_MS)
     await waitFor(() => expect(container.querySelector('.escact .refused'))
-      .toBeTruthy(), { timeout: HOLD_MS * 3 })
+      .toBeTruthy())
     expect(container.textContent).toContain(detail)
     expect(container.textContent).toContain('Manual path required.')
     expect(posts(calls)).toHaveLength(1)
@@ -651,8 +663,8 @@ describe('an act answered 401 asks the session seam', () => {
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('acknowledge the page'))!
     fireEvent.pointerDown(btn)
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
-                  { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
     expect(container.querySelector('.escact .refused')).toBeTruthy()
     expect(container.textContent).toContain('escalation_task')
     expect(posts(calls)).toHaveLength(1)
@@ -672,7 +684,8 @@ describe('issue 2746 — editing ack_minutes clears stale refusal banners', () =
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('Hold to reassign'))!
     fireEvent.pointerDown(btn)
-    await waitFor(() => expect(container.textContent).toContain(detail), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(container.textContent).toContain(detail))
 
     fireEvent.change(container.querySelector(`#remins-${ASSIGNMENT}`)!, { target: { value: '15' } })
     expect(container.textContent).not.toContain(detail)
@@ -690,7 +703,8 @@ describe('issue 2746 — editing ack_minutes clears stale refusal banners', () =
     const btn = [...container.querySelectorAll('.signhold')].find(
       (el) => el.textContent!.includes('Hold to assign the case'))!
     fireEvent.pointerDown(btn)
-    await waitFor(() => expect(container.textContent).toContain(detail), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(container.textContent).toContain(detail))
 
     fireEvent.change(container.querySelector('#assign-mins')!, { target: { value: '20' } })
     expect(container.textContent).not.toContain(detail)
@@ -782,8 +796,10 @@ describe('issue 1522 — counted record-request pages render item_count', () => 
            pages: [bad],
            assignments: [],
          }))
+         // The refusal is on the screen first: before the read there is no row either.
          await waitFor(() =>
-           expect(container.querySelector('.esc')).toBeNull())
+           expect(container.querySelector('.escrefused')).toBeTruthy())
+         expect(container.querySelector('.esc')).toBeNull()
          expect(container.textContent).toMatch(/didn.?t recognize|could not|failed/i)
          unmount()
        }

@@ -26,6 +26,9 @@ import type { Quarantined } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
 import { SeatMemoryScope, useSeatSession } from './session'
 import { router } from '../router'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const DEAN = {
   operator_id: '00000000-0000-4000-8000-0000000000aa',
@@ -327,7 +330,8 @@ describe('PR 2452 Round 2 — D1: monotonic attempt_count draft keying (PROBE-1,
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: SECOND_WORDS } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
     await waitFor(() => expect(c.textContent).toContain('Failed to fetch'))
 
     await toEmergencyHelpAndBack(c)
@@ -354,7 +358,8 @@ describe('PR 2452 Round 2 — D1: monotonic attempt_count draft keying (PROBE-1,
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: FIRST_WORDS } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
     await waitFor(() => expect(c.textContent).toContain('Failed to fetch'))
 
     // Later, handoff confirmed and a new emergency re-engages the card (overlay_reengage -> engaged),
@@ -378,7 +383,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: FROZEN.reason! } })
     fireEvent.pointerDown(freezeHold(c))
-    await waitFor(() => expect(w.posts).toEqual([FREEZE_URL]), { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([FREEZE_URL]))
 
     await toEmergencyHelpAndBack(c)
     expect(c.querySelector('.rail')!.textContent).toContain('open')
@@ -403,7 +409,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     expect(confirmHold(c), 'confirm handoff button should not exist at engaged').toBeUndefined()
     fireEvent.change(attemptBox(c), { target: { value: 'rang campus desk; left message' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     await toEmergencyHelpAndBack(c)
     expect(confirmHold(c), 'confirm handoff button appeared before POST settled').toBeUndefined()
@@ -431,7 +438,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang campus desk; no answer' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     await toEmergencyHelpAndBack(c)
     expect(masthead(c)).toBe(DEAN.seat)
@@ -454,7 +462,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'phoned dorm desk; no answer' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     await toEmergencyHelpAndBack(c)
     expect(attemptBox(c).matches(':disabled')).toBe(true)
@@ -479,8 +488,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: 'gas smell in boiler room' } })
     fireEvent.pointerDown(freezeHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, FREEZE_URL]),
-      { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, FREEZE_URL]))
     await toEmergencyHelpAndBack(c)
     await act(async () => { w.held[1].resolve(json({ detail: INVALID }, 422)) })
     await waitFor(() => {
@@ -511,7 +520,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     const c = await openConsole()
     await waitFor(() => expect(ackHold(c)).toBeTruthy())
     fireEvent.pointerDown(ackHold(c)!)
-    await waitFor(() => expect(w.posts).toEqual([ACK_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ACK_URL]))
 
     await toEmergencyHelpAndBack(c)
     await waitFor(() => expect(ackHold(c)?.disabled).toBe(true))
@@ -535,7 +545,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     // Leg 1: 409 refusal settles after route round-trip -> Mount #2 renders status, clears on edit.
     fireEvent.change(signBox()!, { target: { value: 'confirmed hallway closure with facilities' } })
     fireEvent.pointerDown(signHold())
-    await waitFor(() => expect(w.posts).toEqual([APPROVE_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([APPROVE_URL]))
     await toEmergencyHelpAndBack(c)
     await waitFor(() => expect(signBox()!.matches(':disabled')).toBe(true))
 
@@ -552,7 +563,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
 
     // Leg 2: 200 OK settles after route round-trip -> Mount #2 re-reads /notices and hides SignPanel.
     fireEvent.pointerDown(signHold())
-    await waitFor(() => expect(w.posts).toEqual([APPROVE_URL, APPROVE_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([APPROVE_URL, APPROVE_URL]))
     await toEmergencyHelpAndBack(c)
     await waitFor(() => expect(signBox()!.matches(':disabled')).toBe(true))
 
@@ -577,7 +589,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     // Leg 1: 409 refusal settles after route round-trip -> Mount #2 renders status, clears on edit.
     fireEvent.change(refuseBox()!, { target: { value: 'wrong building named in draft' } })
     fireEvent.pointerDown(refuseHold())
-    await waitFor(() => expect(w.posts).toEqual([REJECT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([REJECT_URL]))
     await toEmergencyHelpAndBack(c)
     await waitFor(() => expect(refuseBox()!.matches(':disabled')).toBe(true))
 
@@ -594,7 +607,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
 
     // Leg 2: 200 OK settles after route round-trip -> Mount #2 re-reads /notices and hides RefusePanel.
     fireEvent.pointerDown(refuseHold())
-    await waitFor(() => expect(w.posts).toEqual([REJECT_URL, REJECT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([REJECT_URL, REJECT_URL]))
     await toEmergencyHelpAndBack(c)
     await waitFor(() => expect(refuseBox()!.matches(':disabled')).toBe(true))
 
@@ -616,7 +630,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
 
     fireEvent.change(putBox(QID)!, { target: { value: 'real report rejected by transient parser fault' } })
     fireEvent.pointerDown(putHold(QID)!)
-    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]))
 
     await toEmergencyHelpAndBack(c)
     await waitFor(() => expect(putBox(QID)!.matches(':disabled')).toBe(true))
@@ -637,7 +652,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     // Starting the next readmit clears the previous overflow note.
     fireEvent.change(putBox(QID_2)!, { target: { value: 'second report from same fault' } })
     fireEvent.pointerDown(putHold(QID_2)!)
-    await waitFor(() => expect(w.posts).toEqual([READMIT_URL, READMIT_URL_2]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL, READMIT_URL_2]))
     await waitFor(() => expect(c.querySelector('section.quarantine .qqueued'),
       'previous overflow note stayed visible after next readmit submitted').toBeNull())
 
@@ -659,7 +675,8 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: 'smoke in Cadwell Commons' } })
     fireEvent.pointerDown(freezeHold(c))
-    await waitFor(() => expect(w.posts).toEqual([FREEZE_URL]), { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([FREEZE_URL]))
 
     // Refusal lands in ep1.
     await act(async () => { w.held[0].resolve(json({ detail: CONFLICT }, 409)) })
@@ -682,7 +699,8 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in session 1' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     // Session 1 ends; Dean signs back in as Session 2.
     w.ended = true
@@ -739,7 +757,8 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
     // Select choice and hold until POST #1 leaves.
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn()!)
-    await waitFor(() => expect(w.posts).toEqual([REQ_ANSWER_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([REQ_ANSWER_URL]))
 
     // ADV-3A: Leave to /emergency-help and return while POST #1 is in flight.
     await toEmergencyHelpAndBack(c)
@@ -752,7 +771,7 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
     fireEvent.click(answerBtn()!)
     fireEvent.keyDown(answerBtn()!, { key: 'Enter' })
     fireEvent.pointerDown(answerBtn()!)
-    await act(async () => { await new Promise((r) => setTimeout(r, 2 * HOLD_MS)) })
+    await pass(2 * HOLD_MS)
     fireEvent.pointerUp(answerBtn()!)
     expect(w.posts.filter((u) => u === REQ_ANSWER_URL),
       'RecordRequests fired a duplicate POST across route round-trip').toHaveLength(1)
@@ -768,8 +787,8 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
 
     // ADV-3B Leg 2: Submit again, route round-trip, settle 200 OK -> Mount 2 re-reads and shows Answered.
     fireEvent.pointerDown(answerBtn()!)
-    await waitFor(() => expect(w.posts).toEqual([REQ_ANSWER_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([REQ_ANSWER_URL, REQ_ANSWER_URL]))
     await toEmergencyHelpAndBack(c)
     await waitFor(() => expect(answerBtn()!.disabled).toBe(true))
 
@@ -803,7 +822,8 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk before leaving' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     // Navigate away to /emergency-help (ConsoleShell unmounts).
     await act(async () => { await router.navigate({ to: '/emergency-help' }) })
@@ -831,7 +851,8 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk before loading window' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     await act(async () => { await router.navigate({ to: '/emergency-help' }) })
     await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
@@ -877,7 +898,8 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
 
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk on standalone shell' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     // Hold re-check whoami briefly so the 401 refusal lands in own.current.refusals, then resolve 401.
     w.ended = true
@@ -923,12 +945,13 @@ describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle wit
     // Fire BOTH Holds attempt POST and RecordRequests answer POST concurrently.
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in RT-D3-1' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     // Hold /whoami re-check so we control exact ordering.
     let resolveWhoami!: (r: Response) => void
@@ -971,7 +994,8 @@ describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle wit
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in RT-D3-2' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     let resolveWhoami!: (r: Response) => void
     w.onWhoami = () => new Promise<Response>((yes) => { resolveWhoami = yes })
@@ -999,7 +1023,8 @@ describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle wit
     // Session 1: fire Holds attempt and resolve 401 with a HELD /whoami recheck #1.
     fireEvent.change(attemptBox(c), { target: { value: 'session 1 attempt' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     let whoamiSeq = 0
     let resolveSession1Recheck!: (r: Response) => void
@@ -1035,8 +1060,8 @@ describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle wit
 
     // Session 2 fires a new attempt -> gets 401 while Session 2's own recheck (#4) is held.
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, ATTEMPT_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, ATTEMPT_URL]))
     await act(async () => { w.held[1].resolve(json({ detail: SEAM }, 401)) })
     await waitFor(() => expect(whoamiSeq).toBe(4))
     await waitFor(() => {
@@ -1062,7 +1087,8 @@ describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle wit
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in RT-D3-3' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     // Leave to /emergency-help, then return while /whoami fails 500 BEFORE POST settles.
     await act(async () => { await router.navigate({ to: '/emergency-help' }) })
@@ -1093,7 +1119,8 @@ describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle wit
 
     fireEvent.change(putBox()!, { target: { value: 'session 1 readmit' } })
     fireEvent.pointerDown(putHold()!)
-    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]))
 
     // Session 1 ends; Dean signs back in as Session 2 (quarantine already empty).
     w.ended = true
@@ -1127,7 +1154,8 @@ describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle wit
 
     fireEvent.change(putBox()!, { target: { value: 'session 1 readmit overflow' } })
     fireEvent.pointerDown(putHold()!)
-    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]))
 
     w.quarantined = []
     await act(async () => {
@@ -1157,7 +1185,8 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in R3-A1' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     // Hold Mount 1's 401-triggered /whoami recheck.
     let resolveRecheck!: (r: Response) => void
@@ -1190,7 +1219,8 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in R3-A2' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     let resolveRecheck!: (r: Response) => void
     w.onWhoami = () => new Promise<Response>((yes) => { resolveRecheck = yes })
@@ -1226,7 +1256,8 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in R3-A3' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     let resolveRecheck!: (r: Response) => void
     w.onWhoami = () => new Promise<Response>((yes) => { resolveRecheck = yes })
@@ -1257,7 +1288,8 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
     const c = await openConsole()
     fireEvent.change(attemptBox(c), { target: { value: 'rang desk in R3-A4' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     let resolveMount1Recheck!: (r: Response) => void
     let whoamiCount = 0
@@ -1428,7 +1460,8 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
     // 1. Set Quarantine .qqueued flag in Session 1.
     fireEvent.change(putBox()!, { target: { value: 'session 1 overflow readmit' } })
     fireEvent.pointerDown(putHold()!)
-    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]))
     w.quarantined = []
     await act(async () => {
       w.held[0].resolve(json({ disposition: 'overflowed', overflow_id: 'o-c1' }))
@@ -1438,8 +1471,8 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
     // 2. Set RecordRequests refusal (`record-requests:said`) in Session 1.
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([READMIT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL, REQ_ANSWER_URL]))
     await act(async () => { w.held[1].resolve(json({ detail: 'conflict' }, 409)) })
     await waitFor(() => {
       expect(rrSection().querySelector('[role="status"]')!.textContent)
@@ -1449,8 +1482,8 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
     // 3. Set Holds refusal AND keep an unsent Holds draft in Session 1.
     fireEvent.change(attemptBox(c), { target: { value: 'unsent draft for session 2' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([READMIT_URL, REQ_ANSWER_URL, ATTEMPT_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL, REQ_ANSWER_URL, ATTEMPT_URL]))
     await act(async () => { w.held[2].resolve(json({ detail: 'stale conflict' }, 409)) })
     await waitFor(() => {
       expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')?.textContent)
@@ -1622,12 +1655,13 @@ describe('PR 2499 Round 1 — P0/P1 Side-Kick attack witnesses', () => {
     // Fire BOTH Holds attempt POST and RecordRequests answer POST.
     fireEvent.change(attemptBox(c), { target: { value: 'act 1 in R1-P1-1' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     // Hold BOTH /whoami rechecks (#1 for seq=1, #2 for seq=2).
     let whoamiSeq = 0
@@ -1804,12 +1838,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
     // Fire BOTH Holds attempt POST (#0) and RecordRequests answer POST (#1).
     fireEvent.change(attemptBox(c), { target: { value: 'attack 1a draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     // Act #0 settles 401 on Mount 1 -> starts /whoami #1 (seq=1, HELD).
     let resolveWhoami1!: (r: Response) => void
@@ -1876,12 +1911,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     fireEvent.change(attemptBox(c), { target: { value: 'attack 1b draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     let whoamiSeq = 0
     let resolveWhoami1!: (r: Response) => void
@@ -1938,12 +1974,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     fireEvent.change(attemptBox(c), { target: { value: 'dean unsent draft in 1c' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     let whoamiSeq = 0
     let resolveWhoami1!: (r: Response) => void
@@ -2002,12 +2039,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     fireEvent.change(attemptBox(c), { target: { value: 'attack 1d draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     let whoamiSeq = 0
     let resolveWhoami1!: (r: Response) => void
@@ -2072,12 +2110,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     fireEvent.change(attemptBox(c), { target: { value: 'attack 1e draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     let whoamiSeq = 0
     let resolveWhoami1!: (r: Response) => void
@@ -2156,14 +2195,15 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
     // Act #1 -> 401 (seq=1 HELD), Act #2 -> 401 (seq=2 confirms 200 OK DEAN).
     fireEvent.change(attemptBox(c), { target: { value: 'attack 1e superseded draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
     await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
     await waitFor(() => expect(whoamiSeq).toBe(1))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
     await act(async () => { w.held[1].resolve(json({ detail: SEAM }, 401)) })
     await waitFor(() => expect(whoamiSeq).toBe(2))
     await act(async () => { resolveWhoami2(json(DEAN)) })
@@ -2171,7 +2211,8 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     // Act #3 -> 401 (seq=3 HELD).
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toHaveLength(3), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toHaveLength(3))
     await act(async () => { w.held[2].resolve(json({ detail: SEAM }, 401)) })
     await waitFor(() => expect(whoamiSeq).toBe(3))
 
@@ -2280,12 +2321,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     fireEvent.change(attemptBox(c), { target: { value: 'cross-mount 1e 500 draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     let whoamiSeq = 0
     let resolveWhoami1!: (r: Response) => void
@@ -2352,12 +2394,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     fireEvent.change(attemptBox(c), { target: { value: 'cross-mount 1e 401 draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     let whoamiSeq = 0
     let resolveWhoami1!: (r: Response) => void
@@ -2424,12 +2467,13 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
 
     fireEvent.change(attemptBox(c), { target: { value: 'live 1e 500 draft' } })
     fireEvent.pointerDown(attemptHold(c))
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]))
 
     fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
     fireEvent.pointerDown(answerBtn())
-    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
-      { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]))
 
     let whoamiSeq = 0
     let resolveWhoami1!: (r: Response) => void

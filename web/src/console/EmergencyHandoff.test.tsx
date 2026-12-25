@@ -21,6 +21,9 @@ import {
   type Seat,
 } from './EmergencyHandoff'
 import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+import { hangLimitsOnly } from '../testClock.fixture'
+
+hangLimitsOnly()
 
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 const SEAT_B: Seat = { handle: 'ops-patel', display_name: 'Ops Patel' }
