@@ -207,6 +207,74 @@ def expansion_rules(cur, ontology_release: str) -> dict[str, dict]:
     return rules
 
 
+def _edges_of_level(cur, release_id, ontology_release, rules, frontier,
+                    doubt_directions, *, lawful=(), asked=None) -> dict:
+    """One breadth-first level's edges, in at most one read per direction.
+
+    Keyed `(direction, edge_type, near node)`, each value the
+    `(far node, relation)` rows in the order SQL gave them. The caller
+    walks its own frontier and rules over these rows, so WHICH edge
+    claims an entity is still decided there. `asked` is the relation
+    filter on the doubt edges; `None` means no filter.
+    """
+    nodes = [here.node for here in frontier]
+    margin = sorted(t for t, r in rules.items()
+                    if r.get("expands") == _DOUBT_ONLY)
+    level: dict[tuple[str, str, str], list[tuple]] = {}
+    for direction, near, far in (("fwd", "src_node", "dst_node"),
+                                 ("rev", "dst_node", "src_node")):
+        types = sorted(t for t, r in rules.items()
+                       if _FOLLOW.get(r.get("expands")) == direction)
+        if direction in doubt_directions:
+            types += margin
+        if not types:
+            continue
+        rel_filter = ""
+        params = [release_id, ontology_release, types, nodes]
+        if asked is not None and direction in doubt_directions:
+            # **THE DEFAULT WINS AT THE MARGIN (C5-9).** The
+            # first limb is the ruling: `= ANY` is FALSE
+            # against NULL, so an adjacency naming no
+            # relation used to be dropped by a filter it was
+            # never a candidate for. **AND THE RULING COVERS
+            # THE WHOLE NAMELESS VALUE-DOMAIN (doubt-F1):**
+            # the first cure stopped at SQL NULL, so an EMPTY
+            # or UNRATIFIABLE value — names nothing the
+            # ontology ever ruled — was still dropped
+            # silently, on this same line. The middle limb
+            # widens every value OUTSIDE the ontology's legal
+            # set onto NULL's path. The last limb is
+            # UNTOUCHED — a RATIFIED name the caller did not
+            # ask for is still excluded, because the ruling
+            # widens the nameless cases and not the filter.
+            #
+            # Certain edges share this read and are no part of the
+            # margin, so the three limbs bind the doubt edges only.
+            rel_filter = (" AND (NOT (edge_type = ANY(%s)) OR "
+                          "(attrs->>'relation' IS NULL "
+                          "OR NOT (attrs->>'relation' = ANY(%s))"
+                          " OR attrs->>'relation' = ANY(%s)))")
+            params += [margin, sorted(lawful), list(asked)]
+        # **ORDER BY, because the trace is a PROOF.** A door
+        # replayed the same call with index scans disabled and
+        # got a different recorded REASON for the same person —
+        # the reached set was identical, which is the worse
+        # failure. `route/resolve.py` orders every edge query
+        # for this reason; this one did not. The order is SQL's and is
+        # never redone in Python, whose string order is not the
+        # database collation's.
+        cur.execute(
+            f"SELECT edge_type, {near}, {far}, attrs->>'relation' "
+            f"FROM graph.edges WHERE release_id = %s "
+            f"AND ontology_release = %s AND edge_type = ANY(%s) "
+            f"AND {near} = ANY(%s){rel_filter} ORDER BY {far}",
+            params)
+        for edge_type, node, other, relation in cur.fetchall():
+            level.setdefault((direction, edge_type, node), []).append(
+                (other, relation))
+    return level
+
+
 def _has_unreached_neighbours(cur, release_id, ontology_release, rules,
                               frontier, seen, doubt) -> list[str]:
     """Which frontier nodes actually have somewhere further to go.
@@ -217,6 +285,8 @@ def _has_unreached_neighbours(cur, release_id, ontology_release, rules,
     when unworked — so the claim is measured, not assumed.
     """
     left = []
+    level = _edges_of_level(cur, release_id, ontology_release, rules,
+                            frontier, ("fwd",) if doubt else ())
     for here in frontier:
         for edge_type, rule in sorted(rules.items()):
             mark = rule.get("expands")
@@ -226,14 +296,8 @@ def _has_unreached_neighbours(cur, release_id, ontology_release, rules,
                 direction = "fwd"
             else:
                 continue
-            near, far = (("src_node", "dst_node") if direction == "fwd"
-                         else ("dst_node", "src_node"))
-            cur.execute(
-                f"SELECT {far} FROM graph.edges WHERE release_id = %s "
-                f"AND ontology_release = %s AND edge_type = %s "
-                f"AND {near} = %s ORDER BY {far}",
-                (release_id, ontology_release, edge_type, here.node))
-            if any(other not in seen for (other,) in cur.fetchall()):
+            if any(other not in seen for other, _ in
+                   level.get((direction, edge_type, here.node), ())):
                 left.append(here.node)
                 break
     return sorted(set(left))
@@ -409,6 +473,10 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
             break
         depth += 1
         nxt: list[Reached] = []
+        level = _edges_of_level(
+            cur, release_id, ontology_release, rules, frontier,
+            ("fwd", "rev") if doubt else (),
+            lawful=lawful, asked=clean_doubt_relations)
         for here in frontier:
             # **CERTAIN EDGES FIRST.** A door found `adjacent_to` <
             # `contains` alphabetically, so a node reachable BOTH ways
@@ -435,44 +503,8 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                     # `terminal` is step 3's, per the note above.
                     continue
                 for direction in directions:
-                    near, far = (("src_node", "dst_node") if direction == "fwd"
-                                 else ("dst_node", "src_node"))
-                    # **ORDER BY, because the trace is a PROOF.** A door
-                    # replayed the same call with index scans disabled and
-                    # got a different recorded REASON for the same person —
-                    # the reached set was identical, which is the worse
-                    # failure. `route/resolve.py` orders every edge query
-                    # for this reason; this one did not.
-                    rel_filter = ""
-                    params = [release_id, ontology_release, edge_type, here.node]
-                    if mark == _DOUBT_ONLY and clean_doubt_relations is not None:
-                        # **THE DEFAULT WINS AT THE MARGIN (C5-9).** The
-                        # first limb is the ruling: `= ANY` is FALSE
-                        # against NULL, so an adjacency naming no
-                        # relation used to be dropped by a filter it was
-                        # never a candidate for. **AND THE RULING COVERS
-                        # THE WHOLE NAMELESS VALUE-DOMAIN (doubt-F1):**
-                        # the first cure stopped at SQL NULL, so an EMPTY
-                        # or UNRATIFIABLE value — names nothing the
-                        # ontology ever ruled — was still dropped
-                        # silently, on this same line. The middle limb
-                        # widens every value OUTSIDE the ontology's legal
-                        # set onto NULL's path. The last limb is
-                        # UNTOUCHED — a RATIFIED name the caller did not
-                        # ask for is still excluded, because the ruling
-                        # widens the nameless cases and not the filter.
-                        rel_filter = (" AND (attrs->>'relation' IS NULL "
-                                      "OR NOT (attrs->>'relation' = ANY(%s))"
-                                      " OR attrs->>'relation' = ANY(%s))")
-                        params.append(sorted(lawful))
-                        params.append(list(clean_doubt_relations))
-                    cur.execute(
-                        f"SELECT {far}, attrs->>'relation' FROM graph.edges "
-                        f"WHERE release_id = %s "
-                        f"AND ontology_release = %s AND edge_type = %s "
-                        f"AND {near} = %s{rel_filter} ORDER BY {far}",
-                        params)
-                    for other, relation in cur.fetchall():
+                    for other, relation in level.get(
+                            (direction, edge_type, here.node), ()):
                         applied.add((edge_type, mark))
 
                         if other in seen:
