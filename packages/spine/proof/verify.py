@@ -948,12 +948,15 @@ class TokenMemory:
         digest, the pinned CA), each behind its own length. Any other byte
         is another key, and is asked.
       * ONLY A PASS. A refusal, a timeout or an exception is never kept.
-      * THE CLOCK is openssl's other input: a token stops verifying when a
-        certificate under it ends. So a pass is kept only when openssl ALSO
-        verifies the token as of the entry's own last instant (`-attime`),
-        and is reused only between those two instants on the wall clock. A
-        certificate that ends sooner is asked about on every call, as
-        without a memory, and so is a clock set back before the check.
+      * THE CLOCK is openssl's other input, through the dates certificates
+        begin and end. So a pass is kept only when no date in the token or
+        in the pin's certificates lies inside the entry's life
+        (`_no_date_inside`): openssl's answer is then the same at every
+        instant of it, and it is asked for the first and the last by name
+        (`-attime`), so a step of the machine's clock during a call cannot
+        place an entry where openssl was not asked. A certificate that ends
+        sooner, or two of one authority with a gap between them, is asked
+        about on every call, as without a memory.
       * THE AGE is spread by the key over the second half of
         TOKEN_MEMORY_SECONDS: tokens first read together (a restart) do not
         all come due together. A day, and not the certificate's whole life,
@@ -974,7 +977,7 @@ class TokenMemory:
         return h.digest()
 
     @staticmethod
-    def until(key: bytes, since: float) -> int:
+    def until(key: bytes, since: int) -> int:
         spread = 1 + int.from_bytes(key[:4], "big") / 2**32
         return int(since + TOKEN_MEMORY_SECONDS / 2 * spread)
 
@@ -982,7 +985,7 @@ class TokenMemory:
         since, until, answer = self._kept.get(key, (0, -1, None))
         return answer if since <= time.time() <= until else None
 
-    def keep(self, key: bytes, since: float, until: int, answer) -> None:
+    def keep(self, key: bytes, since: int, until: int, answer) -> None:
         if key not in self._kept and len(self._kept) >= TOKEN_MEMORY_ENTRIES:
             now = time.time()
             self._kept = {k: v for k, v in self._kept.items()
@@ -990,6 +993,40 @@ class TokenMemory:
             if len(self._kept) >= TOKEN_MEMORY_ENTRIES:
                 return
         self._kept[key] = (since, until, answer)
+
+
+#: A certificate's date as DER writes it (RFC 5280 4.1.2.5), at every offset.
+_DATE_RE = re.compile(rb"(?=((?:[0-9]{2})?[0-9]{12})Z)")
+
+
+def _no_date_inside(token_der: bytes, ca_pem: bytes,
+                    since: int, until: int) -> bool:
+    """True when nothing in the token or in the pin's certificates that
+    reads as a date lies in `since`..`until`, both included. It searches the
+    BYTES and knows no structure, so no certificate is missed for where it
+    lies; a date that is no certificate's (the token's own genTime) only
+    costs one more question. False too for a pin that is not all
+    certificates, and for digits that are no real date. Not seen: a date
+    split into parts, which openssl reads and RFC 5280 (DER) forbids; the
+    look-ahead at `until` still stands behind that one."""
+    pinned = re.findall(rb"-----BEGIN CERTIFICATE-----([^-]*)"
+                        rb"-----END CERTIFICATE-----", ca_pem)
+    if len(pinned) != ca_pem.count(b"-----BEGIN"):
+        return False
+    try:
+        for der in (token_der, *(base64.b64decode(
+                b"".join(p.split()), validate=True) for p in pinned)):
+            for text in _DATE_RE.findall(der):
+                if len(text) == 12:
+                    text = (b"19" if text >= b"50" else b"20") + text
+                at = datetime(int(text[:4]), *(
+                    int(text[i:i + 2]) for i in range(4, 14, 2)),
+                    tzinfo=timezone.utc).timestamp()
+                if since <= at <= until:
+                    return False
+    except ValueError:
+        return False
+    return True
 
 
 def _token_refusal(token_der: bytes, digest: bytes, ca_pem: bytes,
@@ -1018,10 +1055,13 @@ def _token_refusal(token_der: bytes, digest: bytes, ca_pem: bytes,
             f.write(ca_pem)
         verify = ["openssl", "ts", "-verify", "-digest", digest.hex(),
                   "-in", tp, "-CAfile", cp]
+        # with a memory openssl is told the instant, and the entry begins
+        # at that one; without, openssl reads the clock itself
+        since = int(time.time())
+        as_of = [] if memory is None else ["-attime", str(since)]
         if not _says_ok(subprocess.run(
-                verify, capture_output=True, timeout=_TIMEOUT)):
+                [*verify, *as_of], capture_output=True, timeout=_TIMEOUT)):
             return "ts-verify failed"
-        since = time.time()  # after the answer: it holds from here
         text = subprocess.run(
             ["openssl", "ts", "-reply", "-in", tp, "-token_out", "-text"],
             capture_output=True, text=True, timeout=_TIMEOUT).stdout
@@ -1036,9 +1076,11 @@ def _token_refusal(token_der: bytes, digest: bytes, ca_pem: bytes,
             if at is not None:
                 memory.keep(memory.key(b"genTime", token_der), since, until, at)
             try:
-                if _says_ok(subprocess.run(
-                        [*verify, "-attime", str(until)],
-                        capture_output=True, timeout=_TIMEOUT)):
+                if _no_date_inside(
+                        token_der, ca_pem, since, until) and _says_ok(
+                        subprocess.run([*verify, "-attime", str(until)],
+                                       capture_output=True,
+                                       timeout=_TIMEOUT)):
                     memory.keep(key, since, until, True)
             except (OSError, subprocess.SubprocessError):
                 pass  # it verifies now, and is not remembered
