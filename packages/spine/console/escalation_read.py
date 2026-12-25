@@ -162,15 +162,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.console.pages import ListPage, Place, read_page
 from packages.spine.notify.owed import SEAT_HOLDS
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
-# THE OPEN QUEUE, HIGH-NEED FIRST. The founder's page mark sorts to the top
-# (`high_need DESC`), then the person waiting longest (`opened_at ASC`) — the
-# most-at-risk, longest-unreached person is the first thing the seat meets.
-# `member_ref` is the stable final tiebreak so two reads render one order.
-_OPEN = """
+_ROW = """
 SELECT t.task_id, t.member_ref, t.notice_id, t.reason, t.high_need,
        t.opened_at,
        n.owner_ref, n.urgency, n.harm_correction, n.state,
@@ -184,9 +181,24 @@ LEFT JOIN spine.notices n
 LEFT JOIN spine.last_inch_holders h
        ON h.tenant_id = t.tenant_id AND h.task_id = t.task_id
       AND h.ended_at IS NULL
-WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
+WHERE t.tenant_id = %(t)s"""
+
+# THE OPEN QUEUE, HIGH-NEED FIRST. The founder's page mark sorts to the top
+# (`high_need DESC`), then the person waiting longest (`opened_at ASC`) — the
+# most-at-risk, longest-unreached person is the first thing the seat meets.
+# `member_ref` is the stable final tiebreak so two reads render one order.
+_OPEN = _ROW + """ AND t.resolved_at IS NULL
 ORDER BY t.high_need DESC, t.opened_at ASC, t.member_ref
 """
+
+# THE SAME ORDER FOR A PAGE, but the final tiebreak is the task's id: a page's
+# place travels in a URL and names no person.
+_OPEN_PLACES = """
+SELECT CASE WHEN t.high_need THEN 0 ELSE 1 END AS rank,
+       (extract(epoch FROM t.opened_at) * 1000000)::bigint AS moment,
+       t.task_id AS id
+FROM spine.restore_reach_tasks t
+WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL"""
 
 
 class Escalation(BaseModel):
@@ -254,7 +266,8 @@ class Escalation(BaseModel):
 
 
 class OpenEscalations(BaseModel):
-    """The whole open last-inch queue for this seat. An EMPTY list is not a
+    """The open last-inch queue for this seat: the whole of it, or the page
+    `page` describes. An EMPTY list with nothing before it is not a
     miss and never a 404 — it is §7.1's best state, the calm near-dark page
     that says no one is unreached. The surface renders it as a sentence, and
     the distinction between empty-because-empty and empty-because-the-read-
@@ -264,12 +277,16 @@ class OpenEscalations(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     escalations: list[Escalation]
+    #: Set only when a page was asked for (`response_model_exclude_unset`).
+    page: ListPage | None = None
 
 
-def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
+def read_escalations(conn, *, tenant_id: str,
+                     after: Place | None = None) -> OpenEscalations:
     """The open restore-reach tasks a named human must work, high-need first.
 
-    Read-only; opens no transaction. Returns every OPEN task for the tenant —
+    Read-only; opens no transaction. Returns every OPEN task for the tenant,
+    or the one page of them that starts after the place `after` —
     a RESOLVED task has been worked and drops out, which is what makes this
     the live queue rather than a history. Never raises `LookupError`: this is
     a seat-scoped read like `read_send_posture`, and its empty answer is a
@@ -294,9 +311,16 @@ def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
                 "tenant_id must be a valid UUID "
                 "(hyphenated, 32-hex, or braced)"
             ) from None
-        cur.execute(_OPEN, {"t": tenant_id})
-        rows = cur.fetchall()
-    return OpenEscalations(escalations=[
+        page = {}
+        if after is None:
+            cur.execute(_OPEN, {"t": tenant_id})
+            rows = cur.fetchall()
+        else:
+            rows, page["page"] = read_page(
+                cur, open_rows=_OPEN_PLACES,
+                body=_ROW + " AND t.task_id = cut.id",
+                params={"t": tenant_id}, after=after)
+    return OpenEscalations(**page, escalations=[
         Escalation(
             task_id=str(task_id),
             member_ref=member_ref, notice_id=str(notice_id), reason=reason,

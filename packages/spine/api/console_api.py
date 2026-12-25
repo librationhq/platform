@@ -264,6 +264,7 @@ from packages.spine.console.disposition_read import (
 from packages.spine.console.ledger import (
     AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded)
 from packages.spine.console.notice_read import CardNotices, read_notices
+from packages.spine.console.pages import parse_place
 from packages.spine.console.posture import (
     BeatAlarm, SendPosture, SeriousEventPosture,
     _PgTransactionStatus, _TX_IDLE, _TX_INTRANS, _read_snapshot,
@@ -1062,9 +1063,11 @@ def console_beat_alarm(
         return read_beat_alarm(conn, tenant_id=tenant_id)
 
 
-@router.get("/escalations", response_model=OpenEscalations, dependencies=[Depends(_require_non_shield_operator)])
+@router.get("/escalations", response_model=OpenEscalations, response_model_exclude_unset=True,
+            dependencies=[Depends(_require_non_shield_operator)])
 def console_escalations(
     operator: WitnessedOperator = Depends(require_operator),
+    after: str | None = None,
 ) -> OpenEscalations:
     """THE LAST INCH — the OPEN restore-reach tasks a named human must work,
     high-need first (safety fork #2). An unreached high-need recipient's
@@ -1125,11 +1128,21 @@ def console_escalations(
     same dependency, fed `operator.handle`. THIS read still takes no acts:
     it carries `task_id` so the surface can name the row the human closes,
     and nothing more of the person than it ever did.
+
+    **`?after=` ASKS FOR A PAGE** (`console/pages.py`): empty for the first, then
+    each page's `next_after`. Without it the answer is the whole queue, which no
+    longer fits its access record from 2,044 tasks on (a notice each): a 500.
     """
     tenant_id = _operator_tenant_id(operator)
+    try:
+        place = None if after is None else parse_place(after)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail="after must be the next_after of a page of this list") from None
     with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
-        served = read_escalations(conn, tenant_id=tenant_id)
+        served = read_escalations(conn, tenant_id=tenant_id, after=place)
         with conn.cursor() as cur:
             access.seal(cur, "GET /api/console/escalations",
                         tenant_id=tenant_id, seat=operator, served=served)
