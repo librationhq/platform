@@ -15,6 +15,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine.intake import damper, tripwire  # noqa: E402
 
 
+# The time limits below are on this thread's own CPU seconds. The matcher only computes, and on a CI runner that shares
+# its CPUs a clock on the wall also counts the wait for one: that turned a 0.7 s flood red on main on 23 December 2026 (run 51433183547).
 class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
     """#3720 (Floor-1 §5.8): frozen skeleton map, mixed U+00AD, and trailing-run double threats."""
 
@@ -48,9 +50,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("199kib_stretched_62shy_dp", ("aaa\u00ad" * 62 + " ") * 800),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(flood)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, 5.0, f"soft-hyphen flood {label} took {elapsed:.3f}s")
 
@@ -98,9 +100,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("200k_ab", "a" * 200_000 + "b", 2.0),
         ):
             with self.subTest(case=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, limit, f"{label} took {elapsed:.4f}s (limit {limit:.3f}s)")
 
@@ -128,9 +130,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("5k_unique_xsmoke", "".join(f"x{i}s\u00admoke " for i in range(5000))),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(flood)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, 5.0, f"flood {label} took {elapsed:.4f}s")
 
@@ -173,9 +175,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("azzz_2mb", ("a" * 50 + "zzz ") * 40_000, 5.0),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, limit, f"{label} took {elapsed:.4f}s (limit {limit:.3f}s)")
 
@@ -319,9 +321,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("azzz_2mb", ("a" * 50 + "zzz ") * 40_000, 5.0),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, limit, f"{label} took {elapsed:.4f}s (limit {limit:.3f}s)")
 
@@ -536,12 +538,12 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ):
                 with self.subTest(flood=label):
                     signal.alarm(15)
-                    t0 = time.perf_counter()
+                    t0 = time.thread_time()
                     try:
                         hit = tripwire.tripwire_hit(flood)
                     finally:
                         signal.alarm(0)
-                    elapsed = time.perf_counter() - t0
+                    elapsed = time.thread_time() - t0
                     self.assertFalse(hit)
                     self.assertLess(elapsed, 8.0, f"{label} took {elapsed:.4f}s (limit 8.000s)")
         finally:
