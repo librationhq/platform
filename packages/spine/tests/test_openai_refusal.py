@@ -23,19 +23,23 @@ from http.client import HTTPConnection
 import json
 import socket
 import threading
-import time
 import unittest
 from unittest.mock import patch
 
 from evals.tranche.pipeline_observation import reconcile_observation
 from evals.tranche.refusal_attribution import refusal_attribution
-from packages.spine.understand import pipeline, provider
+from packages.spine.understand import client, pipeline, provider
 from packages.spine.understand.client import (
     OPENAI_COMPAT, ProviderStreamError, StreamTruncated,
     openai_error_of, openai_is_progress,
 )
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
 from packages.spine.understand.runs import _withhold_and_keep_prose
+
+#: No test here is about a deadline: every stream ends by its own frames or by the server's close, so these seconds
+#: only end a hang. The runner's are longer, so that the client ends a stuck call.
+PATIENT = {"first_progress_seconds": 60.0, "hard_timeout_seconds": 60.0}
+_RUNNER = {"first_progress_seconds": 120.0, "card_landing_seconds": 120.0, "hard_timeout_seconds": 120.0}
 
 _HEAD = (
     b"HTTP/1.1 200 OK\r\n"
@@ -133,12 +137,9 @@ def _socketpair_http_server(respond):
                 t.join(5.0)
 
 
-def _write_sse_stream(peer: socket.socket, frames: list[dict | str], *,
-                      delay: float = 0.0, terminate: bool = True) -> None:
+def _write_sse_stream(peer: socket.socket, frames: list[dict | str], *, terminate: bool = True) -> None:
     peer.sendall(_HEAD)
-    for idx, frame in enumerate(frames):
-        if delay and idx > 0:
-            time.sleep(delay)
+    for frame in frames:
         peer.sendall(_sse_data(frame))
     if terminate:
         peer.sendall(b"0\r\n\r\n")
@@ -213,6 +214,8 @@ def _run_pipeline_with_call(call, *, health: pipeline.ProviderHealth | None = No
         }.items():
             stack.enter_context(patch.object(pipeline, name, return_value=value))
         stack.enter_context(patch.object(pipeline, "record_step", side_effect=fake_record_step))
+        stack.enter_context(patch.dict(pipeline.BUDGETS, _RUNNER))
+        stack.enter_context(patch.dict(pipeline.BREAKER, {"latency_to_open_ms": 120_000.0}))
         packet = pipeline.run_pipeline(
             conn, tenant_id="example-campus", card_id="example-gallery",
             call=call, prompts=prompts, input_refs=["report:1"],
@@ -276,8 +279,7 @@ class OpenAIRefusalAdapterTest(unittest.TestCase):
 
         call = provider.make_openai_compat_call(
             model="kimi-k3", api_key="fictional-key",
-            first_progress_seconds=1.0, hard_timeout_seconds=5.0,
-            max_completion_tokens=256, host="127.0.0.1", port=47123, tls=False)
+            **PATIENT, max_completion_tokens=256, host="127.0.0.1", port=47123, tls=False)
         with _socketpair_http_server(respond):
             with self.assertRaises(StreamTruncated):
                 call("u1", "prompt", lambda: None)
@@ -286,11 +288,10 @@ class OpenAIRefusalAdapterTest(unittest.TestCase):
 class OpenAIRefusalWireProviderTest(unittest.TestCase):
     """Real HTTP/1.1 chunked SSE -> stream_call -> make_openai_compat_call."""
 
-    def _make_call(self, *, first: float = 1.0, hard: float = 5.0):
+    def _make_call(self):
         return provider.make_openai_compat_call(
             model="kimi-k3", api_key="fictional-key",
-            first_progress_seconds=first, hard_timeout_seconds=hard,
-            max_completion_tokens=256, host="127.0.0.1", port=47123, tls=False)
+            **PATIENT, max_completion_tokens=256, host="127.0.0.1", port=47123, tls=False)
 
     def test_single_chunk_delta_refusal_returns_bare_refusal_with_usage_and_no_prose(self):
         secret_refusal = "I cannot help with fictional-member@example.edu request."
@@ -316,6 +317,16 @@ class OpenAIRefusalWireProviderTest(unittest.TestCase):
         self.assertNotIn("fictional-member", json.dumps(got.output.model_dump(mode="json")))
 
     def test_multi_chunk_delta_refusal_across_all_finish_reasons_and_slow_stream_liveness(self):
+        """Each frame that is progress re-arms the client's watchdog and reports to the runner, whatever the finish
+        reason: a slow refusal is kept alive by both. Counted, so no stream has to be slow here; what a re-armed
+        window then does is `test_understand_2533_watchdog_price`'s, on an injected clock."""
+        rearmed = []
+
+        class CountingWatchdog(client._Watchdog):
+            def progressed(self):
+                rearmed.append(1)
+                super().progressed()
+
         for finish_reason in ("stop", "content_filter", "refusal", "length", None, "<omit>"):
             final_choice = {"index": 0, "delta": {}}
             if finish_reason != "<omit>":
@@ -336,16 +347,19 @@ class OpenAIRefusalWireProviderTest(unittest.TestCase):
                 "[DONE]",
             ]
             progress_ticks = []
+            rearmed.clear()
             with self.subTest(finish_reason=finish_reason):
                 with _socketpair_http_server(
-                    lambda peer, _body, f=frames: _write_sse_stream(peer, f, delay=0.06)
-                ):
-                    got = self._make_call(first=0.18, hard=2.0)(
+                    lambda peer, _body, f=frames: _write_sse_stream(peer, f)
+                ), patch.object(client, "_Watchdog", CountingWatchdog):
+                    got = self._make_call()(
                         "u1", "The example gallery latch sticks.",
                         lambda: progress_ticks.append(1))
                 self.assertEqual(got.output, Abstained(cause="refusal"))
                 self.assertEqual((got.tokens_in, got.tokens_out), (17, 8))
-                self.assertGreaterEqual(len(progress_ticks), 2)
+                # Two refusal deltas and the usage; a finish reason that is itself the refusal is one more.
+                frames_of_progress = 4 if finish_reason in ("content_filter", "refusal") else 3
+                self.assertEqual((len(rearmed), len(progress_ticks)), (frames_of_progress, frames_of_progress))
 
     def test_pre_output_content_filter_and_refusal_finish_reasons_return_refusal_and_keep_usage(self):
         for finish_reason in ("content_filter", "refusal"):
@@ -465,8 +479,7 @@ class OpenAIRefusalPipelineEndToEndTest(unittest.TestCase):
     def _openai_call(self):
         return provider.make_openai_compat_call(
             model="kimi-k3", api_key="fictional-key",
-            first_progress_seconds=2.0, hard_timeout_seconds=10.0,
-            max_completion_tokens=256, host="127.0.0.1", port=47123, tls=False)
+            **PATIENT, max_completion_tokens=256, host="127.0.0.1", port=47123, tls=False)
 
     def test_u1_delta_refusal_engages_overlay_routes_triage_keeps_breaker_closed_and_hides_prose(self):
         refusal_prose = "I cannot evaluate a sensitive report mentioning Alice Example."
@@ -581,8 +594,7 @@ class OpenAIRefusalPipelineEndToEndTest(unittest.TestCase):
 
         call = provider.make_anthropic_call(
             model="claude-haiku-4-5", api_key="fictional-key",
-            first_progress_seconds=2.0, hard_timeout_seconds=10.0,
-            max_tokens=256, host="127.0.0.1", port=47123, tls=False)
+            **PATIENT, max_tokens=256, host="127.0.0.1", port=47123, tls=False)
         clock = [100.0]
         health = pipeline.ProviderHealth(clock=lambda: clock[0])
         with _socketpair_http_server(respond):
