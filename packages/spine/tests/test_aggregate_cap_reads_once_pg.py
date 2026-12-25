@@ -515,6 +515,42 @@ class AggregateCapReadsOncePgTest(unittest.TestCase):
         for what, count in asked.items():
             self.assertGreater(count, 40, (what, asked))
 
+    def test_a_damaged_seal_of_no_delivery_changes_nothing(self):
+        """The grouped read parses the time of every handoff on the campus,
+        also of one that belongs to no delivery. If one could raise, a single
+        damaged record would hold back every notice."""
+        damaged = NOT_TIMES + FAR_TIMES + (
+            "2026-08-25T13:00:60Z", "2026-08-25T13:00:00+15:60",
+            "2026-08-25T13:00:00-15:59:59", "9999-12-31T23:59:59-15:59",
+            "0001-01-01T00:00:00+15:59", "1900-02-29T00:00:00Z",
+            "2026-08-25T13:00:00Z BC", " 2026-08-25T13:00:00Z",
+            "2026-08-25T13:00:00Z\n", "\u0662026-08-25T13:00:00Z", "9" * 5000)
+        self.owner.execute("SET session_replication_role = replica")
+        self.addCleanup(self.owner.execute,
+                        "SET session_replication_role = origin")
+        campus = _History(self.owner, random.Random("damaged")).write()
+
+        def answers(swap=lambda _bound: None):
+            return [_check(self.app, campus.tenant, notice, cap=5, bound=bound,
+                           thaw=thaw, swap=swap(bound))
+                    for notice in campus.notices
+                    for bound in (True, False) for thaw in (True, False)]
+
+        before = answers()
+        self.assertTrue(any(rows for _, seen in before for _, rows in seen))
+        cards = [card for card, _delivery in campus.deliveries]
+        for value in damaged:
+            for chain in (True, False):
+                campus.seal(campus.rng.choice(cards),
+                            {"to": "sending", "delivery_id": campus.new_id(),
+                             "attempted_at": value}, NOW - US, chain=chain)
+        self.assertEqual(before, answers())
+        self.assertEqual(before, answers(_to_reference))
+        # The seals are read: without the grammar the same check raises.
+        with self.assertRaises(psycopg.DataError):
+            answers(lambda _bound: lambda _kind, sql: sql.replace(
+                agg._TIMESTAMPTZ_REGEX, "."))
+
     #: (what is lost, text in the statement, what it is broken into)
     BROKEN = (
         ("the candidate is not its own prior", "d.notice_id <> %(n)s::uuid",
