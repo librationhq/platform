@@ -55,33 +55,46 @@ def cpu_alarm(seconds):
 
 PIECES, ROUNDS = 16, 10
 OWN = 0.2  # seconds of CPU that all rounds of a text need by themselves, at least; time a host took away is not counted
+FIRST = 0.2  # seconds of CPU from which a text's first call is held to GROWS too: 4 times the dearest text in use
 GROWS = 4.0  # the limit of `grown`: work in proportion reads about 1 or less, quadratic work up to PIECES
 CPU = 0.5  # the limit of `seconds`: the dearest text in use costs 0.045 s on a loaded Mac, 0.11 s in an overloaded virtual machine
-ENDS = 10  # seconds of CPU for all rounds of one text, some 10 times what the dearest takes; more is no result but an end
+ENDS = 10  # seconds of CPU for all rounds of one text, some 9 times what the dearest takes; more is no result but an end
 
 
 def growth(work, size):
     """-> (grown, seconds). `work(n)` makes a call on an input of size n; only the call is timed. `grown` is how much
     more CPU `work(size)()` takes than the same amount of input in PIECES pieces, `work(size // PIECES)()`: in proportion
     to its input at most about 1 (the pieces also pay the fixed cost PIECES times), quadratic PIECES. `seconds` is what
-    the whole takes. Both sides do the same work, in turns, in this one thread, and the least of all rounds counts: a slow
-    or shared CPU slows both. What waits, or works elsewhere, is not seen here.
+    the whole takes, the dearer of the first time and later. Both sides do the same work, in turns, in this one thread,
+    and the least of all rounds counts: a slow or shared CPU slows both. What waits, or works elsewhere, is not seen here.
     A virtual machine books time that its host takes away as CPU of the call that ran. That only ever adds, so one round
     without it is enough for the right answer. Five rounds of a cheap text last some 10 ms and one stall covered them
     all (measured: 6.1 for work in proportion), so there are ROUNDS at least and more until they come to OWN seconds.
     They are reckoned from the smaller of the two sides, not read from the clock, so stolen time does not shorten them.
     What this does not bear: a host that takes nine tenths of the time from every call on the dearest text passes CPU,
-    and one that takes most of ENDS seconds from a text ends it."""
+    and one that takes most of ENDS seconds from a text ends it.
+    Work that is done once for a text and then remembered shows only in the first call on that text. So every other
+    one of the first ROUNDS also calls `work` once on a whole and on a piece that no call had before (a piece is 2
+    shorter each time, so that an even size stays even; `work` has to make another text for each size), and the least of
+    those counts as well: for `seconds` always, for `grown` from FIRST seconds on, because these are too few to tell the
+    growth of a cheap text from a stall. Not seen: remembered work below that, and what a process does once whatever the text."""
     whole, piece = work(size), work(size // PIECES)
-    least, rounds = [float("inf"), float("inf")], 0
-    while rounds < ROUNDS or rounds * max(2 * min(least), OWN / 1000) < OWN:  # 1,000 rounds at most
+    least, rounds = [float("inf")] * 4, 0
+    while rounds < ROUNDS or rounds * max(2 * min(least[:2]), OWN / 1000) < OWN:  # 1,000 rounds at most
         rounds += 1
-        for side, (call, times) in enumerate(((whole, 1), (piece, PIECES))):
+        calls = [(whole, 1), (piece, PIECES)]
+        if rounds <= ROUNDS and rounds % 2:
+            fresh = size // PIECES - (rounds + 1)
+            calls += [(work(fresh * PIECES), 1), (work(fresh), 1)]
+        for side, (call, times) in enumerate(calls):
             started = time.thread_time()
             for _ in range(times):
                 call()
             least[side] = min(least[side], time.thread_time() - started)
-    return least[0] / max(least[1], 1e-9), least[0]
+    grown = least[0] / max(least[1], 1e-9)
+    if least[2] >= FIRST:
+        grown = max(grown, least[2] / max(least[3] * PIECES, 1e-9))
+    return grown, max(least[0], least[2])
 
 
 def check_growth(case, work, size, words):

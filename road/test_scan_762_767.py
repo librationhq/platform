@@ -585,7 +585,7 @@ class WholeRepoAndScaling(unittest.TestCase):
             "slashes_and_the_word": lambda n: "/" * (n - 5) + " home",
             "file_slashes_and_the_word": lambda n: _FILE + "/" * (n - len(_FILE) - 5) + " home",
             "backslashes_and_the_word": lambda n: "c:" + "\\" * (n - 7) + " home",
-            "csi_url_flood": lambda n: "\x1b[34m" * (n // 5 - 20) + url,
+            "csi_url_flood": lambda n: "\x1b[34m" * (n // 5 - 20) + url + " " * (n % 5),  # another text for each n
             "ipv6_url_flood": of("https://a@[2001:db8::1]" + _U + _ALICE + " "),
             "userinfo_at_flood": of("https://a@"),
         }
