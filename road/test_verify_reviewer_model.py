@@ -750,17 +750,177 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "conflicting_record_models")
 
-    def test_mixed_or_switched_served_models_mid_session_rejected(self):
-        mixed = _write_lines(self.dir, "mixed.jsonl", [
+    def _several(self):
+        """A session served by two models; the first to appear is the last by name, so a sorted list shows."""
+        return _write_lines(self.dir, "several.jsonl", [
             {"type": "turn_context", "payload": {"model": "model-beta-2"}},
             {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1"}},
             {"type": "assistant", "message": {"role": "assistant", "model": "model-beta-2"}},
         ])
-        res = vrm.verify_transcript(mixed)
+
+    def test_every_served_model_is_attested_in_order_of_first_appearance(self):
+        res = vrm.verify_transcript(self._several())
+        self.assertTrue(res.ok, res.reason)
+        self.assertIsNone(res.error_code)
+        self.assertEqual(res.served_models, ["model-beta-2", "model-alpha-1"])
+        self.assertIsNone(res.served_model)  # no one model is given out as the whole of the session
+        self.assertEqual(res.attested_records, 3)
+
+        code, out, _err = _run_cli(["--transcript", self._several()])
+        self.assertEqual(code, 0)
+        self.assertIn("served_model=model-beta-2, model-alpha-1 ", out)
+
+    def test_expected_model_must_be_one_of_several_served(self):
+        for expected in ("model-beta-2", "model-alpha-1"):
+            with self.subTest(expected=expected):
+                res = vrm.verify_transcript(self._several(), expected_model=expected)
+                self.assertTrue(res.ok, res.reason)
+        for absent in ("model-gamma-5.4", "model-beta", "model-alpha"):
+            with self.subTest(absent=absent):
+                res = vrm.verify_transcript(self._several(), expected_model=absent)
+                self.assertFalse(res.ok)
+                self.assertEqual(res.error_code, "expected_model_mismatch")
+                self.assertEqual(res.served_models, ["model-beta-2", "model-alpha-1"])
+
+    @staticmethod
+    def _turn(model):
+        return {"type": "turn_context", "payload": {"model": model}}
+
+    @staticmethod
+    def _answer(**model):
+        return {"type": "assistant", "message": {"role": "assistant", "content": "Done", **model}}
+
+    def _assert_requested(self, records, requested, ok):
+        res = vrm.verify_transcript(_write_lines(self.dir, "asked.jsonl", records), expected_model=requested)
+        self.assertEqual(res.ok, ok, res.reason)
+        self.assertEqual(res.error_code, None if ok else "expected_model_mismatch")
+
+    def test_a_requested_model_that_answered_nothing_is_refused(self):
+        """Settings say what was asked for, an error record that nothing was answered: neither is an answer."""
+        asked, other = "model-beta-2", "model-alpha-1"
+        turn, answer = self._turn, self._answer
+        session = {"type": "session_meta", "payload": {"model": asked}}
+        error = {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": asked}}
+        for case, records, ok in (
+            ("turn_settings_every_answer_names_another", [turn(asked), answer(model=other), answer(model=other)], False),
+            ("session_settings_every_answer_names_another", [session, answer(model=other)], False),
+            ("session_settings_every_turn_set_to_another", [session, turn(other), answer(), turn(other), answer()], False),
+            ("settings_after_the_last_answer", [answer(model=other), turn(asked)], False),
+            ("an_error_record_every_answer_names_another", [error, answer(model=other)], False),
+            ("an_error_record_under_its_own_settings", [turn(asked), {**error, "message": {}}, turn(other), answer()], False),
+            ("it_answered_too_by_name", [turn(asked), answer(model=asked), answer(model=other), turn(asked)], True),
+            ("it_answered_too_by_its_turns_settings", [turn(asked), answer(), turn(other), answer()], True),
+            ("only_settings_name_a_model", [session, turn(asked), answer()], True),
+            ("settings_and_no_answer", [session], True),
+        ):
+            with self.subTest(case=case):
+                self._assert_requested(records, asked, ok)
+
+    def test_an_answer_naming_no_model_is_by_the_latest_settings_before_it(self):
+        asked, other = "model-beta-2", "model-alpha-1"
+        turn = self._turn
+        for shape, unnamed in (
+            ("assistant", self._answer()),
+            ("bare_assistant_role", {"role": "assistant", "content": "Done"}),
+            ("response", {"type": "response", "payload": {"type": "message", "role": "assistant", "content": "Done"}}),
+            ("response_item", {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": "Done"}}),
+            ("planner_response", {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Done"}),
+        ):
+            for case, records, ok in (
+                ("its_own_turn", [turn(asked), unnamed, turn(other), unnamed], True),
+                ("settings_replaced_before_it", [turn(asked), turn(other), unnamed], False),
+                ("settings_only_after_it", [unnamed, turn(asked), self._answer(model=other)], False),
+                ("settings_that_name_no_model_change_nothing",
+                 [turn(asked), {"type": "session_meta", "payload": {"model": None}}, unnamed, turn(other), unnamed], True),
+            ):
+                with self.subTest(shape=shape, case=case):
+                    self._assert_requested(records, asked, ok)
+
+    def test_among_several_models_the_requested_one_must_be_shown_to_have_answered(self):
+        asked, other = "model-beta-2", "model-alpha-1"
+        turn, answer = self._turn, self._answer
+        session = {"type": "session_meta", "payload": {"model": asked}}
+        error = {"type": "assistant", "isApiErrorMessage": True, "message": {"role": "assistant", "model": asked}}
+        usage = {"type": "response_metadata", "usage": {"output_tokens": 3}}
+        failed = {"type": "response", "status": "failed", "model": asked}
+        tool_call = [{"type": "tool_use", "id": "t1", "name": "run", "input": {}}]
+
+        def about(model):
+            """A record about a response: it names who gave it and has no content."""
+            return {"type": "response_metadata", "turn_metadata": {"model": model}}
+
+        for case, records, ok in (
+            ("the_answers_own_metadata_names_another", [turn(asked), answer(), about(other)], False),
+            ("a_record_with_no_model_and_no_content", [turn(asked), usage, answer(model=other)], False),
+            ("an_empty_answer_naming_none", [turn(asked), answer(content=[]), answer(model=other)], False),
+            ("its_own_turn_holds_only_a_usage_record", [turn(other), answer(), turn(asked), usage], False),
+            ("a_record_with_no_content_before_the_turns", [session, usage, turn(other), answer()], False),
+            ("an_empty_answer_before_the_turns", [session, answer(content=[{"type": "text", "text": ""}]), turn(other), answer()], False),
+            ("an_empty_answer_naming_it", [answer(model=asked, content=" "), answer(model=other)], False),
+            ("an_empty_answer_naming_it_then_unnamed_ones", [answer(model=asked, content=[]), turn(other), answer()], False),
+            ("an_empty_answer_naming_it_beside_metadata", [answer(model=asked, content=[]), about(other)], False),
+            ("a_failed_response_naming_it", [failed, answer(model=other)], False),
+            ("a_failed_response_naming_it_beside_unnamed_answers", [turn(other), answer(), failed], False),
+            ("nothing_was_answered", [turn(asked), turn(other)], False),
+            ("the_only_answer_comes_before_any_settings", [answer(), turn(asked), turn(other)], False),
+            ("an_error_record_and_no_answer", [turn(other), error], False),
+            ("an_error_record_naming_it_before_an_unnamed_answer", [turn(other), error, answer()], False),
+            ("only_settings_name_models_and_it_answered", [session, turn(asked), answer(), usage, turn(other), answer()], True),
+            ("metadata_names_models_and_it_answered", [turn(asked), answer(), about(asked), turn(asked), answer(), about(other)], True),
+            ("no_record_holds_content", [about(asked), about(other)], True),
+            ("it_only_called_a_tool", [answer(model=asked, content=tool_call), answer(model=other)], True),
+            ("no_other_model_is_named", [turn(asked), error], True),
+        ):
+            with self.subTest(case=case):
+                self._assert_requested(records, asked, ok)
+
+    def test_verdict_must_name_every_served_model_and_no_other(self):
+        for named in ("model-beta-2, model-alpha-1", "model-beta-2,model-alpha-1", "`model-beta-2`, `model-alpha-1`"):
+            with self.subTest(named=named):
+                vpath = _write_lines(self.dir, "all.txt", ["VERDICT: PASS", f"Served model: {named}"])
+                code, out, _err = _run_cli(["--transcript", self._several(), "--verdict-file", vpath, "--json"])
+                self.assertEqual(code, 0, out)
+                self.assertEqual(json.loads(out)["verdict_model"], "model-beta-2, model-alpha-1")
+
+        for label, lines, exp_code in (
+            ("only_the_first", ["Served model: model-beta-2"], "verdict_model_mismatch"),
+            ("only_the_second", ["Served model: model-alpha-1"], "verdict_model_mismatch"),
+            ("another_order", ["Served model: model-alpha-1, model-beta-2"], "verdict_model_mismatch"),
+            ("one_that_never_served", ["Served model: model-beta-2, model-alpha-1, model-gamma-5.4"], "verdict_model_mismatch"),
+            ("one_named_twice", ["Served model: model-beta-2, model-alpha-1, model-beta-2"], "verdict_model_mismatch"),
+            ("a_line_each", ["Served model: model-beta-2", "Served model: model-alpha-1"], "verdict_multiple_served_models"),
+            ("an_empty_name", ["Served model: model-beta-2, model-alpha-1,"], "verdict_invalid_served_model"),
+            ("prose_in_the_list", ["Served model: model-beta-2, then model-alpha-1"], "verdict_invalid_served_model"),
+            ("none_named", ["Commit: abcdef12"], "verdict_missing_served_model"),
+        ):
+            for verdict in ("PASS", "CANNOT JUDGE"):
+                with self.subTest(label=label, verdict=verdict):
+                    vpath = _write_lines(self.dir, "some.txt", [f"VERDICT: {verdict}", *lines])
+                    code, out, _err = _run_cli(["--transcript", self._several(), "--verdict-file", vpath, "--json"])
+                    self.assertEqual(code, 1)
+                    self.assertEqual(json.loads(out)["error_code"], exp_code)
+
+        # A verdict cannot add a model to a session that one model served.
+        single = _write_lines(self.dir, "single.jsonl", [
+            {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1"}},
+        ])
+        res = vrm.verify_transcript(single, verdict_text="VERDICT: PASS\nServed model: model-alpha-1, model-beta-2\n")
         self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "mixed_served_models")
-        self.assertIsNone(res.served_model)
-        self.assertEqual(res.served_models, ["model-alpha-1", "model-beta-2"])
+        self.assertEqual(res.error_code, "verdict_model_mismatch")
+
+    def test_no_attested_model_is_refused_whatever_the_verdict_names(self):
+        unattested = _write_lines(self.dir, "unattested.jsonl", [
+            {"type": "user", "model": "model-beta-2", "message": {"role": "user", "content": "Review this change"}},
+            {"type": "assistant", "message": {"role": "assistant", "content": "Served model: model-beta-2, model-alpha-1"}},
+        ])
+        vpath = _write_lines(self.dir, "claims.txt", ["VERDICT: PASS", "Served model: model-beta-2, model-alpha-1"])
+        for extra in ([], ["--expected-model", "model-beta-2"], ["--verdict-file", vpath]):
+            with self.subTest(extra=extra[:1]):
+                code, out, _err = _run_cli(["--transcript", unattested, *extra, "--json"])
+                self.assertEqual(code, 1)
+                payload = json.loads(out)
+                self.assertEqual(payload["error_code"], "no_attested_model")
+                self.assertEqual(payload["served_models"], [])
 
     def test_expected_model_and_verdict_file_enforcement(self):
         transcript = _write_lines(self.dir, "ok.jsonl", [
