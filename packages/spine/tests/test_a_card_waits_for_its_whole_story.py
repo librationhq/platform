@@ -91,9 +91,7 @@ STORY = {
         correction.reach_expired""",
     "the danger that goes to a person at once": """
         redirect.deflection_sealed redirect.contact_attempted
-        redirect.handoff_confirmed redirect.handoff_progress
-        emergency_handoff.artifact_ratified
-        emergency_handoff.artifact_revoked""",
+        redirect.handoff_confirmed redirect.handoff_progress""",
     "whether it was put right, and who disagreed": """
         verification.class_selected verification.ride_back_sent
         verification.sample_sent verification.confirmed
@@ -104,6 +102,7 @@ STORY = {
     "of the campus, never of a card (0136's `card_scope`), or staged by no "
     "one yet": """
         degrade.entered degrade.exited restore.performed anchor.superseded
+        emergency_handoff.artifact_ratified emergency_handoff.artifact_revoked
         access.door_answered access.holder_registered access.export_superseded
         retention.exit_accounting
         delivery.suppressed_shadow delivery.reconciled_send
@@ -536,7 +535,9 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
             self.campus, notice, readers)]
 
     def _a_pass_in_which(self, they_come, stands):
-        """`they_come` after the fold; or before it, and the chain stands."""
+        """`they_come` after the fold; or before it, and the chain stands.
+        The closing step folds once more behind the cards it moved, so then
+        it names the standing chain as well, beside its own report."""
         step = worker._terminal
 
         def after_the_fold(*args, **kwargs):
@@ -551,7 +552,9 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
             they_come()
             self._refuse(first="40P01")
             out = self._beat()
-        self.assertEqual(set(out["errors"]), {"chain"} if stands else set())
+        self.assertEqual(set(out["errors"]),
+                         {"chain", "terminal"} if stands else set(),
+                         out["errors"])
         return out
 
     def _waiting(self, card):
@@ -565,8 +568,8 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
             with self.subTest(chain_stands=stands):
                 self._new_campus()
                 cards = self._a_card_in_each_state()
-                routed, gate = cards["ratified"], cards["at the proof gate"]
-                links = [link for card in (routed, gate)
+                read = [cards["ratified"], cards["verified"]]
+                links = [link for card in read
                          for link in self._a_live_notice(card, 50)]
 
                 def they_read():
@@ -575,25 +578,27 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
                             SPINE_TENANT_ID=self.campus):
                         self.assertEqual({TestClient(app).get(link).status_code
                                           for link in links}, {200})
-                    for card in (routed, gate):
+                    # no card closes while its notice is out, read or not
+                    self.admin.execute(
+                        "UPDATE spine.notices SET state = 'notice_resolved' "
+                        "WHERE card_id = ANY(%s::uuid[])", (read,))
+                    for card in read:
                         self.assertEqual(self._waiting(card),
                                          ["delivery.page_fetched"] * 50)
 
                 out = self._a_pass_in_which(they_read, stands)
-                self.assertEqual(self._base(routed), "routing_exception", out)
-                # a card is not closed while its notice is out, read or not
-                self.assertEqual([(h["card_id"], h["layer"])
-                                  for h in out["terminal"]["held"]],
-                                 [(gate, "guard")])
-                self.admin.execute("UPDATE spine.notices SET state = 'expired'"
-                                   " WHERE card_id = %s", (gate,))
-                self._beat()
-                self.assertEqual(self._base(gate), "resolved")
-                self.assertEqual(len(self._waiting(gate)) >= 50, stands)
+                self.assertEqual([self._base(c) for c in read],
+                                 ["routing_exception", "resolved"], out)
+                self.assertEqual(self._held(out), [])
+                if stands:  # and what they left waits still
+                    self.assertEqual([self._waiting(c).count(
+                        "delivery.page_fetched") for c in read], [50, 50])
 
     def test_what_a_step_does_not_read_holds_no_card(self):
-        """Every kind the closing step leaves out; and for the routing step
-        every kind but the words on the claims."""
+        """Every kind that holds no card, on each card a step would move; on
+        the confirmed one also what the system and the work order left."""
+        kept = [w for w in CLOSED_LITERALS
+                if w.startswith(("understand.", "workorder."))]
         for stands in (False, True):
             with self.subTest(chain_stands=stands):
                 self._new_campus()
@@ -601,8 +606,8 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
 
                 def they_come():
                     for state in MOVES:
-                        kinds = (CLOSED_LITERALS - {*worker._WORDS}
-                                 if state == "ratified" else HOLDS_NO_CARD)
+                        kinds = [*HOLDS_NO_CARD,
+                                 *(kept if state == "ratified" else ())]
                         for literal in kinds:
                             self._stage(cards[state], literal, _actor=HUMAN)
                         self.assertEqual(self._waiting(cards[state]),
@@ -637,20 +642,27 @@ class TheHoldHasItsRightName(attestation.AttestationExport,
                              unittest.TestCase):
     # ── W9 (a selection still staged: `test_attestation_source.py`) ──────
     def test_a_sealed_selection_only_waits_and_is_not_called_unproved(self):
-        card, _ = self._route()
-        self._post_attestation(card)
-        self._export(card)  # its selection is sealed and its source proved
-        self._complete_protect(card)
-        self.fixture._q(
-            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload) VALUES (%s, %s, 'workorder.closed', %s)",
-            attestation.fixtures.T, card, json.dumps({"_actor": HUMAN}))
-        report = self._finish()
-        self.assertEqual(report["resolved"], 0)
-        self.assertEqual([(h["card_id"], h["layer"]) for h in report["held"]],
-                         [(card, "unfolded")])
-        self._export(card)
-        self.assertEqual(self._finish()["resolved"], 1)
+        for base in ("active", "resolved_pending_proof"):
+            with self.subTest(base=base):
+                card, _ = self._route()
+                self._post_attestation(card)
+                self._export(card)  # its selection is sealed, its source proved
+                self._complete_protect(card)
+                self.fixture._q(
+                    "UPDATE spine.cards SET base = %s WHERE card_id = %s",
+                    base, card)
+                self.fixture._q(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, 'workorder.closed', "
+                    "%s)", attestation.fixtures.T, card,
+                    json.dumps({"_actor": HUMAN}))
+                report = self._finish()
+                self.assertEqual(report["resolved"], 0)
+                self.assertEqual(
+                    [(h["card_id"], h["layer"]) for h in report["held"]],
+                    [(card, "unfolded")])
+                self._export(card)
+                self.assertEqual(self._finish()["resolved"], 1)
 
 
 if __name__ == "__main__":

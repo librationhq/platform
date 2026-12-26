@@ -2074,10 +2074,8 @@ def _whole_story_belt(conn, tenant_id: str, card_id: str, belt, waits: bool,
     try:
         if not belt(card):
             return False
-    except _SourceUnproved as unproved:
-        # A sealed selection only lacked an export: a pass makes none for a
-        # card that waits. One still staged is itself what has no proof.
-        if waits and _selection_sealed(conn, tenant_id, *unproved.args):
+    except _SourceUnproved:
+        if waits:  # a pass makes no export for a card that waits
             raise _StoryWaits from None
         raise
     _require_whole_story(conn, tenant_id, card_id, waits)
@@ -2864,14 +2862,6 @@ def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None
         return row[0] if row is not None else None
 
 
-def _selection_sealed(conn, tenant_id: str, staging_id: str) -> bool:
-    with conn.cursor() as cur:
-        cur.execute("SELECT folded FROM spine.event_staging WHERE "
-                    "tenant_id = %s AND staging_id = %s",
-                    (tenant_id, staging_id))
-        return cur.fetchone()[0]
-
-
 class _RestHeld(Exception):
     """A zero-audience card's rest hold found under the committing card lock."""
 
@@ -2889,7 +2879,22 @@ def _require_in_transaction(conn, what: str) -> None:
         raise RuntimeError(f"{what} requires the committing transaction")
 
 
-def _unfolded_hold(card_id: str) -> dict:
+def _source_hold(card_id: str) -> dict:
+    return {"card_id": card_id, "layer": "source",
+            "detail": "the verification selection has no source proof in this export"}
+
+
+def _unfolded_hold(conn, tenant_id: str, card_id: str) -> dict:
+    """A card that waits for the next fold. Where the selection its proof
+    rests on is itself what waits, the hold is `source`, as for every
+    selection without a proof."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM spine.event_staging WHERE tenant_id = %s "
+            "AND staging_id = %s AND NOT folded",
+            (tenant_id, _current_machine_selection(conn, tenant_id, card_id)))
+        if cur.fetchone() is not None:
+            return _source_hold(card_id)
     return {"card_id": card_id, "layer": "unfolded",
             "detail": "an event of this card is not in the chain yet"}
 
@@ -2942,7 +2947,7 @@ def _source_belt(conn, tenant_id: str, card_id: str,
     _require_in_transaction(conn, "seal_proof belt")
     selection = _current_machine_selection(conn, tenant_id, card_id)
     if selection is not None and (card_id, selection) not in proved_selections:
-        raise _SourceUnproved(selection)
+        raise _SourceUnproved
     return _active_correction_belt(conn, tenant_id, card_id, _card)
 
 
@@ -2986,7 +2991,7 @@ def _close_unverified_belt(conn, tenant_id: str, card_id: str, ask: str,
         return False
     selection = _current_machine_selection(conn, tenant_id, card_id)
     if selection is not None and (card_id, selection) not in proved_selections:
-        raise _SourceUnproved(selection)
+        raise _SourceUnproved
     return _active_correction_belt(conn, tenant_id, card_id, card)
 
 
@@ -3146,7 +3151,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               belt=partial(_rest_belt, conn, tenant_id,
                                            card_id))
             except _StoryWaits:
-                held.append(_unfolded_hold(card_id))
+                held.append(_unfolded_hold(conn, tenant_id, card_id))
                 continue
             except _RestHeld as exc:
                 held.append({"card_id": card_id, "layer": "rest",
@@ -3259,10 +3264,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                           **expect)
             done[action] += 1
         except _StoryWaits:
-            held.append(_unfolded_hold(card_id))
+            held.append(_unfolded_hold(conn, tenant_id, card_id))
         except _SourceUnproved:
-            held.append({"card_id": card_id, "layer": "source",
-                         "detail": "the verification selection has no source proof in this export"})
+            held.append(_source_hold(card_id))
         except ride_back.TerminalCloseRefused:
             held.append({"card_id": card_id, "layer": "enclosure",
                          "detail": "not_fictional"})
