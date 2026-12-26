@@ -10,11 +10,15 @@ Standard library only; runs on Python 3.12+.
 """
 from __future__ import annotations
 
+import _thread
 import ast
+import atexit
 import base64
 import collections.abc
 import concurrent.futures
+import contextvars
 import functools
+import gc
 import inspect
 import json
 import os
@@ -22,9 +26,13 @@ import pathlib
 import re
 import runpy
 import secrets
+import selectors
+import signal
 import subprocess
 import sys
 import threading
+import time
+import traceback
 import types
 
 if __name__ == "__main__":
@@ -42,8 +50,8 @@ DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
 _APPLY_PROBE_NAME = getattr(tier, "APPLY_PROBE_NAME", re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py\Z"))
 _BINDING_NAME = "INSERT_ONLY_TABLES"
 _CHILD_WAIT_TIMEOUT = 1.0  # after an unexpected end of the RPC: the probe is refused either way, this waits for its exit code
-# After `done`: ends a hang only. A sound probe on a stalled machine may leave late. What a probe leaves for the exit
-# without a thread and without atexit (a finalizer, a helper's exit handler, a process of multiprocessing) may run that long and is not seen.
+# For the exit work that the child runs before `done`, all of it, and again for its exit after `done`: ends a hang only.
+# Slow is no fault, and a sound probe on a stalled machine may leave late.
 _CHILD_EXIT_HANG = 60.0
 _SD_METHOD_PROBE = functools.singledispatchmethod(lambda self, _x: None).__get__(object(), object)
 _DISPATCH_CODES = frozenset(
@@ -82,8 +90,7 @@ def _migration_probe_files(folder):
 
 
 def _declared_tables(path):
-    """Read at most one unconditional top-level simple literal INSERT_ONLY_TABLES binding. Refuses a file that imports
-    atexit: what it leaves for the interpreter's exit runs after `done`, when nobody hears of a check that fails."""
+    """Read at most one unconditional top-level simple literal INSERT_ONLY_TABLES binding."""
     tree = ast.parse(path.read_bytes(), filename=str(path))
     declarations = []
     allowed_targets = set()
@@ -107,10 +114,6 @@ def _declared_tables(path):
                 allowed_targets.add(id(statement.target))
 
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)) and "atexit" in (
-            getattr(node, "module", None), *(a.name for a in node.names)
-        ):
-            raise ValueError(f"{path.name} probe must be synchronous: it cannot import atexit")
         if isinstance(node, (ast.Global, ast.Nonlocal)) and _BINDING_NAME in node.names:
             raise ValueError(f"{path.name} cannot declare global or nonlocal {_BINDING_NAME}")
         if isinstance(node, ast.NamedExpr) and node.target.id == _BINDING_NAME:
@@ -285,6 +288,85 @@ def _reject_unfinished_threads(failed, name):
         raise failed[0]
 
 
+def _heard(failed, show, value_of):
+    """A hook that keeps the error it is told of, and then does what `show` does."""
+    def hook(*args, **kwargs):
+        value = value_of(*args)
+        if not (show is threading.__excepthook__ and isinstance(value, SystemExit)):  # so a thread may end itself
+            failed.append(RuntimeError("an error without a value") if value is None else value)
+        return show(*args, **kwargs)
+    return hook
+
+
+def _run_exit_work(failed, name, on_sys):
+    """Run what waits for the interpreter's exit now, before `done`, while the parent still answers a query and hears
+    of a check that fails: exit handlers, finalizers, the processes that multiprocessing waits for, and `__del__` of
+    what only the probe's file held, or hung on `sys` (all but the names `on_sys`): nothing is heard once that goes.
+    Exit work can leave more of its kind, so this goes on until none is left.
+    An object that the probe hung on something that lives on, a module say, is deleted after `done` only: when its
+    `__del__` fails, the child leaves with status 1. A daemon thread or process is ended, not waited for."""
+    import multiprocessing.process  # here, not in the parent, which has no use for it
+
+    processes = []
+
+    class Children(set):
+        def add(self, process):
+            super().add(process)
+            if not process.daemon:
+                processes.append(process)
+
+    multiprocessing.process._children, left = Children(), multiprocessing.process._children
+    for process in left:
+        multiprocessing.process._children.add(process)
+    hooks, register, later = threading._threading_atexits, atexit.register, []
+
+    def register_later(handler, *args, **kwargs):  # atexit forgets, without a run, what is registered while it runs
+        later.append((handler, args, kwargs))
+        return handler
+
+    sys.unraisablehook = _heard(failed, sys.__unraisablehook__, lambda args: args.exc_value)  # again: a probe may replace it
+    sys.excepthook = _heard(failed, sys.excepthook, lambda _kind, value, _trace: value)  # weakref.finalize
+    print_exc = traceback.print_exc
+    traceback.print_exc = _heard(failed, print_exc, lambda *_: sys.exc_info()[1])  # multiprocessing.util
+    atexit.register = register_later
+    for _turn in range(10):
+        _reject_unfinished_threads(failed, name)
+        while later:
+            handler, args, kwargs = later.pop(0)
+            register(handler, *args, **kwargs)
+        while hooks:  # threading's own, which come before those of atexit
+            try:
+                hooks.pop()()
+            except BaseException as exc:
+                failed.append(exc)
+        atexit._run_exitfuncs()
+        getattr(_thread, "_shutdown", int)()  # from 3.13 on: waits for a thread that `threading` does not list
+        for added in vars(sys).keys() - on_sys:
+            delattr(sys, added)
+        gc.collect()
+        _reject_unfinished_threads(failed, name)
+        while processes:
+            process = processes.pop()
+            process.join()
+            if process.exitcode not in (0, -signal.SIGTERM):  # SIGTERM: the probe ended it
+                raise ValueError(f"{name} probe left a process that ended with status {process.exitcode}")
+        if not (hooks or later or atexit._ncallbacks()):
+            break
+    else:
+        raise ValueError(f"{name} probe must be synchronous: its exit work leaves more exit work without end")
+
+    def fails_after_done(args, show, leave):
+        show(args)
+        leave(1)
+
+    # No hook of this module stays, and the last one has none of its globals: one that holds them keeps what the probe
+    # hung on this module from being deleted at all.
+    atexit.register, traceback.print_exc = register, print_exc
+    sys.excepthook, threading.excepthook = sys.__excepthook__, threading.__excepthook__
+    multiprocessing.process._children = set(multiprocessing.process._children)
+    sys.unraisablehook = types.FunctionType(fails_after_done.__code__, {}, None, (sys.__unraisablehook__, os._exit))
+
+
 def _raise_remote_error(error_type, message):
     if not isinstance(error_type, str) or not isinstance(message, str):
         raise RuntimeError("invalid probe error RPC payload")
@@ -303,11 +385,30 @@ def _run_probe_in_child(path, query):
         text=True,
         encoding="utf-8",
     )
+    held, ends = b"", None  # what is read and not used yet; when exit work has to be over
+    unending = f"{path.name} probe left work for its exit that did not end (timed out)"
+
+    def next_line():
+        """The child's next line, or what there is at the end of the pipe. A blocking read would have no end when the
+        child's exit work hangs, also not by killing it: a process that it forked holds the pipe open."""
+        nonlocal held
+        with selectors.DefaultSelector() as selector:
+            selector.register(proc.stdout, selectors.EVENT_READ)
+            while b"\n" not in held:
+                if ends is not None and not selector.select(max(0, ends - time.monotonic())):
+                    raise RuntimeError(unending)
+                more = os.read(proc.stdout.fileno(), 65536)
+                if not more:
+                    break
+                held += more
+        line, newline, held = held.partition(b"\n")
+        return (line + newline).decode("utf-8")
+
     try:
         proc.stdin.write(json.dumps({"nonce": nonce}) + "\n")
         proc.stdin.flush()
         while True:
-            line = proc.stdout.readline()
+            line = next_line()
             if not line:
                 try:
                     rc = proc.wait(timeout=_CHILD_WAIT_TIMEOUT)
@@ -321,6 +422,9 @@ def _run_probe_in_child(path, query):
             if not isinstance(got_nonce, str) or not secrets.compare_digest(got_nonce, nonce):
                 raise RuntimeError(f"{path.name} probe sent unauthenticated RPC message")
             op = msg.get("op")
+            if op == "leaving":
+                ends = ends or time.monotonic() + _CHILD_EXIT_HANG
+                continue
             if op == "done":
                 try:
                     rc = proc.wait(timeout=_CHILD_EXIT_HANG)
@@ -332,6 +436,8 @@ def _run_probe_in_child(path, query):
             if op == "error":
                 _raise_remote_error(msg.get("type", "RuntimeError"), msg.get("msg", ""))
             if op == "query":
+                if ends is not None and time.monotonic() > ends:
+                    raise RuntimeError(unending)
                 sql, kwargs = _decode_query_request(msg)
                 try:
                     value = query(sql, **kwargs) if kwargs else query(sql)
@@ -383,6 +489,20 @@ def _child_send(rpc_out, nonce, payload):
     rpc_out.flush()
 
 
+def _run_probe(path, query):
+    """In the child. What the probe's file holds is free again when this returns."""
+    tables = _declared_tables(path)
+    module = runpy.run_path(str(path), run_name=f"db.{path.stem}")
+    probe = module.get("probe")
+    if module.get(_BINDING_NAME, ()) != tables:
+        raise ValueError(f"{path.name} needs a literal {_BINDING_NAME} assignment")
+    if (probe is None and not tables) or (probe is not None and not callable(probe)):
+        raise ValueError(f"{path.name} needs a callable probe or an insert-only table declaration")
+    if probe is not None:
+        _require_sync_probe(probe, path.name)
+        _reject_deferred_result(probe(query), path.name)
+
+
 def _child_main(probe_path_text):
     rpc_in_fd = os.dup(0)
     rpc_out_fd = os.dup(1)
@@ -420,27 +540,15 @@ def _child_main(probe_path_text):
             return reply.get("value")
 
         exit_code = 0
-        failed, shown = [], threading.excepthook
-
-        def _thread_failed(args):
-            failed.append(args.exc_value)
-            shown(args)
-
-        threading.excepthook = _thread_failed
+        failed = []  # the errors that no caller of the probe can catch
+        threading.excepthook = _heard(failed, threading.__excepthook__, lambda args: args.exc_value)
+        sys.unraisablehook = _heard(failed, sys.__unraisablehook__, lambda args: args.exc_value)
         try:
             path = pathlib.Path(probe_path_text)
-            tables = _declared_tables(path)
-            module = runpy.run_path(str(path), run_name=f"db.{path.stem}")
-            probe = module.get("probe")
-            if module.get(_BINDING_NAME, ()) != tables:
-                raise ValueError(f"{path.name} needs a literal {_BINDING_NAME} assignment")
-            if (probe is None and not tables) or (probe is not None and not callable(probe)):
-                raise ValueError(f"{path.name} needs a callable probe or an insert-only table declaration")
-            if probe is not None:
-                _require_sync_probe(probe, path.name)
-                result = probe(_rpc_query)
-                _reject_deferred_result(result, path.name)
-            _reject_unfinished_threads(failed, path.name)
+            on_sys = set(vars(sys))
+            contextvars.copy_context().run(_run_probe, path, _rpc_query)  # its context variables go with it
+            _child_send(rpc_out, nonce, {"op": "leaving"})
+            _run_exit_work(failed, path.name, on_sys)
             _child_send(rpc_out, nonce, {"op": "done"})
         except KeyboardInterrupt:
             exit_code = 130

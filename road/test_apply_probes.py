@@ -13,6 +13,7 @@ import sys
 import tempfile
 import textwrap
 import threading
+import types
 import unittest
 from unittest.mock import patch
 import warnings
@@ -196,13 +197,6 @@ class MigrationProbeDiscovery(unittest.TestCase):
             self.harness.run_migration_probes(seen.append, self.dir)
         self.assertEqual((seen, [p.returncode for p in started]), (["SELECT 1"], [0]))
 
-        put(self.dir, "apply_probe_example.py", textwrap.dedent("""\
-            import os
-            import weakref
-            def probe(query):
-                unread, _never_written = os.pipe()
-                weakref.finalize(os, os.read, unread, 1)  # runs when the interpreter leaves, and never returns
-            """))
         started.clear()
         real = subprocess.Popen
 
@@ -215,10 +209,32 @@ class MigrationProbeDiscovery(unittest.TestCase):
             return started[-1]
 
         self.assertLess(runner._CHILD_EXIT_HANG, 600)  # finite as shipped; the child below never leaves, so any will do
-        with patch.object(runner, "_CHILD_EXIT_HANG", 0.05), patch.object(runner.subprocess, "Popen", start):
-            with self.assertRaisesRegex(RuntimeError, "did not exit after done"):
-                self.harness.run_migration_probes(self.fail, self.dir)
-        self.assertEqual([p.returncode for p in started], [-signal.SIGKILL])
+        before, after = "left work for its exit that did not end", "did not exit after done"
+        for label, body, words in (
+            ("a finalizer", "weakref.finalize(os, hang)", before),
+            ("a handler that asks without end", "atexit.register(lambda: [query('SELECT 1') for _ in iter(int, 1)])", before),
+            ("a process that holds the pipe open", "multiprocessing.get_context('fork').Process(target=hang).start()", before),
+            ("an object that lives until the interpreter's end", "os.kept = Kept()", after),
+        ):
+            with self.subTest(label):
+                started.clear()
+                put(self.dir, "apply_probe_example.py", textwrap.dedent(f"""\
+                    import atexit, multiprocessing, os, signal, weakref
+                    unread, _never_written = os.pipe()
+                    def hang(read=os.read, unread=unread, main=os.getpid(), getpid=os.getpid, alarm=signal.alarm):
+                        if getpid() != main:
+                            alarm(20)  # the test leaves no process behind for longer
+                        read(unread, 1)
+                    class Kept:
+                        def __del__(self, hang=hang):
+                            hang()
+                    def probe(query):
+                        {body}
+                    """))
+                with patch.object(runner, "_CHILD_EXIT_HANG", 0.05), patch.object(runner.subprocess, "Popen", start):
+                    with self.assertRaisesRegex(RuntimeError, words):
+                        self.harness.run_migration_probes(lambda _sql: "1", self.dir)
+                self.assertEqual([p.returncode for p in started], [-signal.SIGKILL])
 
     # In a probe: what a thread does first, so that it ends only once the child waits for it before it says `done`.
     UNTIL_WAITED_FOR = textwrap.dedent("""\
@@ -274,18 +290,110 @@ class MigrationProbeDiscovery(unittest.TestCase):
         put(self.dir, "apply_probe_example.py", self.UNTIL_WAITED_FOR + textwrap.dedent("""\
             def probe(query):
                 threading.Thread(target=until_waited_for).start()
+                threading.Thread(target=sys.exit).start()  # ends itself: no error
                 query("SELECT 1")
             """))
         seen = []
         self.harness.run_migration_probes(seen.append, self.dir)
         self.assertEqual(seen, ["SELECT 1"])
 
-    def test_a_probe_that_leaves_a_check_for_the_exit_is_refused(self):
-        for line in ("import atexit", "import json, atexit as later", "from atexit import register"):
-            with self.subTest(line):
-                put(self.dir, "apply_probe_example.py", f"def probe(query):\n    {line}\n")
-                with self.assertRaisesRegex(ValueError, "cannot import atexit"):
+    LEFT_FOR_THE_EXIT = (
+        ("handler", "atexit.register(check, query)"),
+        ("handler of a probe that silences errors", "sys.unraisablehook = print; atexit.register(check, query)"),
+        ("handler of threading", "threading._register_atexit(check, query)"),
+        ("finalizer", "weakref.finalize(os, check, query)"),
+        ("object of the file", "global kept; kept = Kept(query)"),
+        ("finalizer of multiprocessing", "multiprocessing.util.Finalize(None, check, (query,), exitpriority=1)"),
+        ("object on sys", "sys.kept = Kept(query)"),
+        ("object in a context variable", "os.kept = contextvars.ContextVar('kept'); os.kept.set(Kept(query))"),
+        ("handler that a handler registers", "atexit.register(lambda: atexit.register(check, query))"),
+        ("handler that a thread of a handler registers", "atexit.register(lambda: threading.Thread("
+         "target=atexit.register, args=(check, query)).start())"),
+        ("process of a handler", "atexit.register(lambda: multiprocessing.get_context('fork').Process("
+         "target=check, args=(query,)).start())"),
+        ("process", "multiprocessing.get_context('fork').Process(target=check, args=(query,)).start()"),
+    )
+
+    def leave(self, start, wanted):
+        put(self.dir, "apply_probe_example.py", textwrap.dedent(f"""\
+            import atexit, contextvars, multiprocessing.util, os, sys, threading, weakref
+            def check(query):
+                assert query("the late check") == {wanted!r}, "the late check failed"
+            class Kept:
+                def __init__(self, query):
+                    self.query = query
+                def __del__(self):
+                    check(self.query)
+            def probe(query):
+                {start}
+            """))
+
+    def test_a_check_that_is_left_for_the_exit_is_heard(self):
+        """It runs before `done`: its query is answered, and when it fails the probe is refused in its words."""
+        for label, start in self.LEFT_FOR_THE_EXIT:
+            with self.subTest(label):
+                seen = []
+                self.leave(start, "2")
+                error, words = ((ValueError, "a process that ended with status 1") if label.startswith("process") else
+                                (AssertionError, "the late check failed"))
+                with self.assertRaisesRegex(error, words):
+                    self.harness.run_migration_probes(lambda sql: seen.append(sql) or "1", self.dir)
+                self.assertEqual(seen, ["the late check"])
+
+    def test_an_object_that_is_deleted_after_done_and_fails_is_heard(self):
+        for held_by in ("os.kept", "builtins.kept", "sys.modules['__main__'].kept"):
+            with self.subTest(held_by):
+                put(self.dir, "apply_probe_example.py", textwrap.dedent(f"""\
+                    import builtins, os, sys
+                    class Kept:
+                        def __del__(self):
+                            raise ValueError("the last check failed")
+                    def probe(query):
+                        {held_by} = Kept()
+                    """))
+                with self.assertRaisesRegex(RuntimeError, "exited with status 1"):
                     self.harness.run_migration_probes(self.fail, self.dir)
+
+    @unittest.skipUnless(sys.version_info >= (3, 13), "no such thread before 3.13")
+    def test_a_check_in_a_thread_that_threading_does_not_list_is_heard(self):
+        put(self.dir, "apply_probe_example.py", textwrap.dedent("""\
+            import _thread, time
+            def check(query):
+                time.sleep(1)  # so that only a wait for this thread can hear it; how long it takes decides nothing
+                assert query("the late check") == "2", "the late check failed"
+            def probe(query):
+                _thread.start_joinable_thread(lambda: check(query), daemon=False)
+            """))
+        with self.assertRaisesRegex(AssertionError, "the late check failed"):
+            self.harness.run_migration_probes(lambda _sql: "1", self.dir)
+
+    def test_a_sound_check_that_is_left_for_the_exit_may_be_slow(self):
+        """Half a minute passes while it runs, on the runner's clock; no real time does."""
+        runner = self.harness.apply_probes
+        for label, start in self.LEFT_FOR_THE_EXIT:
+            with self.subTest(label):
+                now, seen = [0.0], []
+
+                def slow(sql):
+                    now[0] += 30
+                    seen.append(sql)
+                    return "1"
+
+                self.leave(start, "1")
+                with patch.object(runner, "time", types.SimpleNamespace(monotonic=lambda: now[0])):
+                    self.harness.run_migration_probes(slow, self.dir)
+                self.assertEqual((seen, now), (["the late check"], [30.0]))
+
+    def test_exit_work_that_never_runs_out_is_refused(self):
+        put(self.dir, "apply_probe_example.py", textwrap.dedent("""\
+            import atexit, threading
+            def again():
+                threading.Thread(target=atexit.register, args=(again,)).start()
+            def probe(query):
+                again()
+            """))
+        with self.assertRaisesRegex(ValueError, "leaves more exit work without end"):
+            self.harness.run_migration_probes(self.fail, self.dir)
 
     def test_declared_tables_rejects_shadowing_and_bare_annotation(self):
         for label, source in (
