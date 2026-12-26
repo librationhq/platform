@@ -205,6 +205,7 @@ from packages.spine.console.holds import read_holds  # noqa: E402
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000fa"
@@ -945,10 +946,10 @@ class Holds(unittest.TestCase):
         commits — each sees the OTHER's notice still live, so neither may
         complete. Unserialized, both commit and the card rests at `guiding`
         with every obligation ended and nothing left to re-run the law: a
-        strand. The wrapper below makes that interleaving certain (each act
-        evaluates, then waits for the other before committing); the lock
-        makes the second evaluation wait for the first commit instead, and
-        the wait is released by the barrier's timeout."""
+        strand. The wrapper below makes that interleaving certain: an act that
+        has evaluated does not commit until the other has evaluated too, or is
+        seen in PostgreSQL waiting for this one's lock, which is the
+        serialized case and the only one a right product reaches."""
         import threading
 
         from packages.spine.notify import lifecycle
@@ -957,14 +958,14 @@ class Holds(unittest.TestCase):
         self._audience(card, 1)
         notices = [self._live_notice(card, 0), self._live_notice(card, 1)]
         real = lifecycle.complete_protect
-        gate = threading.Barrier(2, timeout=3)
+        evaluated, both = set(), threading.Event()
 
         def evaluate_then_meet(cur, **kw):
             moved = real(cur, **kw)
-            try:
-                gate.wait()
-            except threading.BrokenBarrierError:
-                pass  # the lock held the other act out: the serialized case
+            evaluated.add(cur.connection.info.backend_pid)
+            if len(evaluated) == 2:
+                both.set()
+            lock_waits.seen_waiting(cur.connection, both)
             return moved
 
         errors = []
@@ -980,6 +981,7 @@ class Holds(unittest.TestCase):
                         actor_ref=HANDLE, reason="the outage is over")
             except Exception as e:  # noqa: BLE001 — surfaced below
                 errors.append(e)
+                both.set()  # an act that failed is waited for no longer
 
         lifecycle.complete_protect = evaluate_then_meet
         try:
@@ -987,8 +989,7 @@ class Holds(unittest.TestCase):
                        for n in notices]
             for t in threads:
                 t.start()
-            for t in threads:
-                t.join(30)
+            lock_waits.finish(self, *threads)
         finally:
             lifecycle.complete_protect = real
         self.assertEqual(errors, [])
