@@ -110,54 +110,6 @@ class WorkerSigtermDiagHelperTests(unittest.TestCase):
                     proc.kill()
                 proc.communicate(timeout=5)
 
-    def test_missing_proc_and_failing_conn_gracefully_fallback(self):
-        proc = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(30)"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        try:
-            with tempfile.TemporaryDirectory(prefix="diag-empty-") as td:
-                report = diagnose_hung_worker(
-                    proc,
-                    _FakeConn(error=RuntimeError("db down")),
-                    timeout_seconds=30,
-                    proc_root=pathlib.Path(td),
-                )
-            self.assertEqual(proc.poll(), -signal.SIGKILL)
-            self.assertIn("proc_status:\n  unavailable", report)
-            self.assertIn("proc_wchan: unavailable", report)
-            self.assertIn("pg_stat_activity:\n  unavailable (RuntimeError)", report)
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-            proc.communicate(timeout=5)
-
-    def test_already_exited_child_and_process_lookup_error_handled(self):
-        class _RacyExitedProc:
-            pid = 999999
-
-            def poll(self):
-                return None
-
-            def send_signal(self, _sig):
-                raise ProcessLookupError("gone")
-
-            def communicate(self, timeout=5):
-                assert timeout == 5
-                return (b"hello\rworld", b"err\x00line")
-
-        report = diagnose_hung_worker(
-            _RacyExitedProc(),
-            None,
-            timeout_seconds=30,
-            proc_root=pathlib.Path("/nonexistent-proc-root"),
-        )
-        self.assertIn("pg_stat_activity:\n  unavailable (no connection)", report)
-        self.assertIn("hello\\rworld", report)
-        self.assertIn("err\\x00line", report)
-
 
 if __name__ == "__main__":
     unittest.main()

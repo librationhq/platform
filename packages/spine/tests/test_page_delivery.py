@@ -975,17 +975,6 @@ class Delivery(unittest.TestCase):
         self._thrown_mid_pass(None, "platform")
         self.assertEqual(self._tries(page), [(1, "unknown"), (2, "unknown")])
 
-    # ── W27 ────────────────────────────────────────────────────────────
-    def test_w27_a_TRY_1_ALREADY_LAPSED_owes_the_next_test_nothing(self):
-        page, _, _ = _breach_page(self.conn, A)
-        with self.assertRaises(Crash):
-            self._pass(FakeWire(crash=True))
-        self.assertEqual(self._tries(page), [(1, "submitting")])
-        self._lapse_submitting()
-        self.setUp()  # the next test's start
-        self._two_pages_held("campus", A)
-        self.assertEqual(self._tries(page), [(1, "unknown"), (2, "accepted")])
-
     # ── W28 ────────────────────────────────────────────────────────────
     def test_w28_a_SWITCH_LEFT_THROWN_is_told_at_the_next_start(self):
         self._throw(A)

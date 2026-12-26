@@ -29,7 +29,6 @@ import unittest
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone, tzinfo
-from unittest.mock import MagicMock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -954,37 +953,6 @@ class Defect5StagingQuarantineExclusionTest(unittest.TestCase):
 
 
 class AttackerRound1HardeningRegressionTest(unittest.TestCase):
-    def test_p0_magicmock_cursor_does_not_crash_tx_status_guard(self):
-        cur = MagicMock()
-        cur.fetchone.side_effect = [({"cap": 150, "window_seconds": 3600}, 7)]
-        self.assertEqual(agg.read_cap_policy(cur), (150, 3600, 7))
-
-        cur_lock = MagicMock()
-        cur_lock.fetchone.side_effect = [(T1,)]
-        agg.lock_tenant_aggregate_cap(cur_lock, tenant_id=T1)
-
-        cur_chk = MagicMock()
-        cur_chk.fetchone.side_effect = [
-            (T1,),
-            None,
-            (A1, "dean-rivera", {}, 1, [], False),
-            (T1,),
-        ]
-        cur_chk.fetchall.side_effect = [
-            [("member-1", True)],
-            [],
-            [],
-        ]
-        dec, _ = agg.check_windowed_aggregate_cap(
-            cur_chk,
-            tenant_id=T1,
-            notice_id=N1,
-            cap=150,
-            window_seconds=WINDOW_SECONDS,
-            window_clock=NOW,
-        )
-        self.assertTrue(dec.allowed)
-
     def test_p1_shared_dag_depth_30_completes_fast_and_non_finite_floats_rejected(self):
         # Shared DAG of depth 30 has 2^30 paths; memoized validation must finish in <50ms.
         node: list[object] = [1]

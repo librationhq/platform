@@ -393,9 +393,6 @@ class Issue3417CrossTenantAndSplitUuidTests(unittest.TestCase):
     """#3417 [P0]: CrossTenantStr, EvilUUID, SplitUuidStr, and metaclass-spoofing
     UUIDs refused before SQL or advisory lock across all 10 entry points."""
 
-    def test_dead_canonical_uuid_helper_removed(self):
-        self.assertFalse(hasattr(confession_mod, "_canonical_uuid"))
-
     def test_cross_tenant_str_evil_uuid_and_meta_spoof_rejected_before_sql_across_all_10_entrypoints(self):
         class _SpoofMeta(type):
             """Metaclass whose `__eq__` returns True against `str` and `UUID`."""

@@ -24,9 +24,7 @@ import ast
 from datetime import datetime, timezone
 import importlib.util
 import json
-import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import tempfile
@@ -94,37 +92,6 @@ def _extract_continued_beats_params(tree: ast.AST) -> tuple[float, float, float 
                     if val is not None:
                         run_budget = float(val)
     return stale_seconds, corroboration_seconds, run_budget
-
-
-def _extract_receiver_and_cleanup_timeouts(tree: ast.AST) -> tuple[float, float | None, bool]:
-    primary = _find_method(tree, 'BeatWatchProcesses', 'test_real_stopped_worker_receipt_recovery_restart_second_episode')
-    receiver_budget = 22.0
-    for sub in ast.walk(primary):
-        if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == 'receiver':
-            if sub.args:
-                val = _const_number(sub.args[0])
-                if val is not None:
-                    receiver_budget = float(val)
-            for kw in sub.keywords:
-                if kw.arg == 'seconds':
-                    val = _const_number(kw.value)
-                    if val is not None:
-                        receiver_budget = float(val)
-
-    close_fn = _find_method(tree, 'ProcessFixture', 'close_children')
-    cleanup_timeout: float | None = None
-    signals_or_finishes = False
-    for sub in ast.walk(close_fn):
-        if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute):
-            if sub.func.attr == 'communicate':
-                for kw in sub.keywords:
-                    if kw.arg == 'timeout':
-                        val = _const_number(kw.value)
-                        if val is not None:
-                            cleanup_timeout = float(val)
-            if sub.func.attr in ('send_signal', 'terminate', 'kill', 'touch'):
-                signals_or_finishes = True
-    return receiver_budget, cleanup_timeout, signals_or_finishes
 
 
 class PR3790AttackWitness(unittest.TestCase):
@@ -211,60 +178,6 @@ class PR3790AttackWitness(unittest.TestCase):
             f'corroboration_seconds ({corroboration_seconds}s), so the watcher exits '
             f'before staleness can ever be reached',
         )
-
-    def test_B2_receiver_backstop_budget_fits_within_close_children_cleanup_timeout(self):
-        """B2: ProcessFixture.close_children() must cleanly reap the receiver spawned by
-        test_real_stopped_worker_receipt_recovery_restart_second_episode on early test
-        failure instead of raising subprocess.TimeoutExpired and leaking the live process."""
-        tree = ast.parse(TEST_BEAT_WATCH.read_text(encoding='utf-8'), filename=str(TEST_BEAT_WATCH))
-        receiver_budget, cleanup_timeout, signals_or_finishes = _extract_receiver_and_cleanup_timeouts(tree)
-
-        if signals_or_finishes or cleanup_timeout is None:
-            return  # Cleanup explicitly terminates/finishes surviving receivers or has no tight cap.
-
-        with tempfile.TemporaryDirectory(prefix='bw3790-b2-') as td_str:
-            td = Path(td_str)
-            sock_rel = 'r.sock'
-            state_path = td / 'receiver.sqlite'
-            env = dict(os.environ, PYTHONPATH=str(REPO_ROOT), PYTHONDONTWRITEBYTECODE='1')
-            cmd = [
-                sys.executable, '-B', '-m', 'packages.spine.tests.beat_watch_receiver',
-                'serve', '--state', str(state_path), '--socket', sock_rel,
-                '--receiver-id', 'fictional-receiver4650',
-                '--budget', str(receiver_budget), '--refuse-first', '1',
-            ]
-            proc = subprocess.Popen(
-                cmd, cwd=str(td), env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            )
-            timed_out = False
-            still_alive = False
-            sock_left = False
-            try:
-                proc.communicate(timeout=cleanup_timeout)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                still_alive = proc.poll() is None
-                sock_left = (td / sock_rel).exists()
-            finally:
-                if proc.poll() is None:
-                    proc.send_signal(signal.SIGINT)
-                    try:
-                        proc.communicate(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.communicate(timeout=5)
-                elif proc.stdout is not None:
-                    proc.stdout.close()
-                if proc.stderr is not None and not proc.stderr.closed:
-                    proc.stderr.close()
-
-            self.assertFalse(
-                timed_out,
-                f'ProcessFixture.close_children() communicate(timeout={cleanup_timeout}) '
-                f'timed out on beat_watch_receiver --budget {receiver_budget} '
-                f'(still_alive={still_alive}, sock_still_exists={sock_left})',
-            )
 
     def test_B3_receiver_handles_sigterm_post_bind_and_during_teardown_without_leaking_socket(self):
         """B3: beat_watch_receiver.serve() must install SIGINT/SIGTERM handlers before

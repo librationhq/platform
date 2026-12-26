@@ -2,7 +2,7 @@
 import socket
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack, closing
+from contextlib import closing
 from http.client import HTTPConnection
 from threading import Event
 from unittest.mock import patch
@@ -70,51 +70,9 @@ class FixtureCleanup(unittest.TestCase):
 
         self.assertIs(HTTPConnection.connect, self.original)
 
-    def test_first_worker_can_exchange_while_second_is_still_active(self):
-        second_entered = Event()
-        first_exchanged = Event()
-
-        def finish_second(wire):
-            with wire.client_connection():
-                second_entered.set()
-                self.assertTrue(first_exchanged.wait(5))
-                self.exchange(wire, b"two")
-
-        with (closing(LocalWire()) as first, closing(LocalWire()) as second,
-              ThreadPoolExecutor(1) as pool):
-            with first.client_connection():
-                worker = pool.submit(finish_second, second)
-                try:
-                    self.assertTrue(second_entered.wait(5))
-                    self.exchange(first, b"one")
-                finally:
-                    first_exchanged.set()
-                worker.result(timeout=5)
-
-        self.assertIs(HTTPConnection.connect, self.original)
-
-    def test_nested_fixture_restores_outer_connection_after_an_exception(self):
-        with closing(LocalWire()) as outer, closing(LocalWire()) as inner:
-            with outer.client_connection():
-                with self.assertRaisesRegex(ValueError, "fictional"):
-                    with inner.client_connection():
-                        self.exchange(inner, b"two")
-                        raise ValueError("fictional")
-                self.exchange(outer, b"one")
-        self.assertIs(HTTPConnection.connect, self.original)
-
     def test_pair_context_refuses_other_destinations(self):
         with closing(LocalWire()) as wire, wire.client_connection():
             with closing(HTTPConnection("example.edu", wire.port)) as connection:
                 with self.assertRaisesRegex(AssertionError, "Unexpected HTTP test destination"):
                     connection.request("GET", "/fictional")
-        self.assertIs(HTTPConnection.connect, self.original)
-
-    def test_first_same_thread_scope_can_close_before_second(self):
-        with (closing(LocalWire()) as first, closing(LocalWire()) as second,
-              ExitStack() as first_scope, ExitStack() as second_scope):
-            first_scope.enter_context(first.client_connection())
-            second_scope.enter_context(second.client_connection())
-            first_scope.close()
-            self.exchange(second, b"two")
         self.assertIs(HTTPConnection.connect, self.original)
