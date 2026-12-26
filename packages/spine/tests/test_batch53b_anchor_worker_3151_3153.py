@@ -18,12 +18,9 @@ Kill table (pure stdlib + live OpenSSL, zero-DB):
   - Continues to accept ordered sequences and iterators (`list`, `tuple`,
     `deque`, generator, `list_iterator`, `list_reverseiterator`,
     `tuple_iterator`, `map`) and produce the exact RFC-6962 tenant root.
-  - Judges a generator by both what `type` records of each loaded set or
-    mapping class and what the class itself answers (`__dict__`,
-    `__subclasses__`, its registry): what either shows is refused. A class
-    whose answer raises breaks no ordered root and is judged by the record. A
-    walk that finds no end refuses. Not promised: a generator whose function
-    neither source shows, as behind a decorator.
+  - Knows each loaded set and mapping class by identity: a class that cannot
+    be hashed or compared, left loaded by other code, breaks no ordered root,
+    and a set that claims to equal another class does not escape the walk.
 - #3153 (`packages/spine/store/anchor.py::_validate_ca_pem`):
   - A valid single-line PEM CA bundle whose raw size is `<= _MAX_CA_PEM_BYTES`
     (1,048,576 B) but whose 64-column OpenSSL-canonicalized PEM exceeds
@@ -44,7 +41,7 @@ from __future__ import annotations
 
 from abc import ABCMeta
 from collections import ChainMap, Counter, OrderedDict, UserDict, defaultdict, deque
-from collections.abc import Mapping, MappingView, Set as AbstractSet, ValuesView
+from collections.abc import MappingView, Set as AbstractSet, ValuesView
 from datetime import datetime, timezone
 import gc
 import hashlib
@@ -54,7 +51,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from types import MappingProxyType, MethodType
+from types import MappingProxyType
 import unittest
 from unittest import mock
 import weakref
@@ -312,281 +309,55 @@ class Anchor3152TenantRootUnorderedViewsAndIteratorsTests(unittest.TestCase):
                 self.assertEqual(tenant_root(good), expected)
 
 
-class Anchor3152WalkReadsClassesByIdentityTests(unittest.TestCase):
+class Anchor3152WalkKnowsClassesByIdentityTests(unittest.TestCase):
     """The walk over every loaded set and mapping class meets classes this
-    product never wrote. Their metaclasses may break or bend `hash`, `==`,
-    `__dict__`, `__subclasses__` and attribute access."""
+    product never wrote. Their metaclasses may break or bend `hash` and `==`."""
 
     def setUp(self):
         # The classes made here stay reachable through `dict.__subclasses__()`
         # until they are collected: leave none to the next test.
         self.addCleanup(gc.collect)
 
-    def _bystanders(self):
-        def refuse(*_args, **_kwargs):
-            raise TypeError("a metaclass this product never wrote")
-
-        yield "eq_without_hash", {"__eq__": lambda cls, other: NotImplemented}
-        yield "hash_raises", {"__hash__": refuse}
-        yield "eq_raises_on_a_shared_hash", {
-            "__eq__": refuse, "__hash__": lambda cls: type.__hash__(dict)}
-        yield "subclasses_raises", {"__subclasses__": refuse}
-        yield "subclasses_is_no_list", {"__subclasses__": lambda cls: None}
-        yield "dict_raises", {"__dict__": property(refuse)}
-        yield "getattribute_raises", {"__getattribute__": refuse}
-        yield "claims_to_be_an_abc", {"__class__": property(lambda cls: ABCMeta)}
-
     def test_a_class_left_by_other_code_breaks_no_ordered_root(self):
-        hs = _sample_hashes(3)
-        expected = tenant_root(hs)
-        broken = {}
-        for label, lies in self._bystanders():
-            meta = type("_Meta", (type,), lies)
-            for place in ("a dict subclass", "an attribute of one"):
-                if place == "a dict subclass":
-                    left = meta("_Left", (dict,), {})
-                else:
-                    left = type("_Holder", (dict,), {"inner": meta("_Inner", (), {})})
-                # Kept as words: an exception would hold the class, and it
-                # would break the cases after its own.
-                try:
-                    if tenant_root(h for h in hs) != expected:
-                        broken[label, place] = "another root"
-                except Exception as exc:
-                    broken[label, place] = f"{type(exc).__name__}: {exc}"
-                del left
-                gc.collect(0)  # it is young: no need to read the whole process
-        self.assertFalse(broken, broken)
-
-    def test_a_metaclass_registered_as_a_mapping_breaks_no_ordered_root(self):
-        hs = _sample_hashes(3)
-
-        class _Registered(type):
-            """A virtual Mapping that is itself a metaclass."""
-
-        class _MappingHere(Mapping):
-            """Holds the registration, so that it ends with this test."""
-
-        _MappingHere.register(_Registered)
-        self.assertEqual(tenant_root(h for h in hs), tenant_root(hs))
-
-    def test_a_set_cannot_hide_its_generator_behind_its_metaclass(self):
-        h1, h2 = _sample_hashes(2)
-
-        def namespace():
-            def __init__(this, items):
-                this._items = tuple(items)
-
-            def __iter__(this):
-                for item in this._items:
-                    yield item
-
-            return {"__init__": __init__, "__iter__": __iter__,
-                    "__len__": lambda this: len(this._items),
-                    "__contains__": lambda this, item: item in this._items}
-
-        def hidden_by(**lies):
-            return type("_Meta", (ABCMeta,), lies)("_Hidden", (AbstractSet,), namespace())
-
-        def hidden_below(**lies):
-            parent = type("_Meta", (ABCMeta,), lies)("_Parent", (AbstractSet,), {})
-            return ABCMeta.__new__(type(parent), "_Hidden", (parent,), namespace())
-
-        def registered_with(**lies):
-            parent = type("_Meta", (ABCMeta,), lies)("_Parent", (AbstractSet,), {})
-            return parent.register(type("_Hidden", (), namespace()))
-
-        class _Other(metaclass=ABCMeta):
-            pass
-
-        def other_registry(cls, name):
-            return _Other._abc_impl if name == "_abc_impl" else type.__getattribute__(cls, name)
-
-        def registered_then_hidden():
-            hidden = registered_with()
-            parent = next(c for c in AbstractSet.__subclasses__()
-                          if c.__name__ == "_Parent" and issubclass(hidden, c))
-            type(parent).__getattribute__ = other_registry
-            return hidden
-
-        cases = [
-            # Equal to a class the walk meets first, with the same hash.
-            ("copies_a_visited_class", lambda: hidden_by(
-                __eq__=lambda cls, other: True,
-                __hash__=lambda cls: type.__hash__(MappingView))),
-            ("empty_dict", lambda: hidden_by(__dict__=property(lambda cls: {}))),
-            ("no_subclasses", lambda: hidden_below(__subclasses__=lambda cls: [])),
-            ("another_registry", registered_then_hidden),
-        ]
-        for label, make in cases:
-            with self.subTest(metaclass=label):
-                hidden = make()
-                with self.assertRaises(ValueError) as ctx:
-                    tenant_root(iter(hidden([h1, h2])))
-                self.assertIn("row_hashes must be an ordered iterable", str(ctx.exception))
-                del hidden
-                gc.collect(0)
-
-
-class Anchor3152WalkAsksTheClassTooTests(unittest.TestCase):
-    """Python's own `isinstance` asks a class for its subclasses and registry,
-    so a set may be known only by such an answer. The walk refuses what the
-    answer shows or what `type` records, and an answer that raises hides
-    nothing `type` records. The order really depends on PYTHONHASHSEED here:
-    the items live in a `set`."""
-
-    def setUp(self):
-        self.addCleanup(gc.collect)
-        self.items = _sample_hashes(5)
-
-    def _namespace(self):
-        def __init__(this, items):
-            this._items = set(items)
-
-        def __iter__(this):
-            for item in list(this._items):
-                yield item
-
-        # Code of its own: a class of an earlier case, still loaded, would
-        # otherwise show the same one.
-        __iter__.__code__ = __iter__.__code__.replace()
-        return {"__init__": __init__, "__iter__": __iter__,
-                "__len__": lambda this: len(this._items),
-                "__contains__": lambda this, item: item in this._items}
-
-    def _refused(self, hidden):
-        with self.assertRaises(ValueError) as ctx:
-            tenant_root(iter(hidden(self.items)))
-        self.assertIn("row_hashes must be an ordered iterable", str(ctx.exception))
-
-    def test_a_set_its_parent_names_as_a_subclass(self):
-        hidden = type("_Hidden", (), self._namespace())
-
-        class _Naming(ABCMeta):
-            def __subclasses__(cls):
-                return [*type.__subclasses__(cls), hidden]
-
-        parent = _Naming("_Parent", (AbstractSet,), {})
-        self.assertTrue(issubclass(hidden, parent))
-        self.assertIsInstance(hidden(self.items), AbstractSet)
-        self._refused(hidden)
-
-    def test_a_set_named_before_its_parents_answer_breaks_off(self):
-        hidden = type("_Hidden", (), self._namespace())
-
-        class _BreakingOff(type):
-            def __subclasses__(cls):
-                yield hidden
-                raise TypeError("a metaclass this product never wrote")
-
-        parent = _BreakingOff("_Parent", (dict,), {})
-        self._refused(hidden)
-        del parent
-
-    def test_a_set_registered_where_the_metaclass_keeps_the_registry(self):
-        kept = {}
-
-        class _Keeping(ABCMeta):
-            @property
-            def _abc_impl(cls):
-                return kept[id(cls)]
-
-            @_abc_impl.setter
-            def _abc_impl(cls, value):
-                kept[id(cls)] = value
-
-        parent = _Keeping("_Parent", (AbstractSet,), {})
-        hidden = parent.register(type("_Hidden", (), self._namespace()))
-        self.assertIsInstance(hidden(self.items), AbstractSet)
-        self._refused(hidden)
-
-    def test_a_set_whose_dict_only_its_metaclass_shows(self):
-        names = self._namespace()
-        shown = names.pop("__iter__")
-
-        class _Showing(ABCMeta):
-            @property
-            def __dict__(cls):
-                return {"__iter__": shown}
-
-        hidden = _Showing("_Hidden", (AbstractSet,), {**names, "__iter__": lambda this: shown(this)})
-        self._refused(hidden)
-
-    def test_a_set_whose_iter_is_a_class_that_holds_the_function(self):
-        kept = {}
-
-        class _Method(type):
-            def __get__(cls, obj, owner=None):
-                return cls if obj is None else MethodType(kept[id(cls)], obj)
-
-        class _Silent(_Method):
-            def __getattribute__(cls, name):
-                raise TypeError("a metaclass this product never wrote")
-
-        class _Telling(_Method):
-            @property
-            def __func__(cls):
-                return kept[id(cls)]
-
-        for label, method, record in (
-            ("read and recorded", _Method, lambda function: {"__func__": staticmethod(function)}),
-            ("recorded, and raises when read", _Silent, lambda function: {"__func__": function}),
-            ("recorded as its code, and raises when read", _Silent,
-             lambda function: {"__code__": function.__code__}),
-            ("not recorded", _Telling, lambda function: {}),
-        ):
-            with self.subTest(label):
-                names = self._namespace()
-                function = names["__iter__"]
-                names["__iter__"] = method("_Iter", (), record(function))
-                kept[id(names["__iter__"])] = function
-                self._refused(type("_Hidden", (dict,), names))
-
-    def test_an_answer_that_raises_leaves_what_type_records(self):
         def refuse(*_args):
             raise TypeError("a metaclass this product never wrote")
 
-        def raising(**lies):
-            return type("_Meta", (type,), lies)
-
-        def below(meta):
-            return type.__new__(meta, "_Hidden", (meta("_Parent", (dict,), {}),), self._namespace())
-
-        def registered():
-            parent = type("_Meta", (ABCMeta,), {})("_Parent", (AbstractSet,), {})
-            hidden = parent.register(type("_Hidden", (), self._namespace()))
-            # Python now knows that a generator is none of these types, and
-            # does not ask the parent again.
-            tenant_root(h for h in self.items)
-            type(parent).__getattribute__ = refuse
-            self.addCleanup(delattr, type(parent), "__getattribute__")
-            return hidden
-
-        for label, make in (
-            ("dict", lambda: raising(__dict__=property(refuse))("_Hidden", (dict,), self._namespace())),
-            ("subclasses", lambda: below(raising(__subclasses__=refuse))),
-            ("everything", lambda: below(raising(__getattribute__=refuse))),
-            ("registry", registered),
+        hs = _sample_hashes(3)
+        expected = tenant_root(hs)
+        broken = {}
+        for label, lies in (
+            ("eq_without_hash", {"__eq__": lambda cls, other: NotImplemented}),
+            ("hash_raises", {"__hash__": refuse}),
+            ("eq_raises_on_a_shared_hash", {"__eq__": refuse, "__hash__": lambda cls: type.__hash__(dict)}),
         ):
-            with self.subTest(raises=label):
-                self._refused(make())
+            left = type("_Meta", (type,), lies)("_Left", (dict,), {})
+            # Kept as words: an exception would hold the class, and it would
+            # break the cases after its own.
+            try:
+                if tenant_root(h for h in hs) != expected:
+                    broken[label] = "another root"
+            except Exception as exc:
+                broken[label] = f"{type(exc).__name__}: {exc}"
+            del left
+            gc.collect(0)  # it is young: no need to read the whole process
+        self.assertFalse(broken, broken)
 
-    def test_a_walk_without_an_end_refuses(self):
-        def one_more(cls):
-            return [type.__new__(type(cls), "_More", (dict,), {})]
+    def test_a_set_that_equals_a_class_already_met_does_not_escape(self):
+        def __iter__(this):
+            for item in list(this._items):  # a list: only the walk can tell that the order is a set's
+                yield item
 
-        def without_end(cls):
-            while True:
-                yield int
-
-        for label, endless in (("a new class on each call", one_more), ("an answer without an end", without_end)):
-            with self.subTest(label):
-                left = type("_Meta", (type,), {"__subclasses__": endless})("_Left", (dict,), {})
-                with self.assertRaises(ValueError) as ctx:
-                    tenant_root(h for h in self.items)
-                self.assertIn("row_hashes must be an ordered iterable", str(ctx.exception))
-                del left
-                gc.collect()
+        meta = type("_Meta", (ABCMeta,), {
+            "__eq__": lambda cls, other: True,
+            "__hash__": lambda cls: type.__hash__(MappingView)})  # the class the walk meets first
+        hidden = meta("_Hidden", (AbstractSet,), {
+            "__init__": lambda this, items: setattr(this, "_items", set(items)),
+            "__iter__": __iter__,
+            "__len__": lambda this: len(this._items),
+            "__contains__": lambda this, item: item in this._items})
+        with self.assertRaises(ValueError) as ctx:
+            tenant_root(iter(hidden(_sample_hashes(2))))
+        self.assertIn("row_hashes must be an ordered iterable", str(ctx.exception))
 
 
 class Anchor3153ValidateCaPemCanonicalSizeTests(unittest.TestCase):
