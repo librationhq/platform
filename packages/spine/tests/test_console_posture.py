@@ -190,9 +190,11 @@ class SendPostureTest(unittest.TestCase):
     def test_with_NO_PLATFORM_ROW_the_console_and_the_fence_both_read_FROZEN(self):
         """A platform switch that cannot be found proves nothing about sends,
         so both reads must refuse. 0083 lets nobody delete the row, so the
-        product's own statements are run with a key that no row has. The
-        campus has thrown and lifted its own switch before: that row says
-        open, and must not stand in for the platform's."""
+        product's own statements are run with a key that no row has. Asked
+        for a campus that never threw its own switch, and for one that threw
+        and lifted it: that row says open, and must not stand in for the
+        platform's."""
+        never = self._new_campus()
         self._throw(self.campus, "R.Okafor", "provider outage", frozen=True)
         self._throw(self.campus, "R.Okafor", "provider restored", frozen=False)
         renamed = []
@@ -204,18 +206,24 @@ class SendPostureTest(unittest.TestCase):
                     query = query.replace("global_send_freeze", "no_such_switch")
                 return super().execute(query, params, **kwargs)
 
-        self.assertTrue(self._posture().sends_open, "fixture precondition")
-        self.assertTrue(self._fence_says_open(), "fixture precondition")
-        # Put back before tearDown, which moves the real switch.
-        with mock.patch.object(self.conn, "cursor_factory", NoPlatformRow):
-            display = self._posture()
-            console_reads = len(renamed)
-            fence_says_open = self._fence_says_open()
-        self.assertEqual((console_reads, len(renamed)), (1, 2),
-                         "one of the two reads did not run without the row")
-        self.assertTrue(display.frozen_globally)
-        self.assertFalse(display.sends_open)
-        self.assertFalse(fence_says_open)
+        for thrown, campus in (("never", never), ("and lifted", self.campus)):
+            with self.subTest(own_switch_thrown=thrown):
+                self.assertTrue(self._posture(campus).sends_open,
+                                "fixture precondition")
+                self.assertTrue(self._fence_says_open(campus),
+                                "fixture precondition")
+                renamed.clear()
+                # Put back before tearDown, which moves the real switch.
+                with mock.patch.object(self.conn, "cursor_factory",
+                                       NoPlatformRow):
+                    display = self._posture(campus)
+                    console_reads = len(renamed)
+                    fence_says_open = self._fence_says_open(campus)
+                self.assertEqual((console_reads, len(renamed)), (1, 2),
+                                 "one of the two reads did not run without the row")
+                self.assertTrue(display.frozen_globally)
+                self.assertFalse(display.sends_open)
+                self.assertFalse(fence_says_open)
 
     def test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON(self):
         set_freeze(self.conn, actor_ref="R.Okafor",
