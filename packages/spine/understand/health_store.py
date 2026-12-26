@@ -31,16 +31,26 @@ The one semantic that CHANGES, and must: the clock. The in-memory version
 used `time.monotonic()`, which is per-process; a shared breaker reads the
 DB's wall clock (`now()`), the only clock every worker agrees on.
 
-CONNECTIONS: a caller supplies a zero-arg `connect()` factory; each op runs
-in its own short transaction on its own connection, so the pipeline's
-concurrent daemon-thread `record`s never share one. **Ceiling, named:** that
-is one connect per outcome — fine for the walking skeleton; a pooled
-`connect` is the upgrade if record volume ever demands it.
+CONNECTIONS: each op runs in its own short transaction, on a connection no
+other op is using. The caller supplies either a zero-arg `connect()` factory
+(the API's readers lend the connection they already hold) or a DSN (the
+worker). A DSN gets a `KeptConnection`: one connection, kept between ops and
+dialled again when it is dead or silent, because a connect per op was 14 for
+every report. Two ops at once still never share it: the second opens and closes a
+connection of its own. **Ceiling, named:** that second op pays for a whole
+connect. The worker asks from its beat's one thread, so it is rare there.
 """
 from __future__ import annotations
 
+import contextlib
+import math
+import threading
+import time
+
+import psycopg
 from psycopg.types.json import Json
 
+from packages.spine.operations.beat_watch import ReadDeadlineConnection
 from packages.spine.understand.pipeline import BREAKER
 from packages.spine.understand.router import NoRatifiedRoute, route_in_force
 
@@ -80,14 +90,106 @@ def health_provider(conn) -> str:
         return HEALTH_PROVIDER
 
 
+#: A kept connection unused for longer than this is replaced, not asked. A
+#: firewall or NAT that forgot an idle connection says nothing, and asking
+#: down that path costs `KEPT_CHECK_SECONDS`. 60 s spans the 30 s between two
+#: beats.
+KEPT_IDLE_SECONDS = 60
+
+#: How long a kept connection has to answer the check before each use. The
+#: path can forget it at any moment and say nothing, and the kernel then waits
+#: 15 minutes or more. This wait comes out of the step's own time
+#: (`BUDGETS["first_progress_seconds"]`, 6 s, runs from before `admit`), so it
+#: stays far below that. A healthy database that answers later than this costs
+#: this wait and one new connection, never the call.
+KEPT_CHECK_SECONDS = 1.0
+
+
+class KeptConnection:
+    """The zero-arg `connect()` factory that keeps ONE autocommit connection.
+
+    ONE FAILED BREAKER CALL SENDS A CARD TO A PERSON FOR GOOD, so keeping a
+    connection may never fail a call that a fresh one would have served, nor
+    hold it up for longer than `KEPT_CHECK_SECONDS`:
+
+      * taking it is a NON-BLOCKING try-lock. Whoever cannot have it at once
+        opens and closes a connection of its own, so a step abandoned while
+        its `record` hangs holds up nobody;
+      * it is asked an empty query before each use, and replaced within the
+        same call when it is dead, does not answer in `KEPT_CHECK_SECONDS`, or
+        has been idle too long;
+      * an op that raises takes the connection with it, so the next caller
+        never inherits a transaction;
+      * it is closed when this object goes, which is when the worker ends.
+
+    Not `psycopg_pool`: an undeclared dependency, and measured after an
+    outage it failed two more calls with the database already back."""
+
+    def __init__(self, dsn: str):
+        self._dsn = dsn
+        self._lock = threading.Lock()
+        self._kept = None       # the one connection, or nothing
+        self._used_at = 0.0
+
+    def _dial(self):
+        # NEVER PREPARED: psycopg prepares a statement on its sixth run, and
+        # a prepared one can be refused after a migration. A connection per op
+        # never got that far; a kept one would.
+        conn = ReadDeadlineConnection.connect(
+            self._dsn, autocommit=True, prepare_threshold=None)
+        # Only the check has a deadline. An op may wait its turn for the row,
+        # as it always could.
+        conn.io_seconds = math.inf
+        return conn
+
+    def _drop(self) -> None:
+        conn, self._kept = self._kept, None
+        if conn is not None:
+            conn.close()  # waits for nobody: libpq does not block on goodbye
+
+    __del__ = _drop
+
+    def _live(self):
+        if self._kept is not None:
+            if time.monotonic() - self._used_at > KEPT_IDLE_SECONDS:
+                self._drop()
+            else:
+                try:
+                    self._kept.io_seconds = KEPT_CHECK_SECONDS
+                    self._kept.execute("")
+                    self._kept.io_seconds = math.inf
+                except psycopg.Error:
+                    self._drop()
+        if self._kept is None:
+            self._kept = self._dial()
+        return self._kept
+
+    @contextlib.contextmanager
+    def __call__(self):
+        if not self._lock.acquire(blocking=False):
+            with self._dial() as conn:
+                yield conn
+            return
+        try:
+            yield self._live()
+            self._used_at = time.monotonic()
+        except BaseException:
+            self._drop()
+            raise
+        finally:
+            self._lock.release()
+
+
 class DbProviderHealth:
     """A drop-in for `ProviderHealth` (`record`/`is_open`/`admit`/
     `release_probe`) backed by `spine.provider_health`."""
 
     def __init__(self, connect, provider: str = HEALTH_PROVIDER):
-        #: a zero-arg callable returning a fresh connection (autocommit is
-        #: fine — the read-modify-write ops open their own `transaction()`).
-        self._connect = connect
+        #: a DSN, which gets one kept connection, or a zero-arg callable
+        #: returning a connection as a context manager (autocommit is fine —
+        #: the read-modify-write ops open their own `transaction()`).
+        self._connect = (KeptConnection(connect) if isinstance(connect, str)
+                         else connect)
         self.provider = provider
 
     def _ensure(self, cur) -> None:
