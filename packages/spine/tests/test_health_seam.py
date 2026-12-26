@@ -871,7 +871,7 @@ class DockerfileDeclaration(unittest.TestCase):
     _DEFAULT_REQ_DEST = "/tmp/spine-requirements.txt"
     _EXPECTED_CMD = [
         "uvicorn", "packages.spine.api.app:app",
-        "--host", "0.0.0.0", "--port", "8000",
+        "--host", "0.0.0.0", "--port", "8000", "--no-access-log",
     ]
     _SAFE_REQ_DEST_RE = re.compile(r"/tmp/[A-Za-z0-9_.-]+")
     _SAFE_RUN_TOKEN_RE = re.compile(r"[A-Za-z0-9_./:=+-]+")
