@@ -10,7 +10,8 @@
 # shows on its own fictional campus that the break names the wrong seat,
 # names nobody, records a basis that did not hold, moves her clock later or
 # puts the person most at risk at the foot of the holder's lane (the
-# control), then runs the whole witness module under that break. A witness
+# control), then runs the witness module under that break, the class that
+# guards the rule (`GUARD`) first and the rest until it fails. A witness
 # that stays green while the rule it guards is broken is the finding; each
 # test fails until the witness goes red under its break.
 #
@@ -90,6 +91,28 @@ def _no_approver_step():
     return _holder_break(") w) ", ") w WHERE w.rank = 0) ")
 
 
+class _GuardFailed(unittest.TestResult):
+    """Ends the run at the first assertion that fails in the class `guard`.
+    An error, or a red in any other class, ends nothing: all of it runs."""
+
+    def __init__(self, guard):
+        super().__init__()
+        self.guard = guard
+
+    def _seen(self, test):
+        if type(test).__name__ == self.guard:
+            self.stop()
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        self._seen(test)
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err and issubclass(err[0], test.failureException):
+            self._seen(test)
+
+
 class _Attack(witness._Campus):
     """One campus per class; the witness module runs LAST in each test,
     because each of its classes builds its own database over this one."""
@@ -103,8 +126,13 @@ class _Attack(witness._Campus):
         with contextlib.ExitStack() as stack:
             for each in breaks:
                 stack.enter_context(each)
-            suite = unittest.TestLoader().loadTestsFromModule(witness)
-            result = unittest.TestResult()
+            # the class that guards the broken rule runs first, every other one
+            # after it until an assertion of the guard fails
+            suite = unittest.TestSuite(sorted(
+                unittest.TestLoader().loadTestsFromModule(witness),
+                key=lambda each: all(type(t).__name__ != self.GUARD
+                                     for t in each)))
+            result = _GuardFailed(self.GUARD)
             suite.run(result)
         # the witness's last class dropped the database on its way out:
         # build one again, so this class's own cleanup runs on its own
@@ -144,6 +172,7 @@ class _Attack(witness._Campus):
 
 # ── who holds her follow-up ────────────────────────────────────────────────
 class B1NobodyHoldsItWhileAnApproverCould(_Attack):
+    GUARD = "WhoHoldsItRungByRung"
 
     def test_a_follow_up_left_unheld_while_an_approver_could_hold_it_turns_the_witness_red(
             self):
@@ -174,6 +203,7 @@ class B1NobodyHoldsItWhileAnApproverCould(_Attack):
 
 
 class B2TheApproverIsNotRecordedAsOnCall(_Attack):
+    GUARD = "WhoHoldsItRungByRung"
 
     def test_an_approver_recorded_as_the_campus_on_call_turns_the_witness_red(
             self):
@@ -199,6 +229,7 @@ class B2TheApproverIsNotRecordedAsOnCall(_Attack):
 
 
 class B3TheAssigneeOutranksTheOwner(_Attack):
+    GUARD = "WhoHoldsItRungByRung"
 
     def assigned(self):
         """A hall, two people with a queued text each, a card a dispatcher
@@ -248,6 +279,7 @@ class B3TheAssigneeOutranksTheOwner(_Attack):
 
 # ── the lane ───────────────────────────────────────────────────────────────
 class B4TheMostAtRiskComeFirstOnTheLane(_Attack):
+    GUARD = "TheLaneOrdersByEveryKey"
 
     def test_a_high_need_follow_up_listed_last_turns_the_witness_red(self):
         """BLOCKING. Fault: dispatch_read.py `_FOLLOW_UPS` orders the lane
@@ -303,6 +335,7 @@ class B4TheMostAtRiskComeFirstOnTheLane(_Attack):
 
 # ── the clock ──────────────────────────────────────────────────────────────
 class B5TheClockNeverMovesLater(_Attack):
+    GUARD = "HerClockAcrossHoldings"
 
     DESK, POLICY = "seat-zz-rev1041r2-desk", "policy-zz-rev1041r2-desk"
 
@@ -401,6 +434,7 @@ class B5TheClockNeverMovesLater(_Attack):
 
 
 class B6AnUnclassifiedNoticeGetsTheFallbackWindow(_Attack):
+    GUARD = "EveryUrgencyAndNoneGetsItsWindow"
 
     def test_an_unclassified_notice_whose_naming_fails_turns_the_witness_red(
             self):
