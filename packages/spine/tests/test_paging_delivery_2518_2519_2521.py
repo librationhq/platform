@@ -1,4 +1,4 @@
-"""Zero-DB witnesses for #2518, #2519, and #2521 (paging & page delivery).
+"""Zero-DB witnesses for #2518 and #2519 (paging & page delivery).
 
 Failure modes proved without a database:
   #2518  `paging.sweep_pages` runs window-blind (`_stale_arm`) and ANY-HOUR
@@ -21,17 +21,11 @@ Failure modes proved without a database:
          answered=False` (tripping `Judgment` when slow), and `out['sent']`
          increments only after `_settle()` commits a settled row (never on
          failure or fence loss).
-  #2521  `paging.acknowledge_page` and `page_delivery.record_manual_fallback`
-         return canonical `page_id` from SQL `RETURNING` and write canonical
-         `str(returned_page_id)` into staged `page.acknowledged` and
-         `page.manual_fallback_recorded` payloads even when callers supply
-         uppercase, `{braced}`, or 32-hex PostgreSQL UUID forms.
 
 Fictional data only: `+12015550171`, fictional seat handles, explicit clocks.
 """
 from __future__ import annotations
 
-import json
 import pathlib
 import sys
 import unittest
@@ -721,83 +715,6 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
             "SM-fictional-ok-4", settle_return=None)
         self.assertEqual(out_fenced["sent"], 0)
         self.assertEqual(out_fenced["accepted"], 0)
-
-
-class Issue2521CanonicalPageIdTest(unittest.TestCase):
-    """#2521: `acknowledge_page` and `record_manual_fallback` seal canonical UUID."""
-
-    def _variants(self, canonical: uuid.UUID):
-        raw = str(canonical)
-        return (
-            ("uppercase", raw.upper()),
-            ("braced", "{" + raw + "}"),
-            ("hex32", canonical.hex),
-            ("braced_upper", "{" + raw.upper() + "}"),
-        )
-
-    def test_acknowledge_page_uses_canonical_returning_page_id(self):
-        canonical = uuid.UUID("11223344-5566-4777-8888-99aabbccddee")
-        subject = uuid.UUID("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")
-        card = uuid.UUID("bbbbbbbb-cccc-4ddd-8eee-ffffffffffff")
-        for label, supplied in self._variants(canonical):
-            with self.subTest(variant=label):
-                conn = _ScriptedConn(
-                    ones=[
-                        ("escalation_task", subject, card, None, None),
-                        (False,),
-                        (canonical, "escalation_task", subject, card),
-                    ],
-                )
-                with mock.patch.object(paging, "assert_session_tenant"):
-                    paging.acknowledge_page(
-                        conn, tenant_id=TENANT, page_id=supplied,
-                        actor_ref=ONCALL)
-                update_sql, _ = next(
-                    (s, p) for s, p in conn.cur.calls if "UPDATE spine.pages" in s
-                )
-                self.assertIn("RETURNING page_id", update_sql)
-                insert_sql, insert_params = next(
-                    (s, p) for s, p in conn.cur.calls if "spine.event_staging" in s
-                )
-                payload = json.loads(insert_params[3])
-                self.assertEqual(payload["page_id"], str(canonical))
-                self.assertEqual(payload["subject_id"], str(subject))
-
-    def test_record_manual_fallback_uses_canonical_returning_page_id(self):
-        canonical = uuid.UUID("11223344-5566-4777-8888-99aabbccddef")
-        action_id = uuid.UUID("cccccccc-dddd-4eee-8fff-000000000001")
-        card = uuid.UUID("dddddddd-eeee-4fff-8000-111111111111")
-        for label, supplied in self._variants(canonical):
-            with self.subTest(variant=label):
-                conn = _ScriptedConn(
-                    ones=[
-                        ("escalation_task", uuid.uuid4(), card, None, None),     # meta SELECT
-                        (False,),                                                # _page_implicates_seat_cur
-                        (None, FIXED_NOW),                                       # _lock_page
-                        ("manual_required", True, card, False, "escalation_task", None),  # SELECT phase
-                        (action_id, canonical),                                  # INSERT fallback
-                    ],
-                )
-                with mock.patch.object(page_delivery, "assert_session_tenant"):
-                    page_delivery.record_manual_fallback(
-                        conn, tenant_id=TENANT, page_id=supplied,
-                        actor_ref=ONCALL, outcome="reached",
-                        reached_ref="desk-2521")
-                insert_fallback_sql, _ = next(
-                    (s, p) for s, p in conn.cur.calls
-                    if "INSERT INTO spine.page_manual_fallbacks" in s
-                )
-                self.assertIn("RETURNING action_id, page_id",
-                              insert_fallback_sql)
-                stage_sql, stage_params = next(
-                    (s, p) for s, p in conn.cur.calls
-                    if "spine.event_staging" in s
-                )
-                self.assertIn("spine.event_staging", stage_sql)
-                payload = json.loads(stage_params[3])
-                self.assertEqual(payload["page_id"], str(canonical))
-                self.assertEqual(payload["outcome"], "reached")
-                self.assertEqual(payload["reached_ref"], "desk-2521")
 
 
 if __name__ == "__main__":

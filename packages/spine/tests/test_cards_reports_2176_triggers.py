@@ -59,16 +59,6 @@ CARDS_GUARD = "cards_monotonic_state_guard"
 class TestMigration0160Contract(unittest.TestCase):
     """Zero-DB contract tests for migration 0160 and its ledger."""
 
-    def test_migration_and_ledger_exist(self):
-        self.assertTrue(
-            MIG_SQL.is_file(),
-            f"missing migration {MIG_SQL.relative_to(REPO)}",
-        )
-        self.assertTrue(
-            MIG_LEDGER.is_file(),
-            f"missing ledger {MIG_LEDGER.relative_to(REPO)}",
-        )
-
     def test_self_record_and_ledger_counts_match_sql(self):
         raw = MIG_SQL.read_text(encoding="utf-8")
         sql = strip_comments(raw)

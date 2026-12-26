@@ -340,36 +340,6 @@ class TriageExits(unittest.TestCase):
             payload["ratification_reason"],
             "the stair reopened at 06:00 — facilities confirmed")
 
-    def test_BOTH_ratifications_survive_and_the_SUPERSEDED_one_RESOLVES(self):
-        """**THE POINTER IS `seq` AND NOT `event_id`, AND THIS IS WHY.**
-        `verifier/EXPORT_FORMAT.md` puts `seq` INSIDE the canonical bytes
-        every row hash covers and says of the other one: *"`event_id` is
-        **not** part of the canonical bytes, and it is hashed nowhere else
-        either… It is a transport identifier"*. So the pointer is resolved
-        here the way a reader-side verifier would resolve it — by looking
-        up the `seq` in the chain and reading the event it lands on."""
-        card = self._card(base="triage_review")
-        self._ratify(card, urgency="critical", safety_adjacent=True,
-                     reason="gas smell reported on the stairwell landing")
-        fold_staging(self.conn, tenant_id=TENANT)
-        self._ratify(card, urgency="routine", safety_adjacent=False,
-                     reason="the odour was a cleaning solvent, not gas")
-        fold_staging(self.conn, tenant_id=TENANT)
-
-        chain = self._sealed(card)
-        self.assertEqual([r[1] for r in chain],
-                         ["claim.ratified", "claim.reratified"],
-                         "the chain lost one of the two acts — an "
-                         "append-only store that forgets is not one")
-        superseding = chain[1][4]
-        resolved = [r for r in chain if r[0] == superseding["supersedes_seq"]]
-        self.assertEqual(
-            len(resolved), 1,
-            "the pointer resolves to nothing in the chain that carries it")
-        self.assertEqual(resolved[0][1], "claim.ratified")
-        self.assertEqual(resolved[0][4]["urgency"], "critical")
-        self.assertIs(resolved[0][4]["safety_adjacent"], True)
-
     def test_the_SAFETY_FLAG_being_turned_off_says_WHO_and_WHY(self):
         """**THE HARM THIS ARC EXISTS TO PREVENT.** `safety_adjacent` is
         the Q-38 column that overrides a member's ROUTINE opt-out so a

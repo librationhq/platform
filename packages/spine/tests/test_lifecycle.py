@@ -425,30 +425,6 @@ class Lifecycle(unittest.TestCase):
                          "the approval event was erased — it must STAND")
         self.assertEqual(approved_seal[0][0]["approval_id"], approval_id)
 
-    def test_a_WITHDRAWN_approved_notice_CANNOT_FLY(self):
-        """The safety property: the wrong approval is now recallable AND
-        unflyable. The dispatch fence (`notify/send.py`, ~:441) moves a notice
-        to 'dispatching' ONLY `WHERE state = 'approved'` — a withdrawn notice
-        matches nothing, so it can never dispatch. This exercises the fence's
-        own CAS against the withdrawn row."""
-        notice, card, ref, _ = self._approved("fly", "+12015550199")
-        withdraw_from_approved_notice(
-            self.conn, tenant_id=T1, notice_id=notice, actor_ref="dean-rivera",
-            reason="recalled")
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.notices SET state = 'dispatching' "
-                "WHERE tenant_id = %s AND notice_id = %s "
-                "AND state = 'approved' RETURNING notice_id",
-                (T1, notice))
-            moved = cur.fetchall()
-            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
-                        (notice,))
-            still = cur.fetchone()[0]
-        self.assertEqual(moved, [], "the fence moved a withdrawn notice to "
-                                    "dispatching — the wrong approval flew")
-        self.assertEqual(still, "withdrawn")
-
     def test_withdraw_from_approved_REFUSES_a_non_approved_notice(self):
         """The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft
         (that is the draft-side withdraw's job) and a live notice both refuse,

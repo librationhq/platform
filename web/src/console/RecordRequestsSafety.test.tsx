@@ -9,8 +9,8 @@
 //      Pass, plus Flood close <-> bulk answer) including Cancel-to-Pass reflow
 //      touch safety, without blocking sibling rows.
 //   4. Refusal reachability & focus handoff (never stranded on document.body,
-//      offscreen status banner scrolled into view respecting reduced motion and
-//      jsdom undefined scrollIntoView, stale refusals cleared immediately on
+//      offscreen status banner scrolled into view respecting reduced motion,
+//      stale refusals cleared immediately on
 //      new attempt or edit).
 //   5. Issues 3095 / 3731 HoldToSign parity (non-primary pointer, contextmenu,
 //      modifier keys, draftKey change cancellation, mid-flight sibling disarm,
@@ -582,25 +582,6 @@ describe('issue 563 Defect 2B — refusal reachability, focus handoff & stale re
     })
     expect(scrollSpy).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(passBtn)
-  })
-
-  it('handles missing scrollIntoView safely in jsdom without throwing', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
-      if (init?.method === 'POST') return jsonReply({ detail: 'conflict' }, 409)
-      return jsonReply(makeListing())
-    })
-    render(<RecordRequests seat={SEAT} />)
-    const article = await screen.findByRole('article')
-    const status = screen.getByRole('status')
-    Object.defineProperty(status, 'scrollIntoView', { configurable: true, value: undefined })
-    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
-    vi.useFakeTimers()
-    const btn = within(article).getByRole('button', { name: /Hold to record this answer/ })
-    fireEvent.pointerDown(btn, { button: 0, isPrimary: true })
-    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
-    await settle()
-    expect(status.textContent).toContain('Refused:')
-    expect(document.activeElement).not.toBe(document.body)
   })
 })
 

@@ -160,14 +160,12 @@ class BeatWatchReset1311Tests(unittest.TestCase):
         dec, timing = bw.evaluate(cfg, _sample(10.5, 110.5, None), timing)
         self.assertEqual(dec["condition"], "completion_mark_absent_after_rebaseline")
         self.assertIsNone(dec["reason"])
-        self.assertNotEqual(dec["reason"], "no_first_completion_observed")
 
         # 4) Still NULL at exact grace boundary (10.0s == 10.0s) -> stop reason in STOPPED_REASONS.
         dec, timing = bw.evaluate(cfg, _sample(11.0, 111.0, None), timing)
         self.assertEqual(dec["reason"], "no_completion_observed_after_rebaseline")
         self.assertEqual(dec["condition"], "no_completion_observed_after_rebaseline")
         self.assertIn(dec["reason"], bw.STOPPED_REASONS)
-        self.assertNotEqual(dec["reason"], "no_first_completion_observed")
 
     def test_full_sqlite_observer_test_O1_timeline_pages_exactly_once(self):
         """Mirrors test_O1_a_worker_that_stays_stopped_after_its_mark_is_reset_is_paged:

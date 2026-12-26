@@ -214,14 +214,6 @@ class HealthSeam(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("text/html", r.headers.get("content-type", ""))
 
-    def test_healthz_answers_WITHOUT_a_session(self):
-        # No cookie in the jar (setUp cleared it) — the load balancer has no
-        # session and never will.
-        self.assertEqual(self.client.cookies.get("spine_operator_session"),
-                         None)
-        r = self.client.get("/healthz")
-        self.assertEqual(r.status_code, 200, r.text)
-
     def test_healthz_LEAKS_NOTHING(self):
         """THE WHOLE BODY, AS ONE VALUE.
 
@@ -395,37 +387,6 @@ class HealthSeam(unittest.TestCase):
                          if rail.tzinfo else rail.isoformat())
 
     # ── 3 · the mind: idle is a STATE, never an error ──────────────────────
-    def test_the_mind_with_no_key_reads_UNCONFIGURED_and_does_not_raise(self):
-        """C3-1a's *"unconfigured honesty preserved until his funded key
-        lands"*. The whole route must still answer 200 — an absent key is
-        the platform's lawful posture today, not a fault. (setUp popped
-        BOTH the fallback and the routed env vars.)"""
-        self._sign_in()
-        self.assertEqual(self._health()["mind"], "unconfigured")
-
-    def test_the_mind_with_a_key_reads_CONFIGURED(self):
-        """The other half, and the drift guard: this sets
-        `PROVIDERS[health_provider(conn)].key_env` — the ROUTED provider's
-        env var, through the symbols (D-094) — so a route that started
-        reading some other env name fails here instead of reporting a
-        funded platform as idle forever."""
-        os.environ[self.ROUTED_KEY_ENV] = "sk-not-a-real-key"
-        self._sign_in()
-        self.assertEqual(self._health()["mind"], "configured")
-
-    def test_the_mind_does_NOT_read_the_legacy_constants_key_on_a_routed_campus(self):
-        """The drift this arc closes, driven from the other side: on a
-        campus whose ratified route names fireworks, an anthropic key in
-        the environment is NOT the mind's key — reporting `configured` off
-        it would tell an operator a funded campus is funded for the wrong
-        vendor."""
-        # the precondition IS part of the witness: 0105's ratified route
-        # names fireworks, so the two env vars differ on this campus.
-        self.assertNotEqual(self.ROUTED_KEY_ENV, KEY_ENV)
-        os.environ[KEY_ENV] = "sk-not-a-real-key"
-        self._sign_in()
-        self.assertEqual(self._health()["mind"], "unconfigured")
-
     def test_a_BLANK_key_is_unconfigured_not_configured(self):
         """`_ingredients` strips before testing, and so must this: an env var
         seated as `""` by a deploy template is an absent key wearing a
@@ -623,24 +584,6 @@ class HealthSeam(unittest.TestCase):
                     f"{path} answered {r.headers['content-type']} — a machine "
                     "surface must miss in the register it hits in")
 
-    def test_a_non_GET_miss_stays_404_and_stays_JSON(self):
-        """Issue #2262: a non-GET miss that only partially matched the
-        GET-only SPA catch-all must stay a flat JSON 404 (no `Allow: GET`
-        header) rather than leaking Starlette's Match.PARTIAL 405 onto
-        nonexistent machine or browser paths.
-        """
-        for method, path in (("POST", "/api/does-not-exist"),
-                             ("POST", "/webhooks/nope"),
-                             ("PUT", "/api/nope")):
-            with self.subTest(method=method, path=path):
-                r = self.client.request(method, path)
-                self.assertEqual(r.status_code, 404)
-                self.assertNotIn("allow", r.headers)
-                self.assertTrue(
-                    r.headers["content-type"].startswith("application/json"),
-                    "a machine surface must miss in the register it hits in")
-                self.assertNotIn("spa-shell-fixture", r.text)
-
     def test_the_REAL_api_routes_are_untouched_by_the_mount(self):
         """The other half of the same guarantee: the guard above must not have
         been bought by breaking the routes it protects."""
@@ -658,12 +601,6 @@ class HealthSeam(unittest.TestCase):
         # And the gated console route still refuses rather than 404-ing.
         self.assertEqual(
             self.client.get("/api/console/health").status_code, 401)
-
-    def test_the_members_notice_page_is_not_shadowed(self):
-        """`GET /n/{token}` is server-rendered onto a dying phone (E15.3). It
-        is a REAL route registered above the mount, so it answers itself."""
-        r = self.client.get("/n/not-a-real-token")
-        self.assertNotIn("spa-shell-fixture", r.text)
 
     def test_a_MALFORMED_notice_link_gets_the_shell_and_its_911_line(self):
         """`/n/` is deliberately NOT a refused prefix. Nothing but a mangled

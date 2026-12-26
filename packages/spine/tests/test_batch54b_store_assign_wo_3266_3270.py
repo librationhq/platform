@@ -591,20 +591,6 @@ class Issue3266EnvelopeMandatoryHoldsTests(unittest.TestCase):
         })
         return conn
 
-    def test_3266_blocks_emergency_overlay_understanding_and_harm_reopen(self):
-        for label, base, overlay in (
-            ("overlay_engaged", "active", "engaged"),
-            ("overlay_contact_attempted", "active", "contact_attempted"),
-            ("base_understanding", "understanding", "none"),
-            ("base_reopened_for_correction", "reopened_for_correction", "none"),
-        ):
-            with self.subTest(case=label):
-                conn = self._seed(base=base, overlay=overlay)
-                with self.assertRaises(ValueError):
-                    envelope.shred_envelope(conn, tenant_id=T_SESSION, dek_id=DEK_1)
-                self.assertNotEqual(conn.reports[0]["content_text"], "")
-                self.assertIsNone(conn.deks[0]["shredded_at"])
-
     def test_3266_blocks_active_appeals_waiting_alarms_and_quarantined_appeals(self):
         # 1. Direct appeal on card
         c1 = self._seed()

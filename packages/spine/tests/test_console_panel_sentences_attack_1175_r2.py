@@ -4,8 +4,7 @@
    cure's own test, `test_a_released_condition_cannot_smuggle_ternaries_or_prose`, replaces each condition by its
    exact spelling in the live source and asserts that the source changed. Renaming `state === 'refused'`, or only
    wrapping L03 over two lines (which main accepts), turns the words floor red. Trailing white space inside L03's
-   `if ( ... )` also makes a pure condition impure. The round-one witness, which this reviewer wrote, has the same
-   fault: it names the exact spelling of three released labels (S03, S05, L10) and five released conditions.
+   `if ( ... )` also makes a pure condition impure.
 2. A released label may still repeat held words, written plainly. The held set holds each kept docket entry whole,
    so the sentences inside a compound entry (a ternary, or text around a value) are not in it. The freeze
    cover's consequence line passes as the heading of the sign-in card. Main refuses it.
@@ -17,8 +16,6 @@ case must be refused, only the two tests that read the real surfaces count: a se
 example moved is not a refusal. The round-one cases are carried here in that form, so this file can replace
 `test_console_panel_sentences_attack_1175.py`.
 """
-import importlib
-import importlib.util
 import pathlib
 import re
 import shutil
@@ -28,7 +25,6 @@ from unittest import mock
 
 from packages.spine.tests import test_console_panel_sentences as floor
 
-ROUND_ONE = "packages.spine.tests.test_console_panel_sentences_attack_1175"
 SHELL, LATE = floor.SHELL, "LateDisposition.tsx"
 TEETH = ("test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE",
          "test_pending_LateDisposition_words_match_the_exact_docket")
@@ -119,15 +115,6 @@ class TheReleaseStaysARelease(unittest.TestCase):
             with self.subTest(position=position, new=new):
                 self.assertEqual([], red(everything(floor), *edited(position, lambda _: new)),
                                  f"{position} was released by #447, and the words floor refuses a lawful edit of it")
-
-    def test_the_round_one_witness_does_not_hold_a_released_spelling(self):
-        if importlib.util.find_spec(ROUND_ONE) is None:
-            return  # replaced by this file
-        witness = importlib.import_module(ROUND_ONE)
-        for position, new in self.LABELS + self.CONDITIONS[:1]:
-            with self.subTest(position=position, new=new):
-                self.assertEqual([], red(everything(witness), *edited(position, lambda _: new)),
-                                 f"{position} was released by #447, and the round-one witness pins its spelling")
 
 
 class HeldWordsStayOutOfAReleasedLabel(unittest.TestCase):

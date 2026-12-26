@@ -61,7 +61,6 @@ from packages.spine import walk  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.route import apply as route_apply  # noqa: E402
 from packages.spine.route.resolve import Assignment  # noqa: E402
-from packages.spine.tests.fictional_pipeline import pipeline_packet  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
 
@@ -626,11 +625,6 @@ class IntakeDistressFloorContract(unittest.TestCase):
         for sql, params in card_report_queries:
             self.assertIn("tenant_id", sql.lower(), f"unscoped SQL: {sql}")
             self.assertIn(TENANT_A, params, f"missing tenant binding: {sql}")
-
-    def test_zero_db_mocked_fictional_pipeline_compat_preserved(self):
-        packet, _called = pipeline_packet("ordinary")
-        self.assertEqual(packet["route"], "continue")
-        self.assertIs(packet["intake_distress"], False)
 
     def test_land_for_a_human_seals_clarify_responder_only_when_u6_drafted_then_u7_raises(self):
         """Finding #2 (P1): U6 seals a drafted_question before sibling U7 raises

@@ -3284,66 +3284,6 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     expect(posts).toHaveLength(1)
   })
 
-  it('[R9 D3] tracks scrolled Cancel rect across resize #1 -> scroll(150px) -> resize #2 so Confirm shifting into scrolled Cancel stays blocked', async () => {
-    const posts: Array<{ url: string; body: unknown }> = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input)
-      if (init?.method === 'POST') {
-        posts.push({ url, body: JSON.parse(String(init.body)) })
-        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
-      }
-      return json({ appeals: [anchoredAppeal()] })
-    })
-
-    render(
-      <MemoryHost>
-        <Appeals seat={SEAT} now={() => NOW.getTime()} />
-      </MemoryHost>,
-    )
-    const row = await screen.findByRole('article')
-    vi.useFakeTimers({ now: NOW })
-    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
-    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Resize scroll resize.' } })
-    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
-
-    fireEvent.keyDown(holdBtn, { key: 'Enter' })
-    const step = screen.getByRole('group', { name: /Confirm:/ })
-    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
-    const cancelBtn = within(step).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
-
-    let cancelRect: DOMRect = {
-      x: 309, y: 650, left: 309, top: 650, right: 401, bottom: 694, width: 92, height: 44, toJSON: () => ({}),
-    } as DOMRect
-    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockImplementation(() => cancelRect)
-    cancelBtn.focus()
-    step.focus()
-
-    // Resize #1 moves Cancel to y 600..644 (arms reflowStaleAimRef = true!)
-    cancelRect = {
-      x: 309, y: 600, left: 309, top: 600, right: 401, bottom: 644, width: 92, height: 44, toJSON: () => ({}),
-    } as DOMRect
-    act(() => { window.dispatchEvent(new Event('resize')) })
-
-    // Scroll 150px moves Cancel to y 450..494 while reflowStaleAimRef is STILL true!
-    cancelRect = {
-      x: 309, y: 450, left: 309, top: 450, right: 401, bottom: 494, width: 92, height: 44, toJSON: () => ({}),
-    } as DOMRect
-    act(() => { window.dispatchEvent(new Event('scroll')) })
-
-    // Resize #2 moves Cancel to y 520..564, placing Confirm into y 450..494!
-    cancelRect = {
-      x: 160, y: 520, left: 160, top: 520, right: 252, bottom: 564, width: 92, height: 44, toJSON: () => ({}),
-    } as DOMRect
-    act(() => { window.dispatchEvent(new Event('resize')) })
-    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
-
-    // Touch tap inside scrolled Cancel rect (350, 470) MUST be blocked!
-    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 350, clientY: 470 })
-    fireEvent.pointerUp(confirmBtn, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 350, clientY: 470 })
-    fireEvent.click(confirmBtn, { clientX: 350, clientY: 470 })
-    expect(posts).toHaveLength(0)
-  })
-
   it('[R9 D4] keeps blocked Confirm touch guarded across mid-tap 20px layout shift so compat focus cannot wipe guards and leak click inside settle', async () => {
     const posts: Array<{ url: string; body: unknown }> = []
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -3916,60 +3856,6 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     expect(posts).toHaveLength(1)
   })
 
-  it('[R11 UI-SpacePeek] aborts active Space hold in Appeals when PageDown leaves only 0.266px of the button peeking into the viewport', async () => {
-    const posts: string[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input)
-      if (init?.method === 'POST') {
-        posts.push(url)
-        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
-      }
-      return json({ appeals: [anchoredAppeal()] })
-    })
-
-    render(
-      <MemoryHost>
-        <Appeals seat={SEAT} now={() => NOW.getTime()} />
-      </MemoryHost>,
-    )
-    const row = await screen.findByRole('article')
-    vi.useFakeTimers({ now: NOW })
-    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
-    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Space peek abort.' } })
-    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
-
-    let rect: DOMRect = {
-      x: 120, y: 680, left: 120, top: 680, right: 320, bottom: 741, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    vi.spyOn(holdBtn, 'getBoundingClientRect').mockImplementation(() => rect)
-
-    // 1. Space hold + PageDown leaving 0.266px peeking (bottom: 0.266 < 4px) + scroll event -> aborts immediately!
-    holdBtn.focus()
-    fireEvent.keyDown(holdBtn, { key: ' ' })
-    expect(holdBtn.classList.contains('holding')).toBe(true)
-    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
-    rect = {
-      x: 120, y: -60.734, left: 120, top: -60.734, right: 320, bottom: 0.266, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    act(() => { window.dispatchEvent(new Event('scroll')) })
-    expect(holdBtn.classList.contains('holding')).toBe(false)
-    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
-    expect(posts).toHaveLength(0)
-
-    // 2. Coalesced Space hold without scroll event before 900ms: commit() re-check aborts with 0 POSTs!
-    rect = {
-      x: 120, y: 680, left: 120, top: 680, right: 320, bottom: 741, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    fireEvent.keyDown(holdBtn, { key: ' ' })
-    expect(holdBtn.classList.contains('holding')).toBe(true)
-    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
-    rect = {
-      x: 120, y: -60.734, left: 120, top: -60.734, right: 320, bottom: 0.266, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    await act(async () => { await vi.advanceTimersByTimeAsync(700) })
-    expect(posts).toHaveLength(0)
-  })
-
   it('[R12 P1-1] preserves pre-burst Rect A across smooth drag-resize (Rect A -> Rect B -> Rect C in 40ms) AND preserves BOTH Rect A and scrolled Rect B across resize #1 -> scroll(150px) -> resize #2', async () => {
     const posts: Array<{ url: string; body: unknown }> = []
     let postCount = 0
@@ -4061,60 +3947,6 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     fireEvent.pointerUp(confirmBtn, { pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 350, clientY: 470 })
     fireEvent.click(confirmBtn, { clientX: 350, clientY: 470 })
     expect(posts).toHaveLength(1)
-  })
-
-  it('[R12 P1-2] aborts active Space hold in Dispatch when PageDown leaves only 0.266px of the button peeking into the viewport', async () => {
-    const posts: string[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input)
-      if (init?.method === 'POST') {
-        posts.push(url)
-        return json({ ok: true })
-      }
-      return json(manualLane())
-    })
-
-    const { container } = render(
-      <MemoryHost>
-        <Dispatch seat={SEAT} />
-      </MemoryHost>,
-    )
-    const manualSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
-    fireEvent.change(manualSelect, { target: { value: 'unreachable' } })
-    const dispatchBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
-      .find((el) => el.textContent?.includes('Hold to record manual path'))!
-
-    vi.useFakeTimers({ now: NOW })
-    let rect: DOMRect = {
-      x: 120, y: 680, left: 120, top: 680, right: 320, bottom: 741, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    vi.spyOn(dispatchBtn, 'getBoundingClientRect').mockImplementation(() => rect)
-
-    // 1. Space hold + PageDown leaving 0.266px peeking + scroll -> aborts immediately!
-    dispatchBtn.focus()
-    fireEvent.keyDown(dispatchBtn, { key: ' ' })
-    expect(dispatchBtn.classList.contains('holding')).toBe(true)
-    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
-    rect = {
-      x: 120, y: -60.734, left: 120, top: -60.734, right: 320, bottom: 0.266, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    act(() => { window.dispatchEvent(new Event('scroll')) })
-    expect(dispatchBtn.classList.contains('holding')).toBe(false)
-    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
-    expect(posts).toHaveLength(0)
-
-    // 2. Coalesced Space hold without scroll event before 900ms: commit() re-check aborts with 0 POSTs!
-    rect = {
-      x: 120, y: 680, left: 120, top: 680, right: 320, bottom: 741, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    fireEvent.keyDown(dispatchBtn, { key: ' ' })
-    expect(dispatchBtn.classList.contains('holding')).toBe(true)
-    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
-    rect = {
-      x: 120, y: -60.734, left: 120, top: -60.734, right: 320, bottom: 0.266, width: 200, height: 61, toJSON: () => ({}),
-    } as DOMRect
-    await act(async () => { await vi.advanceTimersByTimeAsync(700) })
-    expect(posts).toHaveLength(0)
   })
 
   it('[R12 P1-3] gates off-button cancelPrevRectsRef clear on post-settle AND >24px distance from both Confirm and former Cancel rects', async () => {

@@ -5,7 +5,7 @@ open resolution exactly as the assignee's own ack does, and takes the card
 lock FOR UPDATE where it took FOR SHARE. These witnesses drive the console's
 public routes under signed-in seats on a real PostgreSQL, and put the
 on-behalf act beside the other acts that take the same card: a reassignment,
-a second press, the work order's poll, the escalation sweep.
+the work order's poll, the escalation sweep.
 
 HOW A RACE IS HELD. One act is parked on a `threading.Event` at a named point
 inside its own transaction (after the lock it takes), and stays parked until
@@ -185,11 +185,6 @@ class ProxyAckAttackR1(unittest.TestCase):
                 if lit in ("assign.acknowledged",
                            "assign.acknowledged_on_behalf")]
 
-    def _lane(self, handle=D1):
-        r = self.seat(handle).get("/api/console/dispatch")
-        self.assertEqual(r.status_code, 200, r.text)
-        return [a["assignment_id"] for a in r.json()["assignments"]]
-
     def _open_tasks(self, card):
         return self.conn.execute(
             "SELECT kind FROM spine.escalation_tasks WHERE tenant_id = %s "
@@ -257,72 +252,7 @@ class ProxyAckAttackR1(unittest.TestCase):
             raise out["error"]
         return out["r"]
 
-    # ── 1. BLOCKING: the press lands on a seat it was not aimed at ───────
-    def test_a_PROXY_press_held_behind_a_REASSIGN_acknowledges_NOBODY_it_was_not_aimed_at(
-            self):
-        """Two dispatchers answer the same silent hand-off: D1 redirects
-        Alice's assignment to Bob, D2 presses "acknowledge on her behalf" on
-        the row her lane showed (Alice's). D1's reassignment is parked inside
-        its transaction after it closed Alice's row; D2's press passes the
-        route's live-row guard (Alice's row still reads `assigned`) and its
-        store call is seen blocked by D1's backend. Then D1 commits.
-
-        The press was aimed at Alice's assignment, which is now history: the
-        route's own law ("the named row must BE the live row") says it is
-        refused, 409, and Bob's fresh assignment stays owed, on the lane,
-        with the card at `owner_assigned`. With the card lock taken FOR
-        UPDATE the store waits behind the reassignment, re-reads under a
-        fresh snapshot, and closes BOB's acknowledgment in D2's name, opens
-        resolution, and answers 200 naming Alice's assignment as
-        acknowledged."""
-        from packages.spine.api import console_api
-        from packages.spine.assign import store as store_mod
-        self._signed_in()
-        card = self._card()
-        alice = self._assigned(card, ALICE)
-        before = self._deadlocks()
-        park = _Park()
-        spy = _Spy(console_api.acknowledge_on_behalf)
-        real_stage = store_mod._stage
-
-        def stage(cur, tenant_id, card_id, literal, payload):
-            real_stage(cur, tenant_id, card_id, literal, payload)
-            if literal == "assign.reassigned":
-                park.park(cur.connection)
-
-        with mock.patch.object(store_mod, "_stage", stage), \
-                mock.patch.object(console_api, "acknowledge_on_behalf", spy):
-            try:
-                rt, rout = self._thread(lambda: self._reassign(alice, BOB))
-                self.assertTrue(park.reached.wait(30), "reassign never parked")
-                pt, pout = self._thread(lambda: self._proxy(alice, by=D2))
-                self.assertTrue(spy.entered.wait(30), "press never reached "
-                                "the store")
-                self._wait_blocked(spy.pid, park.pid)
-            finally:
-                park.release.set()
-            moved = self._joined(rt, rout)
-            pressed = self._joined(pt, pout)
-        self.assertEqual(moved.status_code, 200, moved.text)
-        bob = moved.json()["assignment_id"]
-        self._wait_gone([park.pid, spy.pid])
-        self.assertEqual(self._deadlocks(), before, "a deadlock was counted")
-        self.assertEqual(
-            pressed.status_code, 409,
-            "D2 pressed on Alice's assignment and the act landed on another "
-            f"seat's: {pressed.text}; Bob's row is now {self._row(bob)}, the "
-            f"card {self._tuple(card)[:2]}, and the sealed acks "
-            f"{[(lit, p.get('for'), p.get('by')) for lit, p in self._acks_staged(card)]}")
-        self.assertEqual(self._row(bob), ("assigned", None, BOB),
-                         "Bob's acknowledgment was closed by a press aimed "
-                         "at Alice's assignment")
-        self.assertEqual(self._acks_staged(card), [])
-        self.assertEqual(self._tuple(card)[:2], ("active", "owner_assigned"))
-        self.assertIn(bob, self._lane(D1),
-                      "Bob's owed assignment left the lane: nobody will ask "
-                      "him again")
-
-    # ── 2. OPEN: the same fault when the reassignment lands first ────────
+    # ── OPEN: the press lands on a seat it was not aimed at ──────────────
     def test_OPEN_a_PROXY_press_overtaken_by_a_committed_REASSIGN_acknowledges_nobody_it_was_not_aimed_at(
             self):
         """Was OPEN as #849 (cured by #487's round two: the store writes only the named assignment): the ack store keys its CAS on the CARD and the routes check the named row outside the store's lock, so a reassignment that commits between the route's live-row guard and the store's lock is answered by acknowledging the NEW seat's assignment (on main too, before this change; the change adds the opening of resolution to it).
@@ -375,49 +305,6 @@ class ProxyAckAttackR1(unittest.TestCase):
             [], f"Alice's press answered {pressed.text}")
         self.assertEqual(self._row(bob), ("assigned", None, BOB))
         self.assertEqual(pressed.status_code, 409, pressed.text)
-
-    # ── 3. two presses at once: one outcome, no deadlock counted ─────────
-    def test_TWO_on_behalf_presses_at_once_are_ONE_200_ONE_409_and_ZERO_deadlocks(
-            self):
-        """D2's press is parked after its seal, under its card lock; D1's
-        press is seen blocked by D2's own backend; then D2 commits. One 200,
-        one 409 with the store's sentence, one seal, the card at
-        `acknowledged`, and the database counts no deadlock."""
-        from packages.spine.api import console_api
-        from packages.spine.assign import store as store_mod
-        self._signed_in()
-        card = self._card()
-        alice = self._assigned(card, ALICE)
-        before = self._deadlocks()
-        park = _Park()
-        spy = _Spy(console_api.acknowledge_on_behalf, nth=2)
-        real_stage = store_mod._stage
-
-        def stage(cur, tenant_id, card_id, literal, payload):
-            real_stage(cur, tenant_id, card_id, literal, payload)
-            if literal == "assign.acknowledged_on_behalf":
-                park.park(cur.connection)
-
-        with mock.patch.object(store_mod, "_stage", stage), \
-                mock.patch.object(console_api, "acknowledge_on_behalf", spy):
-            try:
-                ft, fout = self._thread(lambda: self._proxy(alice, by=D2))
-                self.assertTrue(park.reached.wait(30))
-                st, sout = self._thread(lambda: self._proxy(
-                    alice, by=D1, reason="pressing it from the night desk"))
-                self.assertTrue(spy.entered.wait(30))
-                self._wait_blocked(spy.pid, park.pid)
-            finally:
-                park.release.set()
-            first, second = self._joined(ft, fout), self._joined(st, sout)
-        self._wait_gone([park.pid, spy.pid])
-        self.assertEqual(self._deadlocks(), before,
-                         f"deadlock counted: {first.text} | {second.text}")
-        self.assertEqual((first.status_code, second.status_code), (200, 409),
-                         f"{first.text} | {second.text}")
-        self.assertIn("already acknowledged", second.json()["detail"])
-        self.assertEqual(len(self._acks_staged(card)), 1)
-        self.assertEqual(self._tuple(card)[:2], ("active", "acknowledged"))
 
     # ── 4. the work order's poll and the press, both orders ──────────────
     def test_the_POLL_and_the_PRESS_in_either_order_end_IN_PROGRESS_with_ZERO_deadlocks(

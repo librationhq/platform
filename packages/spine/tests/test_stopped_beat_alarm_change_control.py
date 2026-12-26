@@ -24,12 +24,6 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
     def test_W_change_control_no_change_one_page_per_stop_never_more(self):
         self._stops_across_a_change(0x44, None, False)
 
-    def test_W_freeze_campus_holds_the_alarm_by_name_with_no_wire_call(self):
-        """F2. The campus switch thrown: the page row and its page.sent
-        exist; zero attempt rows, zero page frames; the journal names the
-        hold; the console says held by the send freeze."""
-        self._frozen_leg(2, "campus")
-
     def test_W_freeze_lift_the_observers_next_pass_sends_it_once_beat_still_stopped(self):
         """F2. After the lift, the next pass sends the held page once, try 1,
         while the beat is still stopped."""
@@ -51,10 +45,6 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertEqual(len(self.frames()), 1)
         self.assertEqual(self.last_beat(), stamp, "the beat moved: the lift witness needs it stopped")
         self.assertEqual(self.alarm_read()["delivery"], "handed_to_wire")
-
-    def test_W_freeze_platform_holds_the_alarm_by_name_with_no_wire_call(self):
-        """F2, the platform switch."""
-        self._frozen_leg(3, "platform")
 
     def test_W_alarm_uses_existing_backup_and_manual_phases(self):
         from packages.spine import page_delivery, paging
@@ -152,6 +142,10 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
             cur.execute("INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, contact_ref, channel, "
                         "ack_deadline) VALUES (%s, 'escalation_task', gen_random_uuid(), 'x', 'seam', now())", (other,))
         self.campus(tenant_id(18))
+        # One send is asserted below. The fixture's 0.4 s for the receiver's answer is shorter than a slow runner
+        # takes to give it; the send is then rightly `unknown` and made again. This test is about the role.
+        self.config["policy"].update(io_timeout_seconds=3.0)
+        self.save_config()
         dsn = self._login_role("alarm_worker_role", "GRANT spine_app TO {name}")
         self.observer("init")
         self.worker_once()

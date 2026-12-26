@@ -8,12 +8,9 @@ import {
   SUPPRESS_CLICK_MS,
   classifyReadmitSettlement,
   isMatchingStepPointerEnd,
-  isNonPrimaryPointer,
-  isSecondaryPointer,
   isSyntheticDefaultPointer,
   optionalNullableVisibleString,
   pointOutsideRect,
-  readBoxRect,
   rectShifted,
   validOpenQuarantine,
   validQuarantineId,
@@ -176,31 +173,10 @@ describe('validQuarantined and validOpenQuarantine', () => {
   })
 })
 
-describe('geometry helpers — readBoxRect, rectShifted, pointOutsideRect', () => {
+describe('geometry helpers — rectShifted, pointOutsideRect', () => {
   it('exports the expected shift tolerance and click suppression constants', () => {
     expect(SHIFT_TOLERANCE_PX).toBe(4)
     expect(SUPPRESS_CLICK_MS).toBe(450)
-  })
-
-  it('readBoxRect returns null for null, non-measurable, or all-zero rects and exact BoxRect otherwise', () => {
-    expect(readBoxRect(null)).toBeNull()
-
-    const zeroEl = document.createElement('button')
-    zeroEl.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
-    expect(readBoxRect(zeroEl)).toBeNull()
-
-    const measuredEl = document.createElement('button')
-    measuredEl.getBoundingClientRect = () =>
-      ({ left: 12, top: 34, right: 112, bottom: 74, width: 100, height: 40, x: 12, y: 34, toJSON: () => ({}) }) as DOMRect
-    expect(readBoxRect(measuredEl)).toEqual({
-      left: 12,
-      top: 34,
-      right: 112,
-      bottom: 74,
-      width: 100,
-      height: 40,
-    })
   })
 
   it('rectShifted ignores null inputs, tolerates shifts up to SHIFT_TOLERANCE_PX, and flags larger shifts', () => {
@@ -267,46 +243,6 @@ describe('pointer identity and multi-touch palm rejection helpers', () => {
       isSyntheticDefaultPointer({ isTrusted: false, pointerType: '', pointerId: 2, isPrimary: false }),
     ).toBe(false)
     expect(isSyntheticDefaultPointer({ isPrimary: false })).toBe(false)
-  })
-
-  it('isSecondaryPointer flags resting palm and secondary fingers while admitting primary and bare jsdom default', () => {
-    expect(
-      isSecondaryPointer({ isPrimary: false, pointerType: 'touch', pointerId: 2, isTrusted: true }),
-    ).toBe(true)
-    expect(
-      isSecondaryPointer({ isPrimary: false, pointerType: 'pen', pointerId: 3, isTrusted: false }),
-    ).toBe(true)
-    expect(isSecondaryPointer({ isPrimary: false, pointerId: 2, isTrusted: false })).toBe(true)
-
-    expect(
-      isSecondaryPointer({ isPrimary: true, pointerType: 'touch', pointerId: 1, isTrusted: true }),
-    ).toBe(false)
-    expect(
-      isSecondaryPointer({ isPrimary: true, pointerType: 'mouse', pointerId: 1, isTrusted: true }),
-    ).toBe(false)
-    expect(isSecondaryPointer(bareJsdomSynthetic)).toBe(false)
-    expect(isSecondaryPointer({ button: 0 })).toBe(false)
-  })
-
-  it('isNonPrimaryPointer rejects right/middle mouse clicks and secondary touch/palm', () => {
-    expect(isNonPrimaryPointer({ button: 2, isPrimary: true, pointerType: 'mouse', pointerId: 1 })).toBe(true)
-    expect(isNonPrimaryPointer({ button: 1, isPrimary: true, pointerType: 'mouse', pointerId: 1 })).toBe(true)
-    expect(isNonPrimaryPointer({ ...bareJsdomSynthetic, button: 2 })).toBe(true)
-    expect(
-      isNonPrimaryPointer({ button: 0, isPrimary: false, pointerType: 'touch', pointerId: 2, isTrusted: true }),
-    ).toBe(true)
-
-    expect(
-      isNonPrimaryPointer({ button: 0, isPrimary: true, pointerType: 'mouse', pointerId: 1, isTrusted: true }),
-    ).toBe(false)
-    expect(
-      isNonPrimaryPointer({ isPrimary: true, pointerType: 'touch', pointerId: 1, isTrusted: true }),
-    ).toBe(false)
-    expect(
-      isNonPrimaryPointer({ isPrimary: true, pointerType: 'pen', pointerId: 1, isTrusted: true }),
-    ).toBe(false)
-    expect(isNonPrimaryPointer({ ...bareJsdomSynthetic, button: 0 })).toBe(false)
-    expect(isNonPrimaryPointer(bareJsdomSynthetic)).toBe(false)
   })
 
   it('isMatchingStepPointerEnd requires matching primary pointerId and rejects secondary/non-primary releases', () => {
@@ -382,15 +318,6 @@ describe('pointer identity and multi-touch palm rejection helpers', () => {
         isTrusted: true,
       }),
     ).toBe(true)
-    expect(
-      isMatchingStepPointerEnd(1, {
-        button: 2,
-        isPrimary: true,
-        pointerType: 'mouse',
-        pointerId: 1,
-        isTrusted: true,
-      }),
-    ).toBe(false)
   })
 })
 

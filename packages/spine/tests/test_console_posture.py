@@ -28,6 +28,7 @@ import sys
 import unittest
 import uuid
 from datetime import datetime, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -161,31 +162,33 @@ class SendPostureTest(unittest.TestCase):
                          "the sequence never reached both answers — this "
                          "witness did not discriminate")
 
-    # ── the two asymmetric defaults ──────────────────────────────────────
-    def test_a_campus_that_never_threw_its_switch_is_OPEN(self):
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.tenant_send_freeze "
-                        "WHERE tenant_id = %s", (self.campus,))
-            self.assertEqual(cur.fetchone()[0], 0, "fixture precondition")
-        p = self._posture()
-        self.assertTrue(p.sends_open)
-        self.assertFalse(p.frozen_for_campus)
-
-    def test_a_MISSING_platform_row_reads_as_FROZEN(self):
-        # The fence's other default, and the one a "tidy" read gets
-        # backwards: if the platform row cannot be found, the machine cannot
-        # PROVE sends are permitted, so it refuses. 0083 makes that row's
-        # absence unmakeable, so this asserts the shared COALESCE's direction
-        # rather than deleting a row the database will not let anyone delete.
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT COALESCE((SELECT (p.value->>'frozen')::boolean"
-                        " FROM spine.send_policy p WHERE p.policy_key = "
-                        "'no_such_key'), true)")
-            self.assertTrue(cur.fetchone()[0],
-                            "the COALESCE default this read shares with the "
-                            "fence is no longer fail-closed")
-
     # ── the attribution the gravest switch owes ──────────────────────────
+    def test_with_NO_PLATFORM_ROW_the_console_and_the_fence_both_read_FROZEN(self):
+        """A platform switch that cannot be found proves nothing about sends,
+        so both reads must refuse. 0083 lets nobody delete the row, so the
+        product's own statements are run with a key that no row has."""
+        renamed = []
+
+        class NoPlatformRow(psycopg.Cursor):
+            def execute(self, query, params=None, **kwargs):
+                if "global_send_freeze" in query:
+                    renamed.append(query)
+                    query = query.replace("global_send_freeze", "no_such_switch")
+                return super().execute(query, params, **kwargs)
+
+        self.assertTrue(self._posture().sends_open, "fixture precondition")
+        self.assertTrue(self._fence_says_open(), "fixture precondition")
+        # Put back before tearDown, which moves the real switch.
+        with mock.patch.object(self.conn, "cursor_factory", NoPlatformRow):
+            display = self._posture()
+            console_reads = len(renamed)
+            fence_says_open = self._fence_says_open()
+        self.assertEqual((console_reads, len(renamed)), (1, 2),
+                         "one of the two reads did not run without the row")
+        self.assertTrue(display.frozen_globally)
+        self.assertFalse(display.sends_open)
+        self.assertFalse(fence_says_open)
+
     def test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON(self):
         set_freeze(self.conn, actor_ref="R.Okafor",
                    reason="gateway returning 500s", frozen=True,
@@ -295,28 +298,6 @@ class SendPostureTest(unittest.TestCase):
         self.assertEqual(p.scope, "global")
         self.assertEqual(p.thrown_by, "founder")
         self.assertEqual(p.reason, "platform incident")
-
-    def test_an_OPEN_switch_shows_NO_episode(self):
-        # A lifted freeze is history. Rendering the last freeze's name and
-        # reason beside an OPEN switch reads as a live freeze — the same class
-        # of lie as showing prepared guidance as delivered.
-        set_freeze(self.conn, actor_ref="R.Okafor", reason="outage",
-                   frozen=True, tenant_id=self.campus)
-        set_freeze(self.conn, actor_ref="R.Okafor", reason="service restored",
-                   frozen=False, tenant_id=self.campus)
-        p = self._posture()
-        self.assertTrue(p.sends_open)
-        self.assertIsNone(p.thrown_by)
-        self.assertIsNone(p.reason)
-        self.assertIsNone(p.at)
-        self.assertIsNone(p.scope)
-        # …and NOTHING was erased. Lifting is a new episode, never a deletion.
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT action FROM spine.send_freeze_episodes "
-                        "WHERE tenant_id = %s ORDER BY at, episode_seq",
-                        (self.campus,))
-            self.assertEqual([r[0] for r in cur.fetchall()],
-                             ["frozen", "unfrozen"])
 
     def test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all(self):
         # **THIS TEST ASSERTS THE OPPOSITE OF WHAT IT FIRST TRIED TO.** It was

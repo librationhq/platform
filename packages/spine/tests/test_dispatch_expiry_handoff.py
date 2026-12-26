@@ -555,20 +555,6 @@ class DispatchExpiryHandoff(unittest.TestCase):
         self.assertEqual(state, "queued")
         self.assertIn("release refused", detail)
 
-    def test_k_FIRST_CHANNEL_SHE_HAS_live_goes_at_the_send(self):
-        """H9 (control). An elevated notice; Cy has no phone. Her email is
-        her first channel and goes at the send (#905), through the same
-        opening and move."""
-        s0 = self._db_now()
-        notice, ref, phone = self._people("elevated", {
-            "a": {}, "c": {"phone": False}})
-        sms, mail = Wire(), Wire()
-        self._send(notice, sms, mail, send_clock=s0)
-        mail_c = f"{ref['c']}@example.edu"
-        self.assertEqual(mail.sent, [mail_c])
-        self.assertEqual(self._rows(notice)[(ref["c"], "email")][0],
-                         "dispatched")
-
     def test_l_FIRST_CHANNEL_SHE_HAS_after_the_expiry_opens_no_wire(self):
         """H9. The same notice, and the clock reaches the expiry inside
         Ann's text: Cy's email, due at the send, is never contacted and

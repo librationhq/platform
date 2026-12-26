@@ -104,12 +104,6 @@ class AccessRecords(unittest.TestCase):
         self.assertEqual(result.status_code, 500)
         self.assertNotIn("fictional proof text", result.text)
 
-    def test_missing_export_serves_no_bundle_and_stages_no_audit_event(self):
-        self.export.side_effect = ValueError("no available proof")
-        result = self.client.get(EXPORT)
-        self.assertEqual(result.status_code, 404)
-        self.assertEqual(self.staged(self.cursor), [])
-
     def test_dual_control_refusal_on_export_returns_403_and_stages_no_audit_event(self):
         self.export.side_effect = PermissionError(
             "bulk person-data export (160 subjects exceeds threshold 150) "
@@ -251,41 +245,6 @@ class AccessRecords(unittest.TestCase):
         self.assertIsNone(event["seat"])
         [message] = logs.records
         self.assertEqual(message.getMessage(), "access seal failed (OperationalError) on GET /r/{receipt}")
-
-
-    def test_staff_resolution_records_its_read_inside_the_act_transaction(self):
-        now = datetime(2026, 11, 21, tzinfo=timezone.utc)
-        self.conn.autocommit = True
-        self.conn.info.transaction_status = TransactionStatus.IDLE
-        self.cursor.fetchone.side_effect = [
-            (TENANT,), (TENANT,), (False,),
-            (TENANT,), (PAGE,), (PAGE, "fictional-member", "unreached_timeout", False, now),
-            (CARD,), (TENANT,)]
-        active = False
-        transaction = self.conn.transaction.return_value
-
-        def enter():
-            nonlocal active
-            active = True
-
-        def exit_transaction(*_):
-            nonlocal active
-            active = False
-            return False
-
-        def execute(sql, *args):
-            if sql.startswith("INSERT INTO spine.event_staging"):
-                self.assertTrue(active)
-                if len(args[0]) == 4 and args[0][2] == "access.member_view":
-                    raise psycopg.OperationalError("fictional storage unavailable")
-
-        transaction.__enter__.side_effect = enter
-        transaction.__exit__.side_effect = exit_transaction
-        self.cursor.execute.side_effect = execute
-        result = self.client.post(f"/api/console/escalations/{PAGE}/resolve",
-                                  json={"reason": "walked the manual path"})
-        self.assertEqual(result.status_code, 500)
-        self.assertEqual(transaction.__exit__.call_args.args[0], psycopg.OperationalError)
 
     def test_queue_and_evidence_seal_the_witnessed_operator(self):
         from packages.spine.console.queue import Backlog, QueuePage

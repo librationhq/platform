@@ -362,26 +362,6 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
                     f"outbox must not be armed for bad recorded_row={bad_row!r}",
                 )
 
-    def test_authorize_confession_send_preserves_str_return_type(self):
-        from packages.spine.notify import confession
-
-        conn, _ = self._mock_committing_conn()
-        with (
-            patch.object(confession, "_refuse_under_freeze"),
-            patch.object(confession, "mint_correction_audience", return_value="snap-1"),
-            patch.object(confession, "compose_and_approve_confession", return_value=NOTICE),
-        ):
-            result = confession.authorize_confession_send(
-                conn,
-                tenant_id=TENANT,
-                card_id=CARD,
-                correction_event_id=CORRECTION,
-                expiry=datetime.fromisoformat(WINDOW),
-                authorizer=SELECTOR,
-            )
-        self.assertIs(type(result), str)
-        self.assertEqual(result, NOTICE)
-
 
 if __name__ == "__main__":
     unittest.main()

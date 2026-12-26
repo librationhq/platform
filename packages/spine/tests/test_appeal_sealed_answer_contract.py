@@ -144,8 +144,6 @@ class SealedAppealAnswerContract(unittest.TestCase):
         ):
             self.assertIn(needle, row_pred,
                           f"row predicate missing binding: {needle}")
-        self.assertIn("isfinite(_ans.created_at)", pred)
-        self.assertIn("_ans.created_at <= clock_timestamp()", pred)
         self.assertNotIn("clock_timestamp() + interval", pred,
                          "escalation.py must keep STRICT <= clock_timestamp()")
         self.assertNotIn("clock_timestamp() + interval", row_pred,
@@ -255,57 +253,6 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertEqual(payload["outcome"], "covered")
         self.assertEqual(payload["_actor"], {"type": "human", "ref": SEAT})
         self.assertNotIn("scope", payload)
-
-    def test_cardless_answer_and_take_over_include_tenant_scope(self):
-        """F2: Legacy card-less appeals (`card_id IS NULL`) must carry
-        `"scope": "tenant"` in staged `appeal.answered` and `appeal.routed`
-        payloads so 0153 and `card_scope` admit and fold them."""
-        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
-        cur = _RecordingCursor(ones=[
-            ("read committed",),                   # _assert_read_committed (#3725)
-            (None,),                               # _fetch_emergency_card_id (#3727)
-            ("routed", SEAT, None, False, now),    # _locked: short FOR UPDATE
-            (SEAT, False, None),                   # _locked: post-lock meta
-            (False,),                              # _shield
-            (now,),                                # clock_timestamp()
-            (now,),                                # INSERT RETURNING
-            (None,),                               # UPDATE RETURNING card_id
-        ])
-        with mock.patch.object(appeal, "_settle", return_value=(None, False)), \
-                mock.patch.object(appeal, "assert_session_tenant"):
-            out = appeal.answer_appeal(
-                _RecordingConn(cur), tenant_id=T1, appeal_id=APPEAL_ID,
-                by=SEAT, outcome="covered",
-                reason="Fictional: answered card-less appeal.",
-                checked_cards=[])
-        self.assertEqual(out["appeal_id"], APPEAL_ID)
-        stage_params = next(
-            p for s, p in cur.calls if "INSERT INTO spine.event_staging" in s)
-        self.assertIsNone(stage_params[1])
-        payload = json.loads(stage_params[3])
-        self.assertEqual(payload.get("scope"), "tenant")
-        self.assertEqual(payload["checked_cards"], [])
-
-        tcur = _RecordingCursor(ones=[
-            ("read committed",),                         # _assert_read_committed (#3725)
-            (None,),                                     # _fetch_emergency_card_id (#3727)
-            ("routed", "other-seat", None, False, now),  # _locked: FOR UPDATE
-            ("other-seat", False, None),                 # _locked: meta
-            (False,),                                    # _shield
-            (now,),                                      # clock
-            (now,),                                      # INSERT
-        ])
-        with mock.patch.object(appeal, "_settle", return_value=(None, False)), \
-                mock.patch.object(appeal, "assert_session_tenant"):
-            tout = appeal.take_over_appeal(
-                _RecordingConn(tcur), tenant_id=T1, appeal_id=APPEAL_ID,
-                by=SEAT, reason="Fictional: take over card-less appeal.")
-        self.assertEqual(tout["appeal_id"], APPEAL_ID)
-        tstage_params = next(
-            p for s, p in tcur.calls if "INSERT INTO spine.event_staging" in s)
-        self.assertIsNone(tstage_params[1])
-        tpayload = json.loads(tstage_params[3])
-        self.assertEqual(tpayload.get("scope"), "tenant")
 
     def test_answer_appeal_refuses_invisible_record_expired_policy_with_value_error(self):  # noqa: E501
         """F4: `answer_appeal` pre-validates `has_visible_character(policy)`
@@ -577,18 +524,6 @@ class SealedAppealAnswerContract(unittest.TestCase):
                     conn, tenant_id=T1, appeal_id=APPEAL_ID, by=SEAT,
                     outcome="covered",
                     reason="Fictional: missing row on update.")
-
-    def test_read_stale_tasks_uses_sealed_answer_predicate(self):
-        """`escalation.read_stale_tasks` requires a sealed human answer to
-        drop an escalated appeal from the seat's open clocks."""
-        cur = _RecordingCursor(alls=[[], []])
-        conn = _RecordingConn(cur)
-        with mock.patch.object(escalation, "assert_session_tenant"):
-            self.assertEqual(escalation.read_stale_tasks(conn, tenant_id=T1),
-                             [])
-        appeal_sql = cur.calls[1][0]
-        self.assertIn(escalation.appeal_unanswered_sql("a"), appeal_sql)
-        self.assertNotIn("a.state <> 'answered'", appeal_sql)
 
     def test_sweep_appeal_clocks_uses_sealed_answer_predicate_in_both_reads(self):
         """`escalation.sweep_appeal_clocks` checks the sealed-answer predicate

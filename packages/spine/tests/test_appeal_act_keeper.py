@@ -464,4 +464,3 @@ class BlindWait(_Keeper):
         self.assertEqual(self._answer(OPS, aid).status_code, 409)
         self.assertEqual(self._answer(OPS, str(uuid.uuid4())).status_code,
                          404)
-

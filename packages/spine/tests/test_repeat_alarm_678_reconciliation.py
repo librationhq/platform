@@ -2,20 +2,16 @@
 (`#1063`, `_born_emergency`) and `0127` single-card uniqueness.
 
 Verifies without a live PostgreSQL instance:
-  1. The `#678` expected-failure mark and `@unittest.expectedFailure` decorator
-     are removed from `test_repeat_alarm_holds_attack.py`, and `#690` has since
-     been cured too so zero standing marks remain in that module.
-  2. `appeal.open_appeal` routes a new true alarm on a released non-terminal
+  1. `appeal.open_appeal` routes a new true alarm on a released non-terminal
      card (`handoff_confirmed` -> `can_engage=False, held_now=False`) through
      DD-009's `_born_emergency`, never mutating `spine.cards.overlay` on the
      released card, while still engaging an unheld open card (`none`) in place
      and leaving a live hold (`engaged`/`contact_attempted`) untouched.
-  3. `appeal._CAN_ENGAGE` and `appeal._HELD_NOW` partition `statespec.model`
+  2. `appeal._CAN_ENGAGE` and `appeal._HELD_NOW` partition `statespec.model`
      overlays so `handoff_confirmed` deterministically enters `_born_emergency`,
      and `0127` + `triage/handoff.py` preserve single-episode-per-card
      uniqueness (`UNIQUE(tenant_id,card_id)`).
 """
-import ast
 import contextlib
 import inspect
 import json
@@ -32,7 +28,6 @@ from packages.spine.intake import damper  # noqa: E402
 from packages.spine.statespec.model import (  # noqa: E402
     OVERLAY_LIVE, Overlay, TERMINALS, actions)
 from packages.spine.triage import handoff  # noqa: E402
-from road import expected_failures  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000006780"
 ORIG_CARD = "00000000-0000-4000-8000-000000006781"
@@ -147,39 +142,6 @@ class _FakeConn:
 
 
 class RepeatAlarm678ReconciliationTest(unittest.TestCase):
-    def test_678_mark_is_removed_and_reconciled_witness_has_no_expected_failure(self):
-        path = REPO / "packages/spine/tests/test_repeat_alarm_holds_attack.py"
-        source = path.read_text(encoding="utf-8")
-        rel = "packages/spine/tests/test_repeat_alarm_holds_attack.py"
-        marks = expected_failures.read_marks(source, rel)
-
-        target_id = (
-            "packages.spine.tests.test_repeat_alarm_holds_attack."
-            "RepeatAlarmHoldsAttack."
-            "test_OPEN_her_new_alarm_after_her_hold_was_released_holds_her_again"
-        )
-        self.assertNotIn(target_id, marks,
-                         "#678 expected-failure mark is still present")
-        self.assertTrue(
-            all("#678" not in mark.condition for mark in marks.values()),
-            f"#678 still referenced in standing marks: {marks}")
-        self.assertEqual(
-            list(marks),
-            [],
-            "no standing marks should remain in test_repeat_alarm_holds_attack.py "
-            "(both #678 and #690 are lifted)")
-
-        tree = ast.parse(source, filename=rel)
-        cls = next(n for n in tree.body
-                   if isinstance(n, ast.ClassDef)
-                   and n.name == "RepeatAlarmHoldsAttack")
-        method = next(
-            n for n in cls.body
-            if isinstance(n, ast.FunctionDef)
-            and n.name == "test_OPEN_her_new_alarm_after_her_hold_was_released_holds_her_again")
-        self.assertEqual(method.decorator_list, [],
-                         "reconciled #678 witness must not carry expectedFailure")
-
     def test_open_appeal_births_new_emergency_card_on_released_hold_without_mutating_card(self):
         conn = _FakeConn(can_engage=False, held_now=False)
         born_calls = []

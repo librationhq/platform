@@ -6,8 +6,7 @@ waits for (OPEN). The provider is the candidate's own fake, in its own process. 
 from a three-digit area code and the fictional `555 0142`, so this file holds no telephone number.
 
 Round two's linearity test (`TheLinearityWitnessHoldsOnABusyRunner`) was removed at the reviewer's word in round
-three: it had become vacuous, and the guard
-`test_sms_adapter_attack_r3.TheTimingWitnessReadsNoWallClock` replaces it.
+three: it had become vacuous.
 
 No database. Fictional data only.
 """

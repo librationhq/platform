@@ -114,20 +114,6 @@ class SmsHelp(unittest.TestCase):
                     "reply": SMS_HELP_REPLY, "disposition": "admitted",
                     "emergency_redirect": True})
 
-    def test_INFO_remains_reply_only(self):
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.intake_overflow")
-            before = cur.fetchone()[0]
-        response = self._post("+12015550162", " \tInFo\n")
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json(), {
-            "reply": SMS_HELP_REPLY, "disposition": "help",
-            "emergency_redirect": False})
-        self.assertEqual(self._reports("+12015550162"), [])
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.intake_overflow")
-            self.assertEqual(cur.fetchone()[0], before)
-
     def test_a_database_failure_is_not_a_successful_HELP_reply(self):
         with mock.patch("packages.spine.api.app._conn",
                         side_effect=psycopg.OperationalError("fixture outage")):

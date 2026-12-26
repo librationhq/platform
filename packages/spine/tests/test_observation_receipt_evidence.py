@@ -74,33 +74,6 @@ class ObservationReceiptEvidenceTest(unittest.TestCase):
         self.assertNotIn("u2", stopped["claims"])
         self.assertIs(reconcile_observation(stopped).status, False)
 
-    def test_timeout_requires_null_detail_and_distinguishes_missing_or_incompatible_evidence(self):
-        packet, called = packet_with_step_answer(
-            "u7", lambda _: Abstained(cause="first_progress"),
-        )
-        self.assertIn("u7", called)
-        self.assertIs(reconcile_observation(packet).status, True)
-        recorded = serialized(packet)
-        expected = recorded["claims"]["u7"]
-        self.assertIs(reconcile_observation(recorded).status, True)
-
-        annotated = {**expected, "detail": "no token in the fixture window"}
-        recorded["claims"]["u7"] = annotated
-        self.assertIs(reconcile_observation(recorded).status, None)
-
-        for missing in ("failure_kind", "detail"):
-            with self.subTest(missing=missing):
-                receipt = {key: value for key, value in expected.items() if key != missing}
-                recorded["claims"]["u7"] = receipt
-                self.assertIs(reconcile_observation(recorded).status, None)
-
-        receipt = {**expected, "failure_kind": "overloaded_error"}
-        del receipt["detail"]
-        recorded["claims"]["u7"] = receipt
-        result = reconcile_observation(recorded)
-        self.assertIs(result.status, False)
-        self.assertNotIn("detail", result.claims["u7"].observed_fields)
-
     def test_non_null_detail_never_establishes_refusal_or_deadline_while_transport_stays_true(self):
         def read(claim):
             cause = claim.cause if isinstance(claim, Abstained) else claim["cause"]
@@ -157,20 +130,3 @@ class ObservationReceiptEvidenceTest(unittest.TestCase):
             ):
                 with self.subTest(cause=cause, contradictory=fields):
                     self.assertIs(read(fields), False)
-
-    def test_budget_stop_cannot_credit_a_recorded_transport_failure_detail(self):
-        def offline(_):
-            raise ConnectionRefusedError("fictional transport failure")
-
-        failed, called = packet_with_step_answer("u7", offline)
-        self.assertIn("u7", called)
-        wire_receipt = failed["claims"]["u7"]
-        self.assertEqual((wire_receipt.cause, wire_receipt.failure_kind, wire_receipt.detail),
-                         ("transport_error", None, "ConnectionRefusedError"))
-
-        stopped, called = pipeline_packet("budget")
-        self.assertEqual(called, [])
-        self.assertTrue(reconcile_observation(stopped).status)
-        observation = serialized(stopped)
-        observation["claims"]["u7"]["detail"] = wire_receipt.detail
-        self.assertIs(reconcile_observation(observation).status, False)

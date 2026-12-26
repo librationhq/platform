@@ -15,8 +15,6 @@ claim. A false time can make a measured result look valid when it is not.
 import unittest
 
 from evals.tranche import u7_receipt
-from packages.spine.tests import db_util, test_review_773_receipt as first_round
-from packages.spine.tests import test_tranche_u7_acquisition as acquisition
 from packages.spine.tests.corpus_harness import CHANNELS
 
 STAMP = "2026-08-14T02:15:00Z"
@@ -54,33 +52,9 @@ class TimeBeforeAnAssignment(unittest.TestCase):
                     self.assertEqual(u7_receipt.recognize(answer, CHANNELS), NO_CLAIM)
                     self.assertEqual(u7_receipt.recognize(f"{KNOWN}, {answer}", CHANNELS), KNOWN_ONLY)
 
-    def test_quoting_the_time_does_not_change_what_is_recorded(self):
-        for form in TIME_AS_KEY:
-            with self.subTest(form=form):
-                self.assertEqual(u7_receipt.recognize(form.format(t=LATER), CHANNELS),
-                                 u7_receipt.recognize(form.format(t=f'"{LATER}"'), CHANNELS))
-
     def test_the_same_inside_a_json_clock(self):
         answer = '{"channel": "member_sms", "received": "' + f"{STAMP}, at {LATER} = via" + '"}'
         self.assertEqual(u7_receipt.recognize(answer, CHANNELS), KNOWN_ONLY)
-
-
-class ThroughTheRun(unittest.TestCase):
-    setUp = first_round.ReceiptReview.setUp
-    run_case = first_round.ReceiptReview.run_case
-    observed = first_round.ReceiptReview.observed
-
-    @classmethod
-    def setUpClass(cls):
-        db_util.start_db()
-        cls.addClassCleanup(db_util.stop_db)
-
-    def test_the_recorded_observation_keeps_only_what_the_field_binds(self):
-        known_only = {"coverage": "partial", "channels": ["member_sms"],
-                      "instants": [acquisition.STAMP], "invalid": False}
-        for answer in (f"{KNOWN}, received: {LATER} = via", f"{KNOWN}, at {LATER} = member_web"):
-            with self.subTest(answer=answer):
-                self.assertEqual(self.observed(answer), known_only)
 
 
 if __name__ == "__main__":

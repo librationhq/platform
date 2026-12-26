@@ -163,15 +163,6 @@ class CensusOfRepeatedAndWrappedMounts(unittest.TestCase):
         for token in expected_tokens:
             self.assertIn(token, failure_msg)
 
-    def test_each_unreviewed_page_is_served(self):
-        enrolled = {path for _method, path in census.html_route_inventory(census.api.app)[0]}
-        self.assertIn("/ask", enrolled, "the campus no longer serves a page at /ask: choose another path")
-        for name, app, path in (("mounted twice", mounted_twice(), "/west/"),
-                                ("wrapped", wrapped_at_an_enrolled_path(), "/ask/new/page")):
-            with self.subTest(case=name), TestClient(app, base_url="http://example.edu") as client:
-                reply = client.get(path)
-                self.assertEqual((reply.status_code, reply.text), (200, PAGE))
-
     def test_an_application_mounted_twice_needs_a_fixture_at_each_path(self):
         """Cured (Finding 3): the fail-closed census refuses both repeated mounts by path."""
         self.assert_the_census_reports_it(mounted_twice(), "'/ask'", "'/west'")

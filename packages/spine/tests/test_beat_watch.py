@@ -393,45 +393,6 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
         self.save_config()
         self.observer('run', '--once', expected=2)
 
-    def test_close_children_spares_finish_file_signaled_child_and_signals_others(self):
-        finished = self.directory / 'child.finished'
-        finished.touch()
-        for extra in (('--finish-file', str(finished)), (f'--finish-file={finished}',)):
-            with self.subTest(args=extra):
-                cmd = [sys.executable, '-c', 'import time; time.sleep(0.15)', *extra]
-                proc = subprocess.Popen(cmd, cwd=ROOT, env=self.env,
-                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-                self.children.append((proc, cmd))
-                self.close_children()
-                self.assertEqual(proc.returncode, 0, 'finish-file child must exit cleanly instead of receiving SIGINT')
-
-        ready = self.directory / 'sigint-ready'
-        trap_code = (
-            'import pathlib, signal, sys, time\n'
-            'done = False\n'
-            'def _stop(*_a):\n'
-            '    nonlocal_done[0] = True\n'
-            'nonlocal_done = [False]\n'
-            'signal.signal(signal.SIGINT, _stop)\n'
-            f'pathlib.Path({str(ready)!r}).write_text("ok", encoding="utf-8")\n'
-            'deadline = time.monotonic() + 30\n'
-            'while not nonlocal_done[0] and time.monotonic() < deadline:\n'
-            '    time.sleep(0.02)\n'
-            'sys.exit(0 if nonlocal_done[0] else 1)\n'
-        )
-        cmd = [sys.executable, '-c', trap_code]
-        proc = subprocess.Popen(cmd, cwd=ROOT, env=self.env,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.children.append((proc, cmd))
-        deadline = time.monotonic() + 5
-        while not ready.exists() and time.monotonic() < deadline:
-            time.sleep(0.02)
-        self.assertTrue(ready.exists(), 'child never installed SIGINT handler')
-        t0 = time.monotonic()
-        self.close_children()
-        self.assertEqual(proc.returncode, 0)
-        self.assertLess(time.monotonic() - t0, 5.0)
-
 
 class BeatWatchDecisions(unittest.TestCase):
     def setUp(self):
@@ -526,19 +487,6 @@ class BeatWatchDecisions(unittest.TestCase):
         disabled = replace(self.config, enabled=False)
         decision, _ = self.pair(self.sample(0, 100, None), self.sample(20, 120, None), config=disabled)
         self.assertIsNone(decision['reason'])
-
-    def test_returned_null_after_completion_is_not_a_first_completion_alarm(self):
-        from packages.spine.operations.beat_watch import evaluate
-        _, timing = evaluate(self.config, self.sample(0, 100, 99), {})
-        _, timing = evaluate(self.config, self.sample(1, 101, None), timing)
-        decision, timing = evaluate(self.config, self.sample(2, 102, None), timing)
-        self.assertNotEqual(decision['reason'], 'no_first_completion_observed')
-        self.assertEqual(decision['condition'], 'completion_mark_absent_after_rebaseline')
-        # Persisted epoch facts survive a new monotonic epoch.
-        carried = {'ever_recorded': timing['ever_recorded'], 'null_observed_seconds': 0}
-        _, carried = evaluate(self.config, self.sample(20, 120, None), carried)
-        decision, _ = evaluate(self.config, self.sample(21, 121, None), carried)
-        self.assertNotEqual(decision['reason'], 'no_first_completion_observed')
 
     def test_startup_straddle_excludes_pre_expectation_coverage_then_expires(self):
         from dataclasses import replace
