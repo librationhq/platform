@@ -227,6 +227,10 @@ class _ExportFakeCursor(_FakeCursor):
             self._rows = rows
             return
 
+        if norm.startswith("SELECT count(*) FROM spine.events WHERE tenant_id"):
+            self._rows = [(len(self.conn.db.fake_card_events.get(params[0], [])),)]
+            return
+
         if "FROM spine.card_merkle WHERE tenant_id = %s" in norm:
             t_id = params[0]
             self._rows = list(self.conn.db.fake_merkle.get(t_id, []))

@@ -118,7 +118,7 @@ class SealCheckReadsOneSnapshotInPages(unittest.TestCase):
                 card_id=self.cards[CAMPUS][0]))).hexdigest()
 
     def _pages(self):
-        return [(q, p) for q, p in self.log if "(seq, event_id) <" in q]
+        return [(q, p) for q, p in self.log if "ORDER BY seq DESC" in q]
 
     def test_the_pages_are_the_file_an_export_writes(self):
         role = self.conn.execute(
@@ -200,14 +200,16 @@ class SealCheckReadsOneSnapshotInPages(unittest.TestCase):
         self.assertEqual([q for (q,) in self.conn.execute(
             "SELECT statement FROM pg_prepared_statements").fetchall()
             if "FROM spine." in q], [])
-        for query, bounds in (pages[0], pages[3]):
+        # the first has no bound above it, and needs none to be off the index
+        for (query, bounds), cond in ((pages[0], "tenant_id = "),
+                                      (pages[3], "seq <= ")):
             plan = "\n".join(r[0] for r in self.conn.execute(
                 f"EXPLAIN (ANALYZE, BUFFERS) {query}", bounds,
                 prepare=False).fetchall())
-            with self.subTest(below=bounds[1]):
+            with self.subTest(below=bounds[1:]):
                 self.assertRegex(
                     plan, "Index Scan Backward using events_tenant_id_seq_key")
-                self.assertRegex(plan, r"Index Cond: .*seq <= ")
+                self.assertRegex(plan, f"Index Cond: .*{cond}")
                 self.assertNotIn("Seq Scan", plan)
                 self.assertNotIn("Bitmap", plan)
 

@@ -269,6 +269,9 @@ class _FakeCursor:
             self._conn.readonly_snapshot_set += 1
             self._rows = []
             return
+        if q.startswith("SELECT count(*) FROM spine.events"):
+            self._rows = [(len(self._conn.event_rows),)]
+            return
         if "FROM spine.events" in q:
             self._rows = list(self._conn.event_rows)
             return

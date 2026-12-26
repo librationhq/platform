@@ -124,8 +124,11 @@ class _Cursor:
         self._rows = list(self._make_rows()[table])
         if table == 0:
             self._rows.sort(key=lambda row: (row[2], row[0]))
-        if "(seq, event_id) < (%s, %s)" in sql:  # a page, from the newest back
-            self._rows = [r for r in self._rows if (r[2], r[0]) < params[1:]]
+        if "SELECT count(*)" in sql:
+            self._rows = [(len(self._rows),)]
+        elif "ORDER BY seq DESC" in sql:  # a page, from the newest back
+            if "(seq, event_id) < (%s, %s)" in sql:
+                self._rows = [r for r in self._rows if (r[2], r[0]) < params[1:]]
             self._rows = self._rows[::-1][:int(sql.rpartition("LIMIT ")[2])]
         elif "card_id = %s LIMIT 1" in sql:
             self._rows = [(1,) for r in self._rows if r[3] == params[1]][:1]

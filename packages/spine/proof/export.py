@@ -357,17 +357,24 @@ def _read_newest_events(cur, tenant_id: str) -> tuple[list[dict], bool]:
     ONLY: it needs ONE snapshot over all its statements.
 
     A page starts below the last row read by `(seq, event_id)`, so even two
-    rows of one seq are both read, and the verifier names them."""
+    rows of one seq are both read, and the verifier names them.
+
+    **NO ROW IS LEFT OUT UNSAID.** An export carries every row of the campus,
+    so a card must not close over fewer: the first page has no upper end (it
+    had one, and the row at that very key was on no page), and events read to
+    the last page are as many as the server counts, or this refuses. Not
+    counted when older ones are left unread: that campus is refused already."""
     events: list[dict] = []
-    counted, below = 0, (2**63 - 1, "ffffffff-ffff-ffff-ffff-ffffffffffff")
+    counted, below = 0, None
     while True:
         cur.execute(
-            f"{_READ_EVENTS}AND (seq, event_id) < (%s, %s) "
-            f"ORDER BY seq DESC, event_id DESC LIMIT {_PAGE_ROWS}",
-            (tenant_id, *below))
+            _READ_EVENTS
+            + ("AND (seq, event_id) < (%s, %s) " if below else "")
+            + f"ORDER BY seq DESC, event_id DESC LIMIT {_PAGE_ROWS}",
+            (tenant_id, *(below or ())))
         page = cur.fetchall()
         keys = [(row[2], str(row[0])) for row in page]
-        if any(key >= below for key in keys):  # or this would never end
+        if below and any(key >= below for key in keys):  # or it never ends
             raise RuntimeError(
                 f"the events of tenant {tenant_id} were not read in order: "
                 f"a page below seq {below[0]} does not start below it")
@@ -378,9 +385,18 @@ def _read_newest_events(cur, tenant_id: str) -> tuple[list[dict], bool]:
             counted += 2 * len(row[8]) - bytes(row[8]).count(b",") + _ROW_BYTES
         last = len(page) < _PAGE_ROWS
         if last or counted > MAX_BYTES:
-            events.sort(key=lambda e: (e["seq"], e["event_id"]))
-            return events, not last
+            break
         below = min(keys)
+    if last:
+        cur.execute("SELECT count(*) FROM spine.events WHERE tenant_id = %s",
+                    (tenant_id,))
+        (there,) = cur.fetchone()
+        if there != len(events):
+            raise RuntimeError(
+                f"the events of tenant {tenant_id} were not all read: "
+                f"{len(events)} came in pages, {there} are there")
+    events.sort(key=lambda e: (e["seq"], e["event_id"]))
+    return events, not last
 
 
 def _read_chain_rows(

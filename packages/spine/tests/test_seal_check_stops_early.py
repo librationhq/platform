@@ -22,6 +22,9 @@ from packages.spine.tests.test_seal_check_pages import (
     _whole_file_way)
 
 NOBODY = "44444444-2222-4222-8222-222222222222"
+HIGHEST, LOWEST = 2**63 - 1, -2**63  # what `seq` and `event_id` can hold
+LAST_ID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
+FIRST_ID = "00000000-0000-0000-0000-000000000000"
 
 
 class _Counting(pages._Cursor):
@@ -233,6 +236,88 @@ class StopsEarly(unittest.TestCase):
         with mock.patch.object(pages, "_Cursor", Stuck):
             self.assertEqual(
                 _answer(_by_pages, _campus(12))[0], "RuntimeError")
+
+    def _with(self, *keys, card=CARDS[0]):
+        """A sound campus and, beside its chain, a row at each key: what every
+        export of the campus carries, and is refused for."""
+        rows = _campus(5)
+        for seq, event_id in keys:
+            rows[0].append((event_id, TENANT, seq, card, *rows[0][4][4:]))
+        return rows
+
+    def test_a_row_at_either_end_of_the_keys_is_read(self):
+        """The first page once began below the highest key, and a card closed
+        over the row that was there. Whatever a page begins or ends with."""
+        ends = [(seq, event_id) for seq in (HIGHEST, HIGHEST - 1, 0, LOWEST)
+                for event_id in (LAST_ID, FIRST_ID)]
+        for keys in (*((end,) for end in ends),
+                     ((HIGHEST, LAST_ID), (LOWEST, FIRST_ID)),
+                     ((HIGHEST, LAST_ID), (HIGHEST, FIRST_ID)),
+                     ((LOWEST, LAST_ID), (LOWEST, FIRST_ID))):
+            for name, card in (("closing", CARDS[1]), ("another", CARDS[0])):
+                rows = self._with(*keys, card=card)
+                for size in range(1, len(rows[0]) + 2):
+                    with self.subTest(keys=keys, card=name, page_rows=size), \
+                            mock.patch.object(proof_export, "_PAGE_ROWS", size):
+                        got, read = self._check(rows)
+                        self.assertEqual((got[0], read), (False, None))
+
+    def test_a_row_at_either_end_when_it_stops_early(self):
+        """The same words as of the whole campus: the row at the highest key
+        is the first the verifier meets, the one at the lowest is not read."""
+        self._limits(20_000)
+        for key, word in (((HIGHEST, LAST_ID), "non-finite"),
+                          ((LOWEST, FIRST_ID), "bytes")):
+            with self.subTest(key=key):
+                rows = _campus(120)
+                rows[0].append((key[1], TENANT, key[0], CARDS[0],
+                                *rows[0][4][4:]))
+                _event(rows, 120, payload={"n": float("inf")})
+                got, read = self._check(rows)
+                self.assertIn(word, got[2])
+                self.assertIsNotNone(read)
+
+    def test_a_row_that_no_page_gave_is_noticed(self):
+        """Whatever the reason, and wherever it is: the count of the server
+        says so. The verifier alone would accept the campus without the row
+        at either end, which is not of the chain."""
+        lost = []
+
+        class Losing(_Counting):
+            log = self.log
+
+            def execute(self, sql, params=None):
+                super().execute(sql, params)
+                if "canonical_bytes" in sql:
+                    self._rows = [r for r in self._rows if r[0] not in lost]
+
+        rows = self._with((HIGHEST, LAST_ID), (LOWEST, FIRST_ID))
+        with mock.patch.object(pages, "_Cursor", Losing):
+            for name, ids in (("highest", [LAST_ID]), ("lowest", [FIRST_ID]),
+                              ("both", [LAST_ID, FIRST_ID]),
+                              ("in the chain", [rows[0][2][0]])):
+                with self.subTest(lost=name), \
+                        mock.patch.object(proof_export, "_PAGE_ROWS", 500):
+                    lost[:] = ids
+                    got = _answer(_by_pages, rows)
+                    self.assertEqual(got[0], "RuntimeError", got)
+                    self.assertIn(f"{7 - len(ids)} came in pages, 7 are there",
+                                  got[1])
+
+    def test_two_rows_at_one_key_are_never_taken_for_one(self):
+        """The table's keys forbid it. If a page ends between them the second
+        is on no page, and the count says so; else the verifier names them."""
+        rows = self._with((HIGHEST, LAST_ID), (HIGHEST, LAST_ID))
+        whole = _answer(_whole_file_way, rows)
+        self.assertIs(whole[0], False)
+        for size in range(1, 9):
+            with self.subTest(page_rows=size), \
+                    mock.patch.object(proof_export, "_PAGE_ROWS", size):
+                got = _answer(_by_pages, rows)
+                if size == 1:
+                    self.assertEqual(got[0], "RuntimeError", got)
+                else:
+                    self.assertEqual(got, whole)
 
     def test_nothing_is_prepared_and_the_connection_is_left_as_it_was(self):
         """PostgreSQL may plan a prepared page for a campus of average size."""
