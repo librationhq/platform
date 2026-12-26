@@ -6694,6 +6694,21 @@ class Workflows(Tmp):
     """Workflow files are read as text (the standard library has no YAML reader) and held to what the road
     rests on."""
 
+    def test_checks_asks_for_every_job_that_the_suite_was_dealt_to(self):
+        """On a merge group check-fast leaves its tests to the suite's jobs (`suite_runs_these_tests`). A share that no
+        job takes, or a red job that `checks` does not ask for, would then be missed by all of them."""
+        text = workflow("checks.yml")
+        jobs = jobs_of(text)
+        step = {s[0].split("name:", 1)[-1].strip(): s for s in steps(text)}
+        deal = step["One job of the suite"]
+        self.assertIn("          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}", deal)
+        # more options may follow, but nothing that would hide the exit code
+        self.assertRegex(run_of(deal), r'^python3 road/suite\.py run --tree \. --job "\$GROUP"[ \w=./-]*$')
+        self.assertRegex(run_of(step["Did every needed job pass?"]),
+                         r"^python3 road/decide\.py verdict --jobs fast,suite,fixed(?: --[ \w=./-]*)?$")
+        self.assertEqual(job_key(jobs["checks"], "needs"), "[tier, fast, suite, fixed]")
+        self.assertNotIn("continue-on-error", text)  # GitHub calls such a job a success
+
     def test_runner_guest_admission_and_fixture_provisioning(self):
         callee = workflow("runner-guest-jobs.yml")
         triggers = callee.split("\non:\n", 1)[1].split("\n\n", 1)[0]
