@@ -21,6 +21,7 @@ import unittest
 from unittest import mock
 from urllib.parse import quote
 import uuid
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 import psycopg
@@ -38,6 +39,8 @@ OP_DEAN = "00000000-0000-4000-8000-0000000000a1"
 OP_SHIELD = "00000000-0000-4000-8000-0000000000a2"
 HOLD_CARD = "00000000-0000-4000-8000-000000000601"
 T0 = datetime(2026, 12, 20, 12, 0, 0, tzinfo=timezone.utc)
+#: 01:30 in New York, in the hour that the end of summer time repeats.
+TWICE = datetime(2027, 11, 7, 5, 30, tzinfo=timezone.utc)
 URL = "/api/console/retention"
 OLD_KEYS = {
     "active_policy", "policy_history", "pending_proposals", "legal_holds", "clocks",
@@ -55,11 +58,10 @@ class _Clock:
         self.clock_id, self.card_id, self.report_id = _id(1, n), _id(2, n), _id(3, n)
         self.expires_at, self.hidden, self.paused = expires_at, hidden, paused
 
-    @property
-    def row(self):
+    def row(self, zone):
         return (
             self.clock_id, f"report:{self.report_id}", "report_content", "meridian-30d-v1",
-            self.expires_at, "paused" if self.paused else "running",
+            self.expires_at.astimezone(zone), "paused" if self.paused else "running",
         )
 
 
@@ -69,6 +71,8 @@ class _Campus:
     isolation_level = None
     closed = False
     broken = False
+    #: The time zone of the session: the driver gives each expiry in it.
+    zone = timezone.utc
 
     def __init__(self, clocks):
         self.clocks = list(clocks)
@@ -106,7 +110,7 @@ class _Campus:
         if "FROM spine.retention_clocks" in sql:
             if self.clock_error is not None:
                 raise self.clock_error
-            return [c.row for c in sorted(self.clocks, key=lambda c: (c.expires_at, c.clock_id))]
+            return [c.row(self.zone) for c in sorted(self.clocks, key=lambda c: (c.expires_at, c.clock_id))]
         if sql.startswith("SELECT 1 FROM spine.") and sql.endswith("FOR SHARE"):
             self.locked["cards" if "spine.cards" in sql else "reports"] |= set(params[1])
             for c in self.elevated_meanwhile:
@@ -257,6 +261,38 @@ class RetentionClockPagesTest(unittest.TestCase):
             self.assertEqual(answers[0], answers[1])
         self.assertEqual({len(p["clocks"]) for p in answers[0][:-1]}, {100})
         self.assertNotIn(hidden.clock_id, json.dumps(answers))
+
+    def test_a_place_that_names_a_hidden_clock_is_answered_as_if_there_were_none(self):
+        """W6-3: a cursor can be typed in. The next clock the seat may see comes first, also when it shares its
+        instant with the hidden one, in whatever time zone the session is."""
+        clocks = [_Clock(i, TWICE + timedelta(microseconds=i // 7), hidden=i % 3 == 0) for i in range(350)]
+        seen = sorted((c.expires_at, c.clock_id) for c in clocks if not c.hidden)
+        for zone in ("UTC", "America/New_York"):
+            for named in [c for c in clocks if c.hidden][::9]:
+                place, answers = (named.expires_at, named.clock_id), []
+                for world in (clocks, [c for c in clocks if not c.hidden]):
+                    self.campus = _Campus(world)
+                    self.campus.zone = ZoneInfo(zone)
+                    answers.append(self._page(retention.clock_page_cursor(*place), keep_clock=named.clock_id))
+                with self.subTest(zone=zone, clock=named.clock_id):
+                    self.assertEqual(answers[0], answers[1])
+                    self.assertEqual([c["clock_id"] for c in answers[0]["clocks"]],
+                                     [i for at, i in seen if (at, i) > place][:100])
+
+    def test_clocks_of_one_instant_in_an_hour_that_comes_twice_are_all_shown(self):
+        """Python calls no time in such an hour equal to the same instant in another zone: when a page ended
+        between two clocks of one instant, the second was on no page, and the total still counted it."""
+        two = [_Clock(i, TWICE + timedelta(microseconds=min(i, 99))) for i in range(101)]
+        one_instant = [_Clock(i, TWICE) for i in range(210)]
+        both_times = [_Clock(i, TWICE + timedelta(hours=i % 2, microseconds=i // 6)) for i in range(350)]
+        for zone in ("UTC", "Asia/Kolkata", "America/New_York"):
+            for clocks in (two, one_instant, both_times):
+                with self.subTest(zone=zone, clocks=len(clocks)):
+                    self.campus = _Campus(clocks)
+                    self.campus.zone = ZoneInfo(zone)
+                    pages = self._walk()
+                    self.assertEqual([c["clock_id"] for p in pages for c in p["clocks"]], self._in_order())
+                    self.assertEqual({p["clocks_page"]["total"] for p in pages}, {len(clocks)})
 
     def test_a_clock_that_moves_or_starts_between_two_pages_loses_no_other(self):
         self.campus = _Campus(_spread(300))

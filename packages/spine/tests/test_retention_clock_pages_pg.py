@@ -3,8 +3,9 @@
 `test_retention_clock_pages` asks the route the same questions against a stand-in; this
 one asks what only the database can answer: that the order of the rows is the order of
 the cursor, that row security and the W6-3 filter hold on a page, that a pause or a
-resume between two pages loses no clock, and that a clock read that fails in the database
-leaves the transaction whole for the holds and the access record.
+resume between two pages loses no clock, that the time zone of the session loses none, and
+that a clock read that fails in the database leaves the transaction whole for the holds and
+the access record.
 
 Fictional data only (`example.edu`, `555-01xx`).
 """
@@ -172,6 +173,25 @@ class RetentionClockPagesPg(unittest.TestCase):
         self.assertEqual(len(set(walked)), CLOCKS)
         self.assertEqual([i for i in set(walked) if walked.count(i) > 1], [acted["clock"]],
                          "the resumed clock is met again at its new place, and no other")
+
+    def test_clocks_of_one_instant_are_all_shown_whatever_the_time_zone_of_the_session(self):
+        """The first page ends between them, in the hour that comes twice in New York. The driver gives the
+        times in the zone of the session, and Python calls none of that hour equal to its instant in UTC."""
+        self._sit("shield-pages", T_OTHER)
+        self.admin.execute(
+            "UPDATE spine.retention_clocks k SET expires_at = timestamptz '2027-11-07 05:30+00' "
+            "+ least(s.n, 100) * interval '1 microsecond' FROM (SELECT clock_id, row_number() OVER (ORDER BY clock_id) n "
+            "FROM spine.retention_clocks WHERE tenant_id = %s) s WHERE k.clock_id = s.clock_id", (T_OTHER,))
+        dsn, shown = os.environ["SPINE_DATABASE_URL"], {}
+        for zone in ("UTC", "Asia/Kolkata", "America/New_York"):
+            os.environ["SPINE_DATABASE_URL"] = f"{dsn}?options=-c%20timezone%3D{zone}"
+            pages = self._walk()
+            clocks = [c for p in pages for c in p["clocks"]]
+            self.assertEqual({p["clocks_page"]["total"] for p in pages}, {OTHER_CLOCKS})
+            self.assertEqual(clocks[0]["expires_at"][10:16],
+                             {"UTC": "T05:30", "Asia/Kolkata": "T11:00", "America/New_York": "T01:30"}[zone])
+            shown[zone] = len({c["clock_id"] for c in clocks})
+        self.assertEqual(shown, dict.fromkeys(shown, OTHER_CLOCKS))
 
     def test_a_look_and_a_writer_on_a_card_it_does_not_show_never_wait_for_each_other(self):
         """`route_card` takes its card FOR UPDATE. A look held a share lock on every card of the campus,

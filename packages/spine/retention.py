@@ -2722,7 +2722,9 @@ def _read_retention_clocks(
                 while True:
                     total = len(visible_clocks)
                     if after is not None:
-                        before = sum((c[6], c[0]) <= after for c in visible_clocks)
+                        # In UTC: Python calls no time in an hour that a clock change repeats equal to
+                        # the same instant in another zone, and would never come to compare the ids.
+                        before = sum((c[6].astimezone(timezone.utc), c[0]) <= after for c in visible_clocks)
                     cut = visible_clocks[before : before + CLOCK_PAGE_SIZE]
                     kept = [c for c in visible_clocks if c[0] == keep_id and c not in cut]
                     # Judged again under the locks: a card elevated since the first look goes, and
