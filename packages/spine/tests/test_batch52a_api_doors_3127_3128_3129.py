@@ -616,8 +616,8 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
         return resp, elapsed, seen_during_tripwire
 
     def test_post_ask_runs_tripwire_outside_db_conn_and_bounds_255kib_ufdfa(self):
-        # 255 KiB of two ligatures in turn (85,000 chars -> ~1M NFKD chars).
-        payload = b"words=" + ("\ufdfa\ufdfb" * 42_500).encode("utf-8")
+        # 255 KiB of U+FDFA (85,000 chars -> 1.53M NFKD chars if unbounded).
+        payload = b"words=" + ("\ufdfa" * 85_000).encode("utf-8")
         resp, elapsed, calls = self._run_monitored_post("/ask", payload)
 
         self.assertEqual(resp.status_code, 422)
@@ -650,7 +650,7 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
         self.assertEqual([c[0] for c in ok_calls], [0])
 
     def test_post_ask_report_runs_tripwire_outside_db_conn_and_bounds_invalid_ufdfa(self):
-        payload = b"words=" + ("\ufdfa\ufdfb" * 42_500).encode("utf-8")
+        payload = b"words=" + ("\ufdfa" * 85_000).encode("utf-8")
         resp, elapsed, calls = self._run_monitored_post("/ask/report", payload)
 
         self.assertEqual(resp.status_code, 422)
