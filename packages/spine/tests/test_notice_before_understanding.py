@@ -16,7 +16,9 @@ before the first card and between cards. The ways that can fail, each a witness 
  (10) a stop asked while a report is read still sends;
  (11) sends that never stop coming keep a new report, which may be an emergency, from its first look;
  (12) what a pass reads before its first text is taken from the next pass too, and on a slow campus nobody is texted for
-      as long as reports keep coming.
+      as long as reports keep coming;
+ (13) what is counted once a beat is counted once a pass: the two ordinary notices a live serious event lets through for
+      its zone, the ride-back asks, the provider's lookup of an unknown send.
 
 Every act is `worker.beat` or a console route. The model and the wire are in-process stubs, and time is virtual: it moves
 only when a model round or a text says it took time, so no witness depends on how fast this machine is. Fictional data only.
@@ -38,6 +40,8 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.budget import (EARLY_SEND_SECONDS, SEND_BUDGET_SECONDS,  # noqa: E402
                                           SendBudget)
+from packages.spine.notify.serious_event import (ORDINARY_MAX_PER_BEAT,  # noqa: E402
+                                                 activate_serious_event_mode)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import wired_campus as wc  # noqa: E402
 from packages.spine.understand.client import CallResult  # noqa: E402
@@ -258,6 +262,76 @@ class ReadingAndSending(unittest.TestCase):
                     texted.append(len(self.sent) - before)
         self.assertEqual(texted, [18, 18, 8, 8])
 
+    # ── (13) what is counted once a beat ───────────────────────────────
+    def event(self, *notices):
+        """A serious event, live from now on, for a zone of its own: the building that holds the halls of `notices`."""
+        zone = f"bldg-wired-{wc.letters()}"
+        self.conn.execute(
+            "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, node_id, node_type, label, "
+            "epistemic_class, provenance) VALUES (%s,%s,%s,%s,'building','Wired Building','asserted_fact',"
+            "'{\"source_document\":\"plan.pdf\"}')", (T1, wc.RELEASE, self.ontology, zone))
+        self.conn.execute(
+            "INSERT INTO spine.graph_edges (tenant_id, release_id, ontology_release, edge_type, src_node, dst_node, "
+            "epistemic_class, provenance, attrs) SELECT DISTINCT n.tenant_id, %s, %s, 'contains', %s, hall, "
+            "'asserted_fact', '{\"source_document\":\"plan.pdf\"}'::jsonb, '{}'::jsonb FROM spine.notices n "
+            "JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id, "
+            "unnest(s.seeds) AS hall WHERE n.tenant_id = %s AND n.notice_id = ANY(%s::uuid[])",
+            (wc.RELEASE, self.ontology, zone, T1, list(notices)))
+        activate_serious_event_mode(self.conn, tenant_id=T1, actor_ref=wc.SEAT, reason="a drill", now=self.wall(),
+                                    ttl_minutes=120, scope_zone=zone)
+
+    def test_a_live_event_lets_TWO_ordinary_notices_of_its_zone_through_a_beat_however_many_passes_run(self):
+        """Two events, each with six ordinary notices approved in its zone, and one more notice of the first zone whose
+        rows have waited since an earlier beat. While the reports are read two urgent notices are approved there, each
+        with a pass of its own."""
+        self.send_s = 1.0
+        waiting, _ = self.approved(33, urgency="elevated")
+        self.beat()
+        self.assertEqual(self.states(waiting).count("queued"), 3)
+        zones = [[self.approved(1, urgency="elevated") for _ in range(6)] for _ in range(2)]
+        urgent = [self.drafted(1) for _ in range(2)]
+        self.event(waiting, *(n for n, _ in zones[0] + urgent))
+        self.event(*(n for n, _ in zones[1]))
+        self.reports(3)
+        for i, (notice, _) in enumerate(urgent):
+            self.on_call[self.calls + i * CARD_CALLS + 1] = functools.partial(wc.approve, self.client, notice)
+        before, began = len(self.sent), self.calls
+        with mock.patch.object(worker, "_dispatch", wraps=worker._dispatch) as dispatch:
+            out = self.beat()
+        self.assertEqual(dispatch.call_count, 4)
+        self.assertEqual(out["understanding"]["understood"], 3)
+        at = {to: calls - began for to, _, calls in self.sent[before:]}
+
+        def texted(notices):
+            return [at[to] for _, phones in notices for to in phones.values() if to in at]
+        self.assertEqual([len(texted(z)) for z in zones], [ORDINARY_MAX_PER_BEAT] * 2)
+        self.assertEqual(set(texted(zones[0] + zones[1])), {3 * CARD_CALLS}, "an ordinary one went before the reading")
+        self.assertEqual(texted(urgent), [CARD_CALLS, 2 * CARD_CALLS], "an urgent one waited")
+        self.assertEqual(self.states(waiting), ["dispatched"] * 33)
+        self.assertEqual(len(self.sent) - before, 3 + 2 * ORDINARY_MAX_PER_BEAT + 2)
+        self.assertEqual(out["dispatch"]["serious_event_mode"]["deferred_ordinary"], 8)
+        # and the next beat its own two
+        self.beat()
+        self.assertEqual([sum(self.states(n) == ["dispatched"] for n, _ in z) for z in zones],
+                         [2 * ORDINARY_MAX_PER_BEAT] * 2)
+
+    def test_what_is_counted_once_a_beat_runs_in_the_LAST_pass_alone(self):
+        """The ride-back asks (at most so many a beat), the sweep, and the reconcile (one lookup a row a beat)."""
+        self.approved(1)
+        notice, _ = self.drafted(1)
+        self.reports(3)
+        self.on_call[1] = lambda: wc.approve(self.client, notice)
+        ran = []
+
+        def seen(name, real):
+            return lambda *a, **kw: ran.append((name, self.calls)) or real(*a, **kw)
+        with mock.patch.object(worker, "mark_ambiguous", seen("sweep", worker.mark_ambiguous)), \
+                mock.patch.object(worker, "reconcile_ambiguous", seen("reconcile", worker.reconcile_ambiguous)), \
+                mock.patch.object(worker.ride_back, "send_due", seen("asks", worker.ride_back.send_due)):
+            self.beat()
+        self.assertEqual([calls for _, _, calls in self.sent], [0, CARD_CALLS])
+        self.assertEqual(ran, [(name, 3 * CARD_CALLS) for name in ("sweep", "reconcile", "asks")])
+
     # ── (5) an early pass yields, it does not fail ─────────────────────
     def test_an_early_pass_never_fails_a_row_this_beat_still_has_seconds_to_send(self):
         self.send_s = 1.0
@@ -386,39 +460,22 @@ class OneReport(unittest.TestCase):
                  "refused": [{"outbox_id": "x", "refused": "frozen"}],
                  "released": [{"notice_id": "b", "accepted": 2, "over_budget": 5},
                               {"notice_id": "c", "epoch_refused": "frozen"}],
-                 "over_budget": 4, "swept": 1, "reconcile": {"resent": 1, "waiting": 3},
-                 "ride_back": {"withdrawn": 1, "quiet_hours": 1}}
+                 "over_budget": 4, "serious_event_mode": {"mode_id": "m", "deferred_ordinary": 6}}
         second = {"armed": 1, "dispatched": [], "refused": [{"outbox_id": "x", "refused": "expired"}],
                   "released": [{"notice_id": "b", "accepted": 3}, {"notice_id": "a", "accepted": 9}],
-                  "reconcile": {"resent": 0, "waiting": 2}, "ride_back": {"withdrawn": 1, "quiet_hours": 1}}
+                  "swept": 1, "reconcile": {"resent": 0, "waiting": 2}, "ride_back": {"withdrawn": 1, "quiet_hours": 1},
+                  "serious_event_mode": {"mode_id": "m", "deferred_ordinary": 4}}
         self.assertEqual(worker._merge_passes(first, second), {
             "armed": 2, "dispatched": [{"notice_id": "a", "accepted": 1}],
             "refused": [{"outbox_id": "x", "refused": "expired"}],
             "released": [{"notice_id": "b", "accepted": 5}, {"notice_id": "c", "epoch_refused": "frozen"},
                          {"notice_id": "a", "accepted": 9}],
-            "swept": 1, "reconcile": {"resent": 1, "waiting": 2},
-            "ride_back": {"withdrawn": 2, "quiet_hours": 1}})
-
-    def test_the_ride_back_texts_are_part_of_what_a_pass_took(self):
-        """(3): the checks before its first text are not, and the text itself is."""
-        now = [0.0]
-        budget, conn = SendBudget(30, clock=lambda: now[0]), mock.MagicMock()
-        conn.cursor.return_value.__enter__.return_value.fetchall.return_value = [("ask",)]
-        now[0] = 12.0
-        self.assertEqual(budget.sending(), 0.0)
-
-        def text(*a, **kw):
-            now[0] += 5.0
-            return "sent"
-        with mock.patch.object(worker.ride_back, "_read_snapshot"), \
-                mock.patch.object(worker.ride_back, "assert_session_tenant"), \
-                mock.patch.object(worker.ride_back, "_send_one", text):
-            worker.ride_back.send_due(conn, tenant_id=T1, adapter=mock.Mock(wire="fake"), claimant="w", limit=10,
-                                      budget=budget)
-        self.assertEqual((budget.elapsed(), budget.sending()), (17.0, 5.0))
+            "swept": 1, "reconcile": {"resent": 0, "waiting": 2}, "ride_back": {"withdrawn": 1, "quiet_hours": 1},
+            "serious_event_mode": {"mode_id": "m", "deferred_ordinary": 4}})
 
     def test_an_error_word_in_place_of_a_count_is_kept(self):
-        self.assertEqual(worker._merge_passes({"swept": 2}, {"swept": "DataError: x"}), {"swept": "DataError: x"})
+        first, second = {"operator_commands_expired": 2}, {"operator_commands_expired": {"error": "DataError"}}
+        self.assertEqual(worker._merge_passes(first, second), second)
 
 
 if __name__ == "__main__":

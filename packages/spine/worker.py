@@ -1291,10 +1291,8 @@ def _approved_notices(conn, *, tenant_id: str) -> set[str]:
 #: What a pass reads as STANDING, not as moved: a row that waits is met again
 #: by the next pass, so the later pass's word is the beat's.
 _STANDING = frozenset({
-    "over_budget", "not_attempted", "unroutable", "waiting", "exhausted",
-    "ended", "expiry_refused", "deferred_ordinary",
-    # an ask the ride-back's own checks left `approved`
-    "contended", "door_busy", "frozen", "quiet_hours"})
+    "over_budget", "not_attempted", "unroutable", "expiry_refused",
+    "deferred_ordinary"})
 
 
 def _merge_passes(first: dict, second: dict) -> dict:
@@ -1333,6 +1331,7 @@ def _merge_passes(first: dict, second: dict) -> dict:
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None,
               send_clock: datetime | None = None, budget=None,
+              early: bool = False,
               skip_outbox_ids: frozenset[str] = frozenset(),
               refusals_told: dict[str, str] | None = None) -> dict:
     """Arm, drain, release. Every send rides the REAL fence — on BOTH
@@ -1357,6 +1356,14 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     instant the beat read for this pass; the send, the resume, the sweep,
     the reconcile and the release all compare and stamp with it. A direct
     caller that passes none gets `wall_clock()` once, here.
+
+    **WHAT IS COUNTED ONCE A BEAT IS NOT DONE ON AN `early` PASS**, one that
+    a later pass of the same beat follows: the ordinary notices a live
+    serious event lets through (`ORDINARY_MAX_PER_BEAT` for each event), the
+    ride-back asks (`RATIFIED_PER_BEAT`), the sweep and the reconcile (one
+    provider lookup a row). Each limit counts within one call, so a second
+    call in a beat would let as many through again; the last pass does them
+    all, as a beat of one pass always did.
 
     `skip_outbox_ids` are the rail items this pass leaves for a later one of
     the same beat; `refusals_told` is `release_deferred`'s.
@@ -1416,7 +1423,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     except NotFictional:
         return _enclosure_stop()
     se_batch = prioritize_pending_dispatches(
-        conn, tenant_id=tenant_id, now=send_clock)
+        conn, tenant_id=tenant_id, now=send_clock,
+        **({"ordinary_max_per_beat": 0} if early else {}))
     suppressed_dup_ids = {
         it.outbox_id.lower()
         for it in (getattr(se_batch, "suppressed_duplicates", ()) or ())
@@ -1676,7 +1684,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         # -> mark_ambiguous -> reconcile -> release).
         if _run_resume_pass():
             return _enclosure_stop()
-    if not _budget_stopped(budget):
+    if not early and not _budget_stopped(budget):
         try:
             swept = mark_ambiguous(conn, tenant_id=tenant_id,
                                    older_than_seconds=SEND_UNKNOWN_SECONDS,
@@ -1693,7 +1701,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # this same beat. In its own catch, like the asks: a reconcile that
     # raises must not stop the held rows' release.
     resent_notice_ids: set[str] = set()
-    if not _budget_stopped(budget):
+    if not early and not _budget_stopped(budget):
         try:
             if released_early:
                 reconciled = reconcile_ambiguous(
@@ -1795,7 +1803,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
     asks: dict = {}
-    if not _budget_stopped(budget):
+    if not early and not _budget_stopped(budget):
         try:
             asks = ride_back.send_due(conn, tenant_id=tenant_id,
                                       adapter=adapter, claimant=claimant,
@@ -3481,7 +3489,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # no pass of this beat has met. They run again in their own place below,
     # so what came due while the reports were read goes out on this beat. A
     # beat with no report to read has the one pass it always had.
-    # EVERY PASS IS THE WHOLE PAIR, so the expiry comes before every send.
+    # EVERY PASS IS THE PAIR, so the expiry comes before every send; what is
+    # counted once a beat is left to the last one (`_dispatch`, `early`).
     # Each has its own send clock and budget; all of them together have
     # `SEND_BUDGET_SECONDS` of sending, so no page and no report waits longer
     # behind the texts than it did (`notify/budget.py`). `spent` is the early
@@ -3509,7 +3518,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                              email_adapter=email_adapter, claimant=claimant,
                              send_clock=(send_clock if send_clock is not None
                                          else wall_clock()),
-                             budget=budget, refusals_told=refusals_told,
+                             budget=budget, early=early,
+                             refusals_told=refusals_told,
                              skip_outbox_ids=frozenset(
                                  r["outbox_id"] for r in out.get(
                                      "dispatch", {}).get("refused", ()))
