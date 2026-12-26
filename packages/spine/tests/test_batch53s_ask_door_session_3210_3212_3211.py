@@ -324,6 +324,45 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                     self.assertEqual(active_conns, 0, f"{label}: DB conn held open during tripwire")
                     self.assertLessEqual(scanned_len, cap, f"{label}: scanned_len {scanned_len} > {cap}")
 
+    def test_crisis_words_anywhere_in_an_overlong_message_get_the_guidance(self):
+        calm = "the door is stuck. "
+        words = " I want to kill myself tonight. "
+        for path, cap, total, step in (
+            ("/ask", record_requests.WORDS_MAX, 9_000, 61),
+            ("/ask/report", 20_000, 65_000, 1_999),
+        ):
+            filler = calm * (total // len(calm))
+            self.assertFalse(tripwire.tripwire_hit(filler), "fixture: calm")
+            for at in range(0, len(filler), step):
+                with self.subTest(path=path, at=at):
+                    resp, calls = self._post_monitored(
+                        path, filler[:at] + words + filler[at:])
+                    self._assert_422_with_deflection(resp, f"{path} at {at}")
+                    self.assertTrue(all(c[0] == 0 for c in calls))
+                    self.assertLessEqual(max(c[1] for c in calls), cap)
+
+    def test_a_phrase_wider_than_a_scan_is_still_read_whole(self):
+        """The rules allow any run of white space between two words and any
+        run of one letter inside one, so no fixed overlap alone covers them."""
+        calm = "the door is stuck. " * 80
+        for label, phrase in (
+            ("blank lines", "I want to kill" + "\n" * 5_000 + "myself"),
+            ("mixed white space", "I want to kill" + " \n\t" * 1_500 + "myself"),
+            ("a held key", "I want to ki" + "l" * 5_000 + " myself"),
+            ("stacked invisibles", "I want to kill " + "\u200b" * 5_000 + "myself"),
+            ("NUL", "I want to kill" + "\x00" * 5_000 + "myself"),
+            ("eleven words", "we " + "x" * 30 + " " + "y" * 30 + " got "
+             + "w" * 30 + " " + "z" * 30 + " grabbed " + "v" * 30 + " "
+             + "u" * 30 + " " + "t" * 30 + " throat"),
+        ):
+            for path, cap in (("/ask", record_requests.WORDS_MAX),
+                              ("/ask/report", 20_000)):
+                with self.subTest(phrase=label, path=path):
+                    resp, calls = self._post_monitored(
+                        path, calm + phrase + " " + calm * (cap // 1_000))
+                    self._assert_422_with_deflection(resp, label)
+                    self.assertLessEqual(max(c[1] for c in calls), cap)
+
     def test_calm_oversized_and_nul_submissions_do_not_false_deflect(self):
         for label, path, words in (
             ("calm_ask_oversized", "/ask", "calm note " * 300),

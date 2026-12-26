@@ -54,6 +54,7 @@ import logging
 import os
 import re
 import unicodedata
+from collections.abc import Iterator
 from contextlib import contextmanager
 from unittest.mock import Base as _MockBase
 from urllib.parse import parse_qs, urlsplit
@@ -690,113 +691,34 @@ def _report_max_chars(door_mod) -> int:
     return _REPORT_MAX_CHARS
 
 
-def _strip_invisible(words: str) -> str:
-    """Strip leading and trailing non-visible characters (whitespace, control
-    chars including NUL, and Unicode format/invisible chars) so leading padding
-    cannot push crisis words past a bounded scan window (#3210)."""
-    n = len(words)
-    lo = 0
-    while lo < n and not (words[lo].isprintable() and not words[lo].isspace()):
-        lo += 1
-    if lo == n:
-        return ""
-    hi = n
-    while hi > lo and not (words[hi - 1].isprintable() and not words[hi - 1].isspace()):
-        hi -= 1
-    return words[lo:hi]
+def _scans(text: str, size: int) -> Iterator[str]:
+    """All of `text` in scans of at most `size` characters, each cut at a
+    space and starting a quarter of `size` before the last one ended: room for
+    eleven words, the most one rule of `tripwire` reads ("we ... got ...
+    grabbed ... throat"). The rules allow any run of white space, and of one
+    repeated letter, so runs are first cut to the length from which every rule
+    reads them alike."""
+    text = re.sub(r"(.)\1{3,}", r"\1\1\1", re.sub(r"\s+", " ", text))
 
+    def cut(at: int) -> int:
+        return text.rfind(" ", at - 64, at) + 1 or at
 
-def _is_window_word_char(c: str) -> bool:
-    return c.isalnum() or c == "'" or c == "-"
-
-
-def _bounded_windows(text: str, max_chars: int) -> tuple[str, ...]:
-    """Return 1..3 windows of `text`, each of length <= `max_chars`.
-
-    When `len(text) <= max_chars`, returns `(text,)` whole. When oversized,
-    returns word-boundary-safe head and tail windows (plus a small bridge
-    window when head and tail meet near `max_chars` so a crisis phrase
-    straddling the seam is never split in half; #3210)."""
-    n = len(text)
-    if n <= max_chars:
-        return (text,)
-
-    head_end = max_chars
-    if (head_end < n
-            and _is_window_word_char(text[head_end - 1])
-            and _is_window_word_char(text[head_end])):
-        back = head_end
-        floor = max(1, head_end - 64)
-        while back > floor and _is_window_word_char(text[back - 1]):
-            back -= 1
-        if back > floor:
-            head_end = back
-    head = text[:head_end]
-
-    tail_start = n - max_chars
-    if (tail_start > 0
-            and _is_window_word_char(text[tail_start - 1])
-            and _is_window_word_char(text[tail_start])):
-        fwd = tail_start
-        ceil = min(n - 1, tail_start + 64)
-        while fwd < ceil and _is_window_word_char(text[fwd]):
-            fwd += 1
-        if fwd < ceil:
-            tail_start = fwd
-    tail = text[tail_start:]
-
-    windows = [head]
-    bridge_half = min(256, max_chars // 2)
-    if bridge_half > 0 and head_end - bridge_half < tail_start <= head_end + bridge_half:
-        b_lo = max(0, head_end - bridge_half)
-        b_hi = min(n, head_end + bridge_half)
-        if (b_lo > 0
-                and _is_window_word_char(text[b_lo - 1])
-                and _is_window_word_char(text[b_lo])):
-            fwd = b_lo
-            ceil = min(b_hi - 1, b_lo + 64)
-            while fwd < ceil and _is_window_word_char(text[fwd]):
-                fwd += 1
-            if fwd < ceil:
-                b_lo = fwd
-        if (b_hi < n
-                and _is_window_word_char(text[b_hi - 1])
-                and _is_window_word_char(text[b_hi])):
-            back = b_hi
-            floor = max(b_lo + 1, b_hi - 64)
-            while back > floor and _is_window_word_char(text[back - 1]):
-                back -= 1
-            if back > floor:
-                b_hi = back
-        if b_hi > b_lo and b_hi - b_lo <= max_chars:
-            bridge = text[b_lo:b_hi]
-            if bridge != head and bridge != tail:
-                windows.append(bridge)
-    if tail != head:
-        windows.append(tail)
-    return tuple(windows)
+    start = 0
+    while len(text) - start > size:
+        end = cut(start + size)
+        yield text[start:end]
+        start = cut(end - size // 4)
+    yield text[start:]
 
 
 def _tripwire_bounded(words: str, *, max_chars: int) -> bool:
-    """Evaluate `tripwire_hit` on word-boundary-safe windows of at most
-    `max_chars` characters outside any DB connection (#3129, #3210).
-
-    Strips leading/trailing non-visible characters first and checks both
-    NUL-stripped and NUL-spaced forms when embedded NUL bytes appear so NUL
-    bytes can neither hide an intra-word crisis term nor glue a crisis word
-    onto a preceding token."""
-    trimmed = _strip_invisible(words)
-    if not trimmed:
-        return False
-    if "\x00" in trimmed:
-        no_nul = _strip_invisible(trimmed.replace("\x00", ""))
-        if no_nul and any(tripwire_hit(win) for win in _bounded_windows(no_nul, max_chars)):
-            return True
-        spaced = _strip_invisible(trimmed.replace("\x00", " "))
-        if spaced and spaced != no_nul:
-            return any(tripwire_hit(win) for win in _bounded_windows(spaced, max_chars))
-        return False
-    return any(tripwire_hit(win) for win in _bounded_windows(trimmed, max_chars))
+    """Whether her words trip the wire, all of them read, in scans of at most
+    `max_chars` characters outside any DB connection (#3129, #3210). A NUL is
+    read as nothing and as a space, so it can neither split a crisis word nor
+    glue one to the word before it."""
+    readings = {words.replace("\x00", ""), words.replace("\x00", " ")}
+    return any(tripwire_hit(scan) for text in readings
+               for scan in _scans(text, max_chars))
 
 
 def _require_fictional(tenant_id: str) -> HTMLResponse | None:
