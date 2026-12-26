@@ -2,7 +2,8 @@
 
 A beat stops handing rows to the wire once `SEND_BUDGET_SECONDS` are spent. `run_forever` then slept the whole interval
 with the rest of the audience `queued`. The budget such a beat spent now counts towards the interval, if the wire took
-somebody's message and gave no unsure answer. The ways that can fail, each a witness below:
+somebody's message, the beat's report leaves none of its answers in doubt, and no notice stands cut in the middle. The
+ways that can fail, each a witness below (or in `test_no_sleep_while_sending_attack_r1`, its reviewer's):
 
   (1) it still sleeps with a tail waiting, or it never sleeps again once the tail is gone;
   (2) a wire that is down, or that refuses, turns the loop into a busy one;
@@ -10,7 +11,8 @@ somebody's message and gave no unsure answer. The ways that can fail, each a wit
       two ordinary notices above all) goes out faster than on a quiet day;
   (4) a stop is not read before the next beat starts;
   (5) the reconnect backoff is skipped;
-  (6) a provider that throttles gets no pause.
+  (6) a provider that throttles gets no pause, whoever's message met it: a resident's, the on-call's page, a code;
+  (7) a word of the report that the loop does not know, or a report that is missing, is read as "all is well".
 
 The loop is the real `run_forever` over a real database. Time is virtual: a text, a connect and a sleep move it, and
 nothing else does. Fictional data only.
@@ -164,6 +166,31 @@ class TheStandingLoop(unittest.TestCase):
                                     ("beat", 20.0), ("sleep", worker.BEAT_SECONDS)])
         self.assertEqual(self.states(notice), ["dispatched"] * 4 + ["outcome_ambiguous"])
 
+    def test_a_PAGE_that_meets_the_throttle_gets_its_second_try_after_the_pause(self):
+        """(6) Three texts are taken, and then the provider wants 25 quiet seconds. The page that fell due meanwhile
+        meets the 429 at the end of that beat. A page has two tries, the second in the next beat's first step: at once
+        is into the same throttle, and nobody would page the on-call again."""
+        wc.set_roster(self.client)
+        notice = self.approved(5)
+        wire = self.wire(10.0)
+        real, page, quiet_since = wire.send, [], []
+
+        def send(**kw):
+            throttled = quiet_since and self.t - quiet_since[-1] < 25.0
+            ref = real(**kw)
+            if throttled:
+                quiet_since.append(self.t)
+                raise SendAmbiguous("throttled by the provider, outcome not certain: HTTP 429")
+            if len(self.sent) == 3:
+                page.append(wc.breach_page(self.conn))
+                quiet_since.append(self.t)
+            return ref
+        wire.send = send
+        self.run_the_worker(wire, sleeps=2)
+        self.assertEqual([(slot, n, state) for slot, n, state, _ in wc.attempts(self.conn, page[0])],
+                         [("primary", 1, "unknown"), ("primary", 2, "accepted")])
+        self.assertEqual(self.states(notice), ["dispatched"] * 5)
+
     def test_a_stop_asked_while_sending_starts_no_further_beat(self):
         """(4)"""
         notice = self.approved(5)
@@ -194,6 +221,45 @@ class TheStandingLoop(unittest.TestCase):
         self.assertEqual(self.log, [("beat", 30.0), ("lost", 0.0), ("sleep", worker.BACKOFF_SECONDS),
                                     ("beat", 20.0), ("sleep", worker.BEAT_SECONDS)])
         self.assertEqual(self.states(notice), ["dispatched"] * 5)
+
+
+class TheReportMustLeaveNoDoubt(unittest.TestCase):
+    """(7) What the loop reads of a beat. No database."""
+
+    def report(self):
+        return {"errors": {},
+                "dispatch": {"armed": 1, "refused": [{"outbox_id": "o", "refused": "over the cap"}], "released": [],
+                             "dispatched": [{"notice_id": "n", "accepted": 3, "failed": 0, "ambiguous": 0,
+                                             "unroutable": 0, "withheld": 1, "suppressed": 1, "deferred": 0,
+                                             "withdrawn": 0, "over_budget": 2}],
+                             "reconcile": {"waiting": 1}, "ride_back": {"quiet_hours": 1}, "over_budget": 1},
+                "page_delivery": {"sent": 1, "accepted": 1, "refused": 0, "unknown": 0, "escalated": 0, "manual": 0,
+                                  "failed": {}},
+                "member_code": {"sent": 1}}
+
+    def test_only_a_report_without_a_doubt_starts_the_next_beat_at_once(self):
+        self.assertTrue(worker._stopped_mid_send(self.report()))
+        notice = lambda out: out["dispatch"]["dispatched"][0]  # noqa: E731
+        asks = lambda out: out["dispatch"]["ride_back"]  # noqa: E731
+        organ = lambda name: lambda out: out[name]  # noqa: E731
+        for where, part, words in (
+                ("a notice", notice, ("failed", "ambiguous", "not_attempted", "epoch_refused", "a_later_word")),
+                ("the ride-back asks", asks, ("failed", "ambiguous", "not_attempted", "errors", "a_later_word")),
+                ("the send organ", organ("dispatch"), ("resumed", "swept", "enclosure", "a_later_word")),
+                ("the pages", organ("page_delivery"), ("refused", "unknown", "not_attempted", "failed", "a_later_word")),
+                ("the codes", organ("member_code"), ("refused", "ambiguous", "not_attempted", "errors", "a_later_word"))):
+            for word in words:
+                with self.subTest(where=where, word=word):
+                    out = self.report()
+                    part(out)[word] = 1
+                    self.assertFalse(worker._stopped_mid_send(out))
+        for name in ("dispatch", "page_delivery", "member_code"):
+            with self.subTest(organ=name):
+                out = self.report()
+                out["errors"][name] = "ValueError: x"  # it may still hold what moved before the error
+                self.assertFalse(worker._stopped_mid_send(out))
+                del out[name]
+                self.assertFalse(worker._stopped_mid_send(out))
 
 
 if __name__ == "__main__":

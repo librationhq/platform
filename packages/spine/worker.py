@@ -4096,10 +4096,37 @@ def _log_beat(out: dict) -> None:
                            else {})}, default=str))
 
 
+#: WHAT A BEAT'S REPORT MAY SAY, other than zero, with the next beat still
+#: starting at once (`_stopped_mid_send`), for each organ that uses the wire:
+#: a message the provider took, or a row it was never asked about. A LIST OF
+#: WHAT IS SURE, never of what is not: `failed` (a refusal, or a provider not
+#: reached for ten minutes), `resumed` (the resume counts notices, never its
+#: answers) and any word added later leave an answer in doubt.
+_NO_DOUBT = {
+    "dispatch": frozenset((
+        # the organ; its `refused` are the fence's, and a drive that broke
+        # off leaves its notice `dispatching` (`_a_notice_stands_cut`)
+        "armed", "dispatched", "refused", "released", "ride_back",
+        "over_budget", "reconcile", "serious_event_mode",
+        # one notice
+        "notice_id", "accepted", "unroutable", "withheld", "suppressed",
+        "deferred", "withdrawn",
+        # the ride-back asks
+        "sent", "door_busy", "frozen", "quiet_hours")),
+    "page_delivery": frozenset((
+        "sent", "accepted", "escalated", "manual", "frozen", "held",
+        "unconfigured", "enclosure")),
+    "member_code": frozenset((
+        "sent", "stale", "not_on_file", "not_sent_departed", "suppressed",
+        "throttled", "frozen", "over_budget", "unconfigured", "enclosure")),
+}
+
+
 def _stopped_mid_send(out: dict) -> bool:
     """True when the beat's send budget ran out with people still waiting, the
-    wire took somebody's message on that beat, and none of its answers was
-    unsure: `run_forever` then counts the budget towards its interval.
+    wire took somebody's message on that beat, and the report leaves none of
+    the wire's answers in doubt: `run_forever` then counts the budget towards
+    its interval.
 
     **THIS CANNOT BECOME A BUSY LOOP, TWICE OVER.** `over_budget` is counted
     only once `SEND_BUDGET_SECONDS` have passed (or on a stop, which
@@ -4108,18 +4135,36 @@ def _stopped_mid_send(out: dict) -> bool:
     many such beats as rows. A wire that is down or refuses, a freeze, or a
     row that can never go has no accept, and sleeps.
 
-    **A WIRE IN TROUBLE STILL GETS ITS PAUSE.** A provider's throttle (HTTP
-    429) is recorded `ambiguous`, as a timeout and a 5xx are
-    (`notify/twilio_shape.py`), and a page rides the same wire: sending on at
-    once would only leave more people unsure."""
-    sent = out.get("dispatch") or {}
-    asks = sent.get("ride_back") or {}
-    each = [*sent.get("dispatched", ()), *sent.get("released", ())]
+    **A WIRE IN TROUBLE STILL GETS ITS PAUSE, WHOEVER MET THE TROUBLE.** A
+    provider's throttle (HTTP 429) is recorded `ambiguous`, as a timeout and
+    a 5xx are (`notify/twilio_shape.py`), and sending on at once would only
+    leave more people unsure. A page rides the same wire and has two tries:
+    without the pause both would meet one throttle. An organ with an error,
+    or with no report, proves nothing."""
+    if any(not isinstance(out.get(organ), dict) or organ in out.get("errors", ())
+           for organ in _NO_DOUBT):
+        return False
+    sent = out["dispatch"]
+    texts = [sent, sent.get("ride_back") or {},
+             *sent.get("dispatched", ()), *sent.get("released", ())]
+    said = {"dispatch": texts, "page_delivery": [out["page_delivery"]],
+            "member_code": [out["member_code"]]}
+    if any(n and word not in _NO_DOUBT[organ] for organ, parts in said.items()
+           for part in parts for word, n in part.items()):
+        return False
+    return (any(t.get("over_budget") for t in texts)
+            and any(t.get("accepted") or t.get("sent") for t in texts))
 
-    def any_of(*keys):
-        return any(e.get(k) for e in (sent, asks, *each) for k in keys)
-    return (any_of("over_budget") and any_of("accepted", "sent")
-            and not any_of("ambiguous", "not_attempted"))
+
+def _a_notice_stands_cut(conn, tenant_id: str) -> bool:
+    """A notice still `dispatching` after a beat: a lost connection, a crash
+    or an error cut its fan-out in the middle (or a second worker is in it)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT EXISTS (SELECT 1 FROM spine.notices "
+                    "WHERE tenant_id = %s AND state = 'dispatching')",
+                    (tenant_id,))
+        return cur.fetchone()[0]
 
 
 def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
@@ -4154,8 +4199,16 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 # beat starts sooner than `interval` after the last one did,
                 # and what is bounded per beat (serious-event mode's ordinary
                 # notices, the cards read) keeps its pace of a quiet day.
-                pause = interval - (SEND_BUDGET_SECONDS
-                                    if _stopped_mid_send(out) else 0)
+                # **NEVER WHILE A NOTICE STANDS CUT IN THE MIDDLE.** No human
+                # can say "it is over" for it until `_resume_stranded` makes
+                # it active, and that needs a beat to begin with none of its
+                # rows moved for `SEND_UNKNOWN_SECONDS`: the budget of the
+                # beat before AND a whole interval. Without the pause its
+                # rows move on every beat until the last person is texted.
+                pause = interval
+                if (_stopped_mid_send(out)
+                        and not _a_notice_stands_cut(conn, tenant_id)):
+                    pause -= SEND_BUDGET_SECONDS
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.
                 if _sleep_unless_stopped(pause):
