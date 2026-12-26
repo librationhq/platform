@@ -34,6 +34,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.tests.test_client import _waits_of_this_thread  # noqa: E402
 from packages.spine.understand.client import (  # noqa: E402
     ANTHROPIC,
     CallAborted,
@@ -637,7 +638,9 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                     )
 
                 dog._stop.wait = _forbid_wait
-                dog._watch()
+                with _waits_of_this_thread() as waits:
+                    dog._watch()
+                self.assertFalse(waits, "a clock fault must end the call at once")
                 self.assertEqual(dog.cause, "first_progress")
                 self.assertEqual(sock.shutdowns, [socket.SHUT_RDWR])
 
@@ -662,7 +665,7 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                         started=100.0,
                     )
                     dog.start()
-                    dog._thread.join(2.0)
+                    dog._thread.join(60.0)     # only ends a hang: "direct" counts the waits
                 finally:
                     threading.excepthook = prev_hook
 

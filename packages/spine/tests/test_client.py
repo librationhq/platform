@@ -11,6 +11,7 @@
 # implementation (socket timeout only) is chosen, and the measurement
 # behind it is that `http.client(timeout=1.0)` let a 3.07s dribbling
 # call COMPLETE, because every recv resets the socket timeout.
+from collections import Counter
 from contextlib import contextmanager
 import contextvars
 import errno
@@ -163,18 +164,18 @@ _CAN_WAIT = {"sleep", "acquire", "select", "poll", "control", "connect",
 
 @contextmanager
 def _waits_of_this_thread(but_not_while=()):
-    """The names of those it calls, except while `but_not_while` holds
+    """How often it calls each of those, except while `but_not_while` holds
     something. THE COLLECTOR IS OFF meanwhile: it would run the finalizers of
     whatever an earlier test forgot, on this thread, and one that takes a lock
     would be counted as a wait of the client."""
-    waits = set()
+    waits = Counter()
 
     def every_call(_frame, event, called):
         if event == "c_call" and called.__name__ in _CAN_WAIT \
                 and not but_not_while \
                 and not isinstance(getattr(called, "__self__", None),
                                    (str, bytes, dict)):     # their join, get
-            waits.add(called.__name__)
+            waits[called.__name__] += 1
 
     before, collects = sys.getprofile(), gc.isenabled()
     gc.disable()
@@ -757,6 +758,42 @@ class ClientSeamTest(unittest.TestCase):
         self.assertEqual(ours(), [],
                          f"threads left behind by an aborted call: {ours()}")
 
+    def test_the_CALL_does_not_wait_once_its_socket_is_shut(self):
+        """The watchdog may act in time and the caller still come back late.
+        Counted on the caller's own thread, from the shutdown on, on each way
+        out of an abort: before any answer, after a frame, inside a chunk,
+        and at the total cap."""
+        with _waits_of_this_thread() as one_cancel:
+            threading.Event().set()             # all that `cancel` does
+        shutdown = socket.socket.shutdown
+        for mode, budgets, cause in (
+                ("silent", {}, "first_progress"),
+                ("token_then_hang", {}, "first_progress"),
+                ("stall_MID_CHUNK", {}, "first_progress"),
+                ("silent", {"first": 400.0, "connect": 299.7},
+                 "hard_timeout")):
+            with self.subTest(mode=mode, cause=cause):
+                reading, counts = [True], []
+
+                def shut(sock, how):
+                    if threading.current_thread() is self.clock._dog:
+                        reading.clear()         # the call sits in its read
+                    return shutdown(sock, how)
+
+                def counted(**kwargs):
+                    with _waits_of_this_thread(reading) as waits:
+                        counts.append(waits)
+                        return client.stream_call(**kwargs)
+
+                with patch.object(socket.socket, "shutdown", shut), \
+                        patch.dict(globals(), stream_call=counted), \
+                        self.assertRaises(CallAborted) as caught:
+                    self._call(mode, **budgets)
+                self.assertEqual(caught.exception.cause, cause)
+                self.assertEqual(reading, [], "nobody shut the socket")
+                self.assertEqual(counts, [one_cancel],
+                                 "the call came back late from its abort")
+
     def test_the_FIRST_TOKEN_reports_progress_before_completion(self):
         """§5.1 puts the budget on PROGRESS, not on latency — a seam
         that only returned a finished response could not tell 'the
@@ -1175,7 +1212,7 @@ class ClientSeamTest(unittest.TestCase):
                         hard_timeout_seconds=30.0,
                         clock=lambda: next(ticks))
         attempted.assert_called_once()
-        self.assertEqual(waits, set(), "the client sat on a refusal")
+        self.assertEqual(waits, Counter(), "the client sat on a refusal")
         self.assertEqual(next(ticks), 1001.0,
                          "the client watched its clock after a refusal")
         self.assertEqual(caught.exception.errno, errno.ECONNREFUSED)
@@ -1196,8 +1233,10 @@ class TheRealClockTest(unittest.TestCase):
         """No upper limit in seconds judges the call: a machine may stop a
         thread for any time. What can make an abort late is judged by itself:
         here the clock the budget runs on, in the next test every wait of the
-        watchdog. NOT SEEN by either: a watchdog that is started late, and a
-        clock that is right at first and slow later."""
+        watchdog, in `..._CALL_does_not_wait_once_its_socket_is_shut` every
+        wait of the caller after it. NOT SEEN by any of them: a watchdog that
+        is started late, a clock that is right at first and slow later, and a
+        delay that only computes or waits by a call `_CAN_WAIT` lacks."""
         srv = _Server("silent")
         srv._stall = srv.over.wait              # silent, and moves no clock
         dogs, out = queue.Queue(), []
@@ -1248,22 +1287,32 @@ class TheRealClockTest(unittest.TestCase):
         """A budget of 6 s: the watchdog looks with 6 s, 0.5 s and 0.04 s left,
         and once more when it is spent. How late an abort can be is how long
         it waits on that way: one short pause after each of the first three
-        looks, and nothing before the first or after the last."""
-        looks = iter([1000.0, 1005.5, 1005.96, 1006.1])
-        pauses, shut = [], []
-        dog = client._Watchdog(SimpleNamespace(shutdown=shut.append),
-                               first_progress=6.0, hard_timeout=30.0,
-                               clock=lambda: next(looks), started=1000.0)
-        dog._stop.wait = pauses.append
-        with _waits_of_this_thread() as waits:
-            dog._watch()
-        self.assertEqual(waits, set(),
-                         "the watchdog waits beside its pause: a real abort "
-                         "comes too late")
-        self.assertEqual(len(pauses), 3, "one pause between two looks")
-        self.assertLessEqual(max(pauses), 0.25)
-        self.assertEqual(shut, [socket.SHUT_RDWR])
-        self.assertEqual(dog.cause, "first_progress")
+        looks, and nothing before the first or after the last. The same for
+        either budget, before any frame and after one."""
+        for cause, first, hard in (("first_progress", 6.0, 30.0),
+                                   ("hard_timeout", 30.0, 6.0)):
+            for frames in (0, 1):
+                with self.subTest(cause=cause, frames=frames):
+                    looks = iter([1000.0] * frames
+                                 + [1000.0, 1005.5, 1005.96, 1006.1])
+                    pauses, shut = [], []
+                    dog = client._Watchdog(
+                        SimpleNamespace(shutdown=shut.append),
+                        first_progress=first, hard_timeout=hard,
+                        clock=lambda: next(looks), started=1000.0)
+                    dog._stop.wait = pauses.append
+                    with _waits_of_this_thread() as waits:
+                        for _ in range(frames):
+                            dog.progressed()
+                        dog._watch()
+                    self.assertEqual(waits, Counter(),
+                                     "the watchdog waits beside its pause: a "
+                                     "real abort comes too late")
+                    self.assertEqual(len(pauses), 3,
+                                     "one pause between two looks")
+                    self.assertLessEqual(max(pauses), 0.25)
+                    self.assertEqual(shut, [socket.SHUT_RDWR])
+                    self.assertEqual(dog.cause, cause)
 
 
 if __name__ == "__main__":
