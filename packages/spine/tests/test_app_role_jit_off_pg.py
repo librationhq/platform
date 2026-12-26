@@ -128,24 +128,50 @@ class AppRoleJitOffPgTest(unittest.TestCase):
             first.execute(role_part)
             other = threading.Thread(target=apply_second)
             other.start()
-            deadline = time.monotonic() + 30
-            while other.is_alive() and not self.admin.execute(
-                    "SELECT cardinality(pg_blocking_pids(%s)) > 0", (pid,)).fetchone()[0]:
-                self.assertLess(time.monotonic(), deadline, "the second never waited")
-                time.sleep(0.02)
-            self.assertTrue(other.is_alive(), f"the second did not wait: {failed}")
-            self.assertEqual(self.admin.execute(
-                "SELECT classid::regclass::text, objid::regrole::text, mode "
-                "FROM pg_locks WHERE pid = %s AND NOT granted", (pid,)).fetchall(),
-                [("pg_authid", "spine_app", "ShareUpdateExclusiveLock")],
-                "the second waits for something other than the role itself")
-            first.commit()
+            try:
+                deadline = time.monotonic() + 30
+                while other.is_alive() and not self.admin.execute(
+                        "SELECT cardinality(pg_blocking_pids(%s)) > 0", (pid,)).fetchone()[0]:
+                    self.assertLess(time.monotonic(), deadline, "the second never waited")
+                    time.sleep(0.02)
+                self.assertTrue(other.is_alive(), f"the second did not wait: {failed}")
+                self.assertEqual(self.admin.execute(
+                    "SELECT classid::regclass::text, objid::regrole::text, mode "
+                    "FROM pg_locks WHERE pid = %s AND NOT granted", (pid,)).fetchall(),
+                    [("pg_authid", "spine_app", "ShareUpdateExclusiveLock")],
+                    "the second waits for something other than the role itself")
+                first.commit()
+            finally:
+                first.rollback()
             other.join(30)
             self.assertFalse(other.is_alive())
         self.assertEqual(failed, [])
         self.assertEqual(self.admin.execute(
             "SELECT shobj_description('spine_app'::regrole, 'pg_authid')").fetchone(),
             (None,), "0174 left a comment on the role")
+
+    def test_the_lock_test_ends_when_the_lock_is_missing(self):
+        read = pathlib.Path.read_text
+
+        def without_the_lock(path, *args, **kwargs):
+            return read(path, *args, **kwargs).replace(
+                "COMMENT ON ROLE spine_app IS NULL;\n", "")
+
+        result = unittest.TestResult()
+        case = type(self)("test_two_databases_of_one_server_apply_it_at_once")
+        with mock.patch.object(pathlib.Path, "read_text", without_the_lock):
+            run = threading.Thread(target=case.run, args=(result,), daemon=True)
+            run.start()
+            run.join(60)
+            ended = not run.is_alive()
+            if not ended:  # end the session that holds the role, so this run can go on
+                self.admin.execute(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE state = 'idle in transaction' "
+                    "AND query LIKE '%ALTER ROLE spine_app SET jit = off%'")
+                run.join(30)
+        self.assertTrue(ended, "without 0174's lock the lock test never ends")
+        self.assertEqual(len(result.failures), 1, result.errors)
 
 
 if __name__ == "__main__":
