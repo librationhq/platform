@@ -31,13 +31,15 @@ the module is dealt whole.
 `run` prints one ROAD-SECONDS line per unit that ran to its end (elapsed seconds, tests), names the others on one
 line (a job is green only when there are none), and prints one ROAD-TESTS line per class: unit, class, the seconds
 before its first test (its set-up, the import, the tear-down of the class before) and the seconds of each test. A unit
-with a red test has a line `suite: job K of N red: UNIT`, printed when the unit ends, for the job may be cancelled
+with a red test has a line `suite: red in job K of N: UNIT`, printed when the unit ends, for the job may be cancelled
 before its own end; such a job is never green. `weights` rewrites the file from the saved output: a module is also the sum
 of its units when a run measured them all. `--split` declares parts with computed seconds, and the file names those
 units until a run has measured them; the rest takes what its module's seconds leave, unless it is given too.
 Runs from before a split changed, or that dealt its module whole, no longer count for it: give `weights` later ones.
 Tests that lean on each other must not be cut: who declares a part has to read the module for that, no check does.
 On GitHub all processes of a run order their sets alike, and the job prints that PYTHONHASHSEED first (`hash_seed`).
+A line that only informs begins with none of `suite: job `, ROAD-SECONDS, ROAD-SUITE and a process's `[1] `: a reader of
+a job's output, road/runner/host-job/evidence.py, claims these and refuses a job with such a line that it does not know.
 `--whole` ends a module's split, or one part of it, whose tests are then in the rest; it goes before the `--split`s of
 the same call. So a part that got a new name needs one call: `weights --tree . --whole M.Old --split M.New=30`.
 With --fail-early the deal is the same and each process runs its group shortest unit first. The first red unit
@@ -77,7 +79,6 @@ _RAN = re.compile(r"^Ran (\d+) tests? in ")
 REST = ":remaining"            # the unit that holds what no declared part of its module holds
 UNIT = re.compile(r"(test\w*)(?:\.[^\W\d]\w*(?:\.test\w*)?|:remaining)")
 TEST_MARK = "ROAD-TESTS"
-RED = "red: "  # then the units that have a red test, by the names they were dealt under
 COMPUTED = "# Computed from its module's seconds, not measured on GitHub yet: "
 STOP_GRACE = 10  # seconds a stopped worker gets to remove its test database
 
@@ -566,7 +567,7 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None, splits=None, s
             )
             ran = verdict.tests
     if red:
-        kept.append(f"{RED}{' '.join(red)}")
+        kept.append(f"red: {' '.join(red)}")
         code = code or 1  # a test can leave behind something that ends its process with 0
     if unfinished := [m for m in modules if m not in per]:
         kept.append(f"did not finish: {' '.join(unfinished)}")
@@ -607,7 +608,7 @@ def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
             lanes = [(w, [f"{PKG}.{unit_module(m)}" for m in group]) for w, group in enumerate(mine, 1)]
             pinned_receipts = resources.enter_context(unittest_receipt.prepare(receipt_path, lanes, started_at))
         if seed := hash_seed(os.environ):  # first, so that a red job can be run again in the same order
-            print(f"suite: job {k} of {n}: PYTHONHASHSEED={seed}", flush=True)
+            print(f"suite: order of sets in job {k} of {n}: PYTHONHASHSEED={seed}", flush=True)
         for w, g in enumerate(mine, 1):
             label = "units" if any(m != unit_module(m) for m in g) else "modules"
             print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
@@ -615,7 +616,7 @@ def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
         stop = threading.Event()
 
         def say_red(unit):  # one write, for another process of the job may print meanwhile
-            sys.stdout.write(f"suite: job {k} of {n} {RED}{unit}\n")
+            sys.stdout.write(f"suite: red in job {k} of {n}: {unit}\n")
             sys.stdout.flush()
         with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
             try:

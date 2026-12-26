@@ -234,7 +234,7 @@ class ASplitThatNoLongerFitsIsRed(Tree):
             with self.subTest(env):
                 first, walked, seeds = job(**env)
                 self.assertEqual((sorted(walked), seeds), (sorted(words), {seed}))
-                self.assertEqual(first, f"suite: job 1 of 1: PYTHONHASHSEED={seed}")
+                self.assertEqual(first, f"suite: order of sets in job 1 of 1: PYTHONHASHSEED={seed}")
         for env in ({}, {"GITHUB_RUN_ID": "no number"}):  # nobody asked for an order: each process keeps its own
             first, _walked, seeds = job(**env)
             self.assertEqual(seeds, {"None"})
@@ -396,11 +396,28 @@ class ALostUnit(Tree):
                 code, _timed, left, said = self.ended(fail_early=fail_early, CRASH="test_three", CODE="0")
                 self.assertEqual((code, "test_long:remaining" in left), (1, True), said)
 
+    def test_a_line_that_only_informs_begins_with_nothing_that_a_reader_of_a_jobs_output_claims(self):
+        # road/runner/host-job/evidence.py judges every line that begins so, and one it does not know refuses the whole job
+        claims = "suite: job ", "ROAD-SECONDS", "ROAD-SUITE", "[1] ", "[2] "
+        known = (r"suite: job 1 of 1(?:, process [12] of 2: 2 (?:units|modules): \S+ \S+| did not finish: .+)"
+                 r"|ROAD-SECONDS\t\S+\t\d+\.\d\t\d+|ROAD-SUITE job=1/1 processes=2 .+ (?:ok|FAIL)|\[[12]\] .*")
+        with patch.dict(os.environ, GITHUB_RUN_ID="42"):
+            for label, does in (("green", "pass"), ("red", "self.fail('fictional red')"), ("lost", "os._exit(0)")):
+                for fail_early in (False, True):
+                    with self.subTest(label, fail_early=fail_early):
+                        self.put(test_plain="import os, unittest\nclass Plain(unittest.TestCase):\n    def test_a(self): " + does)
+                        said = self.ended(fail_early=fail_early)[-1]
+                        lines = said.splitlines()
+                        self.assertEqual([x for x in lines if x.startswith(claims) and not re.fullmatch(known, x)], [])
+                        informs = [x for x in lines if "PYTHONHASHSEED=" in x or "red in job" in x]  # and what they inform of
+                        self.assertEqual([x for x in informs if x.startswith(claims)], [])
+                        self.assertEqual((len(informs) > 0, len(informs) > 1), (True, label == "red"), said)
+
     def test_a_red_unit_is_red_also_when_its_process_ends_with_zero(self):
         ends = "import atexit; atexit.register(os._exit, 0); self.fail('fictional red')"
         self.put(test_long=LONG.replace("def test_own(self): pass", f"def test_own(self): {ends}"))
         code, _timed, _left, said = self.ended()
-        self.assertIn("suite: job 1 of 1 red: test_long.Heir\n", said)
+        self.assertIn("suite: red in job 1 of 1: test_long.Heir\n", said)
         self.assertEqual(code, 1, said[-300:])
 
     def test_a_red_unit_is_named_while_its_process_still_runs_the_next_unit(self):
@@ -415,7 +432,7 @@ class ALostUnit(Tree):
                         self.assertLess(time.monotonic(), end, "the red line did not come")
                         time.sleep(0.02)
         """)
-        seen, line = os.path.join(self.dir, "seen"), "suite: job 1 of 1 red: test_plain\n"
+        seen, line = os.path.join(self.dir, "seen"), "suite: red in job 1 of 1: test_plain\n"
         class Output(io.StringIO):
             def write(self, text):
                 if text == line:
@@ -425,7 +442,7 @@ class ALostUnit(Tree):
             with self.subTest(receipts=bool(receipts)), contextlib.redirect_stdout(Output()) as said:
                 with patch.dict(os.environ, SEEN=seen):
                     self.assertEqual(suite.cmd_run(self.tree, "1/1", 2, receipts), 1)
-                self.assertEqual([row for row in said.getvalue().splitlines(True) if " red: " in row], [line], said.getvalue())
+                self.assertEqual([row for row in said.getvalue().splitlines(True) if "red in job" in row], [line], said.getvalue())
                 log = Path(self.dir, "job.log")
                 log.write_text(said.getvalue(), encoding="utf-8")
                 measured = suite.read_logs([str(log)])  # the reader of the logs counts no unit twice for it
@@ -437,10 +454,10 @@ class ALostUnit(Tree):
         self.put(test_long=LONG.replace("def test_own(self): pass", "def test_own(self): self.fail('fictional red')"))
         code, timed, left, said = self.ended(fail_early=True)
         self.assertEqual((code, "test_long.Heir" in timed, "test_plain" in left), (1, True, True), said)
-        self.assertIn("suite: job 1 of 1 red: test_long.Heir\n", said)
+        self.assertIn("suite: red in job 1 of 1: test_long.Heir\n", said)
 
     def test_a_red_unit_is_named_as_it_was_dealt_also_for_an_inherited_or_imported_test(self):
-        self.assertNotIn(" red: ", self.ended()[-1])
+        self.assertNotIn("red in job", self.ended()[-1])
         receipts = iter(range(9))
         common = "import unittest\nclass Common(unittest.TestCase):\n    def test_common(self): self.fail('fictional red')\n"
         for label, change, red in (
@@ -455,7 +472,7 @@ class ALostUnit(Tree):
                     self.put(shared="import unittest\nclass Common(unittest.TestCase):\n    def test_common(self): pass\n", test_long=LONG)
                     self.put(**change)
                     code, said = self.run_job(workers=2, receipts=receipt)
-                    named = re.findall(r"(?m)^suite: job 1 of 1 red: (.*)$", said)
+                    named = re.findall(r"(?m)^suite: red in job 1 of 1: (.*)$", said)
                     self.assertEqual((code, sorted(named)), (1, red), said)  # a line each, and each once
 
 
