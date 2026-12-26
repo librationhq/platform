@@ -11,8 +11,11 @@
 # implementation (socket timeout only) is chosen, and the measurement
 # behind it is that `http.client(timeout=1.0)` let a 3.07s dribbling
 # call COMPLETE, because every recv resets the socket timeout.
+from contextlib import contextmanager
 import contextvars
 import errno
+import gc
+from http.client import HTTPConnection
 import itertools
 import json
 import pathlib
@@ -21,6 +24,7 @@ import socket
 import sys
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -113,6 +117,74 @@ class _Clock:
                 if time.monotonic() > until:
                     raise AssertionError("the watchdog never read its clock")
                 self._moved.wait(0.02)
+
+
+@contextmanager
+def _a_connect_that_takes(seconds, clock):
+    """The connect takes so long on `clock`. Entered inside the wire's own
+    binding, so it is the same with a listener and with a socket pair."""
+    connect = HTTPConnection.connect
+
+    def slow(connection):
+        connect(connection)
+        clock.now += seconds                    # no watchdog is there yet
+
+    with patch.object(HTTPConnection, "connect", slow):
+        yield
+
+
+class _TellsWhoWaits:
+    """A watchdog's lock that sets `waits` when a thread finds it taken."""
+
+    def __init__(self, dog):
+        self._lock, self.waits = dog._lock, threading.Event()
+        dog._lock = self
+
+    def __enter__(self):
+        if not self._lock.acquire(blocking=False):
+            self.waits.set()
+            self._lock.acquire()
+
+    def __exit__(self, *_exc):
+        self._lock.release()
+
+    def let(self, other):
+        """Start the thread `other`; go on once it has ended or waits here."""
+        other.start()
+        while other.is_alive() and not self.waits.wait(0.01):
+            pass
+
+
+#: C functions by which a thread waits, or watches a clock until it may go on.
+_CAN_WAIT = {"sleep", "acquire", "select", "poll", "control", "connect",
+             "recv", "get", "join", "waitpid", "time", "monotonic",
+             "perf_counter"}
+
+
+@contextmanager
+def _waits_of_this_thread(but_not_while=()):
+    """The names of those it calls, except while `but_not_while` holds
+    something. THE COLLECTOR IS OFF meanwhile: it would run the finalizers of
+    whatever an earlier test forgot, on this thread, and one that takes a lock
+    would be counted as a wait of the client."""
+    waits = set()
+
+    def every_call(_frame, event, called):
+        if event == "c_call" and called.__name__ in _CAN_WAIT \
+                and not but_not_while \
+                and not isinstance(getattr(called, "__self__", None),
+                                   (str, bytes, dict)):     # their join, get
+            waits.add(called.__name__)
+
+    before, collects = sys.getprofile(), gc.isenabled()
+    gc.disable()
+    sys.setprofile(every_call)
+    try:
+        yield waits
+    finally:
+        sys.setprofile(before)
+        if collects:
+            gc.enable()
 
 
 class _Server:
@@ -557,13 +629,13 @@ def _detail_for(exc):
 
 
 class ClientSeamTest(unittest.TestCase):
-    def _call(self, mode, *, first=0.4, hard=300.0, per_frame=0.0,
-              on_progress=None):
-        """One call, judged by the server's clock. `per_frame` moves that
-        clock before each frame the client takes. The call must end by
-        itself: its socket timeout (`hard` + 5 s, real) lies far past the
-        guard here, so a watchdog that names a cause and leaves the socket
-        open fails, whatever cause it named."""
+    def _call(self, mode, *, first=0.4, hard=300.0, connect=0.0,
+              per_frame=0.0, on_progress=None):
+        """One call, judged by the server's clock. `connect` moves that clock
+        as the client connects, `per_frame` before each frame the client
+        takes. The call must end by itself: its socket timeout (`hard` + 5 s,
+        real) lies far past the guard here, so a watchdog that names a cause
+        and leaves the socket open fails, whatever cause it named."""
         srv = _Server(mode)
         self.addCleanup(srv.close)
         self.clock = srv.clock
@@ -591,7 +663,8 @@ class ClientSeamTest(unittest.TestCase):
             except BaseException as exc:            # noqa: BLE001 - re-raised
                 out.append(exc)
 
-        with srv.wire.client_connection():
+        with srv.wire.client_connection(), \
+                _a_connect_that_takes(connect, srv.clock):
             # In the caller's context: where the host allows no listener, the
             # wire is a socket pair bound to it, and a new thread has its own.
             call = threading.Thread(target=contextvars.copy_context().run,
@@ -623,6 +696,17 @@ class ClientSeamTest(unittest.TestCase):
         self.assertEqual(caught.exception.cause, "first_progress")
         self.assertGreater(self.clock.elapsed, 0.4,
                            "aborted a provider still inside its budget")
+
+    def test_the_time_the_CONNECT_takes_is_spent_from_the_budget(self):
+        """0.3 s of a 0.4 s budget go by in the connect, 0.39 s of silence
+        more are past it. The provider moves on by another 0.02 s only if the
+        call is still there: a budget that begins after the connect ends at
+        0.70 s, between the two."""
+        with self.assertRaises(CallAborted) as caught:
+            self._call("silent", connect=0.3)
+        self.assertEqual(caught.exception.cause, "first_progress")
+        self.assertLess(self.clock.elapsed, 0.7,
+                        "the budget began only after the connect")
 
     def test_a_SOCKET_WARM_but_PROTOCOL_SILENT_stream_is_aborted(self):
         """RE-AIMED. Its first token arrives, then it emits only SSE
@@ -804,7 +888,7 @@ class ClientSeamTest(unittest.TestCase):
         is stopped between the two: its frame came 0.9 s into a window of
         1.0 s, and the watchdog looks at 1.1 s, before the stamp is written."""
         from packages.spine.understand.client import _Watchdog
-        now, looked, look_waits = [1000.0], [], threading.Event()
+        now, looked = [1000.0], []
         caller = threading.current_thread()
 
         def clock():
@@ -813,28 +897,14 @@ class ClientSeamTest(unittest.TestCase):
                 looked.append(stamp)
             elif look.ident is None:
                 now[0] = 1001.1
-                look.start()
-                # it has looked, or it waits for the stamp
-                while look.is_alive() and not look_waits.wait(0.01):
-                    pass
+                lock.let(look)      # it has looked, or it waits for the stamp
             return stamp
 
         dog = _Watchdog(MagicMock(), first_progress=1.0, hard_timeout=300.0,
                         clock=clock, started=1000.0)
         dog._stop.wait = lambda _seconds: dog.cancel()   # one look is enough
         look = threading.Thread(target=dog._watch, daemon=True)
-        lock = dog._lock
-
-        class TellsWhenALookWaits:
-            def __enter__(self):
-                if not lock.acquire(blocking=False):
-                    look_waits.set()
-                    lock.acquire()
-
-            def __exit__(self, *_exc):
-                lock.release()
-
-        dog._lock = TellsWhenALookWaits()
+        lock = _TellsWhoWaits(dog)
         now[0] = 1000.9
         dog.progressed()
         self.assertEqual(dog._last_progress, 1000.9)
@@ -844,6 +914,32 @@ class ClientSeamTest(unittest.TestCase):
         self.assertIsNone(dog.cause,
                           "a stream whose frame came in time was cut off")
         dog._sock.shutdown.assert_not_called()
+
+    def test_a_frame_TOO_LATE_does_not_slip_in_between_the_two_readings(self):
+        """The converse, and why the watchdog too holds the lock over both.
+        The budget ends at 1001.0 and the watchdog reads its clock at 1001.1;
+        a frame comes at 1001.2, before the deadline is read."""
+        from packages.spine.understand.client import _Watchdog
+        now, watchdog = [1001.1], threading.current_thread()
+
+        def clock():
+            seen = now[0]
+            if threading.current_thread() is watchdog and frame.ident is None:
+                now[0] = 1001.2
+                lock.let(frame)     # it is stamped, or it waits for the look
+            return seen
+
+        dog = _Watchdog(MagicMock(), first_progress=1.0, hard_timeout=300.0,
+                        clock=clock, started=1000.0)
+        dog._stop.wait = lambda _seconds: dog.cancel()   # one look is enough
+        frame = threading.Thread(target=dog.progressed, daemon=True)
+        lock = _TellsWhoWaits(dog)
+        dog._watch()
+        frame.join(_HANG)
+        self.assertEqual(dog._last_progress, 1001.2, "no frame came")
+        self.assertEqual(dog.cause, "first_progress",
+                         "a frame that came too late saved the call")
+        dog._sock.shutdown.assert_called_once()
 
     def test_a_REAL_ANTHROPIC_stream_is_not_discarded_as_truncated(self):
         """THE P0. `[DONE]` is OpenAI's sentinel; the Anthropic Messages
@@ -1044,15 +1140,8 @@ class ClientSeamTest(unittest.TestCase):
         # PROMPT IS COUNTED, not timed: one dial, no wait beside it, one look
         # at the clock. It was a limit of 1.0 s, and a machine that stopped
         # this thread as it dialled turned it red with nothing wrong.
-        can_wait = {"sleep", "acquire", "select", "poll", "control",
-                    "connect", "recv", "monotonic", "perf_counter"}
-        waits, dialling = set(), []
+        dialling = []
         ticks = itertools.count(1000.0)         # each look finds 1 s gone
-
-        def every_call(_frame, event, called):  # of this thread, into C
-            if event == "c_call" and not dialling \
-                    and called.__name__ in can_wait:
-                waits.add(called.__name__)
 
         port = _a_port_that_refuses()
         if port is None:
@@ -1075,20 +1164,16 @@ class ClientSeamTest(unittest.TestCase):
             finally:
                 dialling.clear()
 
-        before = sys.getprofile()
         with patch.object(socket, "create_connection", autospec=True,
                           side_effect=dial) as attempted, \
-                self.assertRaises(ConnectionRefusedError) as caught:
-            sys.setprofile(every_call)
-            try:
-                stream_call(host="127.0.0.1", port=port,
-                            path="/v1/messages", headers={}, body={},
-                            on_progress=lambda: None, adapter=ANTHROPIC,
-                            first_progress_seconds=4.0,
-                            hard_timeout_seconds=30.0,
-                            clock=lambda: next(ticks))
-            finally:
-                sys.setprofile(before)
+                self.assertRaises(ConnectionRefusedError) as caught, \
+                _waits_of_this_thread(but_not_while=dialling) as waits:
+            stream_call(host="127.0.0.1", port=port,
+                        path="/v1/messages", headers={}, body={},
+                        on_progress=lambda: None, adapter=ANTHROPIC,
+                        first_progress_seconds=4.0,
+                        hard_timeout_seconds=30.0,
+                        clock=lambda: next(ticks))
         attempted.assert_called_once()
         self.assertEqual(waits, set(), "the client sat on a refusal")
         self.assertEqual(next(ticks), 1001.0,
@@ -1109,9 +1194,10 @@ class TheRealClockTest(unittest.TestCase):
 
     def test_a_SILENT_provider_is_aborted_in_REAL_time(self):
         """No upper limit in seconds judges the call: a machine may stop a
-        thread for any time. The two things that can make an abort late are
-        judged by themselves: here the clock the budget runs on, in the next
-        test the pause between two looks."""
+        thread for any time. What can make an abort late is judged by itself:
+        here the clock the budget runs on, in the next test every wait of the
+        watchdog. NOT SEEN by either: a watchdog that is started late, and a
+        clock that is right at first and slow later."""
         srv = _Server("silent")
         srv._stall = srv.over.wait              # silent, and moves no clock
         dogs, out = queue.Queue(), []
@@ -1158,22 +1244,26 @@ class TheRealClockTest(unittest.TestCase):
         self.assertGreaterEqual(time.monotonic() - started, 0.5,
                                 "aborted a provider still inside its budget")
 
-    def test_the_watchdog_never_sleeps_long_past_a_look(self):
-        """How late an abort can be is how long the watchdog sleeps between
-        two looks: a budget may be spent just after one of them."""
-        dog = client._Watchdog(MagicMock(), first_progress=6.0,
-                               hard_timeout=30.0, clock=lambda: 1000.0,
-                               started=1000.0)
-        asked = []
-
-        def wait(seconds):
-            asked.append(seconds)
-            dog.cancel()
-
-        dog._stop.wait = wait
-        dog._watch()
-        self.assertEqual(len(asked), 1)
-        self.assertLessEqual(asked[0], 0.25)
+    def test_the_watchdog_waits_only_BETWEEN_two_looks_and_briefly(self):
+        """A budget of 6 s: the watchdog looks with 6 s, 0.5 s and 0.04 s left,
+        and once more when it is spent. How late an abort can be is how long
+        it waits on that way: one short pause after each of the first three
+        looks, and nothing before the first or after the last."""
+        looks = iter([1000.0, 1005.5, 1005.96, 1006.1])
+        pauses, shut = [], []
+        dog = client._Watchdog(SimpleNamespace(shutdown=shut.append),
+                               first_progress=6.0, hard_timeout=30.0,
+                               clock=lambda: next(looks), started=1000.0)
+        dog._stop.wait = pauses.append
+        with _waits_of_this_thread() as waits:
+            dog._watch()
+        self.assertEqual(waits, set(),
+                         "the watchdog waits beside its pause: a real abort "
+                         "comes too late")
+        self.assertEqual(len(pauses), 3, "one pause between two looks")
+        self.assertLessEqual(max(pauses), 0.25)
+        self.assertEqual(shut, [socket.SHUT_RDWR])
+        self.assertEqual(dog.cause, "first_progress")
 
 
 if __name__ == "__main__":
