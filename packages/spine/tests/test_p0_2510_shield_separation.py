@@ -1010,21 +1010,23 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                 self.assertEqual(caught.exception.status, 403)
                 self.assertEqual(conn.state["writes"], [])
 
-    def test_claim_handoff_allows_reclaiming_episode_owned_by_shield_seat(self):
-        """Side-Kick R1 [P1]: when an episode's owner holds a shield seat,
-        claim_handoff must NOT refuse with already_owned — an active non-shield
-        operator may reclaim it; an active non-shield owner still blocks claim."""
+    def test_claim_handoff_sends_the_claim_of_an_episode_owned_by_a_shield_seat(self):
+        """When an episode's owner holds a shield seat, claim_handoff does not
+        refuse with already_owned: it sends the ownership UPDATE. This fake has
+        no database guard, so whether the takeover commits is proven only by
+        test_p0_2510_shield_separation_pg.py's
+        test_an_operator_takes_over_from_an_owner_given_a_shield_seat."""
         conn = self._make_handoff_conn(episode_owner_id=OP_SHIELD_ID)
-        claimed = handoff.claim_handoff(
+        handoff.claim_handoff(
             conn,
             tenant_id=TENANT_ID,
             operator=_witnessed("dean-rivera", OP_DEAN_ID),
             episode_id=EPISODE_ID,
             body={"request_id": REQUEST_ID, "reason": "Reclaim episode from shield-promoted seat."},
         )
-        self.assertEqual(claimed["owner_operator_id"], OP_DEAN_ID)
-        self.assertEqual(claimed["owner_handle"], "dean-rivera")
-        self.assertEqual(claimed["owner_status"], "active")
+        [(sql, params)] = conn.state["writes"]
+        self.assertIn("UPDATE spine.emergency_handoffs SET owner_operator_id", sql)
+        self.assertEqual((params[0], params[3]), (OP_DEAN_ID, EPISODE_ID))
 
         # Control: active non-shield owner still refuses with already_owned
         conn_active = self._make_handoff_conn(episode_owner_id=OP_DEAN_ID)
@@ -1037,6 +1039,7 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                 body={"request_id": REQUEST_ID, "reason": "Should be refused as already owned."},
             )
         self.assertEqual(caught.exception.code, "already_owned")
+        self.assertEqual(conn_active.state["writes"], [])
 
     def test_episode_reports_unavailable_owner_status_for_shield_seat(self):
         """Side-Kick R1 [P2]: _episode() must report owner_status='unavailable'

@@ -1024,6 +1024,7 @@ class FoldSealsWhatIsDue(unittest.TestCase):
 MIGRATIONS = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
 RESTATING = "a_callback_ahead_of_the_clock_is_handed_to_a_human"
 RESTATED = "governed_emergency_handoff"
+SHIELDED = "a_shield_seat_never_keeps_an_emergency_handoff"
 #: 0127's `clock_uncertain` arm, and the one arm this change writes instead.
 ARM_0127 = ("    IF moment>=OLD.last_observed_at THEN "
             "PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
@@ -2032,8 +2033,8 @@ class TheRestatedGuard(unittest.TestCase):
     def test_T1_the_migration_s_guard_is_0127_s_text_but_one_arm(self):
         """PROPERTY: the function text in the migration equals 0127's
         `eh_episode_guard` except `CREATE OR REPLACE` and the one widened
-        `clock_uncertain` arm, and no other migration defines the
-        function."""
+        `clock_uncertain` arm, and no migration defines the function but
+        these two and the later one listed."""
         mine, theirs = self._one(RESTATING), self._one(RESTATED)
         new = self._guard(mine, "CREATE OR REPLACE")
         old = self._guard(theirs, "CREATE")
@@ -2051,7 +2052,8 @@ class TheRestatedGuard(unittest.TestCase):
                          f"{theirs.name}'s beyond its one arm:\n{drift[:4000]}")
         definers = sorted(p.name for p in MIGRATIONS.glob("*.sql")
                           if _defines_guard(p.read_text(encoding="utf-8")))
-        self.assertEqual(definers, sorted([theirs.name, mine.name]),
+        self.assertEqual(definers, sorted([theirs.name, mine.name,
+                                           self._one(SHIELDED).name]),
                          "another migration defines spine.eh_episode_guard(), so "
                          f"restating 0127's text would undo it: {definers}")
 

@@ -54,7 +54,7 @@ Layer 2 — Three Unconditional SQL-Definition Invariants (``audit_sql_definitio
     homoglyph / zero-width normalized), all PG18 spatial/network-only SQL
     operators, ``family(...)`` calls, and live-derived ``pg_catalog.pg_proc``
     spatial/network functions anywhere in any SQL definition. Only the 4 landed
-    0127/0146 ``spine.eh_*`` functions are pinned by exact
+    ``spine.eh_*`` functions (0127's, the guard as last replaced) are pinned by exact
     ``(schema, name, identity_args, prosecdef, sha256(prosrc))`` for ``box``.
   - Invariant B: Exact PG18 lexical literal decoding ONLY (``'...'``,
     byte-level ``<xe>`` ``E'...'``, ``U&'...' [UESCAPE ...]``, ``$tag$...$tag$``,
@@ -1443,7 +1443,7 @@ LEGACY_INVARIANT_A_PINS: dict[tuple[str, str, str, bool, str], frozenset[str]] =
         "eh_episode_guard",
         "",
         False,
-        "b192ea6bad56584394e4bf84c639b4abea32e25e45c52999f454695cf9d72516",
+        "19cd7ac8d82fb1fbd8477e1f0c892a0e190a8ee1c6c185f7c6e7903e620ea28d",
     ): frozenset({"box"}),
     (
         "spine",

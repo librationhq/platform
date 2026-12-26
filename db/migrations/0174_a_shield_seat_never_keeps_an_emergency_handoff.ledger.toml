@@ -1,0 +1,9 @@
+# Issue #2510: ONE replaced function, `spine.eh_episode_guard()`, restated from
+# 0146 byte for byte except the owner test of its claim branch. An owner who
+# holds a shield seat does not block another operator's claim (a widening of
+# one admission), and a claimant who holds one is refused (a narrowing). Every
+# other refusal is 0146's. Witnessed in test_p0_2510_shield_separation_pg.py.
+# Adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["CREATE OR REPLACE FUNCTION"]
+always_triggers = 0
+enable_rls = 0
