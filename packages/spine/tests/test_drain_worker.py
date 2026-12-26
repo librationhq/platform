@@ -17,6 +17,7 @@
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -263,34 +264,41 @@ class DrainWorkerTest(unittest.TestCase):
                 f"{landed} landed on {ch} inside one window of cap {CAP} — "
                 "one channel's budget was spent on another's rows")
 
+    def _between_headroom_and_landing(self, act):
+        """Run `act(conn)`, on a session of its own, at the one point where a
+        lost lock costs the cap: this tick has read its headroom and has not
+        landed a row. Once, on the tick's first read."""
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+        real, went = damper.headroom, []
+
+        def read_then_act(*args, **kw):
+            room = real(*args, **kw)
+            if not went:
+                went.append(None)
+                went[0] = act(conn)
+            return room
+
+        with mock.patch.object(damper, "headroom", read_then_act):
+            out = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertTrue(went, "the tick never read its headroom")
+        return out, went[0]
+
     def test_concurrent_ticks_cannot_exceed_the_cap(self):
         # Door F6's race, one caller over. `FOR UPDATE SKIP LOCKED`
         # stops two drainers taking the SAME row; it says nothing about
         # RATE, and four unlocked ticks each read a headroom of 20 and
         # each drained 20.
-        import threading
-        # TWELVE, not four. At four this caught a removed lock only
-        # 3 times in 8 runs after the per-row rewrite — a witness that
-        # fires a third of the time is a coin flip wearing an
-        # assertion. At twelve it caught it 5/5.
+        # Threads off a barrier met at this point 3 times in 8 with four of
+        # them; the second tick is now run at the point itself, every time.
         self._flood(CAP * 6)
         self._roll_the_window()
-        barrier = threading.Barrier(12)
-
-        def tick():
-            conn = psycopg.connect(db_util.DSN, autocommit=True)
-            with conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                            (T,))
-            barrier.wait()
-            worker.drain_tick(conn, tenant_id=T)
-            conn.close()
-
-        threads = [threading.Thread(target=tick) for _ in range(12)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        outer, inner = self._between_headroom_and_landing(
+            lambda conn: worker.drain_tick(conn, tenant_id=T))
+        self.assertGreater(outer["drained"], 0, "the first tick drained nothing")
+        self.assertEqual(inner["drained"], 0,
+                         "a second tick drained beside one that holds the channel")
         self.assertLessEqual(
             self._in_window(), CAP,
             "concurrent ticks landed past the cap — the worker's lock "
@@ -299,41 +307,40 @@ class DrainWorkerTest(unittest.TestCase):
 
     def test_a_tick_racing_arriving_members_cannot_exceed_the_cap(self):
         # The realistic shape: one standing worker, members still
-        # arriving. Both paths must draw on ONE budget.
-        import threading
-        self._flood(CAP * 3)
-        self._roll_the_window()
-        barrier = threading.Barrier(9)
-
-        def arrive(i):
-            conn = psycopg.connect(db_util.DSN, autocommit=True)
-            with conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                            (T,))
-            barrier.wait()
-            submit_report(
+        # arriving. Both paths must draw on ONE budget, whichever is first.
+        def arrive(conn, i):
+            return submit_report(
                 conn, tenant_id=T, source_channel="member_web",
                 reporter_ref=f"member-{i}@example.edu",
                 verification_tier="unverified",
                 content_text=f"Arriving during a drain {i}",
                 provenance={"source": "member_web", "chain": "direct"})
-            conn.close()
 
-        def tick():
-            conn = psycopg.connect(db_util.DSN, autocommit=True)
-            with conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                            (T,))
-            barrier.wait()
-            worker.drain_tick(conn, tenant_id=T)
-            conn.close()
+        self._flood(CAP * 3)
+        self._roll_the_window()
+        # A member first: her report is filed and not yet committed, and the
+        # tick must leave the channel alone.
+        with psycopg.connect(db_util.DSN, autocommit=True) as member:
+            member.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+            with member.transaction():
+                arrive(member, 0)
+                beside = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertEqual(beside["drained"], 0,
+                         "a tick drained beside a member's open filing")
 
-        threads = ([threading.Thread(target=arrive, args=(i,))
-                    for i in range(8)] + [threading.Thread(target=tick)])
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        # The tick first: it holds the channel until it lands, so she waits.
+        def arrive_during(conn):
+            conn.execute("SET lock_timeout = '100ms'")
+            try:
+                return arrive(conn, 1)
+            except psycopg.errors.LockNotAvailable as exc:
+                return exc
+
+        out, arrival = self._between_headroom_and_landing(arrive_during)
+        self.assertGreater(out["drained"], 0, "the tick drained nothing")
+        self.assertIsInstance(arrival, psycopg.errors.LockNotAvailable,
+                              "a member's filing went in beside a tick that had "
+                              "read its headroom")
         self.assertLessEqual(
             self._in_window(), CAP,
             "the worker and the arrival path spent the same budget twice")
