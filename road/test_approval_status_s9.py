@@ -995,7 +995,7 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             "nested_brackets": (8000, lambda n: ("[" * n) + "x" + ("]" * n)),
             "backslashes": (8000, lambda n: ("\\" * n) + "x"),
             "clean_links": (2000, lambda n: "[a](https://example.com) " * n),
-            "deep_quotes": (4000, lambda n: ("> " * n) + "note"),
+            "deep_quotes": (8000, lambda n: ("> " * n) + "note"),
             "email_autolink_at": (16000, lambda n: "<0" + ("@" * n)),
             "backtick_pairs": (4000, lambda n: "` " * n),
             "backticks_1_2_balanced": (2000, lambda n: "`a``b` " * n),

@@ -1,5 +1,7 @@
-"""road/clocks.py: what a test under road/ uses in place of a limit on the machine's own clock. A runner that is
-busy, or stands still for seconds, changes none of these answers. Tests import it; no check does."""
+"""road/clocks.py: what a test under road/ uses in place of a limit on the machine's own clock. A runner that is busy
+changes none of these answers. Nor does one that stands still, with one exception: a virtual machine books the time that
+its host takes away as CPU time of the thread that ran, and `check_growth` says how much of that it bears. Tests import
+this file; no check does."""
 import contextlib, os, signal, tempfile, time
 from unittest.mock import patch
 
@@ -36,7 +38,8 @@ class TooMuchWork(BaseException):
 def cpu_alarm(seconds):
     """End a computation that would never come back: raise TooMuchWork after `seconds` of this process's own CPU.
     It proves nothing by itself, it makes an endless product red and not a job that hangs. Waiting for a CPU uses
-    none, so a busy machine does not set it off; what sleeps is not ended. A long call in C is ended when it returns,
+    none, so a busy machine does not set it off (time that a host takes from a virtual machine counts); what sleeps is
+    not ended. A long call in C is ended when it returns,
     a search of `re` after some thousand steps. Main thread only."""
     def on_alarm(_signum, _frame):
         raise TooMuchWork(f"ended after {seconds} s of CPU")
@@ -50,28 +53,34 @@ def cpu_alarm(seconds):
         signal.signal(signal.SIGPROF, before)
 
 
-PIECES, ROUNDS = 16, 5
+PIECES, ROUNDS = 16, 10
+OWN = 0.2  # seconds of CPU that all rounds of a text need by themselves, at least; time a host took away is not counted
 GROWS = 4.0  # the limit of `grown`: work in proportion reads about 1 or less, quadratic work up to PIECES
-CPU = 0.5  # the limit of `seconds`: the dearest text in use costs 0.045 s on a machine with a load of 137
-ENDS = 10  # seconds of CPU for all rounds of one text, 19 times what the dearest takes; more is no result but an end
+CPU = 0.5  # the limit of `seconds`: the dearest text in use costs 0.045 s on a loaded Mac, 0.11 s in an overloaded virtual machine
+ENDS = 10  # seconds of CPU for all rounds of one text, some 10 times what the dearest takes; more is no result but an end
 
 
 def growth(work, size):
     """-> (grown, seconds). `work(n)` makes a call on an input of size n; only the call is timed. `grown` is how much
     more CPU `work(size)()` takes than the same amount of input in PIECES pieces, `work(size // PIECES)()`: in proportion
     to its input at most about 1 (the pieces also pay the fixed cost PIECES times), quadratic PIECES. `seconds` is what
-    the whole takes. Both sides do the same work, in turns, in this one thread, and the least of ROUNDS counts: a slow
-    or shared CPU slows both, and a stall is no CPU time. What waits, or works elsewhere, is not seen here."""
+    the whole takes. Both sides do the same work, in turns, in this one thread, and the least of all rounds counts: a slow
+    or shared CPU slows both. What waits, or works elsewhere, is not seen here.
+    A virtual machine books time that its host takes away as CPU of the call that ran. That only ever adds, so one round
+    without it is enough for the right answer. Five rounds of a cheap text last some 10 ms and one stall covered them
+    all (measured: 6.1 for work in proportion), so there are ROUNDS at least and more until they come to OWN seconds.
+    They are reckoned from the smaller of the two sides, not read from the clock, so stolen time does not shorten them.
+    What this does not bear: a host that takes nine tenths of the time from every call on the dearest text passes CPU,
+    and one that takes most of ENDS seconds from a text ends it."""
     whole, piece = work(size), work(size // PIECES)
-    least = [float("inf"), float("inf")]
-    for _ in range(ROUNDS):
+    least, rounds = [float("inf"), float("inf")], 0
+    while rounds < ROUNDS or rounds * max(2 * min(least), OWN / 1000) < OWN:  # 1,000 rounds at most
+        rounds += 1
         for side, (call, times) in enumerate(((whole, 1), (piece, PIECES))):
             started = time.thread_time()
             for _ in range(times):
                 call()
             least[side] = min(least[side], time.thread_time() - started)
-        if least[0] > 10 * CPU:
-            break  # so far past the limit that more rounds only cost time
     return least[0] / max(least[1], 1e-9), least[0]
 
 
