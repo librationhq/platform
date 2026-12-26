@@ -82,6 +82,15 @@ escalation row goes to the primary of the current roster, any
 at escalation. WINDOW-BLIND: the hour was decided when the page row was written
 (paging.py's arms, 0127's handoff pass), so delivery never re-asks it.
 
+A LATE PAGE (#935, #2271) got its escalation row before anything was sent
+about it: a freeze, or a wire that could not be opened, outlasted its ack
+clock. A bound backup still gets it, as before; with none bound it now gets
+its one first try too, by the rule of every first try, at the first pass that
+can send after the one that wrote its row. Its phase and the manual path stay
+as they are. A late page is tried only while what it is about still stands
+(`_stands_sql`), an emergency first, `LATE_TEXTS` first tries in a pass. What
+one of them raises is raised at the end of the pass, so it stops no other page.
+
 THE SEND FREEZE: a page is a send, so either switch stops it. `_attempt`,
 the one function that calls the wire, reads `notify/freeze.py`'s
 `send_frozen` before it writes the intent, in the intent's transaction: no
@@ -122,8 +131,8 @@ stands (not decided here, above).
 ponytail: the first beat after a roster is set, no freeze standing, delivers
 every older unanswered page at once (a burst); cap per pass if a campus ever
 needs it.
-ponytail: the first pass after a lift may burst with held pages, including
-bound backups still owed after their manual deadline under this DRAFT.
+ponytail: the first pass after a lift may burst with held pages that have no
+escalation row yet; late pages go `LATE_TEXTS` at a time.
 ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
@@ -135,6 +144,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import functools
 import json
 import math
 import re
@@ -148,7 +158,7 @@ from psycopg import IsolationLevel as _PgIsolationLevel
 from psycopg.pq import TransactionStatus as _PgTransactionStatus
 
 from packages.spine.appeal import _NON_CONTESTED_ACTS
-from packages.spine.escalation import APPEAL_KIND
+from packages.spine.escalation import APPEAL_KIND, sealed_appeal_answer_sql
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
@@ -172,6 +182,7 @@ from packages.spine.record_requests import (
     UNANSWERED_KIND as RECORD_KIND,
     live_counted_page_counts,
 )
+from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 _TX_IDLE = _PgTransactionStatus.IDLE
@@ -659,6 +670,11 @@ LEASE = timedelta(seconds=60)
 #: PROVISIONAL (ruling 72; PS-117): one re-send on unknown. The schema
 #: holds the same bound (`try_no IN (1, 2)`), so this is never a third.
 TRIES = 2
+#: A bound of this module, not a ruled number: how many late pages get their
+#: first try in one pass (a beat has two), bound backups and the others counted
+#: apart, so that lifting a long freeze does not send hundreds of texts to one
+#: telephone at once.
+LATE_TEXTS = 5
 
 # DRAFT (A6): operator words, unseated.
 PAGE_BODY = ("Libration page: an urgent item is waiting for you. Sign in to "
@@ -983,14 +999,16 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
     if _roster(conn, tenant_id) is None:
         return {"unconfigured": "oncall_roster"}
     out = _counts()
-    escalate_due(conn, tenant_id=tenant_id, out=out)
+    moved_now: set = set()
+    escalate_due(conn, tenant_id=tenant_id, out=out, moved_now=moved_now)
     expire_backups(conn, tenant_id=tenant_id, out=out)
     if wire is None:
         gate = {"unconfigured": "adapter (the SMS seam)"}
         moved = {k: out[k] for k in ("escalated", "manual", "failed")}
         return {**gate, **moved} if any(moved.values()) else gate
     return _deliver_due(conn, tenant_id=tenant_id, wire=wire,
-                        wire_name=wire_name, out=out, judgment=judgment)
+                        wire_name=wire_name, out=out, judgment=judgment,
+                        moved_now=moved_now)
 
 
 #: The counts that tell events (each attempt, each escalation, each error), which two passes of one beat add up.
@@ -1283,7 +1301,7 @@ def _backup_clock(cur):
     return row[0]["minutes"], row[1]
 
 
-def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
+def escalate_due(conn, *, tenant_id: str, out=None, moved_now=None) -> dict:
     """Every unanswered page with a stale seal and no escalation row moves
     to `backup` or `manual_required`, each page in its own transaction.
     The seal's `cascade` decides whether; the newest roster decides who."""
@@ -1339,6 +1357,8 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
             out["failed"][moved] = out["failed"].get(moved, 0) + 1
         elif moved is not None:
             out[moved] += 1
+            if moved_now is not None:
+                moved_now.add(page_id)
     _promote_implicated_backups(conn, tenant_id=tenant_id, out=out)
     return out
 
@@ -1778,6 +1798,68 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             continue
 
 
+#: A LATE page `p`: it got its escalation row before anything was sent about it.
+_LATE_SQL = (
+    "EXISTS (SELECT 1 FROM spine.page_deliveries l "
+    "  WHERE l.tenant_id = %(t)s AND l.page_id = p.page_id "
+    "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts l0 "
+    "    WHERE l0.tenant_id = %(t)s AND l0.page_id = p.page_id "
+    "      AND l0.created_at < l.escalated_at))")
+
+
+def _stands_sql() -> str:
+    """Does what page `p` is about still stand? Asked of a late page only,
+    whose first text may leave long after it was written: never after a named
+    human confirmed the emergency, resolved the task or answered the appeal,
+    nor once the card is closed. A closed card ends neither an appeal, which
+    is about a closed card, nor a high-need person nobody has reached."""
+    def ends(what, table, key, subject="p.subject_id"):
+        # One row by its key for each page, never the whole table: these
+        # tables grow with the campus's age.
+        return (f"NOT COALESCE((SELECT {what} FROM spine.{table} ls "
+                f"WHERE ls.tenant_id = %(t)s AND ls.{key} = {subject}), FALSE) ")
+    closed = ", ".join(sorted(f"'{base.value}'" for base in TERMINALS))
+    card_open = ends(f"ls.base IN ({closed})", "cards", "card_id", "p.card_id")
+    return (
+        "COALESCE(CASE p.subject_kind "
+        "WHEN 'emergency_handoff' THEN " + card_open + "AND "
+        + ends("ls.phase = 'human_confirmed'", "emergency_handoffs", "episode_id")
+        + "WHEN 'escalation_task' THEN " + card_open + "AND "
+        + ends("ls.resolved_at IS NOT NULL", "escalation_tasks", "task_id")
+        + "WHEN 'restore_reach_high_need' THEN "
+        + ends("ls.resolved_at IS NOT NULL", "restore_reach_tasks", "task_id")
+        + "WHEN %(appeal_kind)s THEN "
+        + ends(sealed_appeal_answer_sql("ls"), "appeals", "appeal_id")
+        + "END, TRUE)")
+
+
+def _late_turn(conn, out, faults, *, tenant_id, page_id, attempt) -> bool:
+    """One page's try: was it recorded? What a late page raises goes to `faults`,
+    for the end of the pass, so a page that cannot be written or texted never
+    stops the next page's first text. For any other page, or on a lost
+    connection, it is raised at once, as it always was."""
+    before = out["sent"]
+    try:
+        attempt()
+        return out["sent"] > before
+    except Exception as exc:
+        if conn.closed:
+            raise
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT " + _LATE_SQL + ", EXISTS (SELECT 1 "
+                "  FROM spine.page_delivery_attempts a "
+                "  WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id) "
+                "FROM spine.pages p "
+                "WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s",
+                {"t": tenant_id, "page_id": page_id})
+            late, recorded = cur.fetchone()
+        if not late:
+            raise
+        faults.append(exc)
+        return recorded
+
+
 def _frozen(cur, tenant_id: str, out: dict) -> bool:
     """Is a send freeze standing? If so, name it in the pass's result."""
     platform, campus = send_frozen(cur, tenant_id)
@@ -1804,7 +1886,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
 
 
 def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
-                 out=None, judgment=None) -> dict:
+                 out=None, judgment=None, moved_now=frozenset()) -> dict:
     out = _validate_out(out, int_keys=_DELIVER_OUT_KEYS, require_failed=False)
     judgment = _validate_judgment(judgment)
     with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
@@ -1813,8 +1895,9 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 cur, conn=conn, default_only=opened_rr, action="deliver_due"
             )
     touched: set = set()
+    faults: list = []  # what late pages raised (`_late_turn`)
     with conn.cursor() as cur:
-        _frozen(cur, tenant_id, out)
+        frozen = _frozen(cur, tenant_id, out)
 
     # step 5: a lease that ran out is declared unknown, sealed.
     with conn.cursor() as cur:
@@ -1857,7 +1940,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id) "
             "    OR EXISTS (SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id "
-            "    AND d.phase = 'backup'))) "
+            "    AND d.phase = 'backup') OR " + _LATE_SQL + ")) "
             "    OR (a.slot = 'backup' AND (EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id "
@@ -1871,7 +1954,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id)))) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts b "
             "    WHERE b.tenant_id = %(t)s AND b.page_id = a.page_id "
-            "      AND b.slot = a.slot AND b.try_no = 2)",
+            "      AND b.slot = a.slot AND b.try_no = 2) "
+            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql() + ")",
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         resends = cur.fetchall()
@@ -1892,11 +1976,14 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             if live_count == 0:
                 continue
             item_count = live_count
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot=slot,
-                 try_no=TRIES, revision=revision, client_ref=first_attempt,
-                 endpoint=endpoint, judgment=judgment,
-                 subject_kind=subject_kind, item_count=item_count)
+        _late_turn(
+            conn, out, faults, tenant_id=tenant_id, page_id=page_id,
+            attempt=functools.partial(
+                _attempt, conn, out, tenant_id=tenant_id, wire=wire,
+                wire_name=wire_name, page_id=page_id, slot=slot,
+                try_no=TRIES, revision=revision, client_ref=first_attempt,
+                endpoint=endpoint, judgment=judgment,
+                subject_kind=subject_kind, item_count=item_count))
 
     _promote_implicated_backups(
         conn, tenant_id=tenant_id, out=out, touched=touched)
@@ -1928,10 +2015,21 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = d.page_id "
             "      AND a.slot = 'backup' AND a.try_no = 1) "
-            "ORDER BY d.escalated_at, d.page_id",
+            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql() + ") "
+            "ORDER BY p.subject_kind <> 'emergency_handoff' AND " + _LATE_SQL
+            + ", d.escalated_at, d.page_id",
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         backups = cur.fetchall()
+    late_pages, late = set(), 0
+    if len(backups) > LATE_TEXTS:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT p.page_id FROM spine.pages p "
+                "WHERE p.tenant_id = %(t)s AND p.page_id = ANY(%(pages)s) "
+                "  AND " + _LATE_SQL,
+                {"t": tenant_id, "pages": [row[0] for row in backups]})
+            late_pages = {row[0] for row in cur.fetchall()}
     backup_live = _live_record_request_counts(
         conn, tenant_id=tenant_id,
         page_fallbacks={
@@ -1979,17 +2077,25 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 if cur.fetchone() is not None:
                     out["manual"] += 1
             continue
+        if page_id in late_pages and late >= LATE_TEXTS:
+            continue
         attempt_id = uuid.uuid4()
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot="backup",
-                 try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment,
-                 subject_kind=subject_kind, item_count=item_count)
+        late += _late_turn(
+            conn, out, faults, tenant_id=tenant_id, page_id=page_id,
+            attempt=functools.partial(
+                _attempt, conn, out, tenant_id=tenant_id, wire=wire,
+                wire_name=wire_name, page_id=page_id, slot="backup",
+                try_no=1, revision=revision, client_ref=attempt_id,
+                endpoint=endpoint, attempt_id=attempt_id, judgment=judgment,
+                subject_kind=subject_kind, item_count=item_count)
+        ) and page_id in late_pages
 
     # steps 2-4: a first try for every unanswered page with none, unless
-    # `_attempt` holds it.
+    # `_attempt` holds it: late emergencies, the new pages, the other late ones.
     roster = _roster(conn, tenant_id)
     if roster is None:
+        if faults:
+            raise faults[0]
         return out
     revision, primary_seat, endpoint = roster
     backup_row = _roster_backup(conn, tenant_id, revision)
@@ -2000,6 +2106,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         "appeal_kind": APPEAL_KIND,
         "primary_seat": primary_seat,
         "non_contested": _NON_CONTESTED_ACTS,
+        "frozen": frozen,
     }
     if backup_seat is not None:
         due_params["backup_seat"] = backup_seat
@@ -2025,15 +2132,19 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             + _non_appeal_seat_eligible_sql("%(primary_seat)s::text",
                                             card_id_expr="p.card_id")
             + ") END, "
-            + backup_elig_sql + " "
+            + backup_elig_sql + ", d.page_id IS NOT NULL "
             "FROM spine.pages p "
+            "LEFT JOIN spine.page_deliveries d ON d.tenant_id = %(t)s "
+            "  AND d.page_id = p.page_id "
             "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
-            "    WHERE d.tenant_id = %(t)s AND d.page_id = p.page_id) "
+            "  AND (d.page_id IS NULL OR (NOT %(frozen)s "
+            "    AND d.roster_revision IS NULL AND " + _stands_sql() + ")) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id "
             "      AND a.try_no = 1) "
-            "ORDER BY p.sent_at, p.page_id",
+            "ORDER BY CASE WHEN d.page_id IS NULL THEN 1 "
+            "  WHEN p.subject_kind = 'emergency_handoff' THEN 0 ELSE 2 END, "
+            "  p.sent_at, p.page_id",
             due_params)
         due = cur.fetchall()
     primary_has_endpoint = (
@@ -2046,18 +2157,19 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         conn, tenant_id=tenant_id,
         page_fallbacks={
             str(pid): ic
-            for pid, kind, _cr, ic, _pe, _be in due
+            for pid, kind, _cr, ic, _pe, _be, *_late in due
             if kind == RECORD_KIND and ic is not None
         })
-    for (page_id, subject_kind, contact_ref, item_count, primary_eligible,
-         backup_eligible) in due:
+
+    def first_try(page_id, subject_kind, contact_ref, item_count,
+                  primary_eligible, backup_eligible, *listed):
         if page_id in touched:
-            continue
+            return
         touched.add(page_id)
         if subject_kind == RECORD_KIND and item_count is not None:
             live_count = due_live.get(str(page_id).lower(), item_count)
             if live_count == 0:
-                continue
+                return
             item_count = live_count
         if subject_kind == APPEAL_KIND:
             # Issue #730 & #3468: an unanswered-appeal page never texts a
@@ -2073,11 +2185,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             elif backup_eligible and backup_has_endpoint:
                 slot, target_endpoint = "backup", backup_endpoint
             else:
-                if _manual_unroutable_appeal(
+                if not any(listed) and _manual_unroutable_appeal(
                         conn, tenant_id=tenant_id, page_id=page_id,
                         subject_kind=subject_kind, item_count=item_count):
                     out["manual"] += 1
-                continue
+                return
         else:
             # Issue #3159 & #3468: a non-appeal page never texts a departed,
             # unknown, Ruling-140 shield, or blank-endpoint roster seat.
@@ -2090,11 +2202,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             elif backup_eligible and backup_has_endpoint:
                 slot, target_endpoint = "backup", backup_endpoint
             else:
-                if _manual_unroutable_appeal(
+                if not any(listed) and _manual_unroutable_appeal(
                         conn, tenant_id=tenant_id, page_id=page_id,
                         subject_kind=subject_kind, item_count=item_count):
                     out["manual"] += 1
-                continue
+                return
         attempt_id = uuid.uuid4()
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
@@ -2102,6 +2214,28 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  endpoint=target_endpoint, attempt_id=attempt_id,
                  judgment=judgment, subject_kind=subject_kind,
                  item_count=item_count)
+
+    late, ended = 0, False
+    for row in due:
+        if any(row[6:]):
+            # A page this very pass put on the manual list waits for the next
+            # pass, as one that `_promote_implicated_backups` moved does.
+            if row[0] not in moved_now and late < LATE_TEXTS:
+                late += _late_turn(
+                    conn, out, faults, tenant_id=tenant_id, page_id=row[0],
+                    attempt=functools.partial(first_try, *row))
+        elif not ended:
+            try:
+                first_try(*row)
+            except Exception as exc:
+                if conn.closed:
+                    raise
+                # As before, it ends the turn of the other new pages; the
+                # late ones still have theirs.
+                faults.append(exc)
+                ended = True
+    if faults:
+        raise faults[0]
     return out
 
 
@@ -2279,6 +2413,9 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                         + _non_appeal_seat_eligible_sql("r.seat_ref",
                                                         card_id_expr="p.card_id")
                         + ") END)) "
+                        # A late page: only while it stands, and its first try
+                        # only when nothing was sent and no backup is bound.
+                        "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql() + ") "
                         "  AND ((%(slot)s = 'primary' AND (NOT EXISTS ("
                         "    SELECT 1 FROM spine.page_deliveries d WHERE "
                         "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
@@ -2306,7 +2443,16 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                         "      FROM spine.page_deliveries d WHERE "
                         "      d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
                         "      AND d.phase = 'manual_required' "
-                        "      AND d.roster_revision IS NULL))))))) "
+                        "      AND d.roster_revision IS NULL)))))) "
+                        "    OR (" + _LATE_SQL + " AND (%(try_no)s = 2 OR ("
+                        "      NOT EXISTS (SELECT 1 "
+                        "        FROM spine.page_delivery_attempts a1 WHERE "
+                        "        a1.tenant_id = p.tenant_id "
+                        "        AND a1.page_id = p.page_id) "
+                        "      AND EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                        "        WHERE d.tenant_id = p.tenant_id "
+                        "        AND d.page_id = p.page_id "
+                        "        AND d.roster_revision IS NULL))))) "
                         "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
                         "RETURNING attempt_id",
                         {"t": tenant_id, "attempt_id": attempt_id, "slot": slot,
