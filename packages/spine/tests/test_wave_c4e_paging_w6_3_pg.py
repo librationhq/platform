@@ -1881,6 +1881,10 @@ class WaveC4EPagingW63LivePGTest(unittest.TestCase):
         card, episode = self.owner.execute(
             "SELECT card_id::text, subject_id::text FROM spine.pages "
             "WHERE page_id = %s", (page,)).fetchone()
+        # 0126 lets only the card's own campus change it, and the owner's
+        # session stands on the last campus built.
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
         for overlay in ("engaged", "contact_attempted"):
             self.owner.execute(
                 "UPDATE spine.cards SET overlay = %s "
