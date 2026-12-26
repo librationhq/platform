@@ -746,15 +746,34 @@ def _code_contains(outer: CodeType, target: CodeType) -> bool:
     return False
 
 
-#: What `type` itself records of a class. A metaclass may redefine `__hash__`,
-#: `__eq__`, `__dict__`, `__subclasses__` or attribute access; asked through the
-#: class, it could break the walk below or hide a class from it.
+#: What `type` itself records of a class, past what its metaclass answers.
 _class_dict = type.__dict__["__dict__"].__get__
 _class_mro = type.__dict__["__mro__"].__get__
 _ABC_DATA: type = type(_class_dict(Mapping)["_abc_impl"])
 
+#: The walk over the set and mapping classes meets under 200 with the whole
+#: product loaded. One that comes this far has met a class whose answers have
+#: no end, and refuses: what is left unread could hold the generator's code.
+_MAX_WALKED = 10_000
 
-def _registered_classes(cls: type) -> list[type]:
+
+def _is_class(obj: object) -> bool:
+    return issubclass(type(obj), type)
+
+
+def _answer(ask) -> list:
+    """What a class answers, up to where its answer raises: the walk reads
+    what `type` records as well, so an unreadable answer hides none of that."""
+    told: list = []
+    try:
+        for item in itertools.islice(ask(), _MAX_WALKED + 1):
+            told.append(item)
+    except Exception:
+        pass
+    return told
+
+
+def _recorded_registry(cls: type) -> list[type]:
     """The classes registered with an ABC, read past its own metaclass."""
     for base in _class_mro(cls):
         impl = _class_dict(base).get("_abc_impl")
@@ -764,25 +783,49 @@ def _registered_classes(cls: type) -> list[type]:
     return []
 
 
+def _codes_of(attr: object) -> list[object]:
+    """The code of a class attribute. One that is a class itself may hold a
+    function, and may refuse to say so: then its record is read alone."""
+    if not _is_class(attr):
+        return [getattr(getattr(attr, "__func__", attr), "__code__", None)]
+    codes = _answer(lambda: [getattr(getattr(attr, "__func__", attr), "__code__", None)])
+    for base in _class_mro(attr):
+        names = _class_dict(base)
+        codes.append(names.get("__code__"))
+        held = names.get("__func__")
+        if held is not None and not _is_class(held):
+            codes.append(getattr(getattr(held, "__func__", held), "__code__", None))
+    return codes
+
+
 def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
-    """Every loaded set, mapping and view class is walked, classes this
-    product never wrote included, so each is known by identity alone."""
-    stack: list[type] = [AbstractSet, Mapping, MappingView]
-    seen: dict[int, type] = {}  # holds each class, so that its id stays its own
+    """Whether a loaded set, mapping or view class holds this code. Classes
+    this product never wrote are walked too, so each is known by identity, and
+    each is read twice: as `type` records it, and as it answers, because
+    Python's own `isinstance` goes by the answer. What either shows counts."""
+    stack: list = [AbstractSet, Mapping, MappingView]
+    seen: dict[int, object] = {}  # holds each class, so that its id stays its own
     while stack:
+        if len(seen) + len(stack) > _MAX_WALKED:
+            return True
         cls = stack.pop()
         if id(cls) in seen:
             continue
         seen[id(cls)] = cls
-        for attr in _class_dict(cls).values():
-            if issubclass(type(attr), type):
-                continue  # a class has no code of its own, and may refuse to say so
-            fn = getattr(attr, "__func__", attr)
-            fn_code = getattr(fn, "__code__", None)
-            if isinstance(fn_code, CodeType) and _code_contains(fn_code, code):
-                return True
-        stack.extend(type.__subclasses__(cls))
-        stack.extend(_registered_classes(cls))
+        attrs = _answer(lambda: cls.__dict__.values())
+        if len(attrs) > _MAX_WALKED:
+            return True
+        found = _answer(lambda: cls.__subclasses__())
+        found += _answer(lambda: (ref() for ref in abc._get_dump(cls)[0]))
+        if _is_class(cls):
+            attrs += _class_dict(cls).values()
+            found += type.__subclasses__(cls)
+            found += _recorded_registry(cls)
+        for attr in {id(attr): attr for attr in attrs}.values():
+            for held in _codes_of(attr):
+                if isinstance(held, CodeType) and _code_contains(held, code):
+                    return True
+        stack += (sub for sub in found if sub is not None and id(sub) not in seen)
     return False
 
 
