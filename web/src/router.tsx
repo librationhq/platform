@@ -204,19 +204,16 @@ const emergencyRoute = createRoute({
 })
 
 // The console is its own download, made when /console is opened: a member's page
-// does not carry it. When it does not arrive the router reloads the page once by
-// itself (a tab from before a deploy asks for a file that is gone); after that
-// the operator gets a button, and only a reload asks the network again. The
-// scope that keeps unsent words, `SeatMemoryScope`, stays in the page itself.
+// does not carry it. When it does not arrive the operator gets a button at once,
+// and only a reload asks the network again. The scope that keeps unsent words,
+// `SeatMemoryScope`, stays in the page itself.
 let consoleMissing = false
 const ConsoleShell = lazyRouteComponent(
-  () => import('./console/ConsoleShell').catch(async (error: unknown) => {
+  () => import('./console/ConsoleShell').catch((cause: unknown) => {
     consoleMissing = true
-    // The router reloads on this very error. With the server out of reach that would put the browser's own error
-    // page where the 911 line stands, so any other error goes up unless the page itself answers within 5 s.
-    const page = await fetch(window.location.href, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
-    if (!page.ok) throw new Error(`The page answers ${page.status}`)
-    throw error
+    // In words of our own: for the browser's own the router reloads the page without being asked, and when that
+    // reload fails, an error page stands where the 911 line stood.
+    throw new Error('The console did not arrive', { cause })
   }),
   'ConsoleShell',
 )

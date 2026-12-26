@@ -78,8 +78,7 @@ async function openConsole(arrives: () => Record<string, unknown>) {
   return router
 }
 
-// A failure of the browser's own kind reloads the page once by itself, which cures a tab from before a deploy.
-// jsdom cannot reload, so these cases are the page after that: still no console.
+// That the page stays as it is until the operator presses is held in Chromium: MemberDownload.browser.test.tsx.
 it.each(['Unable to preload CSS for /assets/ConsoleShell-AbCd1234.css', 'Fictional connection lost'])(
   'an operator whose console did not arrive can ask for it again (%s)', async (words) => {
     const router = await openConsole(() => { throw new Error(words) })
