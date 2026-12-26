@@ -821,6 +821,31 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     expect(btn.className).not.toContain('holding')
   }, 20000)
 
+  it.each([
+    ['a right-click', { button: 2, buttons: 2 }, 0],
+    ['a middle-click', { button: 1, buttons: 4 }, 0],
+    ['a control-click, the Mac right-click', { button: 0, buttons: 1, ctrlKey: true }, 0],
+    ['a plain press', { button: 0, buttons: 1 }, 1],
+  ])('only a plain press stops every send: %s held for the full 3000ms',
+     async (_name, press, sent) => {
+    // The browser's own menu can take the release of a right-click or a
+    // control-click; a hold it started would then run to the end by itself.
+    const { container, calls } = await withFreeze()
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a burst main in Cadwell Commons' } })
+    vi.useFakeTimers()
+    try {
+      fireEvent.pointerDown(btn, { pointerId: 1, pointerType: 'mouse', isPrimary: true, ...press })
+      const started = btn.classList.contains('holding')
+      await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
+      expect(throws(calls)).toHaveLength(sent)
+      expect(started).toBe(sent === 1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('spends the DRAWN 3000ms and marks itself for reduced motion',
      async () => {
     // §7.5's Freeze row: "throw face holds **3000ms**". It is NOT the 900ms

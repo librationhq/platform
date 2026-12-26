@@ -9,7 +9,7 @@
 // the person is NAMED, that an empty queue is the calm best-state and a FAILED
 // read is an amber admission (never the calm), and that nothing here ever
 // takes the alarm register.
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -386,6 +386,31 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     await new Promise((r) => setTimeout(r, HOLD_MS + 120))
     expect(posts(calls)).toHaveLength(0)
     expect(btn.className).not.toContain('holding')
+  })
+
+  it.each([
+    ['a control-click, the Mac right-click', { ctrlKey: true }, 0],
+    ['a plain press', {}, 1],
+  ])('only a plain press closes the last inch: %s held for the full 900ms',
+     async (_name, press, sent) => {
+    // The browser's own menu can take the release of a control-click; a hold
+    // it started would then record a person as reached by itself.
+    const { container, calls } = await withAct()
+    const btn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'called the hall desk' } })
+    vi.useFakeTimers()
+    try {
+      fireEvent.pointerDown(btn, {
+        pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, ...press,
+      })
+      const started = btn.classList.contains('holding')
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 200) })
+      expect(posts(calls)).toHaveLength(sent)
+      expect(started).toBe(sent === 1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps its SAFETY DURATION and marks itself for reduced motion',
