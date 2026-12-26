@@ -368,7 +368,7 @@ class Unheld(_WithAFifthSeat):
                         T1, paged["page_id"]), [("manual_required",)])
 
         with self.subTest(case="shield_on_call_never_paged_when_all_contested"):
-            self._on_call(base.SHIELDS[0])
+            self._on_call_shielded_later(base.SHIELDS[0])
             mine = self._report("r4-2b-shield-fallback")
             self._not_campus(OPS, mine["card_id"])
             for seat in (OKAFOR, DEAN, SECOND):
@@ -396,7 +396,7 @@ class Unheld(_WithAFifthSeat):
                                   ("shield_backup", base.SHIELDS[0]),
                                   ("inactive_backup", DEAN)):
             with self.subTest(case=f"eligible_primary_timeout_skips_{kind}"):
-                self._on_call(OPS, backup_seat)
+                self._on_call_shielded_later(OPS, backup_seat)
                 mine = self._report(f"r4-2b-{kind}")
                 if kind == "contested_backup":
                     self._not_campus(DEAN, mine["card_id"])

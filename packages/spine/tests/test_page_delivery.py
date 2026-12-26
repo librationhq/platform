@@ -202,7 +202,9 @@ class Delivery(unittest.TestCase):
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, 'pg1-d-oncall')", (D,))
             # The paged primary of A (and B's roster primary) can be paged (#547, #3159).
-            _operator(cur, A, ONCALL)
+            # The door saves active operators only (DD-017).
+            for handle in (ONCALL, BACKUP, "desk-2026"):
+                _operator(cur, A, handle)
             _operator(cur, B, "pg1-b-oncall")
         cls.client.cookies.clear()
         r = cls.client.post("/api/console/session/login",

@@ -698,6 +698,47 @@ describe('OnCallRoster — PUT /api/console/oncall/roster (validation, HoldToSig
     fireEvent.click(screen.getByRole('button', { name: /confirm: save on-call roster/i }))
     await screen.findByText(/could not reach the server/i)
   })
+
+  it('shows why a seat no page can reach, or one number twice, was not saved: never "saved", and what was typed stays', async () => {
+    // The server's two sentences, whole (`ROSTER_SEAT_NOT_PAGEABLE`, `ROSTER_SAME_NUMBER` in api/oncall_roster.py).
+    const refusals = [
+      {
+        code: 'ROSTER_SEAT_NOT_PAGEABLE',
+        message: 'The primary seat "oncall-nihgt" cannot be paged. Name an active operator of this campus who holds no '
+          + 'shield seat, with the handle spelled exactly as at sign-in, capital letters included. Nothing was saved.',
+      },
+      {
+        code: 'ROSTER_SAME_NUMBER',
+        message: "The backup needs a pager number of its own: with the primary's number, the backup's page would ring the "
+          + 'same phone. Give another number, or leave both backup fields empty. Nothing was saved.',
+      },
+    ]
+    const answers = refusals.map((detail) => json({ detail }, 422))
+    mockStandardReads({
+      roster: CONFIGURED_ROSTER,
+      manual: EMPTY_MANUAL,
+      onWrite: () => Promise.resolve(answers.shift()!),
+    })
+
+    renderPanel()
+    await openRosterForm()
+    fillValidRoster({
+      primaryRef: 'oncall-nihgt',
+      primaryEndpoint: '+12015550142',
+      backupRef: 'oncall-backup',
+      backupEndpoint: '+12015550142',
+    })
+    for (const { message } of refusals) {
+      fireEvent.keyDown(screen.getByRole('button', { name: /hold to save on-call roster/i }), { key: 'Enter' })
+      fireEvent.click(screen.getByRole('button', { name: /confirm: save on-call roster/i }))
+      const said = await screen.findByText(message)
+      expect(said.getAttribute('role')).toBe('status')
+      expect(screen.queryByText(/on-call roster saved/i)).toBeNull()
+      expect(screen.getByText(/revision 3/i)).toBeTruthy()
+      expect((screen.getByLabelText(/primary seat ref/i) as HTMLInputElement).value).toBe('oncall-nihgt')
+      expect((screen.getByLabelText(/backup sms endpoint/i) as HTMLInputElement).value).toBe('+12015550142')
+    }
+  })
 })
 
 describe('OnCallRoster — GET /api/console/pages/manual-required & POST manual-fallback', () => {

@@ -82,7 +82,7 @@ O, EP_O = "pager-o", "+12015550186"     # another campus's primary
 O2, EP_O2 = "pager-q", "+12015550187"   # another campus's backup
 PADDED = f" {P} "                       # P with padding: no seat can hold it
 HERE = (DESK, P, B, L, B2, N, V, O, O2)  # this campus's directory
-THERE = (DESK, P)                       # the other campus's directory
+THERE = (DESK, P, O, O2)                # the other campus's directory
 
 #: The askers, in the order of each row's cells.
 ASKERS = (

@@ -1259,7 +1259,12 @@ class NoShieldSeatAndNoOtherCampusSeatIsNamed(_Campus):
                         "NULL, 'hand:own1041-fixture')", (OTHER, elsewhere))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
         self._seat(elsewhere, "Elsewhere Namesake")
+        # The door refuses a shield seat (DD-017): the role comes back after.
+        role = ("UPDATE spine.operator_roles SET role = %s "
+                "WHERE tenant_id = %s AND handle = %s")
+        self._q(role, ("on_call", T, shield))
         self.roster(APPROVER, shield)
+        self._q(role, ("shield_officer", T, shield))
         app = self._app("own1041-shield")
         card, notice, people = self.two_people()
         self.end_and_sweep(app)
