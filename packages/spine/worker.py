@@ -4123,6 +4123,32 @@ def _log_beat(out: dict) -> None:
                            else {})}, default=str))
 
 
+def _stopped_mid_send(out: dict) -> bool:
+    """True when the beat's send budget ran out with people still waiting, the
+    wire took somebody's message on that beat, and none of its answers was
+    unsure: `run_forever` then counts the budget towards its interval.
+
+    **THIS CANNOT BECOME A BUSY LOOP, TWICE OVER.** `over_budget` is counted
+    only once `SEND_BUDGET_SECONDS` have passed (or on a stop, which
+    `run_forever` reads first), so such a beat has itself lasted that long.
+    And an accepted row never goes back to `queued`, so there are at most as
+    many such beats as rows. A wire that is down or refuses, a freeze, or a
+    row that can never go has no accept, and sleeps.
+
+    **A WIRE IN TROUBLE STILL GETS ITS PAUSE.** A provider's throttle (HTTP
+    429) is recorded `ambiguous`, as a timeout and a 5xx are
+    (`notify/twilio_shape.py`), and a page rides the same wire: sending on at
+    once would only leave more people unsure."""
+    sent = out.get("dispatch") or {}
+    asks = sent.get("ride_back") or {}
+    each = [*sent.get("dispatched", ()), *sent.get("released", ())]
+
+    def any_of(*keys):
+        return any(e.get(k) for e in (sent, asks, *each) for k in keys)
+    return (any_of("over_budget") and any_of("accepted", "sent")
+            and not any_of("ambiguous", "not_attempted"))
+
+
 def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 once: bool = False, **seams) -> dict:  # pragma: no cover
     """The standing loop, or ONE beat under `--once`.
@@ -4150,9 +4176,16 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 _log_beat(out)
                 if once or _stop_requested():
                     return out
+                # PEOPLE STILL WAITING DO NOT WAIT OUT A PAUSE TOO: the budget
+                # that beat spent sending counts towards the interval. So no
+                # beat starts sooner than `interval` after the last one did,
+                # and what is bounded per beat (serious-event mode's ordinary
+                # notices, the cards read) keeps its pace of a quiet day.
+                pause = interval - (SEND_BUDGET_SECONDS
+                                    if _stopped_mid_send(out) else 0)
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.
-                if _sleep_unless_stopped(interval):
+                if _sleep_unless_stopped(pause):
                     log.info("beat: stop requested between beats — exiting")
                     return out
             except WORLD as exc:
