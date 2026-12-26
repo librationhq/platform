@@ -667,8 +667,9 @@ class ClientSeamTest(unittest.TestCase):
         def ours():
             return [x for x in threading.enumerate()
                     if x.name.startswith("u-client-")]
+        until = time.monotonic() + _HANG        # for all of them together
         for thread in ours():
-            thread.join(_HANG)
+            thread.join(max(0.0, until - time.monotonic()))
         self.assertEqual(ours(), [],
                          f"threads left behind by an aborted call: {ours()}")
 
