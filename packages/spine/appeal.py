@@ -534,9 +534,15 @@ def _is_appeal_page_coord_sql(alias: str = "s") -> str:
     `spine.pages` (comparing `ap_page.page_id::text` so non-UUID JSON text
     never raises). Every nullable JSONB extraction lives inside `EXISTS (...)`
     so the predicate is always strict boolean TRUE or FALSE (never SQL
-    UNKNOWN under negation)."""
+    UNKNOWN under negation).
+
+    True also of a seat's re-admission of a dead-lettered appeal
+    (`quarantine.readmitted` that names an `appeal_id`), for the same reason:
+    the seat put her appeal back and judged nothing about her report. The
+    seal of a re-admitted REPORT names no appeal and still counts. `payload`
+    is NOT NULL (0002), so this arm is never UNKNOWN either."""
     return (
-        f"({alias}.literal IN ('page.acknowledged', "
+        f"(({alias}.literal IN ('page.acknowledged', "
         f"'page.manual_fallback_recorded') "
         f"AND EXISTS (SELECT 1 FROM spine.pages ap_page "
         f"  WHERE ap_page.tenant_id = %(t)s "
@@ -546,7 +552,9 @@ def _is_appeal_page_coord_sql(alias: str = "s") -> str:
         f"  AND ({alias}.literal <> 'page.acknowledged' "
         f"    OR ({alias}.payload->>'subject_kind' = 'appeal_unanswered' "
         f"      AND ap_page.subject_id::text = "
-        f"{alias}.payload->>'subject_id'))))"
+        f"{alias}.payload->>'subject_id')))) "
+        f"OR ({alias}.literal = 'quarantine.readmitted' "
+        f"AND {alias}.payload ? 'appeal_id'))"
     )
 
 #: A seat's act on a card that is recorded on a ROW and nowhere else: no
@@ -1913,6 +1921,14 @@ def _born_emergency(conn, tenant_id, *, words, tier, provenance,
     return {"card_id": born["card_id"], "report_id": born["report_id"]}
 
 
+def _words_key(concerns: dict) -> bytes:
+    """The content key of the words a stored appeal holds, taken as
+    `open_appeal` takes an arriving one's."""
+    said = concerns.get("uncovered_claim", concerns)
+    parts = (said.get("description"), said.get("where"), said.get("when"))
+    return content_key(" ".join(p for p in parts if p))
+
+
 def _same_words(cur, tenant_id, key, report_id=None, hit=False,
                 anchor_card=None, can_engage=False):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
@@ -2023,9 +2039,7 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         if (hit and report_id is None
                 and overlay not in ("engaged", "contact_attempted")):
             continue
-        said = concerns.get("uncovered_claim", concerns)
-        parts = (said.get("description"), said.get("where"), said.get("when"))
-        if content_key(" ".join(p for p in parts if p)) == key:
+        if _words_key(concerns) == key:
             if (anchored_hit
                     and (str(card) != str(anchor_card)
                          or opened_by != f"reporter-of:{report_id}"
@@ -2450,6 +2464,22 @@ def _validate_storable_text(value: str | None, *, field: str) -> None:
         raise ValueError(f"{field} is not encodable as UTF-8") from None
 
 
+def _validate_appeal(*, by, words, where, when, provenance,
+                     anchored: bool) -> None:
+    """What every appeal entering from outside is refused for, before
+    anything is written: by the door, and by a re-admission."""
+    damper._validate(source_channel="member_web",
+                     verification_tier="unverified",
+                     content_text=words, provenance=provenance)
+    _validate_storable_text(words, field="words")
+    _validate_storable_text(by, field="by")
+    _validate_storable_text(where, field="where")
+    _validate_storable_text(when, field="when")
+    if not anchored and (type(by) is not str
+                         or not has_visible_character(by)):
+        raise ValueError("an appeal carries the identity that asks it")
+
+
 def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                   provenance: dict, receipt: str | None = None,
                   where: str | None = None,
@@ -2477,16 +2507,8 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     is `NotYours` before anything else is asked. Returns
     `{"disposition": "appealed", …open_appeal}` or `{"disposition":
     "queued", "overflow_id": ...}`."""
-    channel = "member_web"
-    damper._validate(source_channel=channel, verification_tier="unverified",
-                     content_text=words, provenance=provenance)
-    _validate_storable_text(words, field="words")
-    _validate_storable_text(by, field="by")
-    _validate_storable_text(where, field="where")
-    _validate_storable_text(when, field="when")
-    if receipt is None and (type(by) is not str
-                            or not has_visible_character(by)):
-        raise ValueError("an appeal carries the identity that asks it")
+    _validate_appeal(by=by, words=words, where=where, when=when,
+                     provenance=provenance, anchored=receipt is not None)
     report_id = None
     if receipt is not None:
         # late: `receipt_door` reads her contest through this module
@@ -2496,10 +2518,69 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         report_id = receipt_door.read(receipt, tenant_id)
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
-        if not tripwire_hit(words):
-            return {"disposition": "appealed", **open_appeal(
-                conn, tenant_id=tenant_id, by=by, words=words,
-                report_id=report_id, provenance=provenance)}
+    return _open_or_queue(conn, tenant_id=tenant_id, by=by, words=words,
+                          where=where, when=when, report_id=report_id,
+                          provenance=provenance)
+
+
+def readmit_appeal(conn, *, tenant_id: str, payload: dict,
+                   provenance: dict) -> dict:
+    """The appeal a dead-lettered queue row holds, entered again as itself
+    (`damper.readmit_quarantined`, whose transaction this joins). Its
+    `report_id` is the one the door read from her receipt before it queued,
+    as at the drain. The cap decides again (ruling C4-3), so the answer is
+    `submit_appeal`'s; `ValueError` or `NotYours` when it cannot be opened.
+
+    Refused where it would fold into an open appeal that does not hold these
+    words, now or when the queue drains: a seat would be told it is heard
+    and nobody would read it. An open appeal with the same words is this
+    appeal."""
+    said = payload["appeal"]
+    report_id = said.get("report_id")
+    if report_id is not None:
+        report_id = require_canonical_uuid(report_id, field="report_id")
+    entry = {"by": payload.get("reporter_ref"),
+             "words": payload.get("content_text"),
+             "where": said.get("where"), "when": said.get("when"),
+             "provenance": provenance}
+    _validate_appeal(**entry, anchored=report_id is not None)
+    out = _open_or_queue(conn, tenant_id=tenant_id, report_id=report_id,
+                         **entry)
+    with conn.cursor() as cur:
+        if out.get("collapsed"):
+            cur.execute("SELECT concerns FROM spine.appeals WHERE "
+                        "tenant_id = %s AND appeal_id = %s",
+                        (tenant_id, out["appeal_id"]))
+        elif (out["disposition"] == "queued"
+              and not tripwire_hit(entry["words"])):
+            # calm and queued, so un-anchored: the drain's identity leg
+            cur.execute("SELECT a.concerns " + _SAME_IDENTITY_OPEN
+                        + "ORDER BY a.created_at LIMIT 1",
+                        {"t": tenant_id, "report": None,
+                         "by": entry["by"],
+                         "window": APPEAL_BURST["window_seconds"],
+                         "non_contested": list(_NON_CONTESTED_ACTS),
+                         "fold_ignored": list(_FOLD_IGNORED_ACTS)})
+        else:
+            return out
+        row = cur.fetchone()
+    if row is not None and _words_key(row[0]) != _words_key(
+            {"description": entry["words"], "where": entry["where"],
+             "when": entry["when"]}):
+        raise ValueError(SAME_CONTACT_STILL_OPEN)
+    return out
+
+
+def _open_or_queue(conn, *, tenant_id: str, by: str | None, words: str,
+                   where: str | None, when: str | None,
+                   report_id: str | None, provenance: dict) -> dict:
+    """Open a validated appeal, or queue it where the web door's cap has no
+    room (`submit_appeal` says which appeals the cap gates)."""
+    channel = "member_web"
+    if report_id is not None and not tripwire_hit(words):
+        return {"disposition": "appealed", **open_appeal(
+            conn, tenant_id=tenant_id, by=by, words=words,
+            report_id=report_id, provenance=provenance)}
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -2601,6 +2682,12 @@ ELEVATED_SHIELD_ONLY = (
     "may hold, take over, or answer it. Nothing was written.")
 ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
                     "sealed (0112)")
+#: a dead-lettered appeal that would fold (`readmit_appeal`). The contact is
+#: whatever was typed at the door, so this says nothing of whose it is.
+SAME_CONTACT_STILL_OPEN = (
+    "An appeal under the same contact or receipt is still open, so this one "
+    "cannot be put back yet. Try again once it is answered, or tomorrow. "
+    "Nothing was written.")
 #: (2026-11-26, issue #635, first slice) the three refusals of a handling
 #: answer, each a routine 409 a seat reads; nothing is written. KIND: a
 #: question with no object has no handling to answer. STILL_CLOSED: "was
