@@ -12,6 +12,7 @@
 # behind it is that `http.client(timeout=1.0)` let a 3.07s dribbling
 # call COMPLETE, because every recv resets the socket timeout.
 from contextlib import nullcontext
+import contextvars
 import errno
 import json
 import pathlib
@@ -596,7 +597,10 @@ class ClientSeamTest(unittest.TestCase):
                 out.append(exc)
 
         with srv.wire.client_connection():
-            call = threading.Thread(target=work, name="u-step-probe",
+            # In the caller's context: where the host allows no listener, the
+            # wire is a socket pair bound to it, and a new thread has its own.
+            call = threading.Thread(target=contextvars.copy_context().run,
+                                    args=(work,), name="u-step-probe",
                                     daemon=True)
             call.start()
             call.join(_HANG)
@@ -607,6 +611,16 @@ class ClientSeamTest(unittest.TestCase):
         if isinstance(got, BaseException):
             raise got
         return got
+
+    def test_the_call_reaches_its_provider_where_NO_LISTENER_is_allowed(self):
+        """A sandbox may forbid `bind`. `LocalWire` then hands out a socket
+        pair, and every witness here must still reach its provider by it."""
+        def refuse(_socket, _address):
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+
+        with patch.object(socket.socket, "bind", refuse):
+            out = self._call("anthropic_complete")
+        self.assertEqual(len(out["events"]), 6)
 
     def test_a_SILENT_provider_is_aborted_at_the_first_progress_budget(self):
         with self.assertRaises(CallAborted) as caught:
