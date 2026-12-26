@@ -92,6 +92,10 @@ class FictionalStore:
         elif sql.startswith("SELECT c.card_id::text, n.ask_id::text"):
             if self.state == ACTIVE and self.ask_state == "lapsed":
                 self.rows = [(CARD, ASK)]
+        elif sql.startswith("SELECT c.card_id::text FROM spine.cards c"):
+            # which of these cards has an event that waits for the fold:
+            # `_seal` is stubbed, so whatever this store holds still waits
+            self.rows = [(CARD,)] if self.events else []
         elif sql.startswith("SELECT a.ask_id, a.card_id, a.report_id"):
             if self.info.transaction_status != TransactionStatus.INTRANS:
                 raise AssertionError("newest ask recheck is outside the write transaction")

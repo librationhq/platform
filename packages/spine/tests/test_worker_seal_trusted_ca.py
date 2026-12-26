@@ -275,6 +275,11 @@ class _StubCursor:
                 and card["protect"] == "protect_complete"
             ]
             return
+        if q.startswith("SELECT c.card_id::text FROM spine.cards c"):
+            # which of these cards has an event that waits for the fold
+            self._rows = [(c,) for c in params[1] if any(
+                s["card_id"] == c for s in self._conn.staging)]
+            return
         raise AssertionError(f"unexpected SQL in stub cursor: {q}")
 
     def fetchone(self):

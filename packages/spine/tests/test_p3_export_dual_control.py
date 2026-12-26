@@ -1262,6 +1262,12 @@ class ExportDualControlWiringTests(unittest.TestCase):
                 cur_self._idx = 0
                 cur_self._rows = [(CARD_1, "resolved_pending_proof")]
                 return
+            if norm.startswith("SELECT c.card_id::text FROM spine.cards c"):
+                # which of these cards has an event that waits for the fold
+                cur_self._idx = 0
+                cur_self._rows = [(c,) for c in params[1] if any(
+                    e["card_id"] == c for e in self.db.staged_events)]
+                return
             return orig_execute(cur_self, sql, params)
 
         committed: list[tuple[str, str, dict]] = []
