@@ -3517,8 +3517,10 @@ async def healthz() -> LivenessOut:
     """
     # `async`: answered on the event loop, and it does no I/O. As a plain `def`
     # it needed one of the 40 worker threads, so 40 requests waiting on a silent
-    # database left the checker unanswered: the cascade named above. It
-    # therefore does not say that a worker thread is free either.
+    # database left the checker unanswered: the cascade named above. That also
+    # was the only thing that got a process replaced whose threads never come
+    # back, so in that case, and only then, there is still NO ANSWER: `ConnectWait`
+    # holds the request before it gets here (`connect_bound.wait_if_stuck`).
     return LivenessOut(status="up")
 
 

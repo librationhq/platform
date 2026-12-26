@@ -5,9 +5,9 @@ Two failures of one outage. `/healthz` was a plain `def`, so it needed one of
 the process's worker threads: with every one of them waiting on the silent
 database the load balancer was told a live process is dead. And each of those
 waits lasted psycopg's own 130 s, so the threads did not come back. A limit also
-turns away a slow but live database, at every press, so only reading has one: every
-route of the app is walked here, and what a person or a carrier sends must wait at
-least as long as psycopg alone would.
+turns away a slow but live database, at every press, so only the pages a member reads
+have one: every route of the app is walked here, and all the others must wait at least
+as long as psycopg alone would.
 
 The database here is a SOCKET THAT ACCEPTS AND NEVER REPLIES: the hang is held by
 construction, and "every thread is waiting" is a count of the connections it has
@@ -25,6 +25,7 @@ import socket
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import psycopg
@@ -44,10 +45,23 @@ REPORT = "00000000-0000-4000-8000-0000000000aa"
 COMMAND = "01890000-0000-7000-8000-0000000000aa"
 FORM = "application/x-www-form-urlencoded"
 
-#: GET, and still not limited: an act cannot be made without it.
-IN_FRONT_OF_AN_ACT = {
-    "/api/console/session/whoami", "/api/console/send-posture", "/api/console/send-posture/serious-event",
-    "/stop-email/{token}", "/ask"}
+#: EVERY GET IS SORTED HERE BY HAND, into one of three. A new one waits as long as an act
+#: until somebody names it in `connect_bound`, and the walk is red until it stands here.
+#: A page a member reads, and nothing else: the only routes with a limit.
+LIMITED = {"/r/{receipt}", "/n/{token}", "/ask/{token}", "/api/intake/safety-posture"}
+#: As long as an act, because one hangs on it: the two pages that are the only way to
+#: their form, and what the console reads. It draws its acts from its reads (the withdraw
+#: of a notice from `notices`, the claim from `emergency-handoffs`, the closing of a work
+#: order from `late-disposition`). No act hangs on `health`, `ledger`, `as-recorded` and
+#: `export`; a limit there would free one thread for each open card, so they have none.
+AS_LONG_AS_AN_ACT = {"/ask", "/stop-email/{token}"} | {"/api/console/" + read for read in (
+    "session/whoami", "send-posture", "send-posture/serious-event", "appeals", "beat-alarm",
+    "cards/{card_id}/emergency-handoff", "cards/{card_id}/evidence", "cards/{card_id}/export",
+    "cards/{card_id}/holds", "cards/{card_id}/late-disposition", "cards/{card_id}/ledger",
+    "cards/{card_id}/ledger/as-recorded", "cards/{card_id}/notices", "commands/{command_id}",
+    "dispatch", "emergency-handoff/artifacts/{artifact_id}", "emergency-handoffs", "escalations",
+    "health", "oncall/roster", "pages/manual-required", "quarantine", "queue", "record-requests",
+    "retention", "stale")}
 #: GET, and no connection seen in this walk. The provider's callback has its own test:
 #: `test_session_connect_timeout`.
 NO_CONNECTION = {
@@ -144,11 +158,72 @@ class HungDatabase(unittest.TestCase):
         os.environ["PGCONNECT_TIMEOUT"] = "3600"    # the operator's own bound wins: held until let go
         waiting = [self.pool.submit(self._http, "GET", "/api/intake/safety-posture") for _ in range(THREADS)]
         self.assertTrue(self.db.holding(THREADS), "not every worker thread reached the database")
-        status, body = self._http("GET", "/healthz", timeout=10)
+        clock = self._clock()
+        answers = [self._http("GET", "/healthz", timeout=10)]
+        clock[0] += bound.IN_LINE_SECONDS                           # each of them ends by itself: not stuck
+        answers.append(self._http("GET", "/healthz", timeout=10))
+        clock[0] += 1                                               # but nobody waits in line for ever
+        answers.append(self._http("GET", "/healthz", timeout=3))
         self.assertFalse(any(reply.done() for reply in waiting))    # all of them, still waiting
         self.db.close()
-        self.assertEqual((status, body), (200, '{"status":"up"}'))
+        self.assertEqual(answers, [(200, '{"status":"up"}')] * 2 + [("no answer", "")])
         self.assertEqual({reply.result()[0] for reply in waiting}, {200})
+        self.assertEqual(bound._opening, set())                     # an opening that failed is not counted any more
+
+    def _clock(self):
+        """The time `connect_bound` reads, moved by hand."""
+        now = [1000.0]
+        for clock in (patch.object(bound, "time", SimpleNamespace(monotonic=lambda: now[0])),
+                      patch.object(bound, "_opened_at", 0.0)):
+            clock.start()
+            self.addCleanup(clock.stop)
+        return now
+
+    def test_the_host_gets_no_answer_once_no_thread_will_ever_come_back(self):
+        """Every thread hangs on something that nothing here ends. The host replaces such a
+        process only when `/healthz` is silent; it must not be silent while a connection is
+        still opening, nor before STUCK_SECONDS have passed since the last one stopped."""
+        self.assertLessEqual(35, bound.STUCK_SECONDS)               # never sooner than without this module
+        self.assertLessEqual(bound.STUCK_SECONDS, 60)
+        self.assertGreater(bound.IN_LINE_SECONDS, 4 * timeout_from_conninfo({}))    # a text that stops everything: 2 x 2 tries
+        clock, hanging, let_go = self._clock(), threading.Semaphore(0), threading.Event()
+        self.addCleanup(let_go.set)
+
+        def hangs():
+            hanging.release()
+            let_go.wait()
+            return True
+        up, silent = (200, '{"status":"up"}'), ("no answer", "")
+
+        def probe(after, timeout=BOUND):
+            clock[0] += after
+            return self._http("GET", "/healthz", timeout=timeout)
+        with patch.object(self.api, "_safety_line_elevated", hangs), \
+                patch.object(bound, "run_in_threadpool", wraps=bound.run_in_threadpool) as lines_up:
+            stuck = [self.pool.submit(self._http, "GET", "/api/intake/safety-posture") for _ in range(THREADS)]
+            for _ in range(THREADS):
+                self.assertTrue(hanging.acquire(timeout=BOUND), "not every worker thread hangs")
+            self.assertEqual([probe(0), probe(bound.STUCK_SECONDS)], [up, up])
+            self.assertEqual(probe(1, timeout=3), silent)
+            opening = self.pool.submit(bound.open_connection, self.db.dsn)
+            self.assertTrue(self.db.holding(1))
+            self.assertEqual(probe(400), up)
+            self.db.close()
+            self.assertIsInstance(opening.exception(BOUND), psycopg.OperationalError)
+            self.assertEqual([probe(0), probe(bound.STUCK_SECONDS)], [up, up])
+            self.assertEqual(probe(1, timeout=3), silent)
+            self.assertEqual(lines_up.call_count, 1)                # one empty job in line, however often it is asked
+            let_go.set()
+            self.assertEqual({reply.result()[0] for reply in stuck}, {200})
+            self.assertEqual(probe(3600), up)
+
+    def test_the_probe_fails_when_no_thread_can_be_started(self):
+        def none_left(_):
+            raise RuntimeError("fictional: can't start new thread")
+        self.assertEqual(self._http("GET", "/healthz")[0], 200)
+        with patch.object(bound, "run_in_threadpool", side_effect=none_left):
+            self.assertEqual([self._http("GET", "/healthz")[0] for _ in range(4)][1:], [500] * 3)
+        self.assertEqual([self._http("GET", "/healthz")[0] for _ in range(2)][1:], [200])
 
     def _sent(self, path):
         """What a person or a carrier sends to a route, and its content type."""
@@ -217,7 +292,7 @@ class HungDatabase(unittest.TestCase):
                     seen[method, route.path] = list(waits), len(waits) > reached
         return seen
 
-    def test_only_reading_has_a_limit_on_every_route(self):
+    def test_only_a_members_page_has_a_limit_on_every_route(self):
         """A route that is not GET or HEAD sends something: a limit there refuses a slow
         but live database at every press. A new route is walked too, and fails here
         until the connection it opens itself was seen."""
@@ -232,12 +307,11 @@ class HungDatabase(unittest.TestCase):
         self.assertEqual({path: waits for (_, path), (waits, _) in sent.items() if path.startswith("/webhooks/")},
                          dict.fromkeys(("/webhooks/sms/inbound", "/webhooks/email/events"), [own, own]))
         self.assertEqual(sent["POST", "/api/reports"][0], [own])
-        self.assertEqual({path: set(waits) for (method, path), (waits, _) in seen.items() if method in ("GET", "HEAD")}, {
-            path: set() if path in NO_CONNECTION else {own} if path in IN_FRONT_OF_AN_ACT
-            else {bound.CONSOLE_SECONDS if path.startswith("/api/console/") else bound.PAGE_SECONDS}
-            for method, path in seen if method in ("GET", "HEAD")})
+        self.assertEqual({path: set(waits) for (method, path), (waits, _) in seen.items() if method in ("GET", "HEAD")},
+                         dict.fromkeys(NO_CONNECTION, set()) | dict.fromkeys(AS_LONG_AS_AN_ACT, {own})
+                         | dict.fromkeys(LIMITED, {bound.PAGE_SECONDS}))
 
-    def test_a_prefix_the_host_puts_before_every_path_shortens_no_wait(self):
+    def test_a_prefix_the_host_puts_before_every_path_changes_no_wait(self):
         waits = []
 
         def refused(dsn, **kwargs):
@@ -247,10 +321,10 @@ class HungDatabase(unittest.TestCase):
                             cookies={session.SESSION_COOKIE: session.mint_token(REPORT, TENANT)})
         with patch.object(psycopg, "connect", refused):
             for path in ("/api/console/session/whoami", f"/stop-email/{email_stop_token(TENANT, REPORT)}",
-                         "/ask", "/api/console/queue"):
+                         "/ask", "/api/console/queue", f"/r/{receipt_door.token(TENANT, REPORT)}"):
                 client.get("/fictional" + path)
         own = timeout_from_conninfo({})
-        self.assertEqual(waits, [own, own, own, bound.CONSOLE_SECONDS])
+        self.assertEqual(waits, [own, own, own, own, bound.PAGE_SECONDS])
 
     def test_the_wait_ends_with_its_request_also_when_the_request_fails(self):
         """A server gives each request a context of its own. A caller that awaits the app
@@ -271,20 +345,16 @@ class HungDatabase(unittest.TestCase):
     def test_each_reading_door_answers_while_the_database_is_still_silent_and_claims_nothing(self):
         """The database never replies and is never let go, so any answer at all is the
         limit's. A wait that ran out reads, on every door, as a refused connection does."""
-        cookie = {"cookie": f"{session.SESSION_COOKIE}={session.mint_token(REPORT, TENANT)}"}
         doors = {"receipt": f"/r/{receipt_door.token(TENANT, REPORT)}", "notice": f"/n/{REPORT}",
-                 "asked": f"/ask/{REPORT}", "posture": "/api/intake/safety-posture", "queue": "/api/console/queue"}
+                 "asked": f"/ask/{REPORT}", "posture": "/api/intake/safety-posture"}
 
         def ask():
-            replies = {door: self.pool.submit(self._http, "GET", path, **cookie) for door, path in doors.items()}
+            replies = {door: self.pool.submit(self._http, "GET", path) for door, path in doors.items()}
             return {door: reply.result() for door, reply in replies.items()}
-        shorter = patch.object(bound, "CONSOLE_SECONDS", bound.PAGE_SECONDS)       # only to keep the test short
-        shorter.start()
-        self.addCleanup(shorter.stop)
         got = ask()
         self.assertGreaterEqual(len(self.db.held), len(doors))      # each did reach the database
         self.assertEqual({door: status for door, (status, _) in got.items()},
-                         {"receipt": 503, "notice": 500, "asked": 503, "posture": 200, "queue": 500})
+                         {"receipt": 503, "notice": 500, "asked": 503, "posture": 200})
         for door in ("receipt", "notice"):
             self.assertIn(receipt_door.UNAVAILABLE, got[door][1], door)
         # The posture read fails toward the emergency line, as for any outage.
