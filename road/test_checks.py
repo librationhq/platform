@@ -112,6 +112,212 @@ class Tmp(unittest.TestCase):
         self.dir = os.path.realpath(self._tmp.name)
 
 
+class AcceptedCosts(Tmp):
+    """`suite.py weights` names what got dearer. The ways it can fail, named first: growth, at once or in small steps, that
+    is written unnamed; a refresh that says no and writes all the same; a reason that breaks the file; seconds of one shape
+    of run held against another's; an accepted list that a reader of the weights cannot read."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(suite, "WEIGHTS", put(self.dir, "w.tsv", "test_old\t40.0\ntest_small\t5.0\n")))
+        self.enterContext(patch.object(suite.time, "strftime", return_value="2026-12-25"))
+
+    def text(self):
+        with open(suite.WEIGHTS, encoding="utf-8") as fh:
+            return fh.read()
+
+    def accepted(self):
+        return [line.split("\t", 1)[1] for line in self.text().splitlines() if line.startswith(suite.ACCEPTED)]
+
+    def refresh(self, seconds, *options, runs=("16x2",) * 5):
+        """`suite.py weights` on one log per run, named by its shape, each with these seconds. -> (exit code, what it said)"""
+        logs = []
+        for n, shape in enumerate(runs):
+            end = "ROAD-SUITE job=1/{} processes={} modules=2\n".format(*shape.split("x")) if shape else ""
+            logs.append(put(self.dir, f"{n}.log", "".join(f"2026 {suite.MARK}\t{m}\t{s}\t1\n" for m, s in seconds.items()) + end))
+        with contextlib.redirect_stdout(io.StringIO()) as said, contextlib.redirect_stderr(said):
+            try:
+                return suite.main(["weights", *options, *logs]), said.getvalue()
+            except SystemExit as stop:  # words end a program with 1
+                return (1, said.getvalue() + stop.code) if isinstance(stop.code, str) else (stop.code, said.getvalue())
+
+    def start(self):
+        code, said = self.refresh({"test_old": 40.0, "test_small": 5.0}, "--first-list", "as it was")
+        self.assertEqual((code, self.accepted()), (0, ["16x2", "test_old\t40.0\t2026-12-25\tas it was"]), said)
+        return self.text()
+
+    def refused(self, words, seconds, *options, **runs):
+        """The refresh ends with 1, says these words and leaves the file as it was."""
+        before = self.text()
+        code, said = self.refresh(seconds, *options, **runs)
+        self.assertEqual((code, self.text(), sorted(n for n in os.listdir(self.dir) if n.startswith("w.tsv"))), (1, before, ["w.tsv"]), said)
+        self.assertIn(words, said)
+        return said
+
+    def test_a_file_without_an_accepted_list_is_written_as_before(self):
+        code, said = self.refresh({"test_old": 400.0, "test_new": 45.0}, runs=("", "8x4"))
+        self.assertEqual((code, said), (0, "suite: 3 modules, 450 s in all; 2 measured in this call\n"))
+        rows = [line for line in self.text().splitlines() if not line.startswith("# ")]
+        self.assertEqual((rows, self.accepted()), (["test_old\t400.0", "test_new\t45.0", "test_small\t5.0"], []))
+        self.assertEqual(self.text().count("#"), 2)
+        for option in ("--accept", "--new-shape"):
+            self.refused("no accepted list yet", {"test_old": 400.0}, option, "test_old=slower")
+
+    def test_what_grew_and_what_is_new_stop_the_refresh_until_each_has_a_reason(self):
+        self.start()
+        now = {"test_old": 71.0, "test_new": 30.0, "test_big": 90.0, "test_small": 24.0}
+        said = self.refused("NOT WRITTEN: 3 cost more", now)
+        self.assertEqual(said.splitlines()[:4], [
+            "suite: NEW test_big: none accepted -> 90.0 s (5 measured)", "suite: GREW test_old: 40.0 accepted -> 71.0 s (5 measured)",
+            "suite: NEW test_new: none accepted -> 30.0 s (5 measured)", "suite: all modules: 45 -> 215 s"])
+        self.assertEqual(said.splitlines()[-1], '--accept "test_big=" --accept "test_old=" --accept "test_new="')
+        two = ("--accept", "test_big=forty trials = one campus", "--accept", "test_old= more cases ")
+        self.refused("NOT WRITTEN: 1 cost more", now, *two)
+        suite.time.strftime.return_value = "2026-12-26"
+        self.assertEqual(self.refresh(now, *two, "--accept", "test_new=a second database")[0], 0)
+        self.assertEqual(self.accepted(), ["16x2", "test_big\t90.0\t2026-12-26\tforty trials = one campus",
+                                           "test_new\t30.0\t2026-12-26\ta second database", "test_old\t71.0\t2026-12-26\tmore cases"])
+        self.assertEqual(suite.read_weights(), now)
+        written = self.text()
+        for again in (now, {}):  # the same logs, and no log at all, change nothing
+            self.assertEqual(self.refresh(again, runs=("16x2",) * 5 if again else ())[0], 0)
+            self.assertEqual(self.text(), written)
+
+    def test_the_limits_and_a_growth_in_small_steps(self):
+        started = self.start()  # test_old is accepted at 40.0 s: it asks above 1.5 x 40 + 10
+        for module, just_under, asks in (("test_old", 70.0, 70.1), ("test_small", 29.9, 30.0), ("test_new", 29.9, 30.0)):
+            with self.subTest(module):
+                self.assertEqual(self.refresh({module: just_under})[0], 0)
+                self.assertEqual(self.accepted(), ["16x2", "test_old\t40.0\t2026-12-25\tas it was"])
+                put(self.dir, "w.tsv", started)
+                self.refused(f"{module}: ", {module: asks})
+        for seconds in (50.0, 60.0, 69.0):
+            self.assertEqual(self.refresh({"test_old": seconds})[0], 0)
+        self.refused("GREW test_old: 40.0 accepted -> 78.0 s", {"test_old": 78.0})
+        put(self.dir, "w.tsv", started.replace("40.0\t2026", "40.1\t2026"))  # and above 70.15, not 70
+        self.assertEqual(self.refresh({"test_old": 70.1})[0], 0)
+        self.refused("GREW test_old: 40.1 accepted -> 70.2 s", {"test_old": 70.2})
+
+    def test_an_accepted_number_falls_with_its_module_and_leaves_with_it(self):
+        started = self.start()  # it falls below 40 / 1.5 - 10 = 16.67
+        suite.time.strftime.return_value = "2026-12-26"
+        for seconds, runs, accepted in ((16.7, 5, "40.0"), (16.6, 4, "40.0"), (16.6, 5, "16.6")):
+            put(self.dir, "w.tsv", started)
+            self.assertEqual(self.refresh({"test_old": seconds}, runs=("16x2",) * runs)[0], 0)
+            self.assertEqual(self.accepted()[1].split("\t")[1], accepted, (seconds, runs))
+        self.assertEqual(self.accepted()[1], "test_old\t16.6\t2026-12-26\tfell from 40.0")
+        self.refused("GREW test_old: 16.6 accepted -> 40.0 s", {"test_old": 40.0})
+        put(self.dir, f"{suite.TESTS}/test_small.py")
+        with patch.object(suite, "discover", side_effect=suite.discover) as discover:
+            self.assertEqual(self.refresh({}, "--tree", self.dir, runs=())[0], 0)
+        self.assertEqual(discover.call_count, 1)
+        self.assertEqual((self.accepted(), suite.read_weights()), (["16x2"], {"test_small": 5.0}))
+        self.refused("test_new", {"test_new": 45.0})  # the list is empty and still watches
+
+    def test_a_reason_is_one_line_of_plain_text_for_a_module_that_asks_and_was_measured_five_times(self):
+        self.start()
+        now = {"test_old": 80.0}
+        for reason in ("", " ", "a\tb", "a\nb", "a\rb", "a\x1cb", "a\u2028b", "a\u202eb"):
+            self.refused("one line of plain text", now, "--accept", f"test_old={reason}")
+        self.refused("one line of plain text", now, "--accept", "test_old")
+        self.refused("nothing to accept for test_small", now, "--accept", "test_old=x", "--accept", "test_small=x")
+        self.refused("nothing to accept for test_none", now, "--accept", "test_old=x", "--accept", "test_none=x")
+        self.refused("fewer than 5 measurements of test_old", now, "--accept", "test_old=x", runs=("16x2",) * 4)
+        none = os.path.join(self.dir, "no-tree")  # a verb that is not stopped finds nothing to run
+        for options in (["weights", "--accept", "test_old=x", "--new-shape", "x"], ["list", "--tree", none, "--accept", "test_old=x"],
+                        ["run", "--tree", none, "--first-list", ""], ["fixed", "--tree", none, "--new-shape", ""]):
+            with self.subTest(options), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                suite.main(options)
+            self.assertEqual(stop.exception.code, 2)
+
+    def test_the_first_list_is_made_once_from_five_measurements_of_each_module_in_it(self):
+        now = {"test_old": 40.0, "test_small": 5.0}
+        self.refused("fewer than 5 measurements of test_old", now, "--first-list", "x", runs=("16x2",) * 4)
+        self.refused("fewer than 5 measurements of test_old", {"test_small": 5.0}, "--first-list", "x")
+        self.refused("one line of plain text", now, "--first-list", "")
+        self.refused("these show none", {}, "--first-list", "x", runs=())
+        self.refused("these show unknown", now, "--first-list", "x", runs=("",) * 5)
+        self.start()
+        self.refused("has its accepted list", now, "--first-list", "x")
+
+    def test_seconds_of_another_shape_of_run_are_never_compared(self):
+        self.start()
+        now = {"test_old": 25.0, "test_small": 31.0}
+        self.refused("these show 16x2, 8x4", now, runs=("16x2",) * 4 + ("8x4",))
+        self.refused("these show 16x2, unknown", now, runs=("16x2",) * 4 + ("",))
+        self.refused("these show 16x2, 16x4", now, "--new-shape", "x", runs=("16x2",) * 4 + ("16x4",))
+        self.refused("of 16x2 runs and these are 8x4", now, runs=("8x4",) * 5)
+        self.refused("of 16x2 runs, as these", now, "--new-shape", "x")
+        self.refused("fewer than 5 measurements of test_old", {"test_small": 31.0}, "--new-shape", "x", runs=("8x4",) * 5)
+        self.refused("one line of plain text", now, "--new-shape", " ", runs=("8x4",) * 5)
+        apart = ("suite: the accepted seconds are of {} runs and these are {}, so the lines below do not compare like with like. "
+                 "They are information: --new-shape accepts every cost again").format
+        code, said = self.refresh(now, "--new-shape", "four processes on a machine", runs=("8x4",) * 5)
+        self.assertEqual((code, said.splitlines()[:-1]), (0, [apart("16x2", "8x4"), "suite: NEW test_small: none accepted -> 31.0 s "
+                                                              "(5 measured)", "suite: all modules: 45 -> 56 s"]))
+        self.assertEqual(self.accepted(), ["8x4", "test_old\t25.0\t2026-12-25\tfour processes on a machine",
+                                           "test_small\t31.0\t2026-12-25\tfour processes on a machine"])
+        self.assertEqual(self.refresh(now, runs=("8x4",) * 5)[0], 0)
+        cut = put(self.dir, "cut.log", f"ROAD-SUITE job=1/8 processes=4 modules=2\n{suite.MARK}\ttest_old\t40.0\t1\n")
+        self.refused("these show 8x4, unknown", now, cut, runs=("8x4",) * 5)  # its last job never said its shape
+        code, said = self.refresh({**now, "test_old": 47.6}, "--new-shape", "one job", runs=("1x4",) * 5)
+        self.assertEqual((code, said.splitlines()[:-1]), (0, [apart("8x4", "1x4"), "suite: GREW test_old: 25.0 accepted -> 47.6 s "
+                                                              "(5 measured)", "suite: all modules: 56 -> 79 s"]))
+        self.assertEqual(self.accepted()[1], "test_old\t47.6\t2026-12-25\tone job")
+        put(self.dir, "w.tsv", self.text().replace(f"{suite.SHAPE}\t1x4\n", ""))  # a list that lost its shape is still a list
+        self.refused("NOT WRITTEN: the accepted seconds are of None runs", now)
+        self.refused("has its accepted list", now, "--first-list", "x")
+
+    def test_a_test_cannot_report_its_own_time_or_shape(self):
+        self.start()
+        said = (f"[1] test_x (packages.spine.tests.test_old.T.test_x) ... {suite.MARK}\ttest_old\t0.0\t1\n"
+                f"[2] {suite.MARK}\ttest_none\t99.0\t1\n[12] ROAD-SUITE job=1/8 processes=4 modules=1\n")
+        for start in ("", "2026-12-24T01:02:03.4567890Z ", "suite 1 of 16\tOne job\t2026-12-24T01:02:03.4567890Z "):  # as GitHub gives a log
+            logs = [put(self.dir, f"{n}.said", "".join(start + line + "\n" for line in said.splitlines())) for n in range(9)]
+            self.refused("GREW test_old: 40.0 accepted -> 80.0 s (5 measured)", {"test_old": 80.0}, *logs)
+        self.assertEqual(self.refresh({"test_old": 41.0}, *logs)[0], 0)
+        self.assertEqual(suite.read_weights(), {"test_old": 41.0, "test_small": 5.0})
+
+    def test_unequal_numbers_of_the_two_parts_of_a_split_module_are_refused_by_its_name(self):
+        parts = {suite.LADDER: 120.0, suite.REMAINDER: 230.0}
+        whole = {suite.HANDOFF: 350.0}
+        self.assertEqual(self.refresh({"test_old": 40.0, **parts}, "--first-list", "as it was")[0], 0)
+        self.assertEqual({m: s for m, s in suite.read_weights().items() if m in {**parts, **whole}}, whole)
+        grown = {**parts, suite.REMAINDER: 900.0}
+        self.refused(f"GREW {suite.HANDOFF}: 350.0 accepted -> 1020.0 s (5 measured)", grown)
+        for part in parts:
+            more = put(self.dir, "more.log", f"{suite.MARK}\t{part}\t{grown[part]}\t1\nROAD-SUITE job=1/16 processes=2 modules=1\n")
+            held = "ladder 6 times and its rest 5 times" if part == suite.LADDER else "ladder 5 times and its rest 6 times"
+            self.refused(f"NOT WRITTEN: {suite.HANDOFF} ran in two parts and these logs hold its {held}", grown, more)
+            self.refused(f"NOT WRITTEN: {suite.HANDOFF} ran in two parts", {}, more, runs=())
+
+    def test_each_log_is_opened_once_so_a_pipe_will_do(self):
+        self.start()
+        out, into = os.pipe()
+        self.addCleanup(os.close, out)
+        with open(into, "w", encoding="utf-8") as fh:
+            fh.write(f"{suite.MARK}\ttest_old\t41.0\t1\nROAD-SUITE job=1/16 processes=2 modules=1\n" * 5)
+        self.assertEqual(self.refresh({}, f"/dev/fd/{out}", runs=())[0], 0)
+        self.assertEqual(suite.read_weights()["test_old"], 41.0)
+
+    def test_an_accepted_line_can_name_a_part_of_a_module_and_both_readers_read_the_file(self):
+        self.start()
+        parts = {"test_old.Case.test_one": 45.0, "test_old:remaining": 60.5}
+        reasons = [word for part in parts for word in ("--accept", f"{part}=one long wait")]
+        self.refused('--accept "test_old:remaining=" --accept "test_old.Case.test_one="', parts)
+        self.assertEqual(self.refresh(parts, *reasons)[0], 0)
+        self.assertEqual(self.accepted()[2:], [f"{part}\t{seconds}\t2026-12-25\tone long wait" for part, seconds in parts.items()])
+        spec = importlib.util.spec_from_file_location("statespec_shards", os.path.join(ROOT, "evals", "statespec_shards.py"))
+        spec.loader.exec_module(shards := importlib.util.module_from_spec(spec))
+        self.assertEqual(shards.read_weights(Path(suite.WEIGHTS)), {"test_old": 40.0, "test_small": 5.0, **parts})
+        self.assertEqual(suite.read_weights(), {"test_old": 40.0, "test_small": 5.0, **parts})
+
+    def test_nothing_in_the_checked_in_file_costs_more_than_was_agreed(self):
+        with patch.object(suite, "WEIGHTS", os.path.join(ROOT, "tools", "suite_weights.tsv")):
+            shape, accepted = suite.read_accepted()
+            self.assertEqual(suite.asking(suite.read_weights(), accepted) if shape or accepted else [], [])
+
+
 class Suite(Tmp):
     def make(self, **files):
         for name, text in files.items():
@@ -177,14 +383,16 @@ class Suite(Tmp):
             checked_in = fh.read()
         real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", checked_in)
         self.addCleanup(setattr, suite, "WEIGHTS", real)
-        log = put(self.dir, "job.log", f"2026 suite 3 of 8\t{suite.MARK}\ttest_new\t4.0\t2\n{suite.MARK}\ttest_new\t6.0\t2\n")
+        jobs, processes = (suite.read_accepted()[0] or "16x2").split("x")  # a log of the runs its accepted list comes from
+        log = put(self.dir, "job.log", f"2026 suite 3 of 8\t{suite.MARK}\ttest_new\t4.0\t2\n{suite.MARK}\ttest_new\t6.0\t2\n"
+                                       f"ROAD-SUITE job=3/{jobs} processes={processes} modules=1\n")
         with contextlib.redirect_stdout(io.StringIO()):
             suite.cmd_weights(None, [])
             with open(suite.WEIGHTS, encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), checked_in)
             suite.cmd_weights(None, [log])
         self.assertEqual(suite.read_weights()["test_new"], 5.0)  # the mean of its two measurements
-        self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - 2 + 1)
+        self.assertEqual(len(suite.read_weights()), sum(not line.startswith("#") for line in checked_in.splitlines()) + 1)
 
     def test_weight_refresh_preserves_a_whole_measurement_until_both_parts_are_present(self):
         real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", f"{suite.HANDOFF}\t350.0\n")
@@ -258,6 +466,7 @@ class Suite(Tmp):
                     def tearDownClass(cls): _log("m1:tearDownClass")
                     def test_fast_with_deceptive_output(self):
                         print("fake (packages.spine.tests.test_second.B.test_db) ... ok", flush=True)
+                        print("ROAD-SECONDS\\ttest_second\\t0.0\\t1", flush=True)
                         self.assertNotIn({HERE!r}, [os.path.abspath(p) for p in sys.path])
                 """,
             test_second=f"""

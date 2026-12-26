@@ -6,6 +6,7 @@
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite tools/suite_weights.tsv from runs' output
+                     [--accept MODULE=REASON]... | --first-list REASON | --new-shape REASON   (see accepted_lines)
 
 The modules are `packages/spine/tests/test*.py` of the tree under check (the flat glob the oracle's own runner
 uses). A module has NO DATABASE when neither it nor any module of that folder it imports, at any remove, imports
@@ -460,32 +461,145 @@ def cmd_fixed(tree):
     return 1 if bad else 0
 
 
-def cmd_weights(tree, files):
+def cmd_weights(tree, files, accept=(), first_list=None, new_shape=None):
     """Each measured module takes the mean of its measurements; an unmeasured one keeps its weight; with --tree a
-    module the tree no longer has leaves the file."""
-    seen = {}
-    for path in files:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if MARK + "\t" in line:
-                    module, seconds = line[line.index(MARK):].rstrip("\n").split("\t")[1:3]
-                    seen.setdefault(module, []).append(float(seconds))
+    module the tree no longer has leaves the file. A module that costs more than was agreed stops it (accepted_lines)."""
+    seen, shapes = read_logs(files)
     # The checked-in deal uses whole-module measurements. A single slice cannot replace one.
     ladder, remainder = seen.pop(LADDER, []), seen.pop(REMAINDER, [])
+    if len(ladder) != len(remainder) and any(read_accepted()):
+        raise SystemExit(f"suite: NOT WRITTEN: {HANDOFF} ran in two parts and these logs hold its ladder {len(ladder)} times "
+                         f"and its rest {len(remainder)} times: give all logs of each run")
     if ladder and len(ladder) == len(remainder):
         seen.setdefault(HANDOFF, []).extend(a + b for a, b in zip(ladder, remainder))
     weights = read_weights() if os.path.exists(WEIGHTS) else {}
     weights.update({m: round(statistics.fmean(v), 1) for m, v in seen.items()})
     if tree:
-        weights = {m: s for m, s in weights.items() if m in set(discover(tree))}
+        found = set(discover(tree))
+        weights = {m: s for m, s in weights.items() if m in found}
+    accepted = accepted_lines(weights, seen, files, shapes, accept, first_list, new_shape)
     with open(WEIGHTS + ".new", "w", encoding="utf-8") as fh:
         fh.write("# tools/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`\n"
                  "# from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.\n")
         for m in sorted(weights, key=lambda m: (-weights[m], m)):
             fh.write(f"{m}\t{weights[m]:.1f}\n")
+        fh.writelines(accepted)
     os.replace(WEIGHTS + ".new", WEIGHTS)
     print(f"suite: {len(weights)} modules, {sum(weights.values()):.0f} s in all; {len(seen)} measured in this call")
     return 0
+
+
+def read_logs(files):
+    """-> ({module: [seconds, ...]}, the shapes, JOBSxPROCESSES, of the runs) from runs' output, each log opened once: it
+    may be a pipe. A job ends its measurements with its ROAD-SUITE line; without one their shape is "unknown". A line
+    with the `[N] ` that `run` puts before a test's own output counts for neither: no test reports its own time."""
+    seen, shapes = {}, set()
+    for path in files:
+        unknown = False
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if re.search(r"\[\d+\] ", line):
+                    continue
+                if MARK + "\t" in line:
+                    module, seconds = line[line.index(MARK):].rstrip("\n").split("\t")[1:3]
+                    seen.setdefault(module, []).append(float(seconds))
+                    unknown = True
+                elif found := re.search(r"ROAD-SUITE job=\d+/(\d+) processes=(\d+) ", line):
+                    shapes.add(f"{found[1]}x{found[2]}")
+                    unknown = False
+        if unknown:
+            shapes.add("unknown")
+    return seen, shapes
+
+
+ACCEPTED = "# accepted"  # then module, seconds, day, reason: what somebody agreed that the module may cost
+SHAPE = "# accepted-shape"  # then JOBSxPROCESSES of the runs those seconds come from
+ACCEPT_FROM, ACCEPT_TIMES, ACCEPT_PLUS, ACCEPT_RUNS = 30.0, 1.5, 10.0, 5
+
+
+def read_accepted():
+    """-> (shape, {module: (seconds, day, reason)}) from comment lines of the weights file, which both readers of the
+    weights skip. The shape is None in a file without an accepted list."""
+    shape, accepted = None, {}
+    if os.path.exists(WEIGHTS):
+        with open(WEIGHTS, encoding="utf-8") as fh:
+            for line in fh:
+                key, *rest = line.rstrip("\n").split("\t")
+                if key == SHAPE:
+                    shape, = rest
+                elif key == ACCEPTED:
+                    module, seconds, day, reason = rest
+                    accepted[module] = (float(seconds), day, reason)
+    return shape, accepted
+
+
+def asking(weights, accepted):
+    """The modules that cost more than anybody agreed to, largest rise first: one without an accepted number at
+    ACCEPT_FROM seconds or more, one with a number above ACCEPT_TIMES that number plus ACCEPT_PLUS."""
+    def asks(m):
+        if m in accepted:
+            return weights[m] > round(ACCEPT_TIMES * accepted[m][0] + ACCEPT_PLUS, 2)
+        return weights[m] >= ACCEPT_FROM
+    return sorted(filter(asks, weights), key=lambda m: (accepted.get(m, (0,))[0] - weights[m], m))
+
+
+def accepted_lines(weights, seen, files, shapes, accept=(), first_list=None, new_shape=None):
+    """The accepted list for the new weights. A file without one gets none, until --first-list accepts every module of
+    ACCEPT_FROM seconds or more. From then on nothing is written while a module asks (`asking`) and has no reason.
+    An accepted number never rises by itself, so slow growth adds up until it asks; it falls with a module that got far
+    cheaper. Seconds of runs of another shape cannot be compared: --new-shape accepts them all again, and names what
+    would have asked only as information."""
+    shape, accepted = read_accepted()
+    started = shape is not None or bool(accepted)
+    if first_list is not None and started:
+        raise SystemExit("suite: the weights file has its accepted list: use --accept MODULE=REASON")
+    if first_list is None and not started:
+        if accept or new_shape is not None:
+            raise SystemExit("suite: the weights file has no accepted list yet: --first-list REASON starts it")
+        return []
+    whole = first_list if new_shape is None else new_shape  # the one reason for every module, or None
+    if files or whole is not None:
+        if len(shapes) != 1 or "unknown" in shapes:
+            raise SystemExit("suite: NOT WRITTEN: accepted seconds need logs of runs of one shape, jobs x processes; "
+                             f"these show {', '.join(sorted(shapes)) or 'none'}")
+        ran, = shapes
+        if new_shape is not None and ran == shape:
+            raise SystemExit(f"suite: the accepted seconds are of {shape} runs, as these: use --accept MODULE=REASON")
+        if whole is None and ran != shape:
+            raise SystemExit(f"suite: NOT WRITTEN: the accepted seconds are of {shape} runs and these are {ran}, so nothing "
+                             "can be compared: --new-shape REASON accepts every cost again")
+        if new_shape is not None:
+            print(f"suite: the accepted seconds are of {shape} runs and these are {ran}, so the lines below do not compare like "
+                  "with like. They are information: --new-shape accepts every cost again")
+        shape = ran
+    accepted = {m: row for m, row in accepted.items() if m in weights}
+    asks, reasons = asking(weights, accepted), dict(text.partition("=")[::2] for text in accept)
+    if first_list is None:
+        for m in asks:
+            old = f"GREW {m}: {accepted[m][0]:.1f}" if m in accepted else f"NEW {m}: none"
+            print(f"suite: {old} accepted -> {weights[m]:.1f} s ({len(seen.get(m, ()))} measured)")
+    if whole is not None:
+        asks = [m for m in weights if m in accepted or weights[m] >= ACCEPT_FROM]
+        reasons = dict.fromkeys(asks, whole)
+    print(f"suite: all modules: {sum(read_weights().values()) if os.path.exists(WEIGHTS) else 0:.0f} -> "
+          f"{sum(weights.values()):.0f} s", flush=True)
+    for reason in reasons.values() if whole is None else [whole]:
+        if not reason.strip() or not reason.isprintable():
+            raise SystemExit(f"suite: NOT WRITTEN: a reason is one line of plain text, not {reason!r}")
+    if spare := sorted(set(reasons) - set(asks)):
+        raise SystemExit(f"suite: NOT WRITTEN: nothing to accept for {' '.join(spare)}")
+    if few := [m for m in asks if len(seen.get(m, ())) < ACCEPT_RUNS]:
+        raise SystemExit(f"suite: NOT WRITTEN: fewer than {ACCEPT_RUNS} measurements of {' '.join(few)}: give more runs")
+    if left := [m for m in asks if m not in reasons]:
+        raise SystemExit(f"suite: NOT WRITTEN: {len(left)} cost more than anybody agreed to. Make them cheaper, or write "
+                         "after each = why it needs this:\n" + " ".join(f'--accept "{m}="' for m in left))
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    for m, (seconds, _day, _reason) in accepted.items():
+        if len(seen.get(m, ())) >= ACCEPT_RUNS and weights[m] < seconds / ACCEPT_TIMES - ACCEPT_PLUS:
+            accepted[m] = (weights[m], today, f"fell from {seconds:.1f}")
+    accepted.update({m: (weights[m], today, reasons[m].strip()) for m in asks})
+    return [f"{SHAPE}\t{shape}\n"] + [f"{ACCEPTED}\t{m}\t{seconds:.1f}\t{day}\t{reason}\n"
+                                     for m, (seconds, day, reason) in sorted(accepted.items())]
 
 
 def main(argv=None):
@@ -495,11 +609,17 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--receipt-dir", help="new directory for outer unittest failure receipts (run only)")
     ap.add_argument("files", nargs="*")
+    agree = ap.add_mutually_exclusive_group()  # weights only: the accepted list
+    agree.add_argument("--accept", action="append", default=[], metavar="MODULE=REASON", help="agree to what it costs now")
+    agree.add_argument("--first-list", metavar="REASON", help="start the list with every module that would ask")
+    agree.add_argument("--new-shape", metavar="REASON", help="the runs have other jobs or processes: agree to every cost again")
     a = ap.parse_args(argv)
     if a.receipt_dir is not None and a.verb != "run":
         ap.error("--receipt-dir is for run")
     if a.verb == "weights":
-        return cmd_weights(a.tree, a.files)
+        return cmd_weights(a.tree, a.files, a.accept, a.first_list, a.new_shape)
+    if a.accept or a.first_list is not None or a.new_shape is not None:
+        ap.error("--accept, --first-list and --new-shape are for weights")
     if not a.tree:
         ap.error("--tree is needed")
     if a.verb == "run":
