@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -20,6 +21,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.sqltext import strip_comments  # noqa: E402
+from packages.spine.tests.stepped_calls import SteppedCalls  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
 from packages.spine.understand.runs import prompt_hash  # noqa: E402
@@ -27,24 +29,41 @@ from packages.spine.understand.runs import prompt_hash  # noqa: E402
 T = db_util.TENANT
 
 
-def _watch_for_landing(card_id, out):
-    """TWO-PHASE witness helper (D-137): on its OWN connection, sample the
-    card's base until it leaves `understanding`, recording the offset from
-    the watcher's start. Runs in a thread beside the blocking pass — one
-    connection per thread, never sharing the pass's."""
-    t0 = time.monotonic()
-    with psycopg.connect(db_util.DSN, autocommit=True) as c:
-        with c.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
-            while time.monotonic() - t0 < 12.0:
-                cur.execute("SELECT base FROM spine.cards WHERE "
-                            "tenant_id = %s AND card_id = %s", (T, card_id))
-                row = cur.fetchone()
-                if row and row[0] == "triage_review":
-                    out["landed_at"] = time.monotonic() - t0
-                    return
-                time.sleep(0.1)
-    out["landed_at"] = None
+def _watch_for_landing(case, clock, card_id, out, on_landing=None):
+    """TWO-PHASE witness helper (D-137): on its OWN connection, look at the
+    card's base every tenth of a second of the pass's clock until it is
+    `triage_review`, and record when that was. The looks happen while the
+    model calls are still pending; `on_landing` then runs on the same
+    connection, at that moment."""
+    watcher = psycopg.connect(db_util.DSN, autocommit=True)
+    case.addCleanup(watcher.close)
+    watcher.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+
+    def look():
+        if "landed_at" in out:
+            return
+        row = watcher.execute("SELECT base FROM spine.cards WHERE "
+                              "tenant_id = %s AND card_id = %s",
+                              (T, card_id)).fetchone()
+        if row and row[0] == "triage_review":
+            out["landed_at"] = clock.elapsed
+            if on_landing is not None:
+                on_landing(watcher)
+
+    for tenth in range(120):
+        clock.at(tenth / 10, look)
+
+
+def _sent_at(sent, seconds):
+    """The first three words of each statement the pass sent when it was `seconds` old."""
+    return [" ".join(text.split()[:3]) for when, text in sent if when == seconds]
+
+
+#: All that the product sends between the card's deadline and the commit that lands the card. AC-5 leaves this path half
+#: a second, and the stepped clock does not see what a statement costs: one more here is a choice to make on purpose.
+THE_LANDING = ["INSERT INTO spine.event_staging", "UPDATE spine.cards SET"]
+#: How many it sends from the pass's start to its first model call, which the same half second pays for.
+THE_OPENING = 10
 
 
 def _claim(step, **over):
@@ -392,19 +411,19 @@ class PipelineTest(unittest.TestCase):
         round's start — is witnessed DIRECT at scaled budgets further
         down, where the card clock cannot mask it.
         """
+        clock = SteppedCalls()
+
         def progresses_once_then_dies(step, prompt, on_progress):
-            time.sleep(0.5)
+            clock.sleep(0.5)
             on_progress()               # one token, then silence forever
-            time.sleep(30)
-            return _claim(step)
+            clock.hang()
 
         health = P.ProviderHealth()
         self.assertFalse(health.is_open,
                          "a breaker that starts OPEN skips the steps and "
                          "times nothing about a dying provider")
-        started = time.monotonic()
-        out = self._run(progresses_once_then_dies, health=health)
-        elapsed = time.monotonic() - started
+        with clock:
+            out = self._run(progresses_once_then_dies, health=health)
 
         # SINCE D-137 the card's clock LANDS the card and the pass runs
         # on — a one-token-then-silence provider is ended by its OWN
@@ -415,39 +434,39 @@ class PipelineTest(unittest.TestCase):
                          "this call; `hard_timeout` here means the "
                          "backstop WAS the detection mechanism, which "
                          "§5.1 forbids by name")
-        self.assertLess(
-            elapsed, 11.0,
-            f"{elapsed:.2f}s — one token then silence rode toward the "
-            "backstop; the liveness window should have ended it near "
-            "its own re-armed budget")
-        self.assertGreater(
-            elapsed, 6.0,
-            f"{elapsed:.2f}s — the pass ended before the re-armed "
-            "liveness budget (token at ~0.5s + 6.0s window), so the "
-            "window did not re-arm from proven life")
-        # THE LIVENESS LAW ITSELF, witnessed DIRECT at scale (the pass
-        # can no longer show it — the card clock fires first): progress
-        # at 0.1s then silence under a 0.4s budget must expire at
-        # ~0.5s (re-armed from proven life), not ~0.4s (one-shot).
+        self.assertEqual(
+            clock.elapsed, 6.5,
+            "the token came at 0.5s and the window is 6.0s: 6.0 means the "
+            "window did not RE-ARM from proven life, 30.0 means one token "
+            "bought the whole backstop")
+        # THE LIVENESS LAW ITSELF, on the collector alone, where no card
+        # clock cuts the wait in two: progress at 0.1s then silence under
+        # a 0.4s budget expires at 0.5s (re-armed), not 0.4s (one-shot).
         saved = dict(P.BUDGETS)
         P.BUDGETS["first_progress_seconds"] = 0.4
         try:
-            slot = P._Slot(started=time.monotonic())
-            t0 = time.monotonic()
-            slot.last_progress_at = t0 + 0.1
+            with SteppedCalls() as clock:
+                wake = clock.wake()
+                slot = P._Slot(started=clock.monotonic(), wake=wake)
 
-            got = P._wait_alive(slot, t0, t0 + 30.0)
-            direct = time.monotonic() - t0
+                def one_token():
+                    slot.progress_at = slot.last_progress_at = clock.monotonic()
+                    wake.set()
+
+                clock.at(0.1, one_token)
+                got, waiting = P._collect_round(
+                    {"u1": slot}, P.ProviderHealth(), slot.started, {},
+                    wake=wake, on_result=lambda *_: None)
         finally:
             P.BUDGETS.clear()
             P.BUDGETS.update(saved)
-        self.assertEqual(got, "first_progress")
-        self.assertGreater(
-            direct, 0.45,
-            f"{direct:.2f}s — the window did not RE-ARM from the last "
-            "proven life; it was armed once from the round's start, which "
-            "is the one-shot bug wearing the fix's clothes")
-        self.assertLess(direct, 0.7)
+        self.assertFalse(waiting)
+        self.assertEqual(got["u1"][0].cause, "first_progress")
+        self.assertEqual(
+            clock.elapsed, 0.5,
+            "the window did not RE-ARM from the last proven life; it was "
+            "armed once from the round's start, which is the one-shot bug "
+            "wearing the fix's clothes")
 
     def test_AC5s_TRANSITION_SHAPE_is_UNDER_the_floor_since_D135(self):
         """**AC-5's ratified floor names a shape this system fails, and
@@ -491,27 +510,24 @@ class PipelineTest(unittest.TestCase):
         Asserted below so a future regression cannot "pass" by dropping
         the card.
         """
-        started = time.monotonic()
+        clock = SteppedCalls()
 
         def healthy_u1_then_blackhole(step, prompt, on_progress):
             on_progress()
             if step == "u1":
-                time.sleep(2.0)          # an ordinary, healthy answer
+                clock.sleep(2.0)         # an ordinary, healthy answer
                 return _claim("u1")
-            time.sleep(30)               # …and then the provider dies
-            return _claim(step)
+            clock.hang()                 # …and then the provider dies
 
         health = P.ProviderHealth()
         self.assertFalse(health.is_open,
                          "§5.1: AC-5 must begin breaker-CLOSED, or this "
                          "times the cheap path the floor excludes")
         watch: dict = {}
-        w = threading.Thread(target=_watch_for_landing,
-                             args=(self.card, watch))
-        w.start()
-        out = self._run(healthy_u1_then_blackhole, health=health)
-        w.join()
-        elapsed = time.monotonic() - started
+        _watch_for_landing(self, clock, self.card, watch)
+        sent = clock.statements(self.conn)
+        with clock:
+            out = self._run(healthy_u1_then_blackhole, health=health)
 
         self.assertEqual(
             out["route"], "triage_review",
@@ -530,9 +546,11 @@ class PipelineTest(unittest.TestCase):
             f"{watch['landed_at']:.2f}s — the healthy-to-blackhole "
             "TRANSITION broke AC-5's 5.0s floor again; the landing belt "
             "(D-137) has been cut or widened past the floor")
-        self.assertLess(elapsed, 25.0,
-                        f"{elapsed:.2f}s — the blackhole rounds outlived "
-                        "every budget they own")
+        self.assertEqual(_sent_at(sent, 4.5), THE_LANDING)
+        self.assertEqual(len(_sent_at(sent, 0.0)), THE_OPENING, _sent_at(sent, 0.0))
+        self.assertEqual(clock.elapsed, 8.0,
+                         "the blackhole round outlived the one budget it "
+                         "owns: a 2.0s answer, then 6.0s of silence")
 
     def test_a_DRIBBLING_provider_is_BOUNDED_by_the_hard_cap(self):
         """§5.1's backstop, which nothing bounded. A door raised
@@ -546,10 +564,9 @@ class PipelineTest(unittest.TestCase):
         on an artifact is not a proof):
 
         1. **The literal**, pinned against the law it quotes. This is
-           what catches a cap that MOVED; a behavioural test run at
-           scaled budgets never could, because it would move with it.
-        2. **The mechanism**, at scaled budgets so the suite does not
-           pay thirty seconds to learn it. A provider that keeps
+           what catches a cap that MOVED.
+        2. **The mechanism**, at the shipped budgets, on a clock the test
+           moves. A provider that keeps
            reporting progress re-arms the liveness window forever — that
            is `_wait_alive` working as written — so the HARD cap is the
            only thing left that ends the call. This is the dribbler
@@ -568,39 +585,30 @@ class PipelineTest(unittest.TestCase):
             "distribution; §5.1's own 4s sentence is OWED his-hand "
             "alignment and this witness re-seats when it lands)")
 
-        # LEG 2 — the mechanism, scaled. The RATIO is what matters here:
-        # progress arrives far inside the liveness window, so the window
-        # re-arms indefinitely and only the cap can end the call.
-        saved = dict(P.BUDGETS)
-        P.BUDGETS["first_progress_seconds"] = 0.4
-        P.BUDGETS["hard_timeout_seconds"] = 2.0
-        try:
-            def dribbles_forever(step, prompt, on_progress):
-                stop = time.monotonic() + 20      # far past the scaled cap
-                while time.monotonic() < stop:
-                    on_progress()                 # re-arms, every time
-                    time.sleep(0.05)
-                return _claim(step)
+        # LEG 2 — the mechanism. Progress arrives far inside the liveness
+        # window, so the window re-arms indefinitely and only the cap can
+        # end the call.
+        clock = SteppedCalls()
 
-            health = P.ProviderHealth()
-            self.assertFalse(health.is_open)
-            started = time.monotonic()
+        def dribbles_forever(step, prompt, on_progress):
+            while True:
+                on_progress()                     # re-arms, every time
+                clock.sleep(1.0)
+
+        health = P.ProviderHealth()
+        self.assertFalse(health.is_open)
+        with clock:
             out = self._run(dribbles_forever, health=health)
-            elapsed = time.monotonic() - started
-        finally:
-            P.BUDGETS.clear()
-            P.BUDGETS.update(saved)
 
         self.assertEqual(
             out["claims"]["u1"].cause, "hard_timeout",
             "a provider that never stops dribbling ended some other way — "
             "the liveness window is supposed to keep re-arming, leaving the "
             "cap as the only bound")
-        self.assertLess(
-            elapsed, 6.0,
-            f"{elapsed:.2f}s against a 2.0s scaled cap — the backstop did "
-            "not bound the call, so the provider's own 20s decided when a "
-            "member's report stopped waiting")
+        self.assertEqual(
+            clock.elapsed, 30.0,
+            "the backstop did not bound the call, so the provider decided "
+            "when a member's report stopped waiting")
 
     # ── the DAG ───────────────────────────────────────────────────────
     def test_all_eight_steps_run_and_are_sealed(self):
@@ -656,22 +664,24 @@ class PipelineTest(unittest.TestCase):
         from packages.spine import walk as W
         saved = dict(P.BUDGETS)
         P.BUDGETS["card_landing_seconds"] = 0.2
+        clock = SteppedCalls()
         try:
             def slow_then_confident(step, prompt, on_progress):
                 if step == "u1":
-                    time.sleep(0.4)      # outlives the card clock
+                    clock.sleep(0.4)     # outlives the card clock
                 on_progress()
                 return _claim(step)
 
-            out = W.understand_and_route(
-                self.conn, tenant_id=T, card_id=self.card,
-                call=slow_then_confident,
-                prompts={s: f"prompt for {s}" for s in C.STEPS},
-                input_refs=["report:1"],
-                model_for=lambda step: ("claude-haiku-4-5", "20251001"),
-                taxonomy_release="issue-taxonomy/v0",
-                calendar_window="business_hours",
-                now=None, health=P.ProviderHealth())
+            with clock:
+                out = W.understand_and_route(
+                    self.conn, tenant_id=T, card_id=self.card,
+                    call=slow_then_confident,
+                    prompts={s: f"prompt for {s}" for s in C.STEPS},
+                    input_refs=["report:1"],
+                    model_for=lambda step: ("claude-haiku-4-5", "20251001"),
+                    taxonomy_release="issue-taxonomy/v0",
+                    calendar_window="business_hours",
+                    now=None, health=P.ProviderHealth())
         finally:
             P.BUDGETS.clear()
             P.BUDGETS.update(saved)
@@ -701,7 +711,8 @@ class PipelineTest(unittest.TestCase):
         abandoned holder's token (idempotent over the silent holder's
         own record). This leg drives the half-open shape end to end
         through `_run` and asserts the latch is clear after."""
-        health = P.ProviderHealth()
+        clock = SteppedCalls()
+        health = P.ProviderHealth(clock=clock.monotonic)
         # force OPEN, then age past the window so the next admit is the
         # half-open probe
         for _ in range(4):
@@ -721,10 +732,11 @@ class PipelineTest(unittest.TestCase):
         try:
             def dribbles_forever(step, prompt, on_progress):
                 while True:
-                    time.sleep(0.05)
+                    clock.sleep(0.05)
                     on_progress()
 
-            out = self._run(dribbles_forever, health=health)
+            with clock:
+                out = self._run(dribbles_forever, health=health)
         finally:
             P.BUDGETS.clear()
             P.BUDGETS.update(saved)
@@ -733,6 +745,7 @@ class PipelineTest(unittest.TestCase):
         # backstop, honestly, and its resolution RECORDS, which is what
         # clears the probe latch without any release rule.
         self.assertEqual(out["claims"]["u1"].cause, "hard_timeout")
+        self.assertEqual(clock.elapsed, 0.6)
         self.assertFalse(
             health.probing,
             "the probe-holder left `probing` latched — the half-open "
@@ -751,22 +764,18 @@ class PipelineTest(unittest.TestCase):
         # X-12's finding: the FIRST hung call could ride the 30s
         # backstop while the breaker was still closed. AC-5 begins
         # breaker-CLOSED and times the first failure.
-        saved = dict(P.BUDGETS)
-        P.BUDGETS["first_progress_seconds"] = 0.3
-        try:
-            def call(step, prompt, on_progress):
-                time.sleep(30)                 # never reports progress
-                return _claim(step)
-            started = time.monotonic()
+        clock = SteppedCalls()
+
+        def call(step, prompt, on_progress):
+            clock.hang()                       # never reports progress
+
+        with clock:
             out = self._run(call)
-            elapsed = time.monotonic() - started
-        finally:
-            P.BUDGETS["first_progress_seconds"] = saved["first_progress_seconds"]
         self.assertIsInstance(out["claims"]["u1"], C.Abstained)
         self.assertEqual(out["claims"]["u1"].cause, "first_progress")
-        self.assertLess(elapsed, 5.0,
-                        "the card waited on the 30s BACKSTOP — the "
-                        "backstop is never the detection mechanism")
+        self.assertEqual(clock.elapsed, 6.0,
+                         "the card waited on the 30s BACKSTOP — the "
+                         "backstop is never the detection mechanism")
 
     def test_a_GLACIAL_but_successful_provider_OPENS_the_breaker(self):
         """**§5.1's OWN WORDS — "rolling error + LATENCY window" — made
@@ -1079,17 +1088,22 @@ class PipelineTest(unittest.TestCase):
         # a sealed record showing a clean eight-step completion.
         saved = dict(P.BUDGETS)
         P.BUDGETS["first_progress_seconds"] = 0.4
+        clock = SteppedCalls()
         try:
             def call(step, prompt, on_progress):
-                if step in ("u1", "u2"):
-                    on_progress()               # in time
-                    if step == "u2":
-                        time.sleep(1.2)         # holds the collect loop
+                if step == "u1":
+                    on_progress()
                     return _claim(step)
-                time.sleep(0.9)                 # first token LATE (0.9 > 0.4)
+                if step == "u2":                # alive to the end, so the
+                    for _ in range(6):          # round is still being collected
+                        on_progress()           # when its siblings speak
+                        clock.sleep(0.2)
+                    return _claim(step)
+                clock.sleep(0.9)                # first token LATE (0.9 > 0.4)
                 on_progress()
                 return _claim(step)
-            out = self._run(call)
+            with clock:
+                out = self._run(call)
         finally:
             P.BUDGETS["first_progress_seconds"] = saved["first_progress_seconds"]
         for step in ("u3", "u4"):
@@ -1098,6 +1112,13 @@ class PipelineTest(unittest.TestCase):
                 f"{step} first-tokened at 0.9s against a 0.4s budget and "
                 "was accepted — the budget bound only the first step")
             self.assertEqual(out["claims"][step].cause, "first_progress")
+            self.assertEqual(
+                self._q("SELECT latency_ms FROM spine.ai_runs WHERE "
+                        "card_id = %s AND step = %s", self.card, step),
+                [(400,)], f"{step} was not ended at its own budget")
+        self.assertIsInstance(out["claims"]["u2"], C.U2Classification,
+                              "the sibling that kept reporting progress was cut")
+        self.assertEqual(clock.elapsed, 1.2)
         # **U5 CANNOT WITNESS A BUDGET IT NEVER SPENDS** (C5-5): it is no
         # longer dispatched, so its abstention is structural rather than
         # late. Asserted rather than dropped, so this loop shrinking by
@@ -1196,21 +1217,26 @@ class PipelineTest(unittest.TestCase):
         # `threading._register_atexit` joined them: a door measured a
         # card freed in 0.53s while the PROCESS took 20.27s to exit —
         # bit-for-bit the symptom the commit claimed to have cured.
+        #
+        # The call below never returns, so the process either leaves it
+        # behind or hangs: the timeout only ends the hang.
         script = (
             "import sys, time, threading;"
             "sys.path.insert(0, %r);"
             "from packages.spine.understand import pipeline as P;"
             "s = P._Slot(started=time.monotonic());"
-            "P._spawn(lambda *a: time.sleep(20), 'u1', 'p', s);"
-            "print('spawned', flush=True)"
+            "P._spawn(lambda *a: threading.Event().wait(), 'u1', 'p', s);"
+            "print('in flight' if s.dispatched.wait(60) else 'never started',"
+            " flush=True)"
             % str(pathlib.Path(__file__).resolve().parents[3]))
-        started = time.monotonic()
-        subprocess.run([sys.executable, "-c", script], check=True, timeout=30)
-        elapsed = time.monotonic() - started
-        self.assertLess(elapsed, 5.0,
-                        f"the process took {elapsed:.1f}s to exit with a 20s "
-                        "call in flight — a restart that hangs during "
-                        "exactly the outage the breaker exists to survive")
+        try:
+            ran = subprocess.run([sys.executable, "-c", script], check=True,
+                                 timeout=120, capture_output=True, text=True)
+        except subprocess.TimeoutExpired as hung:
+            self.fail(f"the process never exited with a call in flight "
+                      f"(it said {hung.stdout!r}) — a restart that hangs "
+                      "during exactly the outage the breaker exists to survive")
+        self.assertEqual(ran.stdout.strip(), "in flight")
 
     def test_only_the_step_that_TOOK_the_probe_can_give_it_back(self):
         # An unowned `release_probe()` handed a second card's token
@@ -1307,25 +1333,24 @@ class PipelineTest(unittest.TestCase):
         for. Every card then pays the full first-progress budget on
         every step, forever."""
         health = P.ProviderHealth()
-        hangs = threading.Event()
-        self.addCleanup(hangs.set)
+        clock = SteppedCalls()
 
         def hang(step, prompt, on_progress):
-            hangs.wait(60)
-            return _claim(step)
+            clock.hang()
 
         # ROUND ONE ALONE is enough: u1 hangs, expires, and u1 GATES the
         # rest — so this measures the expiry path and nothing else.
-        self._run(hang, health=health)
+        with clock:
+            self._run(hang, health=health)
         self.assertEqual(
             [ok for ok, _ in health.outcomes], [False],
             "a step abandoned at its budget left NO sample in the rolling "
             "window — the circuit cannot open ahead of a timeout it never "
             "hears about")
-        self.assertIsNotNone(
-            health.outcomes[0][1],
-            "the sample carries no latency, and §5.1's window is "
-            "'rolling error + latency'")
+        self.assertEqual(
+            health.outcomes[0][1], 6000,
+            "the sample does not carry the latency we waited, and §5.1's "
+            "window is 'rolling error + latency'")
         # POSITIVE CONTROL: the same runner on a provider that answers
         # records SUCCESSES — so the `False` above is the expiry being
         # seen, not a circuit that records failure whatever happens.
@@ -1585,28 +1610,23 @@ class PipelineTest(unittest.TestCase):
         saved = dict(P.BUDGETS)
         P.BUDGETS["first_progress_seconds"] = 0.4
         try:
+            clock = SteppedCalls()
+
             def call(step, prompt, on_progress):
                 if step == "u1":
                     on_progress()
                     return _claim(step)
-                time.sleep(30)            # rounds 2 and 3 hang
-                return _claim(step)
-            started = time.monotonic()
-            out = self._run(call)
-            elapsed = time.monotonic() - started
+                clock.hang()              # rounds 2 and 3 hang
+            with clock:
+                out = self._run(call)
         finally:
             P.BUDGETS["first_progress_seconds"] = saved["first_progress_seconds"]
-        # TIGHTENED FROM 3.0, which witnessed nothing: a door mutated
-        # the shared deadline back to per-step deadlines and all 19
-        # tests still passed — shipped 0.441s, reverted 1.671s, ceiling
-        # 3.0, both green. The headline cure of this whole commit had no
-        # witness. One hung round at a 0.4s budget is ~0.44s (the
-        # breaker then skips round 3); four serialised deadlines are
-        # ~1.67s. The ceiling now sits between them.
-        self.assertLess(elapsed, 1.0,
-                        f"the card waited {elapsed:.1f}s — a whole round "
-                        "must share ONE first-progress deadline, not "
-                        "serialise four of them")
+        # One hung round costs ONE 0.4s budget (the breaker then skips
+        # round 3); serialised deadlines cost 0.8, 1.2 and more. A ceiling
+        # of 3.0 once stood here and saw no difference between them.
+        self.assertEqual(clock.elapsed, 0.4,
+                         "a whole round must share ONE first-progress "
+                         "deadline, not serialise four of them")
         self.assertEqual(len(out["claims"]), 8, "nothing may be lost")
 
     def test_a_missing_model_pin_or_prompt_is_REFUSED_not_defaulted(self):
@@ -2063,40 +2083,47 @@ class TheCardDeadlineIsTheCardsOwnClock(unittest.TestCase):
     promise comes due (even against a live, dribbling provider), and an
     abandoned step never feeds the breaker."""
 
+    def _collect(self, clock, progress_at, wait_until):
+        health, wake = P.ProviderHealth(), clock.wake()
+        slot = P._Slot(started=clock.monotonic(), wake=wake)
+
+        def progress():
+            slot.last_progress_at = clock.monotonic()
+            wake.set()
+
+        for when in progress_at:
+            clock.at(when, progress)
+        out, handed = P._collect_round(
+            {"u1": slot}, health, slot.started, {}, wake=wake,
+            on_result=lambda *_: None, wait_until=wait_until)
+        self.assertIs(handed.get("u1"), slot)
+        self.assertEqual(out, {})
+        self.assertEqual(health.outcomes, [],
+                         "the sentinel sampled the breaker — the slot's own "
+                         "resolution would then be a second sample for one "
+                         "call")
+
     def test_the_CARD_promise_outranks_a_LIVE_provider(self):
-        slot = P._Slot(started=time.monotonic())
-        # dribble progress forever; the card deadline must still end it
-        slot.last_progress_at = time.monotonic()
-        t0 = time.monotonic()
-        got = P._wait_alive(slot, t0, t0 + 30.0, wait_until=t0 + 0.2)
-        self.assertEqual(got, "card_deadline")
-        self.assertLess(time.monotonic() - t0, 2.0,
-                        "the wait outlived the card deadline by seconds")
+        # dribble progress for longer than the wait; the card deadline must
+        # still end it, and at the deadline rather than at the next token
+        with SteppedCalls() as clock:
+            self._collect(clock, [0.05, 0.15, 0.25, 0.35, 0.45], 0.2)
+            self.assertEqual(clock.elapsed, 0.2,
+                             "the wait outlived the card deadline")
 
     def test_a_step_AT_the_deadline_is_HANDED_BACK_never_sampled(self):
         """TWO-PHASE (D-137): a step still on the wire at the card
-        deadline is not abandoned — `_await_round` hands it back for the
+        deadline is not abandoned — the collector hands it back for the
         land-and-continue, and the breaker hears NOTHING at the sentinel
         (a witness caught D-135's sentinel-time silence-record
         double-sampling a hung slot — once at the sentinel, once at its
         own expiry). The slot's OWN resolution in the re-await is the
         one sample the window ever sees. Both shapes, silent and
         dribbling, hand back identically."""
-        for progressed in (False, True):
-            with self.subTest(progressed=progressed):
-                health = P.ProviderHealth()
-                slot = P._Slot(started=time.monotonic())
-                t0 = time.monotonic()
-                if progressed:
-                    slot.last_progress_at = t0 + 0.05
-                out, handed = P._await_round(
-                    {"u1": slot}, health, t0, {}, wait_until=t0 + 0.1)
-                self.assertIn("u1", handed)
-                self.assertNotIn("u1", out)
-                self.assertEqual(health.outcomes, [],
-                                 "the sentinel sampled the breaker — "
-                                 "the slot's own resolution would then "
-                                 "be a second sample for one call")
+        for progress_at in ([], [0.05]):
+            with self.subTest(progress_at=progress_at), SteppedCalls() as clock:
+                self._collect(clock, progress_at, 0.1)
+                self.assertEqual(clock.elapsed, 0.1)
 
 
 if __name__ == "__main__":
@@ -2413,8 +2440,10 @@ class DegradedLandingTest(unittest.TestCase):
         `FOR UPDATE` it replaced at least serialised a transactional
         caller. The cure removed a lock without replacing what it did.
 
-        This drives the REAL seam: two real connections, a real barrier,
-        the real `run_pipeline`. Asserting the sealed record rather than
+        This drives the REAL seam: two real connections and the real
+        `run_pipeline`. The first pass is held inside its U1 call until the
+        second has been refused, so the two overlap whatever the machine
+        does. Asserting the sealed record rather than
         the return values, because the record is what cannot be
         repaired: **eight `ai_runs` rows, not sixteen; one outcome, not
         two.**
@@ -2426,39 +2455,64 @@ class DegradedLandingTest(unittest.TestCase):
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (db_util.TENANT,))
 
-            barrier = threading.Barrier(2)
-            outcomes: dict[int, BaseException | None] = {}
+            entered, release = threading.Event(), threading.Event()
+            self.addCleanup(release.set)
+            outcomes: dict[str, BaseException | None] = {}
 
-            def worker(idx, conn):
-                def slow(step, prompt, on_progress):
-                    on_progress()
-                    time.sleep(0.05)     # wide enough to overlap for real
-                    return _claim(step)
-                barrier.wait(timeout=10)
+            def held(step, prompt, on_progress):
+                on_progress()
+                if step == "u1":
+                    entered.set()
+                    release.wait()
+                return _claim(step)
+
+            def answers(step, prompt, on_progress):
+                on_progress()
+                return _claim(step)
+
+            def one_pass(name, conn, call):
                 try:
                     P.run_pipeline(
                         conn, tenant_id=db_util.TENANT, card_id=card,
-                        call=slow,
+                        call=call,
                         prompts={s: f"prompt for {s}" for s in C.STEPS},
                         input_refs=["report:1"],
                         taxonomy_release="issue-taxonomy/v0",
                         model_for=lambda s: ("claude-haiku-4-5", "20251001"))
-                    outcomes[idx] = None
+                    outcomes[name] = None
                 except BaseException as exc:      # noqa: BLE001 — recorded
-                    outcomes[idx] = exc
+                    outcomes[name] = exc
 
-            threads = [threading.Thread(target=worker, args=(i, c))
-                       for i, c in ((1, self.conn), (2, other))]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join(timeout=60)
+            # The held call must not run out of its own budgets first.
+            with mock.patch.dict(P.BUDGETS, {
+                    "first_progress_seconds": 3600.0,
+                    "card_landing_seconds": 3600.0,
+                    "hard_timeout_seconds": 3600.0}):
+                first = threading.Thread(
+                    target=one_pass, args=("first", self.conn, held))
+                second = threading.Thread(
+                    target=one_pass, args=("second", other, answers))
+                first.start()
+                try:
+                    self.assertTrue(entered.wait(60), "the first pass never "
+                                    f"reached its U1 call: {outcomes!r}")
+                    second.start()
+                    second.join(60)
+                    waited = second.is_alive()
+                finally:
+                    release.set()
+                    first.join(60)
+                    if second.ident is not None:
+                        second.join(60)
 
-            refused = [e for e in outcomes.values() if e is not None]
-            self.assertEqual(len(outcomes), 2, "a worker never finished")
-            self.assertEqual(
-                len(refused), 1,
-                f"expected exactly one pass to be refused, got {outcomes!r} "
+            self.assertFalse(waited, "the second pass WAITED for the first "
+                                     "instead of being refused")
+            self.assertEqual(set(outcomes), {"first", "second"},
+                             "a worker never finished")
+            self.assertIsNone(outcomes["first"])
+            self.assertIn(
+                "already running", str(outcomes["second"]),
+                f"expected the second pass to be refused, got {outcomes!r} "
                 "— two concurrent passes on one card BOTH ran, and the "
                 "card now carries two competing sealed outcomes")
 
@@ -2635,13 +2689,12 @@ class DegradedLandingTest(unittest.TestCase):
         # A provider that HANGS, not one that raises instantly. The
         # instant-raise client never exercised the budget at all.
         hung = []
+        clock = SteppedCalls()
 
         def hangs(step, prompt, on_progress):
             hung.append(step)
-            time.sleep(30)          # bounded by the 4s first-progress budget
-            return _claim(step)
+            clock.hang()            # bounded by the first-progress budget
 
-        started = time.monotonic()
         out = submit_report(
             self.conn, tenant_id=db_util.TENANT,
             source_channel="member_web", reporter_ref="m@example.edu",
@@ -2655,20 +2708,23 @@ class DegradedLandingTest(unittest.TestCase):
                          "not the ADMITTED path AC-5 is about")
         # TWO-PHASE (D-137): the ≤5s promise is the LANDING, watched
         # from a second connection while the pass runs on to its own
-        # budgets — the return time is the mind's, not the promise's.
+        # budgets — the pass's end is the mind's, not the promise's. The
+        # operator's queue is read at the landing, on that connection, with
+        # the model call still pending.
         watch: dict = {}
-        w = threading.Thread(target=_watch_for_landing,
-                             args=(out["card_id"], watch))
-        w.start()
-        P.run_pipeline(
-            self.conn, tenant_id=db_util.TENANT, card_id=out["card_id"],
-            call=hangs, prompts={s: f"prompt for {s}" for s in C.STEPS},
-            input_refs=["report:1"], health=health,
-            taxonomy_release="issue-taxonomy/v0",
-            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
-        w.join()
-        rows = read_queue(self.conn, tenant_id=db_util.TENANT).rows
-        elapsed = time.monotonic() - started
+        rows = []
+        _watch_for_landing(
+            self, clock, out["card_id"], watch,
+            on_landing=lambda watcher: rows.extend(
+                read_queue(watcher, tenant_id=db_util.TENANT).rows))
+        sent = clock.statements(self.conn)
+        with clock:
+            P.run_pipeline(
+                self.conn, tenant_id=db_util.TENANT, card_id=out["card_id"],
+                call=hangs, prompts={s: f"prompt for {s}" for s in C.STEPS},
+                input_refs=["report:1"], health=health,
+                taxonomy_release="issue-taxonomy/v0",
+                model_for=lambda step: ("claude-haiku-4-5", "20251001"))
         self.assertTrue(
             hung, "the provider stub was never called, so nothing about a "
                   "dead model was exercised — the old witness invoked it "
@@ -2684,15 +2740,15 @@ class DegradedLandingTest(unittest.TestCase):
         # A BARE LITERAL. Phrased in terms of a constant, a mutation
         # moves both sides and walks through (the stream-cap lesson).
         # SINCE D-137 the promise is the LANDING the watcher saw from
-        # its own connection — the pass's return (~the u1 budget) is
-        # the mind's own clock, bounded only for sanity.
+        # its own connection; the pass's return (the u1 budget) is the
+        # mind's own clock.
         self.assertIsNotNone(
             watch.get("landed_at"),
             "the card never became operator-visible while the pass ran "
             "— the two-phase landing did not fire")
         self.assertLess(
             watch["landed_at"], 5.0,
-            f"{watch['landed_at']:.2f}s from the watcher's start to the "
+            f"{watch['landed_at']:.2f}s from the pass's start to the "
             "operator seeing the card, with the model down — AC-5's "
             "negative test is >5s is RED")
         self.assertGreater(
@@ -2700,9 +2756,10 @@ class DegradedLandingTest(unittest.TestCase):
             f"{watch['landed_at']:.2f}s — the card landed well before "
             "the deadline, so something OTHER than the card clock moved "
             "it and this test no longer measures the landing law")
-        self.assertLess(elapsed, 12.0,
-                        f"{elapsed:.2f}s — the pass outlived every "
-                        "budget it owns")
+        self.assertEqual(_sent_at(sent, 4.5), THE_LANDING)
+        self.assertEqual(len(_sent_at(sent, 0.0)), THE_OPENING, _sent_at(sent, 0.0))
+        self.assertEqual(clock.elapsed, 6.0,
+                         "the pass outlived the one budget it owns")
 
     def test_every_production_caller_carries_a_breaker_the_surface_reads(self):
         """THE INTERSTITIAL DEBT IS PAID — this is its successor law.
