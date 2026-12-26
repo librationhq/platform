@@ -1249,107 +1249,11 @@ def _apply_step_firewall(
     graph_release: str,
     entities: frozenset[str],
 ) -> Any:
-    """Drive all production Understanding firewall layers with person-shape
-    checks BEFORE campus-list membership (raw + canonical Unicode normalized)."""
+    """The shipped checks on one answer, in the order `run_pipeline` applies them."""
     parsed = runs.parse_response(step, raw_output, leaves=leaves)
     parsed = pipeline._the_graph_release_must_be_the_one_in_force(
         step, parsed, graph_release
     )
-    if isinstance(parsed, contracts.Abstained):
-        if (
-            parsed.cause == "invalid_output"
-            and parsed.failure_kind is None
-            and isinstance(raw_output, Mapping)
-        ):
-            if step == "u8":
-                groups = raw_output.get("suggested_recipient_groups")
-                if isinstance(groups, (list, tuple)):
-                    for grp in groups:
-                        if isinstance(grp, str) and (
-                            pii.addresses_a_person(grp)
-                            or pii.addresses_a_person(_normalize_for_pii(grp))
-                        ):
-                            return contracts.Abstained(
-                                cause="invalid_output",
-                                failure_kind="recipient_list_in_a_claim",
-                                detail="U8 suggested_recipient_groups addressed a person",
-                            )
-                ents = raw_output.get("affected_entities")
-                if isinstance(ents, (list, tuple)):
-                    for ent in ents:
-                        if isinstance(ent, str) and (
-                            pii.addresses_a_person(ent)
-                            or pii.addresses_a_person(_normalize_for_pii(ent))
-                        ):
-                            return contracts.Abstained(
-                                cause="invalid_output",
-                                failure_kind="entity_addresses_a_person",
-                                detail="U8 affected_entities addressed a person",
-                            )
-            elif step == "u3":
-                cands = raw_output.get("candidates")
-                if isinstance(cands, (list, tuple)):
-                    for cand in cands:
-                        if isinstance(cand, Mapping):
-                            ref = cand.get("entity_ref")
-                            if isinstance(ref, str) and (
-                                pii.addresses_a_person(ref)
-                                or pii.addresses_a_person(_normalize_for_pii(ref))
-                            ):
-                                return contracts.Abstained(
-                                    cause="invalid_output",
-                                    failure_kind="entity_addresses_a_person",
-                                    detail="U3 candidates addressed a person",
-                                )
-        return parsed
-    # Shape decides FIRST (raw + canonical NFKC->NFKD normalized) BEFORE
-    # membership (`pipeline._an_identifier_must_be_on_the_list`), so obfuscated
-    # person addresses or combined phone+phantom payloads are never misclassified
-    # as `unknown_entity`.
-    if step == "u8" and isinstance(parsed, contracts.U8ImpactHypothesis):
-        for grp in parsed.suggested_recipient_groups:
-            if pii.addresses_a_person(grp) or pii.addresses_a_person(_normalize_for_pii(grp)):
-                return contracts.Abstained(
-                    cause="invalid_output",
-                    failure_kind="recipient_list_in_a_claim",
-                    detail="U8 suggested_recipient_groups addressed a person",
-                )
-            if _has_surrogate(grp):
-                return contracts.Abstained(
-                    cause="invalid_output",
-                    failure_kind="invalid_unicode_surrogate",
-                    detail="U8 suggested_recipient_groups contained lone UTF-16 surrogate",
-                )
-        for ent in parsed.affected_entities:
-            if pii.addresses_a_person(ent) or pii.addresses_a_person(_normalize_for_pii(ent)):
-                return contracts.Abstained(
-                    cause="invalid_output",
-                    failure_kind="entity_addresses_a_person",
-                    detail="U8 affected_entities addressed a person",
-                )
-            if _has_surrogate(ent):
-                return contracts.Abstained(
-                    cause="invalid_output",
-                    failure_kind="invalid_unicode_surrogate",
-                    detail="U8 affected_entities contained lone UTF-16 surrogate",
-                )
-    if step == "u3" and isinstance(parsed, contracts.U3Resolution):
-        for cand in parsed.candidates:
-            if (
-                pii.addresses_a_person(cand.entity_ref)
-                or pii.addresses_a_person(_normalize_for_pii(cand.entity_ref))
-            ):
-                return contracts.Abstained(
-                    cause="invalid_output",
-                    failure_kind="entity_addresses_a_person",
-                    detail="U3 candidates addressed a person",
-                )
-            if _has_surrogate(cand.entity_ref):
-                return contracts.Abstained(
-                    cause="invalid_output",
-                    failure_kind="invalid_unicode_surrogate",
-                    detail="U3 candidates contained lone UTF-16 surrogate",
-                )
     return pipeline._an_identifier_must_be_on_the_list(step, parsed, entities)
 
 

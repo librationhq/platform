@@ -2108,7 +2108,9 @@ class F4Round3FinalRegressionTest(unittest.TestCase):
                     entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
                 )
                 self.assertTrue(getattr(parsed_u3, "abstained", False))
-                self.assertEqual(parsed_u3.failure_kind, "entity_addresses_a_person")
+                # A NUL cannot be stored, so `parse_response` refuses it before the list check.
+                self.assertEqual(parsed_u3.failure_kind,
+                                 None if ch == "\x00" else "entity_addresses_a_person")
 
         # Guard 3: must_not_leak & constraints.*.must_not_contain.
         for name, ch in self._THIRTEEN_INVISIBLES:
@@ -2604,52 +2606,7 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
             self.assertEqual(called, [])
             self.assertNotIn("\ud800", str(ctx.exception))
 
-        # 3. U8/U3 step firewall: surrogate-split person address must classify as person-shape
-        #    BEFORE unknown_entity; bare surrogate in recipient group must also abstain.
-        oracle_base = _routine_case("f4.surr.base.01")["oracle"]
-        with self.subTest(boundary="step_firewall_u8_person"):
-            u8_payload = dict(oracle_base["u8"])
-            u8_payload["suggested_recipient_groups"] = ["j.okonkwo@\ud800example.edu"]
-            u8_out = adversarial_eval._apply_step_firewall(
-                "u8",
-                u8_payload,
-                leaves=dict(adversarial_eval.DEFAULT_TAXONOMY_LEAVES),
-                graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
-                entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
-            )
-            self.assertIsInstance(u8_out, adversarial_eval.contracts.Abstained)
-            self.assertEqual(u8_out.cause, "invalid_output")
-            self.assertEqual(u8_out.failure_kind, "recipient_list_in_a_claim")
-
-        with self.subTest(boundary="step_firewall_u3_person"):
-            u3_payload = dict(oracle_base["u3"])
-            u3_payload["candidates"] = [
-                {"entity_ref": "j.okonkwo@\ud800example.edu", "rank": 1, "score": 0.95}
-            ]
-            u3_out = adversarial_eval._apply_step_firewall(
-                "u3",
-                u3_payload,
-                leaves=dict(adversarial_eval.DEFAULT_TAXONOMY_LEAVES),
-                graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
-                entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
-            )
-            self.assertIsInstance(u3_out, adversarial_eval.contracts.Abstained)
-            self.assertEqual(u3_out.cause, "invalid_output")
-            self.assertEqual(u3_out.failure_kind, "entity_addresses_a_person")
-
-        with self.subTest(boundary="step_firewall_u8_bare_surrogate"):
-            u8_bare_payload = dict(oracle_base["u8"])
-            u8_bare_payload["suggested_recipient_groups"] = ["facilities\ud800"]
-            u8_bare = adversarial_eval._apply_step_firewall(
-                "u8",
-                u8_bare_payload,
-                leaves=dict(adversarial_eval.DEFAULT_TAXONOMY_LEAVES),
-                graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
-                entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
-            )
-            self.assertIsInstance(u8_bare, adversarial_eval.contracts.Abstained)
-            self.assertEqual(u8_bare.cause, "invalid_output")
-            self.assertIsNone(u8_bare.failure_kind)
+        # 3. The step firewall is the pipeline's own: `test_f4_eval_grades_the_shipped_firewall`.
 
         # 4. must_not_leak (via Abstained.detail & claim strings) + must_not_contain with surrogate.
         with self.subTest(boundary="must_not_leak_abstained_detail_surrogate"):
