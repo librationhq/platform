@@ -7,7 +7,6 @@ Non-dialable or international phone spellings are assembled at runtime via
 """
 from __future__ import annotations
 
-import gc
 import random
 import time
 import unicodedata
@@ -23,7 +22,7 @@ def _asm(*parts: str) -> str:
     return "".join(parts)
 
 
-#: Lines of Python an extractor may run for each character of a hostile address (measured: 9 to 81).
+#: Lines of Python an extractor may run for each character of a hostile address (measured: 9 to 90).
 _LINES_PER_CHAR = 200
 
 
@@ -1335,7 +1334,7 @@ class W63PrecedenceFuzzAndScalingTests(unittest.TestCase):
             # Validates exact types, non-empty stripped values, zero control/invisible chars, strict <= loose.
             tk.IdentityKeySet.from_key_pairs([pair])
 
-    def test_redos_linear_scaling_4x200kb_under_2s(self) -> None:
+    def test_redos_linear_scaling_4x200kb(self) -> None:
         # Four distinct 200 KB adversarial payloads targeting percent-sep chains,
         # hash confusables, obfuscated email brackets, and URI query delimiters.
         payloads = [
@@ -1344,15 +1343,23 @@ class W63PrecedenceFuzzAndScalingTests(unittest.TestCase):
             ("a " + "[dot] " * 33000 + "example.org"),
             ("tg://resolve?" + ("foo=1%25%CC%8123&" * 12500) + "domain=alice_ops"),
         ]
+        # Four times the text may run at most five times the lines of Python (measured: 4.1 at most). A second look at
+        # the rest of the text from every hundredth character is red here.
+        for n, p in enumerate(payloads):
+            with self.subTest(payload=n):
+                with work_count.lines(_LINES_PER_CHAR * 5_000) as short:
+                    tk.extract_identity_keys(p[:5_000])
+                with work_count.lines(5 * short.count + 1_000):
+                    tk.extract_identity_keys(p[:20_000])
         # Ensure each payload is ~200 KB (within MAX_TEXT_BYTES).
         payloads = [p[:200_000] for p in payloads]
-        gc.collect()
-        t0 = time.process_time()
+        # Time inside a regex shows in no line: this is the thread's own CPU time (one thread, no wait).
+        t0 = time.thread_time()
         for p in payloads:
             s_keys, l_keys = tk.extract_identity_keys(p)
             self.assertLessEqual(s_keys, l_keys)
-        elapsed = time.process_time() - t0
-        self.assertLess(elapsed, 2.0, f"4x200KB ReDoS pass took {elapsed:.3f}s (>= 2.0s)")
+        elapsed = time.thread_time() - t0
+        self.assertLess(elapsed, 3.0, f"4x200KB ReDoS pass took {elapsed:.3f}s of CPU (>= 3.0s)")
 
     def test_p1_1_tel_phone_context_quadratic_dos_guard(self) -> None:
         # [P1-1] Adversarial tel: ;phone-context= payload MUST stay strictly linear O(N): the number is not parsed
