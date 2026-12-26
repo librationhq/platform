@@ -70,6 +70,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from packages.spine.api import app as api  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 
 TENANT_A = "00000000-0000-4000-8000-0000000000a1"
@@ -121,6 +122,10 @@ class _PgCarrierStore:
         self._mu = threading.Lock()
         self._lock_table_mu = threading.Lock()
         self._advisory_locks: dict[str, threading.Lock] = {}
+        # A second delivery has shown its hand: it waits for an advisory lock
+        # (whose key is then listed), or it went past without waiting.
+        self.second_seen = threading.Event()
+        self.waited_for: list[str] = []
         self.now: datetime = now or datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
         self.tenants: dict[str, dict] = {
             TENANT_A: {"synthetic": True},
@@ -244,7 +249,10 @@ class _PgCarrierConn:
         if any(k == key for k, _ in self._held_locks):
             return
         lk = self.store.advisory_lock(key)
-        lk.acquire()
+        if not lk.acquire(blocking=False):
+            self.store.waited_for.append(key)
+            self.store.second_seen.set()
+            lk.acquire()
         self._held_locks.append((key, lk))
         # Simulate READ COMMITTED visibility of peer transactions committed
         # while we waited on this lock.
@@ -970,8 +978,10 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
         release = threading.Event()
 
         def _slow_first(_conn, _kwargs):
+            if entered.is_set():
+                store.second_seen.set()  # filing beside the first: no lock held it
             entered.set()
-            release.wait(timeout=5.0)
+            release.wait(lock_waits.HANG)
 
         submit_fn, calls = _fake_submit_report_factory(store, hook=_slow_first)
         payload = {
@@ -1000,19 +1010,19 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
             mock.patch("packages.spine.reply_thread.thread", return_value=[]),
             mock.patch("packages.spine.reply_thread.provenance", return_value={}),
         ):
-            t1 = threading.Thread(target=_worker, args=("first",))
-            t2 = threading.Thread(target=_worker, args=("second",))
+            t1 = threading.Thread(target=_worker, args=("first",), daemon=True)
+            t2 = threading.Thread(target=_worker, args=("second",), daemon=True)
+            self.addCleanup(release.set)
             t1.start()
-            self.assertTrue(entered.wait(timeout=5.0), "first delivery never reached submit_report")
+            self.assertTrue(entered.wait(lock_waits.HANG), "first delivery never reached submit_report")
             t2.start()
-            # Give thread 2 a moment to contend on the advisory lock while t1 holds it.
-            t2.join(timeout=0.15)
-            self.assertTrue(t2.is_alive(), "concurrent duplicate must wait on the delivery lock")
+            # The first delivery stays open until the second is seen at its lock.
+            self.assertTrue(store.second_seen.wait(lock_waits.HANG), "the second delivery never arrived")
+            self.assertTrue(
+                any("SM-race-001" in key for key in store.waited_for),
+                "concurrent duplicate must wait on the delivery lock")
             release.set()
-            t1.join(timeout=5.0)
-            t2.join(timeout=5.0)
-        self.assertFalse(t1.is_alive())
-        self.assertFalse(t2.is_alive())
+            lock_waits.finish(self, t1, t2)
 
         r1, r2 = results["first"], results["second"]
         self.assertEqual(r1.status_code, 200, r1.text)
@@ -1033,8 +1043,9 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
             attempt[0] += 1
             if attempt[0] == 1:
                 entered.set()
-                release.wait(timeout=5.0)
+                release.wait(lock_waits.HANG)
                 raise RuntimeError("transient intake fault")
+            store.second_seen.set()
 
         submit_fn, calls = _fake_submit_report_factory(store, hook=_fail_first_then_ok)
         payload = {
@@ -1063,16 +1074,19 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
             mock.patch("packages.spine.reply_thread.thread", return_value=[]),
             mock.patch("packages.spine.reply_thread.provenance", return_value={}),
         ):
-            t1 = threading.Thread(target=_worker, args=("first",))
-            t2 = threading.Thread(target=_worker, args=("second",))
+            t1 = threading.Thread(target=_worker, args=("first",), daemon=True)
+            t2 = threading.Thread(target=_worker, args=("second",), daemon=True)
+            self.addCleanup(release.set)
             t1.start()
-            self.assertTrue(entered.wait(timeout=5.0))
+            self.assertTrue(entered.wait(lock_waits.HANG))
             t2.start()
-            t2.join(timeout=0.15)
-            self.assertTrue(t2.is_alive())
+            self.assertTrue(store.second_seen.wait(lock_waits.HANG), "the retry never arrived")
+            self.assertTrue(
+                any("SM-race-rollback" in key for key in store.waited_for),
+                "the retry must wait on the delivery lock")
+            self.assertEqual(attempt[0], 1, "the retry ran beside the open first attempt")
             release.set()
-            t1.join(timeout=5.0)
-            t2.join(timeout=5.0)
+            lock_waits.finish(self, t1, t2)
 
         self.assertEqual(results["first"].status_code, 500)
         self.assertEqual(results["second"].status_code, 200, results["second"].text)
