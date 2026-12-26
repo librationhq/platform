@@ -238,7 +238,6 @@ class AssetDeliveryTest(unittest.TestCase):
     def test_a_file_that_changes_until_its_gzip_form_is_made_goes_out_as_it_always_did(self):
         case = type(self)
         for before, moment in ((case.half, {"read_to_made": case.whole_and_dated}),
-                               (case.whole_and_dated, {"look_to_open": case.half}),
                                (case.whole_and_dated, {"open_to_read": case.half})):
             with self.subTest(before=before.__name__, moment=moment):
                 before(self)
@@ -246,6 +245,15 @@ class AssetDeliveryTest(unittest.TestCase):
                     headers = self.wire(f"/assets/{JS}")[1]
                 self.assertNotIn("content-encoding", headers)
                 self.assertFalse(self.layer()._packed)
+
+    def test_the_headers_of_an_answer_are_those_of_the_file_whose_bytes_it_holds(self):
+        """`StaticFiles` saw the whole file, and another one stands there when it is opened."""
+        case = type(self)
+        self.whole_and_dated()
+        with self.at(look_to_open=case.half):
+            _, headers, body = self.wire(f"/assets/{JS}")
+        self.assertEqual(gzip.decompress(body), FILES[JS][:70_000].encode())
+        self.assertEqual((headers, body), self.wire(f"/assets/{JS}")[1:])
 
     def test_a_browser_that_met_a_copy_has_the_whole_script_after_it(self):
         """Every order of the moments of a copy in her first visit. Then the copy is done and she comes back: her

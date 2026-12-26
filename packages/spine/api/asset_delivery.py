@@ -36,6 +36,10 @@ def _version(seen: os.stat_result) -> tuple:
     return seen.st_ino, seen.st_size, seen.st_mtime_ns, seen.st_ctime_ns
 
 
+def _tag(headers: Headers) -> str:
+    return headers.get("etag", "")[:-1] + '-gzip"'
+
+
 class AssetDelivery:
     def __init__(self, app):
         self.app = app
@@ -64,19 +68,17 @@ class AssetDelivery:
         status, raw, file = await self._found(
             {**scope, "headers": [(k, v) for k, v in scope["headers"] if k.lower() not in skip]}, receive)
         headers = MutableHeaders(raw=raw)
-        seen = headers.get("etag", "")
-        tag = seen[:-1] + '-gzip"'
         held = [t.strip().removeprefix("W/") for t in (tags or "").split(",")]
-        if status == 200 and (held == ["*"] or tag in held):
+        if status == 200 and (held == ["*"] or _tag(headers) in held):
             status = 304
         body = b""
         if status == 200 and file:  # one visitor makes the form, in a thread; the others wait and hold nothing
-            body = await anyio.to_thread.run_sync(self._form, file, seen, limiter=self._one)
+            headers, body = await anyio.to_thread.run_sync(self._form, file, limiter=self._one)
         if status != 304 and not body:  # an error, or a file that is being written or has just gone
             await self.app(scope, receive, as_before)
             return
 
-        headers["etag"], headers["vary"] = tag, "Accept-Encoding"
+        headers["etag"], headers["vary"] = _tag(headers), "Accept-Encoding"
         if status == 304:
             for name in _NOT_ON_304:
                 del headers[name]
@@ -105,22 +107,20 @@ class AssetDelivery:
         await self.app({**scope, "method": "GET", "extensions": extensions}, receive, keep)
         return start.get("status"), start.get("headers", []), file
 
-    def _form(self, file: str, tag: str) -> bytes:
-        """The gzip form of the file that `StaticFiles` saw, made once for each version of it. Nothing when the file
-        is another one by now, or changes until the form is made: the form names its own length, so a browser could
-        not tell half a script from the whole. `_one` lets one thread in at a time."""
+    def _form(self, file: str) -> tuple:
+        """The file's gzip form, made once for each version of it, and the headers of the file it was made of:
+        `StaticFiles` looked a moment before. No form when the file changes until it is made: the form names its own
+        length, so a browser could not tell half a script from the whole. `_one` lets one thread in at a time."""
         try:
             with open(file, "rb") as opened:
                 seen = os.fstat(opened.fileno())
-                if FileResponse(file, stat_result=seen).headers["etag"] != tag:
-                    return b""
                 name = file.lower()  # where a file system folds case, every spelling is this one file
                 version, form = self._packed.get(name, (None, b""))
                 if version != _version(seen):
                     form = gzip.compress(opened.read(), 6, mtime=0)
                     if _version(os.fstat(opened.fileno())) != _version(seen):
-                        return b""
+                        return None, b""
                     self._packed[name] = _version(seen), form
-                return form
+                return FileResponse(file, stat_result=seen).headers, form
         except OSError:
-            return b""
+            return None, b""
