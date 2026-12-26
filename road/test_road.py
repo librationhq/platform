@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import tier, trust  # noqa: E402
+import clocks, tier, trust  # noqa: E402
 
 REAL_LOAD_MAP = tier.load_map
 M = tier.load_map()
@@ -1654,7 +1654,8 @@ class TheRealTree(unittest.TestCase):
             index = build(tests)
             return Kept(index, token_list=Tokens(index["token_list"]), by_tail=Kept(), by_char=Kept())
 
-        with patch.object(tier, "_build_word_index", counted):
+        # The alarm ends a search that the count above does not see; the whole takes about 3 s of CPU.
+        with patch.object(tier, "_build_word_index", counted), clocks.cpu_alarm(60):
             result = tier.compute(changes, M, None, {rel: Text(text) for rel, text in tests.items()})
         print(f"--tree: {len(tests)} test files, {len(changes)} changed paths, their text gone through {times:.1f} times",
               file=sys.stderr)
@@ -1668,7 +1669,8 @@ class TheRealTree(unittest.TestCase):
 
     def test_a_path_is_held_against_each_rule_a_few_times_and_no_more_when_the_change_is_large(self):
         """The other half of a large change's cost: at most twice for the path, and twice for each name on its way."""
-        looks = []
+        paths = [f"evidence/gone/{i}/report-{i}-of-a-door.md" for i in range(100)] + ["road/tier.py", "web/src/x.test.tsx"]
+        looks, limit = [], sum(len(M["rules"]) * (2 + 2 * len(p.split("/"))) for p in paths)
 
         class Look:
             def __init__(self, pattern):
@@ -1676,13 +1678,13 @@ class TheRealTree(unittest.TestCase):
 
             def fullmatch(self, text):
                 looks.append(1)
+                if len(looks) > limit:  # here, not after a product that never comes back
+                    raise clocks.TooMuchWork(f"more than {limit} looks at a rule for {len(paths)} paths")
                 return self.pattern.fullmatch(text)
 
         counted = dict(M, rules=[dict(r, re=Look(r["re"])) for r in M["rules"]])
-        paths = [f"evidence/gone/{i}/report-{i}-of-a-door.md" for i in range(100)] + ["road/tier.py", "web/src/x.test.tsx"]
         self.assertEqual(tier.compute([("M", p) for p in paths], counted), tier.compute([("M", p) for p in paths], M))
         self.assertGreater(len(looks), len(paths))
-        self.assertLessEqual(len(looks), sum(len(M["rules"]) * (2 + 2 * len(p.split("/"))) for p in paths))
 
 
 if __name__ == "__main__":

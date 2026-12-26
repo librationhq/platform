@@ -1,10 +1,11 @@
 """road/clocks.py: what a test under road/ uses in place of a limit on the machine's own clock. A runner that is
 busy, or stands still for seconds, changes none of these answers. Tests import it; no check does."""
-import contextlib, os, tempfile, time
+import contextlib, os, signal, tempfile, time
 from unittest.mock import patch
 
 _STEPPED = """\
-import time
+import signal, time
+signal.alarm(240)  # ends a child that waits for ever on a clock that stands; no answer depends on it
 _now = [0.0]
 def _sleep(seconds):
     _now[0] += seconds
@@ -27,9 +28,32 @@ def stepped_worker():
             yield
 
 
+class TooMuchWork(BaseException):
+    """Not an Exception, so that no `except Exception` of the product and no assertRaises takes it for a refusal."""
+
+
+@contextlib.contextmanager
+def cpu_alarm(seconds):
+    """End a computation that would never come back: raise TooMuchWork after `seconds` of this process's own CPU.
+    It proves nothing by itself, it makes an endless product red and not a job that hangs. Waiting for a CPU uses
+    none, so a busy machine does not set it off; what sleeps is not ended. A long call in C is ended when it returns,
+    a search of `re` after some thousand steps. Main thread only."""
+    def on_alarm(_signum, _frame):
+        raise TooMuchWork(f"ended after {seconds} s of CPU")
+
+    before = signal.signal(signal.SIGPROF, on_alarm)
+    try:
+        signal.setitimer(signal.ITIMER_PROF, seconds)
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_PROF, 0)
+        signal.signal(signal.SIGPROF, before)
+
+
 PIECES, ROUNDS = 16, 5
 GROWS = 4.0  # the limit of `grown`: work in proportion reads about 1 or less, quadratic work up to PIECES
 CPU = 0.5  # the limit of `seconds`: the dearest text in use costs 0.045 s on a machine with a load of 137
+ENDS = 10  # seconds of CPU for all rounds of one text, 19 times what the dearest takes; more is no result but an end
 
 
 def growth(work, size):
@@ -53,6 +77,10 @@ def growth(work, size):
 
 def check_growth(case, work, size, words):
     """The test `case` fails when `work` grows faster than its input, or takes long for its size."""
-    grown, seconds = growth(work, size)
+    try:
+        with cpu_alarm(ENDS):
+            grown, seconds = growth(work, size)
+    except TooMuchWork as end:
+        case.fail(f"{words}: {end}")
     case.assertLess(grown, GROWS, f"{words}: {PIECES} times the input takes {grown * PIECES:.0f} times the work")
     case.assertLess(seconds, CPU, f"{words}: seconds of CPU")
