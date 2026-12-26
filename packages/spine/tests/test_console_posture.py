@@ -28,6 +28,7 @@ import sys
 import unittest
 import uuid
 from datetime import datetime, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -162,6 +163,32 @@ class SendPostureTest(unittest.TestCase):
                          "witness did not discriminate")
 
     # ── the attribution the gravest switch owes ──────────────────────────
+    def test_with_NO_PLATFORM_ROW_the_console_and_the_fence_both_read_FROZEN(self):
+        """A platform switch that cannot be found proves nothing about sends,
+        so both reads must refuse. 0083 lets nobody delete the row, so the
+        product's own statements are run with a key that no row has."""
+        renamed = []
+
+        class NoPlatformRow(psycopg.Cursor):
+            def execute(self, query, params=None, **kwargs):
+                if "global_send_freeze" in query:
+                    renamed.append(query)
+                    query = query.replace("global_send_freeze", "no_such_switch")
+                return super().execute(query, params, **kwargs)
+
+        self.assertTrue(self._posture().sends_open, "fixture precondition")
+        self.assertTrue(self._fence_says_open(), "fixture precondition")
+        # Put back before tearDown, which moves the real switch.
+        with mock.patch.object(self.conn, "cursor_factory", NoPlatformRow):
+            display = self._posture()
+            console_reads = len(renamed)
+            fence_says_open = self._fence_says_open()
+        self.assertEqual((console_reads, len(renamed)), (1, 2),
+                         "one of the two reads did not run without the row")
+        self.assertTrue(display.frozen_globally)
+        self.assertFalse(display.sends_open)
+        self.assertFalse(fence_says_open)
+
     def test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON(self):
         set_freeze(self.conn, actor_ref="R.Okafor",
                    reason="gateway returning 500s", frozen=True,
