@@ -1921,6 +1921,14 @@ def _born_emergency(conn, tenant_id, *, words, tier, provenance,
     return {"card_id": born["card_id"], "report_id": born["report_id"]}
 
 
+def _words_key(concerns: dict) -> bytes:
+    """The content key of the words a stored appeal holds, taken as
+    `open_appeal` takes an arriving one's."""
+    said = concerns.get("uncovered_claim", concerns)
+    parts = (said.get("description"), said.get("where"), said.get("when"))
+    return content_key(" ".join(p for p in parts if p))
+
+
 def _same_words(cur, tenant_id, key, report_id=None, hit=False,
                 anchor_card=None, can_engage=False):
     """THE CONTENT LEG, on 0011's short clock (door 5049's A5), and on ONE
@@ -2031,9 +2039,7 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         if (hit and report_id is None
                 and overlay not in ("engaged", "contact_attempted")):
             continue
-        said = concerns.get("uncovered_claim", concerns)
-        parts = (said.get("description"), said.get("where"), said.get("when"))
-        if content_key(" ".join(p for p in parts if p)) == key:
+        if _words_key(concerns) == key:
             if (anchored_hit
                     and (str(card) != str(anchor_card)
                          or opened_by != f"reporter-of:{report_id}"
@@ -2523,8 +2529,12 @@ def readmit_appeal(conn, *, tenant_id: str, payload: dict,
     (`damper.readmit_quarantined`, whose transaction this joins). Its
     `report_id` is the one the door read from her receipt before it queued,
     as at the drain. The cap decides again (ruling C4-3), so the answer is
-    `submit_appeal`'s; `ValueError` or `NotYours` when it cannot be
-    opened."""
+    `submit_appeal`'s; `ValueError` or `NotYours` when it cannot be opened.
+
+    Refused where it would fold into an open appeal that does not hold these
+    words, now or when the queue drains: a seat would be told it is heard
+    and nobody would read it. An open appeal with the same words is this
+    appeal."""
     said = payload["appeal"]
     report_id = said.get("report_id")
     if report_id is not None:
@@ -2534,8 +2544,31 @@ def readmit_appeal(conn, *, tenant_id: str, payload: dict,
              "where": said.get("where"), "when": said.get("when"),
              "provenance": provenance}
     _validate_appeal(**entry, anchored=report_id is not None)
-    return _open_or_queue(conn, tenant_id=tenant_id, report_id=report_id,
-                          **entry)
+    out = _open_or_queue(conn, tenant_id=tenant_id, report_id=report_id,
+                         **entry)
+    with conn.cursor() as cur:
+        if out.get("collapsed"):
+            cur.execute("SELECT concerns FROM spine.appeals WHERE "
+                        "tenant_id = %s AND appeal_id = %s",
+                        (tenant_id, out["appeal_id"]))
+        elif (out["disposition"] == "queued"
+              and not tripwire_hit(entry["words"])):
+            # calm and queued, so un-anchored: the drain's identity leg
+            cur.execute("SELECT a.concerns " + _SAME_IDENTITY_OPEN
+                        + "ORDER BY a.created_at LIMIT 1",
+                        {"t": tenant_id, "report": None,
+                         "by": entry["by"],
+                         "window": APPEAL_BURST["window_seconds"],
+                         "non_contested": list(_NON_CONTESTED_ACTS),
+                         "fold_ignored": list(_FOLD_IGNORED_ACTS)})
+        else:
+            return out
+        row = cur.fetchone()
+    if row is not None and _words_key(row[0]) != _words_key(
+            {"description": entry["words"], "where": entry["where"],
+             "when": entry["when"]}):
+        raise ValueError(HAS_AN_OPEN_APPEAL)
+    return out
 
 
 def _open_or_queue(conn, *, tenant_id: str, by: str | None, words: str,
@@ -2649,6 +2682,11 @@ ELEVATED_SHIELD_ONLY = (
     "may hold, take over, or answer it. Nothing was written.")
 ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
                     "sealed (0112)")
+#: a dead-lettered appeal that would fold (`readmit_appeal`); the day is
+#: `APPEAL_BURST`'s
+HAS_AN_OPEN_APPEAL = (
+    "This member has an open appeal, so this one can be put back once that "
+    "is answered, or a day after it was opened. Nothing was written.")
 #: (2026-11-26, issue #635, first slice) the three refusals of a handling
 #: answer, each a routine 409 a seat reads; nothing is written. KIND: a
 #: question with no object has no handling to answer. STILL_CLOSED: "was

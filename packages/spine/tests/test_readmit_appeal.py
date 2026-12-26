@@ -1,10 +1,9 @@
-"""Which door a re-admitted dead letter is handed to, without a database.
+"""Re-admitting a dead-lettered appeal, without a database.
 
-`damper.readmit_quarantined` must hand a payload that carries `appeal` to the
-appeal organ and never to `submit_report`, which would file a member's appeal
-as a new report. Only that choice, and what the seat is answered, is claimed
-here: what each door writes, and that it lands with the row's mark, is
-`test_readmit_appeal_pg`'s, on a real database.
+Three choices `damper.readmit_quarantined` makes: the appeal organ and never
+`submit_report`; a payload that is no appeal is refused; and so is one that
+would fold into an open appeal without its words. The connection is a
+stand-in, so what is written is `test_readmit_appeal_pg`'s to prove.
 """
 import contextlib
 import json
@@ -29,11 +28,12 @@ PROVENANCE = {"source": "member_web", "chain": "direct",
 
 
 class _Row:
-    """A connection that hands back one open quarantine row and records what
-    is written after it."""
+    """A connection that hands back one open quarantine row, and the words of
+    her open appeal, and records what is written."""
     autocommit = True
 
-    def __init__(self, payload):
+    def __init__(self, payload, open_appeal):
+        self.open_appeal = open_appeal
         self.row = ({"source": damper.INTAKE_SOURCE, "overflow_id": QID,
                      "payload": payload}, WHEN, WHEN, "the machine's reason")
         self.sql, self.answer = [], None
@@ -49,6 +49,7 @@ class _Row:
     def execute(self, sql, params=()):
         self.sql.append((sql, params))
         self.answer = ((uuid.UUID(TENANT),) if "current_tenant" in sql
+                       else self.open_appeal if "spine.appeals" in sql
                        else self.row)
 
     def fetchone(self):
@@ -63,44 +64,40 @@ def _payload(**extra):
             "provenance": PROVENANCE, "occurred_at": None, **extra}
 
 
-class TheDoorARowIsHandedTo(unittest.TestCase):
+class ReadmittedWithoutADatabase(unittest.TestCase):
 
-    def _readmit(self, payload, opened):
-        conn = _Row(payload)
-        report = {"disposition": "admitted", "card_id": CARD,
-                  "report_id": REPORT}
-        with mock.patch.object(damper, "submit_report",
-                               return_value=report) as filed, \
+    def _readmit(self, said, opened, open_appeal=None):
+        """(the answer or its refusal, the seal, was the copy cut)"""
+        conn = _Row(_payload(appeal=said), open_appeal)
+        with mock.patch.object(damper, "submit_report", return_value={
+                "disposition": "admitted", "card_id": CARD,
+                "report_id": REPORT}) as filed, \
                 mock.patch.object(appeal, "_open_or_queue", create=True,
-                                  **opened) as entered:
+                                  **opened):
             try:
                 out = damper.readmit_quarantined(
                     conn, tenant_id=TENANT, quarantine_id=QID,
                     operator_ref="dean-rivera", reason="Fictional: cured.")
             except ValueError as exc:
                 out = exc
-        seals = [json.loads(p[-1]) for s, p in conn.sql
-                 if "quarantine.readmitted" in s]
-        cut = any("jsonb_build_object" in s for s, _ in conn.sql)
-        return out, filed, entered, seals, cut
+        filed.assert_not_called()
+        return (out,
+                [json.loads(p[-1]) for s, p in conn.sql
+                 if "INSERT INTO spine.event_staging" in s],
+                any("jsonb_build_object" in s for s, _ in conn.sql))
+
+    def _opened(self, **over):
+        return {"return_value": {
+            "disposition": "appealed", "appeal_id": APPEAL, "card_id": CARD,
+            "report_id": REPORT, "held_by": "ops-lead", "collapsed": False,
+            "emergency": None, **over}}
 
     def test_an_appeal_never_reaches_submit_report(self):
-        out, filed, entered, [seal], cut = self._readmit(
-            _payload(reporter_ref=None, appeal={
-                "where": None, "when": None, "report_id": REPORT}),
-            {"return_value": {
-                "disposition": "appealed", "appeal_id": APPEAL,
-                "card_id": CARD, "report_id": REPORT, "held_by": "ops-lead",
-                "collapsed": False, "emergency": None}})
-        filed.assert_not_called()
-        said = entered.call_args.kwargs
-        self.assertEqual(
-            (said["by"], said["words"], said["report_id"],
-             said["provenance"]),
-            (None, _payload()["content_text"], REPORT, PROVENANCE))
-        self.assertEqual({k for k in out},
-                         {"quarantine_id", "readmitted_by", "readmitted_at",
-                          "disposition", "appeal_id"})
+        out, [seal], cut = self._readmit(
+            {"where": None, "when": None, "report_id": REPORT},
+            self._opened())
+        self.assertEqual(set(out), {"quarantine_id", "readmitted_by",
+                                    "readmitted_at", "disposition"})
         self.assertEqual(seal["appeal_id"], APPEAL)
         self.assertNotIn("report_id", seal)
         self.assertTrue(cut)
@@ -113,19 +110,27 @@ class TheDoorARowIsHandedTo(unittest.TestCase):
                 ({"report_id": REPORT},
                  {"side_effect": appeal.NotYours("not hers")})):
             with self.subTest(said=said):
-                out, filed, _, seals, cut = self._readmit(
-                    _payload(appeal=said), opened)
+                out, seals, cut = self._readmit(said, opened)
                 self.assertIsInstance(out, ValueError)
-                filed.assert_not_called()
                 self.assertEqual((seals, cut), ([], False))
 
-    def test_CONTROL_a_report_still_goes_to_submit_report(self):
-        out, filed, entered, [seal], cut = self._readmit(_payload(), {})
-        filed.assert_called_once()
-        entered.assert_not_called()
-        self.assertEqual((out["disposition"], seal["report_id"], cut),
-                         ("admitted", REPORT, True))
-        self.assertNotIn("appeal_id", seal)
+    def test_a_fold_is_refused_unless_the_open_appeal_holds_the_words(self):
+        said = {"where": "The annex", "when": "Monday", "report_id": None}
+        queued = {"return_value": {"disposition": "queued",
+                                   "overflow_id": QID}}
+        for opened in (self._opened(collapsed=True), queued):
+            for words, refused in (("Something else.", True),
+                                   (_payload()["content_text"], False)):
+                with self.subTest(opened=opened, refused=refused):
+                    out, seals, _ = self._readmit(said, opened, (
+                        {"uncovered_claim": {
+                            "description": words, "where": "The annex",
+                            "when": "Monday"}},))
+                    if refused:
+                        self.assertEqual(str(out), appeal.HAS_AN_OPEN_APPEAL)
+                        self.assertEqual(seals, [])
+                    else:
+                        self.assertIsInstance(out, dict)
 
 
 if __name__ == "__main__":

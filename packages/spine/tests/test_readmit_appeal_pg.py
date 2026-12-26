@@ -3,20 +3,24 @@
 Past the web door's cap an appeal waits in `spine.intake_overflow` with an
 `appeal` key in its payload. A drain that cannot open it files the row in
 `spine.staging_quarantine`, and a seat may re-admit it
-(`POST /api/console/quarantine/{id}/readmit`). Filed as a report instead, a
-new report and card are made of the member's words, the row is marked handled,
-its copy is cut, and nobody ever reviews what she contested.
+(`POST /api/console/quarantine/{id}/readmit`). Filed as a report instead,
+nobody would ever review what she contested.
 
 The ways this can fail, each with its witness:
   1. a report is made of an appeal's words, or the appeal loses its words, its
-     identity, its report or the moment the door received it (the two opened);
-  2. it jumps a full window, or is lost there (ruling C4-3, the overflowed);
-  3. an appeal that cannot be opened is marked handled (the refused);
-  4. a second re-admission opens a second appeal (the unanchored);
-  5. the seat that put it back is read as a seat she contests, so a one-seat
-     campus has nobody to answer her next one (the anchored);
-  6. her words are cut from the copy though no appeal holds them (the folded);
-  7. a re-admitted REPORT stops becoming a report (the control).
+     identity, its report or the moment the door received it (unanchored,
+     anchored);
+  2. it jumps a full window, or is lost there (ruling C4-3; full window);
+  3. an appeal that cannot be opened is marked handled (cannot be opened);
+  4. it folds into an open appeal without its words, and the seat is told it
+     is heard (would fold); or it is kept out though the open one holds the
+     same words (same alarm twice);
+  5. two presses open two appeals (unanchored; two seats at once);
+  6. putting it back makes the seat one she contests (anchored), or frees a
+     seat she does contest (contested seat);
+  7. a seat in the implicated chain can tell her contest from any other, or
+     an elevated report's contest can be opened by nobody (elevated);
+  8. a re-admitted report stops becoming a report (the control).
 
 Driven through the HTTP doors as the restricted `spine_app` role; the owner's
 connection is the reader and the fixtures. Fictional campus and identities
@@ -139,7 +143,8 @@ class ReadmittedAppeal(base._Campus):
 
     # ── the witnesses ────────────────────────────────────────────────────
     def test_an_UNANCHORED_appeal_is_opened_as_itself_and_only_once(self):
-        """RED on the old code: one report and no appeal hold her words."""
+        """The appeal holds what she said and when, a named human holds the
+        appeal, the copy is cut, and a second press opens nothing."""
         self._on_call(OPS)
         words = "Nobody told me the fictional Readmit Annex was shut."
         qid, payload = self._dead_letter({
@@ -162,7 +167,7 @@ class ReadmittedAppeal(base._Campus):
         self.assertEqual(
             {k: v for k, v in r.json().items() if k != "readmitted_at"},
             {"quarantine_id": qid, "readmitted_by": OKAFOR,
-             "disposition": "appealed", "appeal_id": appeal_id})
+             "disposition": "appealed"})
         copy, still_open = self._copy(qid)
         self.assertFalse(still_open)
         self.assertEqual(copy["payload"], {"source_channel": "member_web"},
@@ -174,9 +179,8 @@ class ReadmittedAppeal(base._Campus):
         self.assertEqual(self._made_of(words), (0, appeals))
 
     def test_an_ANCHORED_alarm_is_opened_on_the_report_it_contests(self):
-        """RED on the old code: a new report on a new card, with no reporter,
-        and her report's page shows no contest. The seat that put it back
-        stays free to take her next one."""
+        """Her report's card is held, her page shows the contest, and the
+        seat that put it back is still free to take her next one."""
         self._on_call(OPS)
         mine = self._report("readmit-anchored")
         words = ALARM.format("west")
@@ -200,9 +204,6 @@ class ReadmittedAppeal(base._Campus):
             self._q("SELECT overlay FROM spine.cards WHERE card_id = %s",
                     card_id), [("engaged",)], "her emergency holds no card")
         self.assertIn(base.HELD, self._her_page(mine["receipt"]))
-        self.assertEqual(sorted(r.json()), [
-            "appeal_id", "disposition", "quarantine_id", "readmitted_at",
-            "readmitted_by"], "the answer names more than the appeal")
         self._assert_sealed(qid, card_id, appeal_id)
 
         # a calm contest now folds into it, and the seat may take the next
@@ -217,7 +218,7 @@ class ReadmittedAppeal(base._Campus):
 
     def test_into_a_FULL_window_it_waits_as_an_appeal_and_the_drain_opens_it(
             self):
-        """RED on the old code: the queue holds her words as a report."""
+        """The cap decides again, and the queue holds the appeal it held."""
         words = "Nobody told me the fictional Full Annex was shut."
         qid, payload = self._dead_letter({
             "reporter_ref": "readmit-full@example.edu", "content_text": words,
@@ -241,9 +242,8 @@ class ReadmittedAppeal(base._Campus):
         self._assert_received_at(appeals[0][0], payload)
 
     def test_what_cannot_be_opened_is_REFUSED_and_stays_open(self):
-        """RED on the old code: 200, and the row is marked handled. The cause
-        is the real one that dead-letters an anchored appeal: her receipt
-        names no report of a fictional campus when the queue drains."""
+        """The cause is a real one: her receipt names no report of a fictional
+        campus when the queue drains. Once it is cured, the row opens."""
         mine = self._report("readmit-refused")
         words = ALARM.format("north")
         overflow_id, _ = self._queue({
@@ -268,9 +268,11 @@ class ReadmittedAppeal(base._Campus):
         self.assertEqual(len(self._made_of(words)[1]), 1,
                          "once the cause is cured it does not open")
 
-    def test_FOLDED_into_her_open_appeal_the_copy_keeps_her_words(self):
-        """RED on the old code: a report. As at the door, one identity has one
-        open appeal; it holds none of these words, so the copy keeps them."""
+    def test_what_would_FOLD_without_its_words_waits_for_her_open_appeal(
+            self):
+        """Refused with room and without, nothing written, the row still in
+        the seat's list; once her open appeal is answered it is its own."""
+        self._on_call(OPS)
         ref = "readmit-fold@example.edu"
         words = "Nobody told me the fictional Fold Annex was shut."
         qid, _ = self._dead_letter({
@@ -281,16 +283,128 @@ class ReadmittedAppeal(base._Campus):
             "reporter_ref": ref, "content_text": "Nor about the lift there.",
             "appeal": {"where": "Fold Annex", "when": "Friday"}})
         open_one = r.json()["appeal_id"]
-        before, _ = self._copy(qid)
+        copy, before = self._copy(qid), self._written()
+        for cap in (0, 500):
+            with self.subTest(cap=cap), mock.patch.dict(
+                    damper.ADMISSION, {"unverified_per_window": cap}):
+                r = self._readmit(qid)
+                self.assertEqual(r.status_code, 409, r.text)
+                self.assertEqual(r.json()["detail"],
+                                 appeal.HAS_AN_OPEN_APPEAL)
+                self.assertEqual(self._copy(qid), copy)
+                self.assertEqual(self._written(), before, "a refusal wrote")
+        listed = self._as(OKAFOR, "GET", "/api/console/quarantine").json()
+        self.assertIn(qid, [q["quarantine_id"]
+                            for q in listed["quarantined"]])
+
+        r = self._answer(OPS, open_one, checked_cards=[])
+        self.assertEqual(r.status_code, 200, r.text)
         r = self._readmit(qid)
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json().get("appeal_id"), open_one, r.text)
-        self.assertEqual(self._made_of(words), (0, []))
-        self.assertEqual(self._copy(qid), (before, False),
-                         "the only copy of her words was cut")
+        reports, appeals = self._made_of(words)
+        self.assertEqual((reports, len(appeals)), (0, 1))
+        self.assertNotEqual(appeals[0][0], open_one)
+
+    def test_the_SAME_alarm_sent_twice_is_one_appeal_and_the_copy_is_cut(
+            self):
+        """The open appeal holds these words, so this one is that one."""
+        self._on_call(OPS)
+        mine = self._report("readmit-twice")
+        words = ALARM.format("roof")
+        body = {"content_text": words, "appeal": {"receipt": mine["receipt"]}}
+        qid, _ = self._dead_letter(body)
+        self.client.cookies.clear()
+        first = self.client.post("/api/reports", json=body).json()["appeal_id"]
+        r = self._readmit(qid)
+        self.assertEqual(r.status_code, 200, r.text)
+        reports, appeals = self._made_of(words)
+        self.assertEqual((reports, [a[0] for a in appeals]), (0, [first]))
+        self.assertEqual(self._copy(qid)[0]["payload"],
+                         {"source_channel": "member_web"})
+        self._assert_sealed(qid, mine["card_id"], first)
+
+    def test_two_seats_at_once_open_ONE_appeal(self):
+        """Both wait on held locks; one opens it, the other is refused."""
+        words = "Nobody told me the fictional Race Annex was shut."
+        qid, _ = self._dead_letter({
+            "reporter_ref": "readmit-race@example.edu", "content_text": words,
+            "appeal": {"where": "Race Annex", "when": "Monday"}})
+
+        def seat(handle):
+            conn = psycopg.connect(
+                make_conninfo(db_util.DSN, options="-c role=spine_app"),
+                autocommit=True)
+            self.addCleanup(conn.close)
+            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (T1,))
+            return lambda: damper.readmit_quarantined(
+                conn, tenant_id=T1, quarantine_id=qid, operator_ref=handle,
+                reason="Fictional: cured.")
+        gate = self._connection(autocommit=False)
+        gate.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                     (f"{T1}:member_web",))
+        runs = [base._run(seat(handle)) for handle in (OPS, OKAFOR)]
+        try:
+            base._waiters(self.conn, 2)
+        finally:
+            gate.commit()
+        for thread, _ in runs:
+            thread.join(base.BOUND)
+            self.assertFalse(thread.is_alive())
+        boxes = [box for _, box in runs]
+        self.assertEqual([b["result"]["disposition"] for b in boxes
+                          if "result" in b], ["appealed"], boxes)
+        self.assertEqual([type(b["error"]) for b in boxes if "error" in b],
+                         [ValueError])
+        self.assertEqual(len(self._made_of(words)[1]), 1)
+
+    def test_a_seat_she_CONTESTS_is_not_freed_by_putting_it_back(self):
+        """OPS closed her report: it may put her contest back, and still
+        neither holds it nor takes it over."""
+        self._on_call(OPS)
+        mine = self._report("readmit-closer")
+        self._not_campus(OPS, mine["card_id"])
+        words = ALARM.format("south")
+        qid, _ = self._dead_letter({
+            "content_text": words, "appeal": {"receipt": mine["receipt"]}})
+        r = self._readmit(qid, OPS)
+        self.assertEqual(r.status_code, 200, r.text)
+        [(appeal_id, *_)] = self._made_of(words)[1]
+        self.assertNotEqual(self._row(appeal_id)[1], OPS)
+        self.assertEqual(self._take(OPS, appeal_id).status_code, 403)
+
+    def test_a_contest_of_an_ELEVATED_report_opens_and_is_not_told_apart(
+            self):
+        """A seat in the implicated chain is shown nothing of it (ruling of
+        2026-12-01, issue 563): its answer is every appeal's answer. With the
+        chain not yet named every non-shield seat is kept from the appeal,
+        and it still opens, since a shield seat may not re-admit."""
+        self._on_call(OPS)
+        for chain in ([OKAFOR], None):
+            with self.subTest(chain=chain):
+                tag = "named" if chain else "unnamed"
+                mine = self._report(f"readmit-elevated-{tag}")
+                words = ALARM.format(tag)
+                qid, _ = self._dead_letter({
+                    "content_text": words,
+                    "appeal": {"receipt": mine["receipt"]}})
+                self._q("UPDATE spine.reports SET shield_level = 'elevated' "
+                        "WHERE report_id = %s", mine["report_id"])
+                if chain:
+                    self._q("UPDATE spine.cards SET implicated_refs = %s "
+                            "WHERE card_id = %s", chain, mine["card_id"])
+                r = self._readmit(qid, OKAFOR)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(sorted(r.json()), [
+                    "disposition", "quarantine_id", "readmitted_at",
+                    "readmitted_by"])
+                self.assertEqual(r.json()["disposition"], "appealed")
+                reports, appeals = self._made_of(words)
+                self.assertEqual((reports, len(appeals)), (0, 1))
+                self.assertIsNone(self._listed(OKAFOR, appeals[0][0]))
+                self.assertNotEqual(self._row(appeals[0][0])[1], OKAFOR)
 
     def test_CONTROL_a_dead_lettered_REPORT_still_becomes_a_report(self):
-        """GREEN on the old code and the new."""
         words = "The fictional Loop Hall control handrail is loose."
         qid, _ = self._dead_letter(
             {"reporter_ref": "readmit-report@example.edu",

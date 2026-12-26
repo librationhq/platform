@@ -1254,7 +1254,8 @@ def console_readmit_quarantined(
     kept. `readmit_quarantined`'s own docstring carries the measurement.
 
     **A DESTROYED APPEAL COMES BACK AS THAT APPEAL**, never as a report: the
-    answer is then `appealed` with its `appeal_id`, or `overflowed`.
+    answer is then `appealed`, or `overflowed`. One that would fold into an
+    open appeal without its words is a 409 and the row stays open.
 
     **THE PERSON IS UNTOUCHED.** No notice, no message, nothing read about
     them but the lane. What a person is told about a report that was
