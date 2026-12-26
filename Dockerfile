@@ -10,7 +10,8 @@
 # THE THREE PROCESSES, ONE IMAGE, ONLY THE COMMAND DIFFERS:
 #
 #   API              (default CMD)  uvicorn packages.spine.api.app:app \
-#                                     --host 0.0.0.0 --port 8000
+#                                     --host 0.0.0.0 --port 8000 \
+#                                     --no-access-log
 #   heartbeat worker                python3 -m packages.spine.worker
 #   intake worker                   python3 -m packages.spine.intake.worker
 #
@@ -113,4 +114,6 @@ USER spine
 # `web/vite.config.ts` already proxies to in dev.
 EXPOSE 8000
 
-CMD ["uvicorn", "packages.spine.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# No access log: its line holds the request path, and `/r/{receipt}`, `/n/{token}` and `/ask/{token}` each open
+# a person's page (issue #1196). The product's own log lines and the server's errors are still written.
+CMD ["uvicorn", "packages.spine.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

@@ -1353,9 +1353,22 @@ _NAMED_IN_SENTENCE = 10
 #: when `_ans.folded` is true, a matching sealed human `appeal.answered` row
 #: must exist in `spine.events`, so marking a staged row folded without
 #: sealing it onto the chain never closes her escalation.
+#:
+#: EACH CARD IS COMPARED TWICE, THE SECOND TIME ONLY FOR AN INDEX. The rule is
+#: `IS NOT DISTINCT FROM`, and no index can serve it: alone, it proves every
+#: answered appeal by a walk of the campus's chain, on every beat. The
+#: `(... = ... OR ...)` after it is true wherever the rule is true, so it
+#: changes no answer, and an index by card serves it.
+#: On the chain, its arm for an answer WITHOUT a card is bounded on `seq`: by
+#: the whole range of the type when the answer has no card, and by NULL when it
+#: has one, so that an index then reads nothing for that arm. Unbounded, it
+#: reads every card-free event of the campus for each answered appeal, and each
+#: page a seat or a member opens writes one (`access.py`).
 _SEALED_ANSWER_ROW_SQL = (
     "_ans.tenant_id = a.tenant_id "
     "AND _ans.card_id IS NOT DISTINCT FROM a.card_id "
+    "AND (_ans.card_id = a.card_id "
+    "  OR (_ans.card_id IS NULL AND a.card_id IS NULL)) "
     "AND _ans.literal = 'appeal.answered' "
     "AND isfinite(_ans.created_at) "
     "AND _ans.created_at <= clock_timestamp() "
@@ -1382,6 +1395,12 @@ _SEALED_ANSWER_ROW_SQL = (
     "AND (NOT _ans.folded OR EXISTS (SELECT 1 FROM spine.events _ans_ev "
     "  WHERE _ans_ev.tenant_id = _ans.tenant_id "
     "  AND _ans_ev.card_id IS NOT DISTINCT FROM _ans.card_id "
+    "  AND (_ans_ev.card_id = _ans.card_id "
+    "    OR (_ans_ev.card_id IS NULL "
+    "        AND _ans_ev.seq >= CASE WHEN _ans.card_id IS NULL "
+    "              THEN '-9223372036854775808'::bigint END "
+    "        AND _ans_ev.seq <= CASE WHEN _ans.card_id IS NULL "
+    "              THEN '9223372036854775807'::bigint END)) "
     "  AND _ans_ev.literal = 'appeal.answered' "
     "  AND _ans_ev.actor_type = 'human' "
     "  AND _ans_ev.actor_ref = a.answered_by "
@@ -1400,7 +1419,8 @@ _SEALED_ANSWER_ROW_SQL = (
 
 #: Canonical SQL predicate for `sealed_appeal_answer_sql("a")` (issue #696).
 #: Contiguous plain string literal so every `FROM spine.<table>` keeps its
-#: tenant join-leg in the same AST constant.
+#: tenant join-leg in the same AST constant. Its card comparisons are written
+#: twice for the reason told at `_SEALED_ANSWER_ROW_SQL`.
 _SEALED_APPEAL_ANSWER_SQL = (
     "(a.state = 'answered' "
     "AND a.answer_class IS NOT NULL "
@@ -1411,6 +1431,8 @@ _SEALED_APPEAL_ANSWER_SQL = (
     "AND EXISTS (SELECT 1 FROM spine.event_staging _ans "
     "  WHERE _ans.tenant_id = a.tenant_id "
     "  AND _ans.card_id IS NOT DISTINCT FROM a.card_id "
+    "  AND (_ans.card_id = a.card_id "
+    "    OR (_ans.card_id IS NULL AND a.card_id IS NULL)) "
     "  AND _ans.literal = 'appeal.answered' "
     "  AND isfinite(_ans.created_at) "
     "  AND _ans.created_at <= clock_timestamp() "
@@ -1437,6 +1459,12 @@ _SEALED_APPEAL_ANSWER_SQL = (
     "  AND (NOT _ans.folded OR EXISTS (SELECT 1 FROM spine.events _ans_ev "
     "    WHERE _ans_ev.tenant_id = _ans.tenant_id "
     "    AND _ans_ev.card_id IS NOT DISTINCT FROM _ans.card_id "
+    "    AND (_ans_ev.card_id = _ans.card_id "
+    "      OR (_ans_ev.card_id IS NULL "
+    "          AND _ans_ev.seq >= CASE WHEN _ans.card_id IS NULL "
+    "                THEN '-9223372036854775808'::bigint END "
+    "          AND _ans_ev.seq <= CASE WHEN _ans.card_id IS NULL "
+    "                THEN '9223372036854775807'::bigint END)) "
     "    AND _ans_ev.literal = 'appeal.answered' "
     "    AND _ans_ev.actor_type = 'human' "
     "    AND _ans_ev.actor_ref = a.answered_by "
