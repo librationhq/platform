@@ -209,7 +209,18 @@ def _p(sentence: str) -> str:
 
 
 def _d(key: str) -> str:
-    return receipt_door._drafted(ASK_DRAFTS[key])
+    draft = ASK_DRAFTS[key]
+    if key != "N-6":
+        return receipt_door._drafted(draft)
+
+    # Keep the caution in its original paragraph. If the draft changes
+    # and the boundary is unclear, describe the field with the whole draft.
+    intro, start, rest = draft.partition("Do not include ")
+    if not start or start in rest:
+        intro, start, rest = "", "", draft
+    return (f"<p>{html.escape(intro)}"
+            f"<span id=ask-caution>{html.escape(start + rest)}</span> "
+            f"<small>{receipt_door.NOT_SEATED}</small></p>")
 
 
 def _title(guidance: tuple[str, ...]) -> str:
@@ -339,7 +350,7 @@ def _form(words: str = "") -> str:
     return ("<form method=post><label for=words>"
             f"{html.escape(ASK_DRAFTS['N-7'])}</label> "
             f"<small>{receipt_door.NOT_SEATED}</small><br>"
-            "<textarea id=words name=words required "
+            "<textarea id=words name=words required aria-describedby=ask-caution "
             f"maxlength={record_requests.WORDS_MAX} rows=5>"
             f"{html.escape(words)}</textarea><br>"
             f"<button type=submit>{html.escape(ASK_DRAFTS['N-8'])}</button> "
