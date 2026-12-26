@@ -589,6 +589,32 @@ class BeatWatchDecisions(unittest.TestCase):
 
 
 class BeatWatchJournal(ProcessFixture, unittest.TestCase):
+    def test_a_slow_export_never_keeps_the_observer_from_its_journal(self):
+        """An export reads while the observer writes. The observer waits a second for its journal and then ends, so a
+        reader must hold the file for the read alone and not while it parses what it read."""
+        from unittest import mock
+        from packages.spine.operations import beat_watch as bw
+        config = bw.load_config(self.config_path)
+        bw.initialize(config)
+        observer = bw.Journal(config)
+        self.addCleanup(observer.close)
+        for _ in range(3):
+            observer.append([('run_started', dict(note='fictional'))])
+        observer.conn.execute('PRAGMA busy_timeout = 0')  # it asks once: a held file is refused without a wait
+        reader = bw.Journal(config, readonly=True)
+        self.addCleanup(reader.close)
+        parse, refused = bw.loads_strict_json, []
+
+        def parse_while_the_observer_writes(data):
+            try:
+                observer.append([('run_started', dict(note='fictional'))])
+            except (bw.Refusal, sqlite3.Error) as exc:
+                refused.append(repr(exc))
+            return parse(data)
+        with mock.patch.object(bw, 'loads_strict_json', parse_while_the_observer_writes):
+            self.assertEqual(len(reader.events()), 3)
+        self.assertEqual(refused, [], 'the reader held the journal while it parsed')
+
     def test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance(self):
         from packages.spine.operations import beat_watch as bw
         from packages.spine.operations.alert_port import FictionalLocalPort, Outcome
