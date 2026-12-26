@@ -345,16 +345,26 @@ def _decoy_docker(root: pathlib.Path):
     return bin_dir, log
 
 
-def _wait_for(path: pathlib.Path, timeout: float) -> str:
+def _wait_for(path: pathlib.Path, timeout: float, runner=None) -> str:
     """Block until `path` exists and is non-empty; return its text. Keeps
     the signal and lock witnesses deterministic — they act only once the
-    child they depend on is provably alive, never on a sleep-and-hope."""
+    child they depend on is provably alive, never on a sleep-and-hope.
+    `runner`, the process that is to bring it about, fails the wait at once,
+    with its output, if it ends without it; `timeout` only ends a hang."""
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
+    while True:
+        # Read before the look, so that the last look comes after both.
+        ended = runner is not None and runner.poll() is not None
+        late = time.monotonic() >= deadline
         if path.exists() and (text := path.read_text().strip()):
             return text
+        if ended:
+            out, err = runner.communicate(timeout=timeout)
+            raise AssertionError(f"the runner ended ({runner.returncode}) before "
+                                 f"{path.name} appeared:\n{out}\n{err}")
+        if late:
+            raise AssertionError(f"{path} never appeared within {timeout}s")
         time.sleep(0.02)
-    raise AssertionError(f"{path} never appeared within {timeout}s")
 
 
 def _wait_gone(pid: int, timeout: float) -> bool:
@@ -1098,7 +1108,7 @@ class SweepGuardTest(unittest.TestCase):
             "import os\n"
             "        from pathlib import Path\n"
             f"        Path({str(receipt)!r}).write_text(os.getenv('SPINE_TEST_RUN_ID', 'missing') + '\\n')"
-            + ("\n        import time\n        time.sleep(30)" if interrupt else "")
+            + ("\n        import time\n        time.sleep(300)" if interrupt else "")
         )))
         owned, unrelated = "a" * 64, "b" * 64
         with (bin_dir / "docker").open("a") as shim:
@@ -1182,9 +1192,9 @@ class SweepGuardTest(unittest.TestCase):
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env=_child_env(root, PATH=str(bin_dir), SPINE_SHARD_LOCK=str(root / "lock")))
         try:
-            _wait_for(receipt, timeout=10)
+            _wait_for(receipt, timeout=120, runner=proc)
             proc.send_signal(signal.SIGTERM)
-            out, err = proc.communicate(timeout=10)
+            out, err = proc.communicate(timeout=120)
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -1283,7 +1293,9 @@ import unittest
 
 def setUpModule():
     Path(os.environ["READY"]).write_text("ready")
-    deadline = time.monotonic() + 5
+    # Until killed or released. The cap lies above every bound of the test that
+    # waits for the kill, so this fixture never ends by itself inside it.
+    deadline = time.monotonic() + 300
     while not Path(os.environ["RELEASE"]).exists() and time.monotonic() < deadline:
         time.sleep(0.02)
 
@@ -1297,16 +1309,16 @@ class Example(unittest.TestCase):
         module = "packages.spine.tests.test_scratch"
         pending = {"event": "module", "module": module, "phase": "module_setup"}
         try:
-            _wait_for(ready, 3)
+            _wait_for(ready, 120, runner=proc)
             active = self.read_receipt()
             self.assertEqual(active[-1], pending)
             self.assertFalse(any(event["event"] in ("result", "exit", "failure") for event in active))
             proc.send_signal(signal.SIGTERM)
-            out, err = proc.communicate(timeout=10)
+            out, err = proc.communicate(timeout=120)
         finally:
             release.touch()
             if proc.poll() is None:
-                proc.communicate(timeout=10)
+                proc.communicate(timeout=120)
         self.assertEqual(proc.returncode, 1, out + err)
         self.assertIn("signal", out + err)
         events = self.read_receipt()
