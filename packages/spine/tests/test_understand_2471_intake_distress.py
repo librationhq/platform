@@ -144,6 +144,23 @@ class _FakeCursor:
                 self.rowcount = 1
             return
 
+        if low.startswith("with moved as (update spine.cards set base = 'triage_review'"):
+            tenant_id, card_id, payload_json = params
+            card = self._conn.cards.get((tenant_id, card_id))
+            moved = card is not None and card["base"] == "understanding"
+            if moved:
+                card["base"] = "triage_review"
+                self._conn.staged.append(
+                    {
+                        "tenant_id": tenant_id,
+                        "card_id": card_id,
+                        "literal": "understand.card_landed",
+                        "payload": json.loads(payload_json),
+                    }
+                )
+            self._rows = [(int(moved),)]
+            return
+
         if low.startswith("update spine.cards set base = 'triage_review'"):
             tenant_id, card_id = params
             card = self._conn.cards.get((tenant_id, card_id))

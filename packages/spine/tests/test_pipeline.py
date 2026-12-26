@@ -13,6 +13,9 @@ import sys
 import threading
 import time
 import unittest
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -688,6 +691,200 @@ class PipelineTest(unittest.TestCase):
                         (self.card,))
             self.assertEqual(cur.fetchone()[0], "triage_review",
                              "the landed card moved — sticky means sticky")
+
+    # ── the card's clock, while the pass itself is busy (#3943) ───────
+    def _late(self, seconds, call=None, prompts=None, breaker=0.0,
+              run=None):
+        """One pass in which every statement of its connection costs
+        `seconds` of the pass's OWN clock and every sample the breaker
+        takes costs `breaker`: nothing sleeps, so no machine's speed
+        decides. Returns the result and a log of (clock, what), in
+        order."""
+        spent, log = [0.0], []
+        health = P.ProviderHealth()
+        sample = health.record
+
+        class Late(psycopg.Cursor):
+            def execute(cur, query, params=None, **kw):
+                spent[0] += seconds
+                sql = str(query)
+                what = "sql"
+                if "pg_try_advisory_lock(" in sql:
+                    what = "LEASE"
+                elif "UPDATE spine.cards" in sql and "'triage_review'" in sql:
+                    what = "LANDED"
+                elif sql.startswith("INSERT INTO spine.event_staging"):
+                    what = params[2]
+                log.append((spent[0], what))
+                return super().execute(query, params, **kw)
+
+        def model(step, prompt, on_progress):
+            on_progress()
+            log.append((spent[0], f"CALL {step}"))
+            return call(step, spent) if call else _claim(step)
+
+        def record(*args):
+            spent[0] += breaker
+            sample(*args)
+
+        health.record = record
+        self.enterContext(mock.patch.object(
+            self.conn, "cursor_factory", Late))
+        self.enterContext(mock.patch.object(
+            P, "time", SimpleNamespace(monotonic=lambda: spent[0])))
+        return (run or self._run)(model, health=health, prompts=prompts and (
+            lambda step, so_far: prompts(step, log))), log
+
+    def _landings(self):
+        return self._q("SELECT count(*) FROM spine.event_staging WHERE "
+                       "card_id = %s AND literal = "
+                       "'understand.card_landed'", self.card)[0][0]
+
+    def _elsewhere(self, *bases):
+        """Somebody else moves the card, on a connection of their own."""
+        with psycopg.connect(db_util.DSN, autocommit=True) as other:
+            other.execute("SELECT set_config('app.tenant_id', %s, false)",
+                          (T,))
+            for base in bases:
+                other.execute("UPDATE spine.cards SET base = %s WHERE "
+                              "card_id = %s", (base, self.card))
+
+    def _sealed_late(self, log):
+        """How many answers were sealed after the card's clock ran out and
+        before the card was landed. The pass takes the lease and then
+        starts the clock."""
+        whats = [what for _, what in log]
+        due = (log[whats.index("LEASE")][0]
+               + P.BUDGETS["card_landing_seconds"])
+        landed = whats.index("LANDED")
+        return sum(1 for clock, what in log[:landed] if clock > due
+                   and what in ("understand.step_completed",
+                                "understand.abstained"))
+
+    def test_a_SLOW_DATABASE_lands_the_card_between_two_answers(self):
+        """#3943 as it was reported: one report through the worker's own
+        understanding step, its real prompts, a model that answers at once
+        and a database whose every statement is late, so the pass never
+        waits for an answer. THE BOUND IS NOT 4.5 SECONDS EXACTLY: the pass
+        looks between its own steps, so the card may wait for one of them
+        on top (one answer's sealing, or the start of a round)."""
+        from packages.spine import worker
+        from packages.spine.intake.intake import intake_report
+        from packages.spine.understand.prompts import prompts_for
+        self.card = intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="fictional@example.edu",
+            verification_tier="unverified", intake_priority="normal",
+            content_text="The light at the north ramp of Cedar Hall is out.",
+            provenance={"source": "member_web", "chain": "direct",
+                        "time": "t"})["card_id"]
+
+        def understand(call, health, prompts):
+            return worker._understand(
+                self.conn, tenant_id=T, now=datetime.now(timezone.utc),
+                understanding=worker.Understanding(
+                    call=call, prompts_for=prompts_for,
+                    model_for=lambda step: ("stub-model", "v0"),
+                    taxonomy_release="issue-taxonomy/v0",
+                    window_at=lambda now: "business_hours", health=health))
+
+        out, log = self._late(0.15, run=understand)
+        self.assertEqual((out["understood"], out["failures"],
+                          self._landings()), (1, [], 1))
+        self.assertLessEqual(self._sealed_late(log), 1,
+                             "the clock ran out and more than one answer "
+                             "was sealed before the card was landed")
+
+    def test_the_SETUP_counts_and_the_card_lands_before_the_model_is_asked(
+            self):
+        what = [w for _, w in self._late(1.0)[1]]
+        self.assertIn("LANDED", what)
+        self.assertLess(what.index("LANDED"), what.index("CALL u1"))
+
+    def test_the_card_lands_BEFORE_the_next_rounds_prompts_are_built(self):
+        def in_time(step, spent):
+            if step == "u1":
+                spent[0] = 4.4      # in time; its seal is what is late
+            return _claim(step)
+
+        def prompts(step, log):
+            log.append((0.0, f"PROMPT {step}"))
+            return f"prompt for {step}"
+
+        what = [w for _, w in self._late(0.15, in_time, prompts)[1]]
+        self.assertIn("LANDED", what)
+        self.assertLess(what.index("LANDED"), what.index("PROMPT u2"))
+
+    def test_the_SPEND_CEILING_pass_has_the_same_clock(self):
+        """And a person may take the landed card while the pass is still
+        writing its rows, without making it fail."""
+        seal = P._seal
+
+        def taken(conn, tenant_id, card_id, step, *args, **kw):
+            if step == "u8":
+                self._elsewhere("triaged")
+            return seal(conn, tenant_id, card_id, step, *args, **kw)
+
+        with mock.patch.object(P, "spend_ceiling_reached",
+                               return_value=True), \
+                mock.patch.object(P, "_seal", taken):
+            out, log = self._late(0.31)
+        self.assertEqual((out.get("landed"), self._landings()), (True, 1))
+        self.assertLessEqual(self._sealed_late(log), 1)
+
+    def test_a_card_is_never_landed_TWICE(self):
+        self._elsewhere("understanding")
+        for _ in range(2):
+            P._land_the_card(self.conn, T, self.card, 4.5)
+        self.assertEqual(self._landings(), 1, "one move, one event")
+
+    def test_a_card_a_PERSON_already_took_forward_is_left_to_them(self):
+        """Another hand landed the card and a person ratified it before
+        this pass's clock ran out: the pass finishes, and their work
+        stays."""
+        def taken(step, spent):
+            if step == "u1":
+                self._elsewhere("triage_review", "triaged")
+            return _claim(step)
+
+        out, _ = self._late(0.31, taken)
+        self.assertEqual((out["landed"], out["route"], self._landings()),
+                         (True, "continue", 0))
+        self.assertEqual(self._q("SELECT base FROM spine.cards WHERE "
+                                 "card_id = %s", self.card), [("triaged",)])
+
+    def test_a_REFUSAL_lands_the_card_itself_and_waits_for_nothing(self):
+        """The clock runs out between a refusal and its seal. That seal
+        lands the card and raises the alarm in one act, so no landing of
+        its own may stand in front of it."""
+        self._late(0.0, lambda step, spent: C.Abstained(cause="refusal"),
+                   breaker=5.0)
+        self.assertEqual(self._landings(), 0)
+        self.assertEqual(self._q("SELECT base, overlay FROM spine.cards "
+                                 "WHERE card_id = %s", self.card),
+                         [("triage_review", "engaged")])
+
+    def test_a_CLOSED_card_still_gets_all_eight_rows_at_the_ceiling(self):
+        """A person closes the card while a pass that may not spend is
+        late: every look at the clock then fails, and the record of the
+        eight steps must not suffer for it."""
+        def prompts(step, log):
+            if step == "u1":
+                self._elsewhere("closed_not_campus")
+            return f"prompt for {step}"
+
+        with mock.patch.object(P, "spend_ceiling_reached",
+                               return_value=True), \
+                self.assertRaises(ValueError):
+            self._late(1.0, prompts=prompts)
+        self.assertEqual(self._q("SELECT count(*) FROM spine.ai_runs WHERE "
+                                 "card_id = %s", self.card), [(8,)])
+
+    def test_a_QUICK_pass_pays_nothing_for_the_clock(self):
+        out, log = self._late(0.0)
+        statements = sum(not what.startswith("CALL") for _, what in log)
+        self.assertEqual((out["landed"], statements, self._landings()),
+                         (False, 32, 0))
 
 
     # ── the fast-fail breaker ─────────────────────────────────────────

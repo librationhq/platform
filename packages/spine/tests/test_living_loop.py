@@ -541,6 +541,12 @@ def prepare_living_campus(cls):
 class LivingLoop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # These tests are about what the machine does with a card. A pass that
+        # takes longer than the card's clock lands it for a person instead
+        # (#3943), so a slow machine must not decide them.
+        cls.enterClassContext(mock.patch.dict(
+            "packages.spine.understand.pipeline.BUDGETS",
+            {"card_landing_seconds": 3600.0}))
         db_util.start_db()
         prepare_living_campus(cls)
 

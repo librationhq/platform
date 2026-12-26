@@ -1633,8 +1633,9 @@ def _land_the_card(conn, tenant_id, card_id, deadline_s: float) -> None:
     the pass runs on to its own budgets and the mind's verdict seals on
     arrival. §5.7's shape verbatim: the move and its proof event commit
     in ONE transaction. The move is the same tolerant CAS the conclusion
-    uses (understanding → triage_review; already-there accepted; anywhere
-    else raises loudly). The event wears the landing's OWN literal
+    uses (understanding → triage_review; already there, or already taken
+    forward by a person, accepted WITHOUT A SECOND EVENT; anywhere else
+    raises loudly). The event wears the landing's OWN literal
     (0114); `cause: card_deadline` — the founder-minted tenth word — is
     the EVENT's name now, never a per-step abstention: steps abstain only
     for their own causes again."""
@@ -1642,27 +1643,37 @@ def _land_the_card(conn, tenant_id, card_id, deadline_s: float) -> None:
                "card_landing_seconds": deadline_s,
                "_actor": {"type": "system_job",
                           "ref": "understand.pipeline"}}
-    with conn.transaction():
-        with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, %s, %s)",
-                (tenant_id, card_id, "understand.card_landed",
-                 json.dumps(payload)))
-            cur.execute(
-                "UPDATE spine.cards SET base = 'triage_review' "
-                "WHERE tenant_id = %s AND card_id = %s "
-                "AND base = 'understanding'", (tenant_id, card_id))
-            if cur.rowcount == 0:
-                cur.execute("SELECT base FROM spine.cards WHERE "
-                            "tenant_id = %s AND card_id = %s",
-                            (tenant_id, card_id))
-                now = cur.fetchone()[0]
-                if now != "triage_review":
-                    raise ValueError(
-                        f"the landing found the card in {now!r}, not "
-                        "`understanding` — the deadline promise did NOT "
-                        "reach the operator")
+    # ONE STATEMENT, SO ONE ROUND TRIP AND ONE TRANSACTION: a landing runs
+    # when time is already short, and an answer may be waiting behind it.
+    # The event is written FROM the row that moved, so a card that somebody
+    # else has already landed gets no second event.
+    with conn.cursor() as cur:
+        cur.execute(
+            "WITH moved AS ("
+            "UPDATE spine.cards SET base = 'triage_review' "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND base = 'understanding' RETURNING tenant_id, card_id), "
+            "told AS (INSERT INTO spine.event_staging (tenant_id, card_id, "
+            "literal, payload) SELECT tenant_id, card_id, "
+            "'understand.card_landed', %s::jsonb FROM moved) "
+            "SELECT count(*) FROM moved",
+            (tenant_id, card_id, json.dumps(payload)))
+        if cur.fetchone()[0]:
+            return
+        cur.execute("SELECT base FROM spine.cards WHERE "
+                    "tenant_id = %s AND card_id = %s",
+                    (tenant_id, card_id))
+        row = cur.fetchone()
+        now = row[0] if row else "no card of this tenant"
+        # Somebody else landed it and a person may already have taken it
+        # forward: the promise is kept, and their work stays.
+        advanced = row and Base(now) not in TERMINALS | {
+            Base.RECEIVED, Base.UNDERSTANDING}
+        if not advanced:
+            raise ValueError(
+                f"the landing found the card in {now!r}, not "
+                "`understanding` — the deadline promise did NOT "
+                "reach the operator")
 
 
 def _run_pass(conn, *, tenant_id: str, card_id: str, call,
@@ -1679,6 +1690,28 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     would have buried a mutual-exclusion law inside a hundred-line
     re-indent."""
     health = health or ProviderHealth()
+    # THE CARD'S OWN CLOCK (D-135; TWO-PHASE since D-137): one deadline
+    # for the whole pass, armed at pass start. At its expiry the card
+    # LANDS (operator-visible, AC-5 kept) and the pass RUNS ON — the
+    # conclude-early law of D-135 is retired by D-137 ruling 1, because
+    # it graded the wire (K3's measured 1.6s-reasoning/9.9s-answer
+    # shape, and the router's 1.6s→23s TTFT swings), never the mind.
+    card_deadline_at = time.monotonic() + BUDGETS["card_landing_seconds"]
+    landed = False
+
+    def land_if_due(waited: bool = False) -> None:
+        """Land the card once its clock has run out. Asked wherever the pass
+        spends time of its own, because a slow database or a slow worker
+        spends the card's 4.5 seconds as surely as a slow model does."""
+        nonlocal landed
+        if landed or not (waited or time.monotonic() >= card_deadline_at):
+            return
+        _land_the_card(conn, tenant_id, card_id,
+                       BUDGETS["card_landing_seconds"])
+        landed = True
+        if _pass_state is not None:
+            _pass_state["landed"] = True
+
     claims: dict[str, Any] = (
         _pass_state["claims"]
         if _pass_state is not None and "claims" in _pass_state
@@ -1801,6 +1834,10 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         # step had a card so far.
         built = _round_prompts(prompts, [s for r in ROUNDS for s in r], {})
         for step in (s for r in ROUNDS for s in r):
+            # A look that fails loses nothing: the next step looks again, and
+            # the seal below lands the card or raises.
+            with contextlib.suppress(Exception):
+                land_if_due()
             runs[step], claims[step] = _seal(
                 conn, tenant_id, card_id, step,
                 Abstained(cause="spend_ceiling"),
@@ -1810,22 +1847,19 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         sealed_distress = _seal_pipeline(
             conn, tenant_id, card_id,
             "understand.pipeline_degraded", degraded,
-            ["spend_ceiling"], gated=False, route="triage_review")
+            ["spend_ceiling"], gated=False, route="triage_review",
+            landed=landed)
         if sealed_distress is True:
             intake_distress = True
         return {"claims": claims, "runs": runs, "route": "triage_review",
-                "degraded": degraded, "causes": ["spend_ceiling"],
+                "landed": landed, "degraded": degraded,
+                "causes": ["spend_ceiling"],
                 "intake_distress": intake_distress}
 
-    # THE CARD'S OWN CLOCK (D-135; TWO-PHASE since D-137): one deadline
-    # for the whole pass, armed at pass start. At its expiry the card
-    # LANDS (operator-visible, AC-5 kept) and the pass RUNS ON — the
-    # conclude-early law of D-135 is retired by D-137 ruling 1, because
-    # it graded the wire (K3's measured 1.6s-reasoning/9.9s-answer
-    # shape, and the router's 1.6s→23s TTFT swings), never the mind.
-    card_deadline_at = time.monotonic() + BUDGETS["card_landing_seconds"]
-    landed = False
     for round_ in ROUNDS:
+        # No answer is waiting here, so a landing that fails may end the
+        # pass at once: `run_pipeline` then lands the card for a human.
+        land_if_due()
         # **BUILT BEFORE THE CLOCK STARTS.** §5.1's budgets time the
         # PROVIDER; a builder that reads the card so far is our own work,
         # and stamping `round_started` first would spend the round's
@@ -1895,6 +1929,14 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
 
         def seal_result(step, result):
             nonlocal landed
+            # A REFUSAL IS NOT MADE TO WAIT: its own seal lands the card and
+            # raises the alarm in one act. A landing that fails is kept like
+            # a failed seal, and the answer is still sealed.
+            if getattr(result[0], "cause", None) != "refusal":
+                try:
+                    land_if_due()
+                except BaseException as exc:
+                    seal_failures.append(exc)
             try:
                 output, latency = result
                 # C5-6's REFUSAL STOOD HERE until 2026-08-20 and it refuses
@@ -1996,15 +2038,10 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             on_result=seal_result,
             wait_until=None if landed else card_deadline_at)
         if at_deadline:
-            if not landed:
-                try:
-                    _land_the_card(conn, tenant_id, card_id,
-                                   BUDGETS["card_landing_seconds"])
-                    landed = True
-                    if _pass_state is not None:
-                        _pass_state["landed"] = True
-                except BaseException as exc:
-                    seal_failures.append(exc)
+            try:
+                land_if_due(waited=True)
+            except BaseException as exc:
+                seal_failures.append(exc)
             # The same unresolved calls retain their own budgets and
             # contribute exactly one eventual health/accounting result.
             _, none_left = _collect_round(
