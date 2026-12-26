@@ -7,6 +7,7 @@ Chromium installed, skips explicitly via `self.skipTest` (matching
 `test_accessibility_pages.py`). Broken browsers and invalid deadlines fail
 closed in every mode.
 """
+import itertools
 import json
 import os
 import pathlib
@@ -129,11 +130,13 @@ class SpaBrowserAccessibilityTest(unittest.TestCase):
             if os.environ.get("CI") or os.environ.get("LIBRATION_REQUIRE_BROWSER") == "1":
                 self.fail(f"Chromium unavailable in required mode: {result['unavailable']}")
             self.skipTest(result["unavailable"])
-        self.assertEqual(
-            run.returncode,
-            0,
-            f"a11y.chromium.mjs --spa exited {run.returncode}: {run.stderr.strip() or run.stdout.strip()}",
-        )
+        # The log of the fast checks keeps only the line that names a failed test, with its subTest values: what failed
+        # stands there, or a red cannot be read.
+        said = run.stderr.strip() or run.stdout.strip()
+        with self.subTest(driver=said[-400:]):
+            self.assertEqual(run.returncode, 0, f"a11y.chromium.mjs --spa exited {run.returncode}: {said}")
+        if run.returncode != 0:
+            return
         runs = result.get("runs")
         self.assertIsInstance(runs, list)
         self.assertEqual(
@@ -145,14 +148,18 @@ class SpaBrowserAccessibilityTest(unittest.TestCase):
             theme = entry["theme"]
             report = entry["report"]
             with self.subTest(width=width, theme=theme):
-                self.assertEqual(report["viewport"], width)
-                self.assertEqual(report["colorScheme"], theme)
-                self.assertEqual(
-                    report["controls"],
-                    {"sized": True, "undersized": True, "uncovered": True, "covered": True},
-                )
+                with self.subTest(check="viewport", found=report["viewport"]):
+                    self.assertEqual(report["viewport"], width)
+                with self.subTest(check="theme", found=report["colorScheme"]):
+                    self.assertEqual(report["colorScheme"], theme)
+                with self.subTest(check="controls", found=report["controls"]):
+                    self.assertEqual(
+                        report["controls"],
+                        {"sized": True, "undersized": True, "uncovered": True, "covered": True},
+                    )
                 paths = report["paths"]
-                self.assertTrue({"/", "/console", "/emergency-help"}.issubset(set(paths)), paths)
+                with self.subTest(check="paths", found=paths):
+                    self.assertTrue({"/", "/console", "/emergency-help"}.issubset(set(paths)), paths)
                 expected_surfaces = [
                     "served help before scripts",
                     *paths,
@@ -179,20 +186,23 @@ class SpaBrowserAccessibilityTest(unittest.TestCase):
                     "router not found",
                     "registered render error",
                 ]
-                self.assertEqual([row["surface"] for row in report["surfaces"]], expected_surfaces)
-                self.assertEqual(
-                    report["readErrors"],
-                    [],
-                    f"unexpected SPA readErrors: {report['readErrors']!r}",
-                )
-                self.assertTrue(
-                    (report.get("retiredFocus") or {}).get("visibleCampusLink"),
-                    f"retired sign-in moves focus to the visible campus link: {report.get('retiredFocus')!r}",
-                )
-                self.assertTrue(
-                    (report.get("pendingContest") or {}).get("focusRetained"),
-                    f"pending contest status has visible focus: {report.get('pendingContest')!r}",
-                )
+                surfaces = [row["surface"] for row in report["surfaces"]]
+                with self.subTest(check="surfaces", found=[
+                    pair for pair in itertools.zip_longest(surfaces, expected_surfaces) if pair[0] != pair[1]
+                ][:2]):
+                    self.assertEqual(surfaces, expected_surfaces)
+                with self.subTest(check="readErrors", found=report["readErrors"]):
+                    self.assertEqual(report["readErrors"], [], "the page read an address without a fictional answer")
+                with self.subTest(check="retiredFocus", found=report.get("retiredFocus")):
+                    self.assertTrue(
+                        (report.get("retiredFocus") or {}).get("visibleCampusLink"),
+                        "retired sign-in moves focus to the visible campus link",
+                    )
+                with self.subTest(check="pendingContest", found=report.get("pendingContest")):
+                    self.assertTrue(
+                        (report.get("pendingContest") or {}).get("focusRetained"),
+                        "pending contest status has visible focus",
+                    )
                 for row in report["surfaces"]:
                     surface = row["surface"]
                     with self.subTest(width=width, theme=theme, surface=surface):
