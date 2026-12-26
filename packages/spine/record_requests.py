@@ -89,8 +89,12 @@ kind one recorded bulk `not_a_record_request`. Closed without it, each
 marked request is paged on its own clock. A close and a filing take the
 campus's advisory lock. Every request is still stored.
 
-ponytail: the list a seat reads is the newest `LIST_LIMIT` ungrouped
-requests; paging it is owed when a campus holds more.
+**THE LIST A SEAT READS.** A request waits until its final answer, and a group
+waits while any request in it does. What waits comes first and only
+`LISTED_MOST` cuts it; `LIST_LIMIT` and `FOLDED_LISTED` cut what is answered.
+The reply's `waiting` counts every request that waits, listed or not.
+
+ponytail: one reply, no pages; paging is owed when more than `LISTED_MOST` wait.
 """
 from __future__ import annotations
 
@@ -150,8 +154,13 @@ FOLD_MINUTES = 60
 FLOOD_PER_HOUR = 20
 #: Her words, at most (the page's textarea and the table's CHECK).
 WORDS_MAX = 2000
+#: Answered requests are listed only among the first LIST_LIMIT groups, and
+#: only among the first FOLDED_LISTED grouped with one request.
 LIST_LIMIT = 200
 FOLDED_LISTED = 50
+#: Every request in one reply, grouped or not. The access record of a look
+#: names each one and must hold them all (`access._MAX_JSON_NODES`).
+LISTED_MOST = 4000
 #: Her link: 32 random bytes, base64url without padding.
 TOKEN_LENGTH = 43
 
@@ -566,18 +575,33 @@ _COLUMNS = (
     "r.passed_by, r.pass_reason, r.interim_class, r.interim_by, "
     "r.final_class, r.final_by, r.words, r.words_scrubbed_at IS NOT NULL, "
     "r.tripwire, r.flood_of, r.seal_salt")
+#: Waiting for its answer: an interim one is not the end. One predicate for the
+#: list's order, the order inside a group and the count.
+_WAITS = "(r.final_class IS NULL)"
 _LIST = (
-    "SELECT " + _COLUMNS + ", "
-    "  (SELECT count(*) FROM spine.record_requests f "
-    "   WHERE f.tenant_id = r.tenant_id AND f.folded_into = r.request_id) "
-    "FROM spine.record_requests r WHERE r.tenant_id = %s "
-    "AND r.folded_into IS NULL "
-    "ORDER BY (r.final_class IS NULL) DESC, r.created_at DESC, r.request_id "
-    "LIMIT %s")
+    "SELECT " + _COLUMNS + ", r.members, r.group_waits FROM ("
+    "  SELECT g.*, row_number() OVER (ORDER BY g.group_waits DESC, "
+    "    g.created_at DESC, g.request_id) AS place FROM ("
+    "    SELECT r.*, COALESCE(m.members, 0) AS members, "
+    "      " + _WAITS + " OR COALESCE(m.waits, false) AS group_waits "
+    "    FROM spine.record_requests r LEFT JOIN ("
+    "      SELECT r.folded_into, count(*) AS members, "
+    "        bool_or(" + _WAITS + ") AS waits "
+    "      FROM spine.record_requests r "
+    "      WHERE r.tenant_id = %s AND r.folded_into IS NOT NULL "
+    "      GROUP BY r.folded_into) m ON m.folded_into = r.request_id "
+    "    WHERE r.tenant_id = %s AND r.folded_into IS NULL) g) r "
+    "WHERE r.group_waits OR r.place <= %s ORDER BY r.place LIMIT %s")
 _MEMBERS = (
-    "SELECT " + _COLUMNS + " FROM spine.record_requests r "
-    "WHERE r.tenant_id = %s AND r.folded_into = %s "
-    "ORDER BY r.created_at, r.request_id LIMIT %s")
+    "SELECT " + _COLUMNS + ", r.folded_into FROM ("
+    "  SELECT r.*, row_number() OVER (PARTITION BY r.folded_into "
+    "    ORDER BY " + _WAITS + " DESC, r.created_at, r.request_id) AS place "
+    "  FROM spine.record_requests r "
+    "  WHERE r.tenant_id = %s AND r.folded_into = ANY(%s::uuid[])) r "
+    "WHERE " + _WAITS + " OR r.place <= %s "
+    "ORDER BY " + _WAITS + " DESC, r.created_at, r.request_id LIMIT %s")
+_WAITING = ("SELECT count(*) FROM spine.record_requests r "
+            "WHERE r.tenant_id = %s AND " + _WAITS)
 
 
 def _item(tenant_id: str, row) -> dict:
@@ -606,11 +630,12 @@ _UNANSWERED = ("m.final_class IS NULL AND m.interim_class IS NULL "
 
 
 def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
-    """Every request a shield seat reads (both seats read every one): the
-    newest `LIST_LIMIT` that head a group, unanswered first, each with its
-    words while they are held and, whole, each request grouped with it
-    (its own reference, state and tie, so a seat can answer the one whose
-    number she gives); the campus's open flood episode, if any, with the
+    """Every request a shield seat reads (both seats read every one), what
+    waits first (the module's THE LIST A SEAT READS): each that heads a
+    group, newest first, with its words while they are held and, whole, the
+    requests grouped with it (each its own reference, state and tie, so a
+    seat can answer the one whose number she gives); how many wait on this
+    campus, listed or not; the campus's open flood episode, if any, with the
     count the bulk answer would answer for THIS seat; and whether an active
     seat other than this one holds the backup's role (`second_seat`: a pass
     needs one). Each request carries its TIE to its seals (`seal_ref`) and
@@ -619,21 +644,28 @@ def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
     with _read_snapshot(conn, multi_stmt=True):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            cur.execute(_LIST, (tenant_id, LIST_LIMIT))
-            rows = cur.fetchall()
-            items = []
-            for row in rows:
-                head, folded = row[:-1], row[-1]
-                # the count and the members come from one snapshot: a head
-                # that counts none has none to read
-                members = []
-                if folded > 0:
-                    cur.execute(_MEMBERS, (tenant_id, head[0], FOLDED_LISTED))
-                    members = cur.fetchall()
-                items.append({**_item(tenant_id, head),
-                              "folded_count": int(folded),
-                              "folded": [_item(tenant_id, m)
-                                         for m in members]})
+            cur.execute(_LIST, (tenant_id, tenant_id, LIST_LIMIT, LISTED_MOST))
+            heads = cur.fetchall()
+            grouped = [row[0] for row in heads if row[-2] > 0]
+            members = []
+            if grouped:
+                cur.execute(_MEMBERS, (
+                    tenant_id, grouped, FOLDED_LISTED,
+                    LISTED_MOST - sum(row[-1] for row in heads)))
+                members = [(row[-1], _item(tenant_id, row[:-1]))
+                           for row in cur.fetchall()]
+            # Both reads return what waits first, so each cut takes only what
+            # is answered.
+            heads = heads[:LISTED_MOST - sum(
+                m["final_class"] is None for _, m in members)]
+            folded = {row[0]: [] for row in heads}
+            for head, member in members[:LISTED_MOST - len(heads)]:
+                if head in folded:
+                    folded[head].append(member)
+            items = [{**_item(tenant_id, row[:-2]), "folded_count": int(row[-2]),
+                      "folded": folded[row[0]]} for row in heads]
+            cur.execute(_WAITING, (tenant_id,))
+            (waiting,) = cur.fetchone()
             cur.execute(
                 "SELECT o.request_id, o.created_at, "
                 "  (SELECT count(*) FROM spine.record_requests m "
@@ -649,7 +681,7 @@ def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
                        "opened_at": c.isoformat(), "marked": int(m),
                        "unanswered": int(u)} for f, c, m, u, s in cur.fetchall()]
             _officers, backups = _seats_on_cur(cur, tenant_id)
-    return {"requests": items, "floods": floods,
+    return {"requests": items, "waiting": int(waiting), "floods": floods,
             "second_seat": any(h != seat for h in backups)}
 
 

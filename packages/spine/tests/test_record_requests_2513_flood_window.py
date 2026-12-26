@@ -28,21 +28,33 @@ clock), verifying:
    flood.
 8. `assert_session_tenant` fails closed on unset or mismatched `app.tenant_id`.
 
+`LongListTest` reads the seats' list through its route, with the real
+`list_requests` and the real `access.seal` (#3599). The store's ORDER BY and
+LIMIT are this file's own model, so nothing here proves the order PostgreSQL
+returns: `test_ask_a_named_human` and `test_record_requests_member_reads_pg` do.
+
 Fictional campus identities and dialable fictional numbers only (`example.edu`).
 """
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
+import os
 import pathlib
 import sys
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from fastapi.testclient import TestClient  # noqa: E402
+
 from packages.spine import record_requests  # noqa: E402
+from packages.spine.api import record_requests_api, session  # noqa: E402
+from packages.spine.api.app import app  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000000001"
 T2 = "00000000-0000-4000-8000-000000002513"
@@ -105,6 +117,7 @@ class _FakeCursor:
         return False
 
     @staticmethod
+    @functools.lru_cache
     def _tid(value) -> str:
         return str(uuid.UUID(str(value)))
 
@@ -317,6 +330,16 @@ class _FakeCursor:
             self.rowcount = updated
             return
 
+        # access.seal: the look's own record
+        if (ql.startswith("insert into spine.event_staging")
+                and len(params) == 4):
+            tid, _card, literal, body = params
+            self.store.event_staging.append({
+                "tenant_id": self._tid(tid), "literal": literal,
+                "payload": json.loads(body)})
+            self.rowcount = 1
+            return
+
         # _seal: INSERT INTO spine.event_staging
         if ql.startswith("insert into spine.event_staging"):
             tid, payload_json = params
@@ -328,35 +351,48 @@ class _FakeCursor:
             self.rowcount = 1
             return
 
-        # list_requests: _LIST
-        if "from spine.record_requests r where r.tenant_id = %s and r.folded_into is null" in ql:
-            tid, limit = params
-            heads = [
-                r for r in self.store.rows
-                if self._rls_match(r["tenant_id"], tid)
-                and r["folded_into"] is None
-            ]
-            heads.sort(key=lambda r: (r["final_class"] is None, r["created_at"]),
+        # list_requests: _LIST, _MEMBERS, _WAITING
+        if sql == record_requests._LIST:
+            tid, _tid, answered_most, most = params
+            groups: dict[str, list[dict]] = {}
+            heads = []
+            for r in self.store.rows:
+                if self._rls_match(r["tenant_id"], tid):
+                    if r["folded_into"] is None:
+                        heads.append(r)
+                    else:
+                        groups.setdefault(r["folded_into"], []).append(r)
+            waits = {h["request_id"]: any(
+                r["final_class"] is None
+                for r in (h, *groups.get(h["request_id"], ())))
+                for h in heads}
+            heads.sort(key=lambda h: (waits[h["request_id"]], h["created_at"]),
                        reverse=True)
-            for r in heads[:limit]:
-                folded_n = sum(
-                    1 for f in self.store.rows
-                    if self._rls_match(f["tenant_id"], tid)
-                    and f["folded_into"] == r["request_id"]
-                )
-                self._rows.append(self._list_tuple(r) + (folded_n,))
+            self._rows = [
+                self._list_tuple(h) + (len(groups.get(h["request_id"], ())),
+                                       waits[h["request_id"]])
+                for place, h in enumerate(heads, 1)
+                if waits[h["request_id"]] or place <= answered_most][:most]
             return
-
-        # list_requests: _MEMBERS
-        if "from spine.record_requests r where r.tenant_id = %s and r.folded_into = %s" in ql:
-            tid, head_id, limit = params
-            members = [
-                r for r in self.store.rows
-                if self._rls_match(r["tenant_id"], tid)
-                and r["folded_into"] == str(head_id)
-            ]
-            members.sort(key=lambda r: (r["created_at"], r["request_id"]))
-            self._rows = [self._list_tuple(r) for r in members[:limit]]
+        if sql == record_requests._MEMBERS:
+            tid, head_ids, answered_most, most = params
+            members = [r for r in self.store.rows
+                       if self._rls_match(r["tenant_id"], tid)
+                       and r["folded_into"] in head_ids]
+            members.sort(key=lambda r: (r["final_class"] is not None,
+                                        r["created_at"], r["request_id"]))
+            places: dict[str, int] = {}
+            for r in members:
+                place = places[r["folded_into"]] = (
+                    places.get(r["folded_into"], 0) + 1)
+                if r["final_class"] is None or place <= answered_most:
+                    self._rows.append(self._list_tuple(r) + (r["folded_into"],))
+            self._rows = self._rows[:most]
+            return
+        if sql == record_requests._WAITING:
+            self._rows = [(sum(
+                r["final_class"] is None for r in self.store.rows
+                if self._rls_match(r["tenant_id"], params[0])),)]
             return
 
         # list_requests: open floods
@@ -697,6 +733,93 @@ class RecordRequestFloodWindowTest(unittest.TestCase):
                 seat=OFFICER, answer_all=False,
             )
         self.assertEqual(self.store.rows, [])
+
+
+class LongListTest(unittest.TestCase):
+    """The seats' list always loads, and its record names what it served."""
+
+    def setUp(self):
+        self.store = _FakeStore(now=BASE_NOW)
+        self.conn = _FakeConn(self.store)
+        seat = session.WitnessedOperator(
+            operator_id="00000000-0000-4000-8000-0000000000a1", handle=OFFICER,
+            display_name="Fictional officer", tenant_id=T1,
+            campus="Meridian Ridge University (synthetic)")
+        for patch in (
+                mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T1}),
+                mock.patch.dict(app.dependency_overrides,
+                                {session.require_operator: lambda: seat}),
+                mock.patch.object(record_requests_api, "_conn",
+                                  lambda: contextlib.nullcontext(self.conn)),
+                mock.patch.object(record_requests, "shield_role",
+                                  return_value="shield_officer")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.client = TestClient(app, raise_server_exceptions=False)
+
+    def _group(self, *finals):
+        """One group, newer than those before it: a final class or None for
+        its first request and for each one grouped with it. Returns the ids."""
+        ids = []
+        for final in finals:
+            self.store.advance(seconds=1)
+            ids.append(str(uuid.uuid4()))
+            self.conn.cursor().execute(
+                "INSERT INTO spine.record_requests (tenant_id, request_id, "
+                "token_hash, words, words_key, tripwire, created_at, "
+                "folded_into, flood_of, flood_opens, seal_salt) VALUES",
+                (T1, ids[-1], b"", "Fictional ask.", b"", False,
+                 self.store.tx_now, ids[0] if len(ids) > 1 else None, None,
+                 False, uuid.UUID(ids[-1]).bytes * 2))
+            self.store.rows[-1]["final_class"] = final
+        return ids
+
+    def _look(self):
+        """One look: the reply, the requests in it, and that its access record
+        names exactly those."""
+        r = self.client.get("/api/console/record-requests")
+        self.assertEqual(r.status_code, 200, "the seats' list did not load")
+        body = r.json()
+        listed = [one for item in body["requests"]
+                  for one in (item, *item["folded"])]
+        [record] = self.store.event_staging
+        self.assertEqual(record["payload"]["subjects"]["record_request"],
+                         sorted(one["seal_ref"] for one in listed))
+        return body, listed
+
+    def test_a_long_list_loads_and_its_record_names_every_request_in_it(self):
+        each = record_requests.LISTED_MOST // record_requests.LIST_LIMIT + 1
+        for _ in range(record_requests.LIST_LIMIT):
+            self._group(*[None] * each)
+        body, listed = self._look()
+        self.assertEqual(len(listed), record_requests.LISTED_MOST)
+        self.assertEqual(body["waiting"], record_requests.LIST_LIMIT * each)
+
+    def test_a_short_list_is_whole(self):
+        ids = {*self._group(None, None, "not_proved"), *self._group("not_proved")}
+        body, listed = self._look()
+        self.assertEqual({one["request_id"] for one in listed}, ids)
+        self.assertEqual(body["waiting"], 2)
+
+    def test_a_full_list_gives_up_what_is_answered_first(self):
+        """Two waiting groups (three requests of the second wait) and three
+        answered ones, newer than both, under a falling bound."""
+        lone = self._group(None)
+        group = self._group("not_proved", "not_proved", None, None)
+        answered = [self._group("not_proved", "not_proved") for _ in range(3)]
+        waiting = {lone[0], group[2], group[3]}
+        for most in range(11, 2, -1):
+            with self.subTest(most=most), mock.patch.object(
+                    record_requests, "LISTED_MOST", most):
+                self.store.event_staging.clear()
+                body, listed = self._look()
+                ids = {one["request_id"] for one in listed}
+                self.assertEqual(len(ids), min(most, 11))
+                self.assertEqual(body["waiting"], 3)
+                # the first of a waiting group is there to carry it
+                self.assertEqual(len(waiting & ids), min(3, most - 1))
+                if most <= 4:
+                    self.assertFalse(ids & {i for g in answered for i in g})
 
 
 if __name__ == "__main__":

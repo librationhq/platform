@@ -674,6 +674,8 @@ class Issue3726AtomicShieldSeatsAndReadSnapshotTest(unittest.TestCase):
         c_list = _FakeConn(
             lambda sql, _p: (TENANT,)
             if sql == "SELECT spine.current_tenant()"
+            else (0,)
+            if sql.startswith("SELECT count(*)")
             else ("__rows__", [])
             if "FROM spine.record_requests" in sql
             else ("__rows__", [("shield_backup", "shield-backup")]),

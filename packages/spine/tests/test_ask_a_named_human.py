@@ -1545,6 +1545,63 @@ class Groups(_Door):
                               for i in self._list()["requests"]])
 
 
+class WaitingFirst(_Door):
+    """What waits for its answer is on the seats' list before what has one.
+    The list's sizes are cut down, so that a few questions fill it."""
+
+    def _sizes(self, **sizes):
+        from packages.spine import record_requests
+        for name, size in sizes.items():
+            patch = mock.patch.object(record_requests, name, size)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def _same(self, n, tag):
+        return [self._asked(f"{WORDS} ({tag})")[1] for _ in range(n)]
+
+    def _answered(self, *request_ids, with_class="not_proved"):
+        for rid in request_ids:
+            self.assertEqual(self._answer(rid, with_class).status_code, 200)
+
+    def _listed(self):
+        """The list, each group as its requests' ids, once what waits is seen
+        to come first and its number to be the campus's own."""
+        body = self._list()
+        groups = [[item, *item["folded"]] for item in body["requests"]]
+        waits = [any(one["final_class"] is None for one in g) for g in groups]
+        self.assertEqual(waits, sorted(waits, reverse=True),
+                         "an answered group stands before a waiting one")
+        self.assertEqual([(body["waiting"],)], self._q(
+            "SELECT count(*) FROM spine.record_requests WHERE tenant_id = %s "
+            "AND final_class IS NULL", T1))
+        return [[one["request_id"] for one in g] for g in groups]
+
+    def test_a_group_waits_while_any_request_in_it_waits(self):
+        first, second = self._same(2, "the first of two is answered")
+        self._answered(first)
+        for i in range(2):
+            self._answered(*self._same(1, f"newer and answered, {i}"))
+        self._sizes(LIST_LIMIT=2)
+        self.assertIn([first, second], self._listed())
+
+    def test_inside_a_group_what_waits_comes_first(self):
+        head, a, b, c, d = self._same(5, "five of one group")
+        self._answered(head, a, b)
+        self._answered(d, with_class="proofing_needed")
+        self.assertIn([head, c, d, a, b], self._listed())
+        self._sizes(FOLDED_LISTED=1)
+        self.assertIn([head, c, d], self._listed())
+        self.assertEqual(self._item(head)["folded_count"], 4)
+
+    def test_the_sizes_for_what_is_answered_cut_nothing_that_waits(self):
+        lone = [self._same(1, f"alone, {i}") for i in range(3)]
+        group = self._same(4, "four of one group")
+        self._sizes(LIST_LIMIT=1, FOLDED_LISTED=1)
+        listed = self._listed()
+        for ids in (*lone, group):
+            self.assertIn(ids, listed)
+
+
 class IdenticalFlood(_Flooding):
 
     def test_identical_questions_open_a_flood(self):

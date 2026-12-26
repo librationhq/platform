@@ -1,17 +1,21 @@
-"""The shield seats' list reads a group's members only where the group has any.
+"""The shield seats' list reads its groups' members in one statement, and loads
+whatever its length.
 
 `GET /api/console/record-requests`, signed in as the shield officer, on
 PostgreSQL as the shipped role `spine_app` (row security forced). The list
 statement already carries each head's grouped count, so a head whose count is 0
-needs no second statement. Ways it can fail, each witnessed here:
+is not asked for its members. Ways it can fail, each witnessed here:
 
-1. The member statement runs for heads that have no members (one round trip
-   each, up to `LIST_LIMIT` of them).
-2. Skipping it changes the answer: a group is lost, a group past
-   `FOLDED_LISTED` is cut elsewhere, an answered head loses its group, the order
-   moves, or the head past `LIST_LIMIT` appears.
+1. The member statement runs once for each head, or names heads that have no
+   members.
+2. The answer is wrong: a group is lost, answered members past `FOLDED_LISTED`
+   appear or waiting ones are cut, an answered head loses its group or sinks
+   with a waiting member, the order moves, or the answered head past
+   `LIST_LIMIT` appears.
 3. A request that joins a group between the list statement and the member reads
    makes the count and the members disagree inside one load.
+4. A long list does not load, leaves out what waits, or its access record does
+   not name what it served.
 
 Fictional campus and words only.
 """
@@ -76,7 +80,7 @@ class _ListDoor(unittest.TestCase):
             ("spine_app", False, False))
 
     def _load(self, after_list=None):
-        """One GET: (its body, the head of each member statement it ran).
+        """One GET: (its body, the heads of each member statement it ran).
         `after_list` runs once, when the list statement has returned."""
         member_reads, lists = [], []
         execute = psycopg.Cursor.execute
@@ -84,7 +88,7 @@ class _ListDoor(unittest.TestCase):
         def spy(cur, query, params=None, **kw):
             out = execute(cur, query, params, **kw)
             if query == rr._MEMBERS:
-                member_reads.append(str(params[1]))
+                member_reads.append([str(head) for head in params[1]])
             elif query == rr._LIST:
                 lists.append(cur.connection.info.parameter_status("is_superuser"))
                 if after_list is not None:
@@ -96,9 +100,6 @@ class _ListDoor(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(lists, ["off"], "one list statement, not a superuser's")
         return r.json(), member_reads
-
-
-class MemberReadsTest(_ListDoor):
 
     def _insert(self, rows):
         """`rows`: (request id, words, created_at, head or None)."""
@@ -112,6 +113,15 @@ class MemberReadsTest(_ListDoor):
                   hashlib.sha256(words.encode()).digest(), at, head,
                   hashlib.sha256(b"s" + rid.encode()).digest())
                  for rid, words, at, head in rows])
+
+    def _answer(self, ids):
+        self.owner.execute(
+            "UPDATE spine.record_requests SET final_class = 'not_proved', "
+            "final_by = %s, final_at = now() WHERE tenant_id = %s "
+            "AND request_id = ANY(%s::uuid[])", (OFFICER, T1, ids))
+
+
+class MemberReadsTest(_ListDoor):
 
     def _expected(self, row, *, answered=False):
         rid, words, at, _head = row
@@ -134,33 +144,34 @@ class MemberReadsTest(_ListDoor):
         heads = [(str(uuid.uuid4()), f"Fictional ask {i} for member@example.edu.",
                   now - timedelta(hours=i + 1), None)
                  for i in range(rr.LIST_LIMIT + 1)]
-        # head index -> members: one past the cap, one, two under an answered
-        # head, and one under the head the list leaves out
-        sizes = {3: rr.FOLDED_LISTED + 3, 90: 1, 150: 2, rr.LIST_LIMIT: 1}
+        # head index -> members: waiting ones past the cap, one, two under an
+        # answered head, answered ones past the cap, and one under the head the
+        # list leaves out
+        sizes = {3: rr.FOLDED_LISTED + 3, 90: 1, 150: 2,
+                 170: rr.FOLDED_LISTED + 3, rr.LIST_LIMIT: 1}
         answered = {150, 170}
         members = {i: [(str(uuid.uuid4()), heads[i][1],
                         heads[i][2] + timedelta(seconds=k + 1), heads[i][0])
                        for k in range(n)] for i, n in sizes.items()}
-        # the head left out: unanswered heads come first, so it is an answered
-        # one, the oldest
+        # the head left out: what waits comes first, so it is an answered one
+        # with an answered member, the oldest
         answered.add(rr.LIST_LIMIT)
+        settled = {170, rr.LIST_LIMIT}   # nothing in these groups waits
         self._insert(heads)
         for rows in members.values():
             self._insert(rows)
-        self.owner.execute(
-            "UPDATE spine.record_requests SET final_class = 'not_proved', "
-            "final_by = %s, final_at = now() WHERE tenant_id = %s "
-            "AND request_id = ANY(%s::uuid[])",
-            (OFFICER, T1, [heads[i][0] for i in answered]))
+        self._answer([heads[i][0] for i in answered]
+                     + [m[0] for i in settled for m in members[i]])
 
-        order = [i for i in range(rr.LIST_LIMIT + 1) if i not in answered]
-        order += sorted(answered)
+        order = [i for i in range(rr.LIST_LIMIT + 1) if i not in settled]
+        order += sorted(settled)
         order = order[:rr.LIST_LIMIT]
         expected = [
             {**self._expected(heads[i], answered=i in answered),
              "folded_count": sizes.get(i, 0),
-             "folded": [self._expected(m)
-                        for m in members.get(i, [])[:rr.FOLDED_LISTED]]}
+             "folded": [self._expected(m, answered=i in settled)
+                        for m in members.get(i, [])[
+                            :rr.FOLDED_LISTED if i in settled else None]]}
             for i in order]
 
         clock = "SELECT clock_timestamp()"
@@ -176,11 +187,45 @@ class MemberReadsTest(_ListDoor):
                 self.assertTrue(before - at - half <= age <= after - at + half)
         self.assertEqual(body, {
             "requests": expected, "floods": [], "second_seat": True,
+            "waiting": (len(heads) - len(answered)
+                        + sum(n for i, n in sizes.items() if i not in settled)),
             "reference_is": body["reference_is"]})
         self.assertEqual(
-            member_reads, [heads[i][0] for i in order if i in sizes],
-            f"{len(member_reads)} member statements for {len(order)} heads: "
-            "one for each head with members is enough")
+            member_reads, [[heads[i][0] for i in order if i in sizes]],
+            "one member statement, for the heads that have members")
+
+
+class LongListTest(_ListDoor):
+
+    def test_a_long_list_loads_with_all_that_waits_and_is_recorded(self):
+        (now,) = self.owner.execute("SELECT now()").fetchone()
+        heads = [(str(uuid.uuid4()), f"Fictional ask {i} for member@example.edu.",
+                  now - timedelta(hours=i + 1), None)
+                 for i in range(rr.LIST_LIMIT)]
+        members = [[(str(uuid.uuid4()), words, at + timedelta(seconds=k + 1), rid)
+                    for k in range(rr.FOLDED_LISTED)]
+                   for rid, words, at, _none in heads]
+        self._insert(heads)
+        self._insert([m for group in members for m in group])
+        # the newest ten of each group wait, behind older ones that do not
+        self._answer([h[0] for h in heads]
+                     + [m[0] for group in members for m in group[:-10]])
+        waiting = {m[0] for group in members for m in group[-10:]}
+
+        body, _ = self._load()
+
+        listed = {one["request_id"]: one for item in body["requests"]
+                  for one in (item, *item["folded"])}
+        self.assertEqual(len(listed), rr.LISTED_MOST)
+        self.assertEqual({rid for rid, one in listed.items()
+                          if one["final_class"] is None}, waiting)
+        self.assertEqual(body["waiting"], len(waiting))
+        [(subjects,)] = self.owner.execute(
+            "SELECT payload->'subjects'->'record_request' "
+            "FROM spine.event_staging WHERE tenant_id = %s "
+            "AND payload->>'route' = %s", (T1, f"GET {ROUTE}")).fetchall()
+        self.assertEqual(subjects, sorted(one["seal_ref"]
+                                          for one in listed.values()))
 
 
 class GroupedMidLoadTest(_ListDoor):
