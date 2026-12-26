@@ -198,10 +198,10 @@ class MigrationProbeDiscovery(unittest.TestCase):
 
         put(self.dir, "apply_probe_example.py", textwrap.dedent("""\
             import os
-            import threading
+            import weakref
             def probe(query):
                 unread, _never_written = os.pipe()
-                threading.Thread(target=os.read, args=(unread, 1), daemon=False).start()
+                weakref.finalize(os, os.read, unread, 1)  # runs when the interpreter leaves, and never returns
             """))
         started.clear()
         real = subprocess.Popen
@@ -219,6 +219,73 @@ class MigrationProbeDiscovery(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "did not exit after done"):
                 self.harness.run_migration_probes(self.fail, self.dir)
         self.assertEqual([p.returncode for p in started], [-signal.SIGKILL])
+
+    # In a probe: what a thread does first, so that it ends only once the child waits for it before it says `done`.
+    UNTIL_WAITED_FOR = textwrap.dedent("""\
+        import sys
+        import threading
+        import time
+        def until_waited_for():
+            while True:
+                frame = sys._current_frames()[threading.main_thread().ident]
+                while frame:
+                    if (frame.f_code.co_name, frame.f_code.co_filename) == ("join", threading.__file__):
+                        return
+                    frame = frame.f_back
+                time.sleep(0.001)
+        """)
+
+    def test_a_probe_that_leaves_a_check_running_is_refused(self):
+        """Such a check runs when the probe has said `done`; it would fail, and nobody would hear of it."""
+        late = textwrap.dedent("""\
+            import concurrent.futures
+            import threading
+            def probe(query):
+                def check():
+                    threading.main_thread().join()  # `done` is said
+                    assert query("SELECT 1") == "2", "the late check failed"
+                {start}
+            """)
+        for label, start in (
+            ("thread", "threading.Thread(target=check).start()"),
+            ("future", "concurrent.futures.ThreadPoolExecutor().submit(check)"),
+        ):
+            with self.subTest(label):
+                put(self.dir, "apply_probe_example.py", late.format(start=start))
+                with self.assertRaisesRegex(ValueError, "it left a thread running"):
+                    self.harness.run_migration_probes(lambda _sql: "1", self.dir)
+
+    def test_a_check_that_fails_in_a_thread_is_heard(self):
+        for label, tail in (("joined", "    late.join()\n"), ("left", "")):
+            with self.subTest(label):
+                put(self.dir, "apply_probe_example.py", self.UNTIL_WAITED_FOR + textwrap.dedent("""\
+                    def check():
+                        until_waited_for()
+                        assert 1 == 2, "the check in a thread failed"
+                    def probe(query):
+                        late = threading.Thread(target=check)
+                        late.start()
+                    """) + tail)
+                with self.assertRaisesRegex(AssertionError, "the check in a thread failed"):
+                    self.harness.run_migration_probes(self.fail, self.dir)
+
+    def test_a_thread_that_is_about_to_end_is_waited_for(self):
+        """A cancelled Timer ends a moment after `cancel`, later on a busy machine: that says nothing against the probe."""
+        put(self.dir, "apply_probe_example.py", self.UNTIL_WAITED_FOR + textwrap.dedent("""\
+            def probe(query):
+                threading.Thread(target=until_waited_for).start()
+                query("SELECT 1")
+            """))
+        seen = []
+        self.harness.run_migration_probes(seen.append, self.dir)
+        self.assertEqual(seen, ["SELECT 1"])
+
+    def test_a_probe_that_leaves_a_check_for_the_exit_is_refused(self):
+        for line in ("import atexit", "import json, atexit as later", "from atexit import register"):
+            with self.subTest(line):
+                put(self.dir, "apply_probe_example.py", f"def probe(query):\n    {line}\n")
+                with self.assertRaisesRegex(ValueError, "cannot import atexit"):
+                    self.harness.run_migration_probes(self.fail, self.dir)
 
     def test_declared_tables_rejects_shadowing_and_bare_annotation(self):
         for label, source in (

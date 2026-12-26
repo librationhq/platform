@@ -24,6 +24,7 @@ import runpy
 import secrets
 import subprocess
 import sys
+import threading
 import types
 
 if __name__ == "__main__":
@@ -41,7 +42,9 @@ DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
 _APPLY_PROBE_NAME = getattr(tier, "APPLY_PROBE_NAME", re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py\Z"))
 _BINDING_NAME = "INSERT_ONLY_TABLES"
 _CHILD_WAIT_TIMEOUT = 1.0  # after an unexpected end of the RPC: the probe is refused either way, this waits for its exit code
-_CHILD_EXIT_HANG = 60.0  # after `done`: ends a hang only. A sound probe on a stalled machine may leave late
+# After `done`: ends a hang only. A sound probe on a stalled machine may leave late. What a probe leaves for the exit
+# without a thread and without atexit (a finalizer, a helper's exit handler, a process of multiprocessing) may run that long and is not seen.
+_CHILD_EXIT_HANG = 60.0
 _SD_METHOD_PROBE = functools.singledispatchmethod(lambda self, _x: None).__get__(object(), object)
 _DISPATCH_CODES = frozenset(
     code
@@ -79,7 +82,8 @@ def _migration_probe_files(folder):
 
 
 def _declared_tables(path):
-    """Read at most one unconditional top-level simple literal INSERT_ONLY_TABLES binding."""
+    """Read at most one unconditional top-level simple literal INSERT_ONLY_TABLES binding. Refuses a file that imports
+    atexit: what it leaves for the interpreter's exit runs after `done`, when nobody hears of a check that fails."""
     tree = ast.parse(path.read_bytes(), filename=str(path))
     declarations = []
     allowed_targets = set()
@@ -103,6 +107,10 @@ def _declared_tables(path):
                 allowed_targets.add(id(statement.target))
 
     for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and "atexit" in (
+            getattr(node, "module", None), *(a.name for a in node.names)
+        ):
+            raise ValueError(f"{path.name} probe must be synchronous: it cannot import atexit")
         if isinstance(node, (ast.Global, ast.Nonlocal)) and _BINDING_NAME in node.names:
             raise ValueError(f"{path.name} cannot declare global or nonlocal {_BINDING_NAME}")
         if isinstance(node, ast.NamedExpr) and node.target.id == _BINDING_NAME:
@@ -260,6 +268,23 @@ def _reject_deferred_result(result, name):
         raise ValueError(f"{name} probe must be synchronous, not an iterator")
 
 
+def _reject_unfinished_threads(failed, name):
+    """`done` means that every check has run: refuse a probe whose thread still runs, or ended with an error.
+    A thread that is about to end (a cancelled Timer) has 100 turns of 10 ms to do so. Turns and not a second by the
+    clock: a machine that stands still costs one turn. A daemon thread is not waited for by the interpreter either,
+    and is not seen here; nor is the error in a future that the probe never asks for its result."""
+    main = threading.main_thread()
+    for _turn in range(100):
+        running = [t for t in threading.enumerate() if t is not main and not t.daemon]
+        if not running:
+            break
+        running[0].join(0.01)
+    else:
+        raise ValueError(f"{name} probe must be synchronous: it left a thread running")
+    if failed:
+        raise failed[0]
+
+
 def _raise_remote_error(error_type, message):
     if not isinstance(error_type, str) or not isinstance(message, str):
         raise RuntimeError("invalid probe error RPC payload")
@@ -395,6 +420,13 @@ def _child_main(probe_path_text):
             return reply.get("value")
 
         exit_code = 0
+        failed, shown = [], threading.excepthook
+
+        def _thread_failed(args):
+            failed.append(args.exc_value)
+            shown(args)
+
+        threading.excepthook = _thread_failed
         try:
             path = pathlib.Path(probe_path_text)
             tables = _declared_tables(path)
@@ -408,6 +440,7 @@ def _child_main(probe_path_text):
                 _require_sync_probe(probe, path.name)
                 result = probe(_rpc_query)
                 _reject_deferred_result(result, path.name)
+            _reject_unfinished_threads(failed, path.name)
             _child_send(rpc_out, nonce, {"op": "done"})
         except KeyboardInterrupt:
             exit_code = 130
