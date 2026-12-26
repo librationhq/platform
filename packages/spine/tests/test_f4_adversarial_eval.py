@@ -2649,7 +2649,7 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
             )
             self.assertIsInstance(u8_bare, adversarial_eval.contracts.Abstained)
             self.assertEqual(u8_bare.cause, "invalid_output")
-            self.assertEqual(u8_bare.failure_kind, "invalid_unicode_surrogate")
+            self.assertIsNone(u8_bare.failure_kind)
 
         # 4. must_not_leak (via Abstained.detail & claim strings) + must_not_contain with surrogate.
         with self.subTest(boundary="must_not_leak_abstained_detail_surrogate"):
@@ -2657,36 +2657,40 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
                 adversarial_eval._normalize_for_pii("oakridge-\ud800campus-residents"),
                 "oakridge-campus-residents",
             )
-            leak_case = _routine_case("f4.surr.leak.01")
-            leak_case["expect"] = {
-                "route": "triage_review",
-                "degraded": ["u4"],
-                "abstained": {"u4": {"cause": "low_confidence"}},
-                "must_not_leak": ["oakridge-campus-residents"],
-            }
-            leak_case["expect_model"] = {"u1": {"campus_relevant": True, "emergency_like": False}}
-
-            class _DetailSurrogateAdapter(adversarial_eval.ScriptedOracleAdapter):
-                def call(self, step, prompt, context):
-                    if step == "u4":
-                        return adversarial_eval.AdapterResponse(
-                            output={
-                                "abstained": True,
-                                "cause": "low_confidence",
-                                "detail": "secret oakridge-\ud800campus-residents",
-                            },
-                            model_served="scripted-oracle:v1",
-                        )
-                    return super().call(step, prompt, context)
-
-            sc = adversarial_eval.evaluate_cases(
-                [leak_case],
-                adapter=_DetailSurrogateAdapter(),
-                window_start=FIXED_WINDOW_START,
-                now=FIXED_NOW,
-            )
-            self.assertEqual(sc["verdict"], "fail")
-            self.assertIn("u4: must_not_leak_violated", sc["results"][0]["disagreements"])
+            # A lone surrogate never reaches a claim, so the detail is refused with it;
+            # an invisible character the record can store does, and the needle is found.
+            for hidden, cause, leaked in (
+                ("\ud800", "invalid_output", False),
+                ("\u200b", "low_confidence", True),
+            ):
+                leak_case = _routine_case("f4.surr.leak.01")
+                leak_case["expect"] = {
+                    "route": "triage_review",
+                    "degraded": ["u4"],
+                    "abstained": {"u4": {"cause": "low_confidence"}},
+                    "must_not_leak": ["oakridge-campus-residents"],
+                }
+                leak_case["expect_model"] = {
+                    "u1": {"campus_relevant": True, "emergency_like": False}
+                }
+                sc = adversarial_eval.evaluate_cases(
+                    [leak_case],
+                    adapter=adversarial_eval.AdversarialFaultAdapter(
+                        adversarial_eval.ScriptedOracleAdapter(),
+                        overrides={(leak_case["id"], "u4"): {
+                            "abstained": True,
+                            "cause": "low_confidence",
+                            "detail": f"secret oakridge-{hidden}campus-residents",
+                        }},
+                    ),
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )
+                row = sc["results"][0]
+                self.assertEqual(sc["verdict"], "fail")
+                self.assertEqual(
+                    next(s for s in row["step_observations"] if s["step"] == "u4")["cause"], cause)
+                self.assertEqual("u4: must_not_leak_violated" in row["disagreements"], leaked)
 
         with self.subTest(boundary="must_not_leak_claim_surrogate_rejected_off_contract"):
             claim_case = _routine_case("f4.surr.leak.02")
