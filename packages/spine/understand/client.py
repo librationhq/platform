@@ -343,7 +343,13 @@ class _Watchdog:
         self._hard_timeout = hard
         self._progressed = False
         self._last_progress = self._started
-        self._lock = threading.Lock()
+        # Held over each PAIR that must not be split: a frame's time and its
+        # stamp in `progressed`, the clock and the deadline in `_watch`. The
+        # clock is read under it, so a clock must answer at once and wait for
+        # no other thread of the call. Nothing else runs under it: no socket,
+        # no callback, no pause between two looks. Re-entrant, because
+        # `_deadline` takes it too. `cancel` only sets an event and needs none.
+        self._lock = threading.RLock()
         self.cause: str | None = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._watch, daemon=True,
@@ -364,15 +370,18 @@ class _Watchdog:
         still dies at the budget; a legitimately slow answer that keeps
         emitting documented frames does not.
         """
-        try:
-            now = _require_finite_number("clock()", self._clock())
-        except ValueError:
-            raise
-        except Exception as exc:
-            raise ValueError(
-                f"clock() failed during progress update: {type(exc).__name__}"
-            ) from exc
+        # THE LOCK BEFORE THE CLOCK. Stopped between the reading and the
+        # stamp, this thread holds a frame that came in time while the
+        # watchdog still sees the old deadline: the look has to wait for it.
         with self._lock:
+            try:
+                now = _require_finite_number("clock()", self._clock())
+            except ValueError:
+                raise
+            except Exception as exc:
+                raise ValueError(
+                    f"clock() failed during progress update: {type(exc).__name__}"
+                ) from exc
             self._progressed = True
             self._last_progress = now
 
@@ -391,12 +400,15 @@ class _Watchdog:
             # THE CLOCK FIRST, then the deadline. Read the other way round, a
             # frame that lands between the two moves the deadline after it was
             # read and the clock past the old one, and a stream that has just
-            # proved it is alive is cut off as `first_progress`.
-            try:
-                now = _require_finite_number("clock()", self._clock())
-            except Exception:
-                now = float("nan")
-            deadline, cause = self._deadline()
+            # proved it is alive is cut off as `first_progress`. ONE HOLD of
+            # the lock over both, so that no stamp lands between them either;
+            # it is given back before anything touches the socket.
+            with self._lock:
+                try:
+                    now = _require_finite_number("clock()", self._clock())
+                except Exception:
+                    now = float("nan")
+                deadline, cause = self._deadline()
             remaining = deadline - now
             if not math.isfinite(remaining) or remaining <= 0:
                 self.cause = cause
@@ -701,7 +713,8 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
 
-    `clock` is what both deadlines are judged by: a test moves it.
+    `clock` is what both deadlines are judged by: a test moves it. The
+    watchdog reads it under its lock, so it must answer at once.
     """
     _require_port("port", port)
     _require_bool("tls", tls)

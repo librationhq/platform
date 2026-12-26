@@ -789,6 +789,52 @@ class ClientSeamTest(unittest.TestCase):
         self.assertIsNone(dog.cause, "a live stream was cut off")
         dog._sock.shutdown.assert_not_called()
 
+    def test_a_frame_STAMPED_inside_the_window_does_not_lose_to_the_watchdog(self):
+        """`progressed` reads the clock, then writes the stamp down. The caller
+        is stopped between the two: its frame came 0.9 s into a window of
+        1.0 s, and the watchdog looks at 1.1 s, before the stamp is written."""
+        from packages.spine.understand.client import _Watchdog
+        now, looked, look_waits = [1000.0], [], threading.Event()
+        caller = threading.current_thread()
+
+        def clock():
+            stamp = now[0]
+            if threading.current_thread() is not caller:
+                looked.append(stamp)
+            elif look.ident is None:
+                now[0] = 1001.1
+                look.start()
+                # it has looked, or it waits for the stamp
+                while look.is_alive() and not look_waits.wait(0.01):
+                    pass
+            return stamp
+
+        dog = _Watchdog(MagicMock(), first_progress=1.0, hard_timeout=300.0,
+                        clock=clock, started=1000.0)
+        dog._stop.wait = lambda _seconds: dog.cancel()   # one look is enough
+        look = threading.Thread(target=dog._watch, daemon=True)
+        lock = dog._lock
+
+        class TellsWhenALookWaits:
+            def __enter__(self):
+                if not lock.acquire(blocking=False):
+                    look_waits.set()
+                    lock.acquire()
+
+            def __exit__(self, *_exc):
+                lock.release()
+
+        dog._lock = TellsWhenALookWaits()
+        now[0] = 1000.9
+        dog.progressed()
+        self.assertEqual(dog._last_progress, 1000.9)
+        look.join(_HANG)
+        self.assertFalse(look.is_alive(), "the look never got the lock")
+        self.assertEqual(looked, [1001.1], "the watchdog did not look")
+        self.assertIsNone(dog.cause,
+                          "a stream whose frame came in time was cut off")
+        dog._sock.shutdown.assert_not_called()
+
     def test_a_REAL_ANTHROPIC_stream_is_not_discarded_as_truncated(self):
         """THE P0. `[DONE]` is OpenAI's sentinel; the Anthropic Messages
         API terminates on `message_stop`. A door measured the cost
