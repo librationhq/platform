@@ -91,7 +91,8 @@ class _Case(unittest.TestCase):
         return TwilioShapedSms(port=port, **args)
 
     def send(self, adapter, endpoint=TO, body=WORDS):
-        """`(returned id or None, raised exception or None, seconds taken)`; the seconds judge nothing here.
+        """`(returned id or None, raised exception or None, seconds taken)`; the seconds judge nothing here,
+        and the adapter may not sleep.
 
         The send runs in its own thread, so that a blocking call nothing bounds is a FAILURE here, never a hung
         suite. (A thread left blocked ends when the test's cleanup kills the fake and its connection with it.)"""
@@ -107,10 +108,12 @@ class _Case(unittest.TestCase):
             box["took"] = time.monotonic() - started
 
         worker = threading.Thread(target=run, daemon=True)
-        worker.start()
-        worker.join(HANG_SECONDS)
+        with noted_sleeps() as slept:
+            worker.start()
+            worker.join(HANG_SECONDS)
         if worker.is_alive():
             self.fail("the send did not end: a blocking call is unbounded")
+        self.assertEqual(slept, [], "the adapter spent its deadline asleep")
         return box.get("ref"), box.get("exc"), box["took"]
 
     def on_the_wire(self, arrivals=(), *, connects_at=0.0, reads=True, **kw):
