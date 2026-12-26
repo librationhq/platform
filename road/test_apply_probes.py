@@ -7,11 +7,14 @@ import importlib.util
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import unittest
+from unittest.mock import patch
 import warnings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -171,6 +174,118 @@ class MigrationProbeDiscovery(unittest.TestCase):
             """))
         with self.assertRaisesRegex(RuntimeError, "exited unexpectedly"):
             self.harness.run_migration_probes(lambda _sql: None, self.dir)
+
+    def leave(self, start, query):
+        """Run a probe that does `start`: it leaves something behind. `check(1, 1)` holds, `check(1, 2)` fails."""
+        put(self.dir, "apply_probe_example.py", textwrap.dedent(f"""\
+            import atexit, multiprocessing, os, signal, sys, threading, weakref
+            unread, _never_written = os.pipe()
+            def check(one, other):
+                assert one == other, "the late check failed"
+            def after_done(one, other):
+                threading.main_thread().join()
+                check(one, other)
+            class Kept:
+                def __init__(self, act, *args):
+                    self.act = act, args
+                def __del__(self):
+                    self.act[0](*self.act[1])
+            def probe(query):
+                {start}
+            """))
+        self.harness.run_migration_probes(query, self.dir)
+
+    def test_a_sound_probe_may_leave_late(self):
+        """After `done` the child still has to shut its interpreter down. A machine that stalls it there for half a minute
+        says nothing against the probe."""
+        class Late(subprocess.Popen):  # its exit is seen only by who waits 30 s or more; the 30 s do not pass
+            def wait(self, timeout=None):
+                if timeout is not None and timeout < 30:
+                    raise subprocess.TimeoutExpired(self.args, timeout)
+                return super().wait(timeout)
+
+        seen = []
+        with patch.object(self.harness.apply_probes.subprocess, "Popen", Late):
+            self.leave("query('SELECT 1')", seen.append)
+        self.assertEqual(seen, ["SELECT 1"])
+
+    def test_a_child_that_never_leaves_after_done_is_refused_and_killed(self):
+        started = []
+
+        class Soon(subprocess.Popen):  # who waits with a bound gives up after 50 ms, enough for a child that never leaves
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                started.append(self)
+                self.guard = threading.Timer(60, self.kill)  # frees a runner that waits without a bound: a wrong answer
+                self.guard.daemon = True
+                self.guard.start()
+
+            def wait(self, timeout=None):
+                return super().wait(timeout and min(timeout, 0.05))
+
+        for label, start in (
+            ("thread", "threading.Thread(target=os.read, args=(unread, 1)).start()"),
+            ("handler", "atexit.register(os.read, unread, 1)"),
+            ("object", "os.kept = Kept(os.read, unread, 1)"),
+        ):
+            with self.subTest(label), patch.object(self.harness.apply_probes.subprocess, "Popen", Soon):
+                started.clear()
+                with self.assertRaisesRegex(RuntimeError, "did not exit after done"):
+                    self.leave(start, self.fail)
+                started[0].guard.cancel()
+                self.assertEqual([p.returncode for p in started], [-signal.SIGKILL])
+
+    def test_a_late_check_that_fails_is_heard(self):
+        """No caller of the probe can catch these errors, and `done` may be said before them: the exit status tells."""
+        for label, start in (
+            ("thread that is joined", "late = threading.Thread(target=check, args=(1, 2)); late.start(); late.join()"),
+            ("thread", "threading.Thread(target=after_done, args=(1, 2)).start()"),
+            ("exit handler", "atexit.register(check, 1, 2)"),
+            ("finalizer", "weakref.finalize(os, check, 1, 2)"),
+            ("object of the file", "global kept; kept = Kept(check, 1, 2)"),
+            ("object on another module", "os.kept = Kept(check, 1, 2)"),
+            ("exit handler, its hook replaced", "sys.unraisablehook = print; atexit.register(check, 1, 2)"),
+            ("finalizer, its hook replaced", "sys.excepthook = print; weakref.finalize(os, check, 1, 2)"),
+            ("a question to the database, which is answered no more", "atexit.register(query, 'SELECT 1')"),
+        ):
+            with self.subTest(label):
+                seen = []
+                with self.assertRaisesRegex(RuntimeError, r"exited (with status 1|unexpectedly \(rc=1\))$"):
+                    self.leave(start, seen.append)
+                self.assertEqual(seen, [])
+
+    def test_what_ends_well_after_the_probe_is_accepted(self):
+        for label, start in (
+            ("thread", "threading.Thread(target=after_done, args=(1, 1)).start()"),
+            ("thread that ends itself", "threading.Thread(target=sys.exit).start()"),
+            ("exit handler", "atexit.register(check, 1, 1)"),
+            ("finalizer", "weakref.finalize(os, check, 1, 1)"),
+            ("object", "os.kept = Kept(check, 1, 1)"),
+            ("process that is joined", "late = multiprocessing.get_context('fork').Process(target=check, args=(1, 1)); "
+             "late.start(); late.join()"),
+        ):
+            with self.subTest(label):
+                self.leave(start, self.fail)
+
+    def test_a_process_that_is_left_running_is_refused_and_ended(self):
+        """It holds the pipe `alive` open, and writes to it only when nobody has ended it after 20 s."""
+        alive = os.path.join(self.dir, "alive")
+        os.mkfifo(alive)
+        reader = os.open(alive, os.O_RDONLY | os.O_NONBLOCK)
+        self.addCleanup(os.close, reader)
+        with self.assertRaisesRegex(ValueError, "it left a process running"):
+            self.leave(textwrap.indent(textwrap.dedent(f"""\
+                alive = os.open({alive!r}, os.O_WRONLY)
+                def stay():
+                    os.close(1), os.close(2)  # the test's own output: whoever reads it would wait for this process
+                    signal.signal(signal.SIGALRM, lambda *_: (os.write(alive, b"still there"), os._exit(0)))
+                    signal.alarm(20)
+                    while True:
+                        os.read(unread, 1)
+                multiprocessing.get_context("fork").Process(target=stay).start()
+                """), " " * 16).strip(), self.fail)
+        os.set_blocking(reader, True)
+        self.assertEqual(os.read(reader, 100), b"")  # its end: no process holds the pipe any more
 
     def test_declared_tables_rejects_shadowing_and_bare_annotation(self):
         for label, source in (

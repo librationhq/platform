@@ -24,6 +24,7 @@ import runpy
 import secrets
 import subprocess
 import sys
+import threading
 import types
 
 if __name__ == "__main__":
@@ -40,7 +41,8 @@ except ModuleNotFoundError:
 DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
 _APPLY_PROBE_NAME = getattr(tier, "APPLY_PROBE_NAME", re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py\Z"))
 _BINDING_NAME = "INSERT_ONLY_TABLES"
-_CHILD_WAIT_TIMEOUT = 1.0
+_CHILD_WAIT_TIMEOUT = 1.0  # after an unexpected end of the RPC: refused either way, this waits for the exit code
+_CHILD_EXIT_HANG = 60.0  # after `done`: ends a hang only. A sound probe on a stalled machine may leave late
 _SD_METHOD_PROBE = functools.singledispatchmethod(lambda self, _x: None).__get__(object(), object)
 _DISPATCH_CODES = frozenset(
     code
@@ -259,6 +261,20 @@ def _reject_deferred_result(result, name):
         raise ValueError(f"{name} probe must be synchronous, not an iterator")
 
 
+def _end_on_any_error():
+    """In the child: an error that no caller can catch (in a thread, an exit handler, a finalizer, `__del__`) ends it with
+    status 1, before `done` or after it, and the parent refuses both. A late check that asks the database fails too: it
+    is answered no more. The three hooks are public, and hold what they need when the interpreter takes itself apart."""
+    def ending(show):
+        def hook(*args, show=show, leave=os._exit):
+            if getattr(args[0], "exc_type", None) is not SystemExit:  # so a thread may end itself
+                show(*args)
+                leave(1)
+        return hook
+    threading.excepthook, sys.unraisablehook = ending(threading.__excepthook__), ending(sys.__unraisablehook__)
+    sys.excepthook = ending(sys.__excepthook__)  # weakref.finalize
+
+
 def _raise_remote_error(error_type, message):
     if not isinstance(error_type, str) or not isinstance(message, str):
         raise RuntimeError("invalid probe error RPC payload")
@@ -297,7 +313,7 @@ def _run_probe_in_child(path, query):
             op = msg.get("op")
             if op == "done":
                 try:
-                    rc = proc.wait(timeout=_CHILD_WAIT_TIMEOUT)
+                    rc = proc.wait(timeout=_CHILD_EXIT_HANG)
                 except subprocess.TimeoutExpired:
                     raise RuntimeError(f"{path.name} probe did not exit after done (timed out)") from None
                 if rc != 0:
@@ -394,6 +410,7 @@ def _child_main(probe_path_text):
             return reply.get("value")
 
         exit_code = 0
+        _end_on_any_error()
         try:
             path = pathlib.Path(probe_path_text)
             tables = _declared_tables(path)
@@ -407,6 +424,13 @@ def _child_main(probe_path_text):
                 _require_sync_probe(probe, path.name)
                 result = probe(_rpc_query)
                 _reject_deferred_result(result, path.name)
+            _end_on_any_error()  # again: a probe may have put its own in their place
+            processes = sys.modules.get("multiprocessing")
+            left = [p for p in processes.active_children() if not p.daemon] if processes else []
+            for process in left:
+                process.terminate()
+            if left:
+                raise ValueError(f"{path.name} probe must be synchronous: it left a process running")
             _child_send(rpc_out, nonce, {"op": "done"})
         except KeyboardInterrupt:
             exit_code = 130
