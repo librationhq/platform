@@ -562,7 +562,7 @@ class TheWorkersSleep(unittest.TestCase):
                                side_effect=psycopg.OperationalError("down")), \
                 mock.patch.object(worker, "_sleep_unless_stopped", stopped):
             self.assertEqual(worker.run_forever(
-                "unused", tenant_id=db_util.TENANT), {})
+                "unused", tenant_id="00000000-0000-4000-8000-00000000f1c7"), {})
         self.assertEqual(asked, [30])
 
 

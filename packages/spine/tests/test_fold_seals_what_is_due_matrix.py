@@ -77,6 +77,13 @@ def _lead(witness):
     return {"D6": due.D6_AHEAD, "D7": due.D7_AHEAD, "D9": due.D9_AHEAD}[witness]
 
 
+def _past_first_deadline(conn):
+    """On the connection of a witness, whose own class builds the database."""
+    return conn.execute(
+        "SELECT bool_and(clock_timestamp() > first_due_at) FROM spine.emergency_handoffs "
+        "WHERE tenant_id = %s", (db_util.TENANT,)).fetchone()[0]
+
+
 class _Delay:
     """One delay of `seconds` at one seam, once, by wrapping the product's
     own functions in this process."""
@@ -92,9 +99,7 @@ class _Delay:
             self.state["slept"] = True
             db_util.step_clock(self.seconds, *([conn] if conn is not None else []))
             if conn is not None:
-                self.state["past_first_deadline"] = conn.execute(
-                    "SELECT bool_and(clock_timestamp() > first_due_at) FROM spine.emergency_handoffs "
-                    "WHERE tenant_id = %s", (db_util.TENANT,)).fetchone()[0]
+                self.state["past_first_deadline"] = _past_first_deadline(conn)
 
     def patches(self):
         H, st = _handoff(), self.state
