@@ -1280,9 +1280,11 @@ def _in_window_sql(
     return f"({col} > %({cutoff_param})s)"
 
 
-def _wire_attempt_lateral_sql(*, enforce_upper_bound: bool) -> str:
-    """Return a `LEFT JOIN LATERAL` reading immutable `delivery.state_changed`
-    (`to='sending'`) handoff timestamps for `d.delivery_id` on `n.card_id`.
+def _wire_attempt_lateral_sql(*, enforce_upper_bound: bool, one_notice: bool = False) -> str:
+    """Return the FROM items `d`, `n` and `wa`: every delivery of the campus
+    except the candidate's (`one_notice=True`: only the candidate's), `n`, its
+    notice's card and approval, and `wa`, the immutable `delivery.state_changed`
+    (`to='sending'`) handoff timestamps of that delivery on that card.
 
     Reads both `spine.event_staging` (retaining every staged row permanently,
     indexed by `(tenant_id, literal, card_id)`) and `spine.events` (INSERT-only
@@ -1291,37 +1293,77 @@ def _wire_attempt_lateral_sql(*, enforce_upper_bound: bool) -> str:
     `recorded_at`. Non-wire mutations (`lifecycle.py`, `record_dlr`, drive-time
     opt-out, `reconcile_ambiguous`) never emit a `to='sending'` seal, so
     mutable `d.updated_at` can never resurrect an aged-out notice.
+
+    Each source is read ONCE and grouped. It was a lateral lookup per delivery
+    (hence the name), and `spine.events` has no index that starts at a card,
+    so one check read the campus's whole chain once for every message the
+    campus had ever sent.
+
+    Keep the FULL JOINs and both `OFFSET 0`. PostgreSQL has no statistics on
+    these payload fields, expects a handful of seals, and gives a LEFT JOIN a
+    nested loop: every delivery times every seal, only now in memory. A FULL
+    JOIN can only be hashed or merged. The outer `OFFSET 0` stops the caller's
+    WHERE from turning it back into a LEFT JOIN; the inner one has the
+    timestamp grammar run once per seal instead of once per use. The caller
+    drops the seals that match no delivery (`d.delivery_id IS NOT NULL`).
     """
-    es_attempted = _safe_jsonb_timestamptz("es.payload->>'attempted_at'")
-    ev_attempted = _safe_jsonb_timestamptz("ev.payload->>'attempted_at'")
     ts_in_win = _in_window_sql("ts", enforce_upper_bound=enforce_upper_bound)
+    notice_scope = "=" if one_notice else "<>"
+
+    def seals(alias: str, table: str, recorded: str, kept: str = "") -> str:
+        attempted = _safe_jsonb_timestamptz(f"{alias}.payload->>'attempted_at'")
+        card_scope = (
+            f"          AND {alias}.card_id = ("
+            "              SELECT c.card_id FROM spine.notices c "
+            "              WHERE c.tenant_id = %(t)s AND c.notice_id = %(n)s::uuid) "
+            if one_notice else ""
+        )
+        return (
+            "    FULL JOIN ("
+            "        SELECT card_id, delivery_id, max(ts) AS attempted_at, "
+            f"               max(ts) FILTER (WHERE {ts_in_win}) AS attempted_in_window_at "
+            "        FROM ("
+            f"            SELECT {alias}.card_id, {alias}.payload->>'delivery_id' AS delivery_id, "
+            f"                   COALESCE({attempted}, {alias}.{recorded}) AS ts "
+            f"            FROM {table} {alias} "
+            f"            WHERE {alias}.tenant_id = %(t)s "
+            f"              AND {alias}.literal = 'delivery.state_changed' "
+            f"              AND {alias}.payload->>'to' = 'sending' "
+            f"{card_scope}{kept}"
+            "            OFFSET 0"
+            "        ) wa_src GROUP BY card_id, delivery_id"
+            f"    ) {alias} ON {alias}.card_id = n.card_id "
+            f"        AND {alias}.delivery_id = n.delivery_id::text "
+        )
+
+    staged = seals(
+        "es", "spine.event_staging", "created_at",
+        "              AND NOT EXISTS ("
+        "                  SELECT 1 FROM spine.staging_quarantine sq "
+        "                  WHERE sq.tenant_id = es.tenant_id "
+        "                    AND sq.staging_row->>'staging_id' = es.staging_id::text) ",
+    )
+    sealed = seals("ev", "spine.events", "recorded_at")
     return (
-        "LEFT JOIN LATERAL ("
-        "    SELECT max(ts) AS attempted_at, "
-        f"           max(ts) FILTER (WHERE {ts_in_win}) AS attempted_in_window_at "
+        "(SELECT n.*, "
+        "        GREATEST(es.attempted_at, ev.attempted_at) AS attempted_at, "
+        "        GREATEST(es.attempted_in_window_at, ev.attempted_in_window_at) "
+        "            AS attempted_in_window_at "
         "    FROM ("
-        f"        SELECT COALESCE({es_attempted}, es.created_at) AS ts "
-        "        FROM spine.event_staging es "
-        "        WHERE es.tenant_id = %(t)s "
-        "          AND es.literal = 'delivery.state_changed' "
-        "          AND es.card_id = n.card_id "
-        "          AND es.payload->>'to' = 'sending' "
-        "          AND es.payload->>'delivery_id' = d.delivery_id::text "
-        "          AND NOT EXISTS ("
-        "              SELECT 1 FROM spine.staging_quarantine sq "
-        "              WHERE sq.tenant_id = es.tenant_id "
-        "                AND sq.staging_row->>'staging_id' = es.staging_id::text"
-        "          ) "
-        "        UNION ALL "
-        f"        SELECT COALESCE({ev_attempted}, ev.recorded_at) AS ts "
-        "        FROM spine.events ev "
-        "        WHERE ev.tenant_id = %(t)s "
-        "          AND ev.literal = 'delivery.state_changed' "
-        "          AND ev.card_id = n.card_id "
-        "          AND ev.payload->>'to' = 'sending' "
-        "          AND ev.payload->>'delivery_id' = d.delivery_id::text"
-        "    ) wa_src"
-        ") wa ON TRUE"
+        "        SELECT d.delivery_id, d.tenant_id, d.notice_id, d.recipient_ref, "
+        "               d.state, d.attempt_count, d.created_at, d.accepted_at, "
+        "               d.updated_at, n.card_id, n.approval_id "
+        "        FROM spine.delivery_projections d "
+        "        JOIN spine.notices n "
+        "          ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
+        f"        WHERE d.tenant_id = %(t)s AND d.notice_id {notice_scope} %(n)s::uuid"
+        "    ) n "
+        f"{staged}{sealed}"
+        "    OFFSET 0"
+        ") d CROSS JOIN LATERAL ("
+        "    SELECT d.attempted_at, d.attempted_in_window_at) wa "
+        "CROSS JOIN LATERAL ("
+        "    SELECT d.tenant_id, d.card_id, d.approval_id) n"
     )
 
 
@@ -1394,9 +1436,6 @@ def _check_windowed_aggregate_cap_body(
     accepted_in = (
         f"(d.accepted_at IS NOT NULL AND "
         f"{_in_window_sql('d.accepted_at', enforce_upper_bound=enforce_upper_bound)})"
-    )
-    wire_attempt_lateral = _wire_attempt_lateral_sql(
-        enforce_upper_bound=enforce_upper_bound
     )
     wire_updated_in = (
         f"(d.accepted_at IS NULL "
@@ -1474,11 +1513,8 @@ def _check_windowed_aggregate_cap_body(
             f"         AS active_for_thaw, "
             f"       d.delivery_id::text, "
             f"       (d.state = 'queued') AS is_queued "
-            f"FROM spine.delivery_projections d "
-            f"JOIN spine.notices n "
-            f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
-            f"{wire_attempt_lateral} "
-            f"WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
+            f"FROM {_wire_attempt_lateral_sql(enforce_upper_bound=enforce_upper_bound, one_notice=True)} "
+            f"WHERE d.delivery_id IS NOT NULL",
             {
                 "t": tenant_id,
                 "n": notice_id,
@@ -1742,10 +1778,7 @@ def _check_windowed_aggregate_cap_body(
         f"                 )"
         f"             )"
         f"       ) AS dc_two_human "
-        f"FROM spine.delivery_projections d "
-        f"JOIN spine.notices n "
-        f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
-        f"{wire_attempt_lateral} "
+        f"FROM {_wire_attempt_lateral_sql(enforce_upper_bound=enforce_upper_bound)} "
         f"LEFT JOIN spine.approvals a "
         f"  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
         f" AND a.card_id = n.card_id "
@@ -1753,8 +1786,7 @@ def _check_windowed_aggregate_cap_body(
         f"  ON s.tenant_id = n.tenant_id "
         f" AND s.card_id = n.card_id "
         f" AND s.snapshot_id = {_SNAPSHOT_UUID} "
-        f"WHERE d.tenant_id = %(t)s "
-        f"  AND d.notice_id <> %(n)s::uuid "
+        f"WHERE d.delivery_id IS NOT NULL "
         f"  AND (d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "
         f"  AND (d.state <> 'queued' OR d.attempt_count > 0 OR NOT EXISTS ("
         f"           SELECT 1 FROM spine.outbox o_hold "
