@@ -1590,14 +1590,35 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
       if (String(input) === '/api/intake/safety-posture') return posture.promise
       return new Response(null, { status: 404 })
     })
+    installLayoutSimulation({
+      viewportWidth: 320,
+      viewportHeight: 800,
+      headerHeight: 120,
+      h1Height: 56,
+      h1MarginBottom: 21.44,
+      guidanceHeight: 248,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
+    })
     const exposure = exposureClock()
     await at('/')
     exposure.start()
+    const beforeSendTop = screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top
     exposure.pass(149)
     await act(async () => {
       posture.resolve(response({ elevate_safety_line: false }))
     })
     expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top).toBeLessThan(beforeSendTop)
     expect(document.querySelector('[data-posture-layout-hold]')).toBeNull()
   })
 
