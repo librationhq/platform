@@ -66,9 +66,9 @@ def _payload(**extra):
 
 class ReadmittedWithoutADatabase(unittest.TestCase):
 
-    def _readmit(self, said, opened, open_appeal=None):
+    def _readmit(self, said, opened, open_appeal=None, **payload):
         """(the answer or its refusal, the seal, was the copy cut)"""
-        conn = _Row(_payload(appeal=said), open_appeal)
+        conn = _Row(_payload(appeal=said, **payload), open_appeal)
         with mock.patch.object(damper, "submit_report", return_value={
                 "disposition": "admitted", "card_id": CARD,
                 "report_id": REPORT}) as filed, \
@@ -86,22 +86,6 @@ class ReadmittedWithoutADatabase(unittest.TestCase):
                  if "INSERT INTO spine.event_staging" in s],
                 any("jsonb_build_object" in s for s, _ in conn.sql))
 
-    def _opened(self, **over):
-        return {"return_value": {
-            "disposition": "appealed", "appeal_id": APPEAL, "card_id": CARD,
-            "report_id": REPORT, "held_by": "ops-lead", "collapsed": False,
-            "emergency": None, **over}}
-
-    def test_an_appeal_never_reaches_submit_report(self):
-        out, [seal], cut = self._readmit(
-            {"where": None, "when": None, "report_id": REPORT},
-            self._opened())
-        self.assertEqual(set(out), {"quarantine_id", "readmitted_by",
-                                    "readmitted_at", "disposition"})
-        self.assertEqual(seal["appeal_id"], APPEAL)
-        self.assertNotIn("report_id", seal)
-        self.assertTrue(cut)
-
     def test_a_malformed_or_unprovable_appeal_is_a_ValueError(self):
         """The route answers a `ValueError` 409; a `LookupError` would be its
         flat 404, which says there is no such row."""
@@ -118,7 +102,10 @@ class ReadmittedWithoutADatabase(unittest.TestCase):
         said = {"where": "The annex", "when": "Monday", "report_id": None}
         queued = {"return_value": {"disposition": "queued",
                                    "overflow_id": QID}}
-        for opened in (self._opened(collapsed=True), queued):
+        folded = {"return_value": {"disposition": "appealed",
+                                   "appeal_id": APPEAL, "card_id": CARD,
+                                   "collapsed": True}}
+        for opened in (folded, queued):
             for words, refused in (("Something else.", True),
                                    (_payload()["content_text"], False)):
                 with self.subTest(opened=opened, refused=refused):
@@ -127,10 +114,16 @@ class ReadmittedWithoutADatabase(unittest.TestCase):
                             "description": words, "where": "The annex",
                             "when": "Monday"}},))
                     if refused:
-                        self.assertEqual(str(out), appeal.HAS_AN_OPEN_APPEAL)
+                        self.assertEqual(str(out), appeal.SAME_CONTACT_STILL_OPEN)
                         self.assertEqual(seals, [])
                     else:
                         self.assertIsInstance(out, dict)
+        with self.subTest("an alarm does not fold, so it is not held back"):
+            out, _, _ = self._readmit(
+                said, queued,
+                ({"uncovered_claim": {"description": "Something else."}},),
+                content_text="There is smoke in the fictional annex now.")
+            self.assertIsInstance(out, dict)
 
 
 if __name__ == "__main__":

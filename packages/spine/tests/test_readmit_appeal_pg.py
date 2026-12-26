@@ -6,22 +6,6 @@ Past the web door's cap an appeal waits in `spine.intake_overflow` with an
 (`POST /api/console/quarantine/{id}/readmit`). Filed as a report instead,
 nobody would ever review what she contested.
 
-The ways this can fail, each with its witness:
-  1. a report is made of an appeal's words, or the appeal loses its words, its
-     identity, its report or the moment the door received it (unanchored,
-     anchored);
-  2. it jumps a full window, or is lost there (ruling C4-3; full window);
-  3. an appeal that cannot be opened is marked handled (cannot be opened);
-  4. it folds into an open appeal without its words, and the seat is told it
-     is heard (would fold); or it is kept out though the open one holds the
-     same words (same alarm twice);
-  5. two presses open two appeals (unanchored; two seats at once);
-  6. putting it back makes the seat one she contests (anchored), or frees a
-     seat she does contest (contested seat);
-  7. a seat in the implicated chain can tell her contest from any other, or
-     an elevated report's contest can be opened by nobody (elevated);
-  8. a re-admitted report stops becoming a report (the control).
-
 Driven through the HTTP doors as the restricted `spine_app` role; the owner's
 connection is the reader and the fixtures. Fictional campus and identities
 only (`example.edu`, `555-01xx`).
@@ -290,7 +274,7 @@ class ReadmittedAppeal(base._Campus):
                 r = self._readmit(qid)
                 self.assertEqual(r.status_code, 409, r.text)
                 self.assertEqual(r.json()["detail"],
-                                 appeal.HAS_AN_OPEN_APPEAL)
+                                 appeal.SAME_CONTACT_STILL_OPEN)
                 self.assertEqual(self._copy(qid), copy)
                 self.assertEqual(self._written(), before, "a refusal wrote")
         listed = self._as(OKAFOR, "GET", "/api/console/quarantine").json()
@@ -305,9 +289,10 @@ class ReadmittedAppeal(base._Campus):
         self.assertEqual((reports, len(appeals)), (0, 1))
         self.assertNotEqual(appeals[0][0], open_one)
 
-    def test_the_SAME_alarm_sent_twice_is_one_appeal_and_the_copy_is_cut(
+    def test_the_SAME_alarm_within_a_minute_is_one_appeal_and_the_copy_is_cut(
             self):
-        """The open appeal holds these words, so this one is that one."""
+        """While the content key lives (`damper.BURST`) this one folds into
+        the open appeal, which holds these words."""
         self._on_call(OPS)
         mine = self._report("readmit-twice")
         words = ALARM.format("roof")

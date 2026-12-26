@@ -2567,7 +2567,7 @@ def readmit_appeal(conn, *, tenant_id: str, payload: dict,
     if row is not None and _words_key(row[0]) != _words_key(
             {"description": entry["words"], "where": entry["where"],
              "when": entry["when"]}):
-        raise ValueError(HAS_AN_OPEN_APPEAL)
+        raise ValueError(SAME_CONTACT_STILL_OPEN)
     return out
 
 
@@ -2682,11 +2682,12 @@ ELEVATED_SHIELD_ONLY = (
     "may hold, take over, or answer it. Nothing was written.")
 ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
                     "sealed (0112)")
-#: a dead-lettered appeal that would fold (`readmit_appeal`); the day is
-#: `APPEAL_BURST`'s
-HAS_AN_OPEN_APPEAL = (
-    "This member has an open appeal, so this one can be put back once that "
-    "is answered, or a day after it was opened. Nothing was written.")
+#: a dead-lettered appeal that would fold (`readmit_appeal`). The contact is
+#: whatever was typed at the door, so this says nothing of whose it is.
+SAME_CONTACT_STILL_OPEN = (
+    "An appeal under the same contact or receipt is still open, so this one "
+    "cannot be put back yet. Try again once it is answered, or tomorrow. "
+    "Nothing was written.")
 #: (2026-11-26, issue #635, first slice) the three refusals of a handling
 #: answer, each a routine 409 a seat reads; nothing is written. KIND: a
 #: question with no object has no handling to answer. STILL_CLOSED: "was
