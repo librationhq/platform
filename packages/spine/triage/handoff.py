@@ -1415,7 +1415,7 @@ _UNDISCOVERED = (
 #: And, door 4695's A2, ~~"pass 5 pages the on-call human"~~: pass 5 pages
 #: the on-call human where a contact is configured; otherwise the episode
 #: reads `unconfigured_contact` and no page is fabricated.)
-# ponytail: `_discover` does not re-read this predicate under the card lock.
+# ponytail: of this predicate `_discover` re-reads only the hold under the card lock.
 # Safe because no product path changes a card's reports or moves an SMS-only
 # card's overlay, and the guard derives every recorded value under the card
 # lock, so even a mis-nomination is recorded truthfully. Revisit when a merge
@@ -1456,7 +1456,7 @@ _SMS_ONLY_ENGAGED = (
 # A4: a staged `redirect.deflection_sealed{surface: member_web}` also counts
 # as a render, so a card sealed before M5a — seal staged, still `engaged`,
 # `api/app.py`'s "no backfill" — is not taken here as never rendered.)
-# ponytail: `_discover` does not re-read this predicate under the card lock,
+# ponytail: of this predicate `_discover` re-reads only the hold under the card lock,
 # pass 1b's ceiling: a render that lands between the nomination and the
 # insert is read by the guard under that lock and recorded truthfully (an
 # eligible or awaiting predecessor, not this manual reason).
@@ -1486,7 +1486,7 @@ _UNRENDERED_ENGAGED = (
 #: then releases it. Its
 #: one-card twin is `release.py::bare_appeal`; if these clauses change, change
 #: that one. A card attempted before any beat is pass 1's, as a texted one is.)
-# ponytail: `_discover` does not re-read this predicate under the card lock,
+# ponytail: of this predicate `_discover` re-reads only the hold under the card lock,
 # pass 1b's ceiling: no product path gives a bare appeal card a report.
 _APPEAL_ENGAGED = (
     "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.overlay='engaged'"
@@ -1700,7 +1700,11 @@ def _discover(conn, t, card, out):
     no-op (ON CONFLICT DO NOTHING). No lookup, no accept."""
     with conn.transaction(), conn.cursor() as cur:
         _pre(cur, t)
-        if cur.execute("INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES(%s,%s)"
+        # A confirmation closes only the episode that exists when it is recorded,
+        # so the hold is read again here, under the card's lock.
+        if cur.execute("INSERT INTO spine.emergency_handoffs(tenant_id,card_id)"
+                       " SELECT c.tenant_id,c.card_id FROM spine.cards c WHERE c.tenant_id=%s AND c.card_id=%s"
+                       " AND c.overlay IN ('engaged','contact_attempted') FOR UPDATE"
                        " ON CONFLICT (tenant_id,card_id) DO NOTHING RETURNING episode_id",
                        (t, card)).fetchone():
             out["discovered"] += 1
