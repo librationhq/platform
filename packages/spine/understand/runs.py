@@ -66,6 +66,7 @@ from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
+from packages.spine.intake.intake import _materialize_json_value
 from packages.spine.store.envelope import (
     _lock_slice, content_commitment, ensure_envelope)
 from packages.spine.tenancy import assert_session_tenant
@@ -402,6 +403,18 @@ def _law_refused(exc: ValidationError) -> str | None:
     return None
 
 
+def _storable(output):
+    """`output`, or an abstention when the row could not hold it: `jsonb`
+    refuses a NUL and a lone surrogate, which a model's JSON may escape, and
+    a refused INSERT would fail the whole pass."""
+    try:
+        _materialize_json_value(output.model_dump(), field="answer")
+    except ValueError:
+        return Abstained(cause="invalid_output",
+                         detail="the answer holds text the record cannot store")
+    return output
+
+
 def parse_response(step: str, response: Any,
                    leaves: dict[str, bool] | None = None):
     """Raw response → a contract instance, or an honest abstention.
@@ -458,9 +471,9 @@ def parse_response(step: str, response: Any,
         # rides the same 200-char bound the runner's own details take.
         # It is withheld from the seal (`_PROSE_FIELDS`) and reaches the
         # operator as a claim, which is where a model's words belong.
-        return Abstained(cause=declined.cause,
-                         detail=declined.detail[:200] if declined.detail
-                         else None)
+        return _storable(Abstained(
+            cause=declined.cause,
+            detail=declined.detail[:200] if declined.detail else None))
     if step == "u2" and leaves is None:
         raise ValueError(
             "u2 needs its ratified taxonomy release — a leaf sealed "
@@ -486,7 +499,7 @@ def parse_response(step: str, response: Any,
         # operator cannot see. The word we CAN stand behind is ours.
         return Abstained(cause="invalid_output",
                          detail="leaf outside the ratified release")
-    return claim
+    return _storable(claim)
 
 
 def _slice_already_shredded(conn, tenant_id: str, person_ref: str | None,

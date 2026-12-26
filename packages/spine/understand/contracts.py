@@ -43,6 +43,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
+from packages.spine.pii import addresses_a_person
+
 #: every step's schema forbids extras — see law 3 above.
 #:
 #: **AND FROZEN SINCE 2026-08-21 (the re-door's c9f0232 F6).** A sealed claim
@@ -437,6 +439,13 @@ class U7PacketDraft(_Claim):
         return v
 
 
+def is_not_a_group(name: str) -> bool:
+    """A way to reach a person, or a name that reads like an identifier
+    (a digit beside a hyphen, which U8's ratified turn rejects)."""
+    return addresses_a_person(name) or (
+        any(c.isdigit() for c in name) and "-" in name)
+
+
 class U8ImpactHypothesis(_Claim):
     """A radius HYPOTHESIS for §5.5's deterministic engine.
 
@@ -466,7 +475,7 @@ class U8ImpactHypothesis(_Claim):
         engine — not this claim — decides who receives anything.
         """
         for g in v:
-            if "@" in g or any(c.isdigit() for c in g) and "-" in g:
+            if is_not_a_group(g):
                 raise ValueError(
                     f"{g!r} addresses a person, not a group — §5.5 "
                     "resolves recipients, never a U-step claim")
