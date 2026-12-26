@@ -1485,6 +1485,20 @@ _BACKLOG_COUNT_SQL = (
     "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s AND "
     + ACTIVE + " LIMIT %s) q")
 
+# What waits BEFORE an arriving emergency: the emergencies on her channel,
+# and nothing else (`has_room`). It reads the first `cap` waiting rows in the
+# law's order and counts the emergencies among them, so it is bounded for the
+# reason above. A filter on the lane is not: `array_position` is not
+# leakproof, so under row security the lane is no index condition, and
+# `spine_app` read all 20,000 waiting rows to find that none was one.
+# It counts a row the claim would skip too (another drainer's lock,
+# `not_before`): that emergency waits all the same.
+_DISTRESS_WAITING_COUNT_SQL = (
+    "SELECT count(*) FILTER (WHERE priority = 'tripwire_lexicon') FROM ("
+    "SELECT priority FROM spine.intake_overflow "
+    "WHERE tenant_id = %s AND source_channel = %s AND " + ACTIVE + " "
+    "ORDER BY " + _LAW_ARRAY_EXPR + ", enqueued_at LIMIT %s) q")
+
 # THE MARK AND THE SCRUB, ONE STATEMENT (founder ruling 160, 2026-09-30:
 # "a drained row is marked terminal and the person's words are removed from
 # it in the same transaction as its transfer"). Every way a row leaves the
@@ -1866,6 +1880,41 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
     return ADMISSION["unverified_per_window"] - landed
 
 
+def has_room(conn, *, tenant_id: str, source_channel: str,
+             priority: str) -> bool:
+    """Whether an `unverified` arrival of this lane may land now.
+
+    ONE definition, for `headroom`'s reason. Everything that LANDED in the
+    window counts for every lane, so an emergency has no place of its own
+    and nothing lands past the cap (ruling 379 did not choose a separate
+    limit for distress).
+
+    What WAITS counts against an emergency only where the queue's own order
+    puts it first (#2060; ruling 378: "Distress never yields"): the
+    emergencies that wait on its channel. A waiting report that is none
+    keeps no free place from it, whichever channel it waits on. Every other
+    lane is held back by the campus's whole backlog, as `window_counts`
+    reads it (#1202 and #1614 are open on that reading). The price is the
+    ordinary report's: a rush of emergency-worded reports takes the free
+    places as it arrives, no longer only at the next drain.
+
+    **THE CALLER MUST HOLD the channel's arrival lock**: the answer is worth
+    nothing once another arrival or drain can land beside it.
+    """
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    cap = ADMISSION["unverified_per_window"]
+    landed, waiting = window_counts(conn, tenant_id=tenant_id,
+                                    source_channel=source_channel)
+    if landed + waiting < cap:
+        return True             # room beside the whole backlog
+    if landed >= cap or priority != "tripwire_lexicon":
+        return False
+    with conn.cursor() as cur:
+        cur.execute(_DISTRESS_WAITING_COUNT_SQL,
+                    (tenant_id, source_channel, cap))
+        return landed + cur.fetchone()[0] < cap
+
+
 def _canonical_tenant_id(tenant_id: object) -> str:
     """Validate and canonicalize exact initialized `uuid.UUID` or exact ASCII
     UUID `str` (including `urn:uuid:` for external `appeal.py` callers) to
@@ -2102,6 +2151,13 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # whenever the flood leaves headroom. The queue therefore flows
         # as soon as the surge eases, and the backlog itself keeps the
         # door damped until it does.
+        # BUT NOT IN FRONT OF AN EMERGENCY (#2060). The queue's own order
+        # holds at the door too: beside an arriving emergency the drain
+        # carries only the emergencies that waited before it. Up to three
+        # ordinary rows used to take the last free places here, and she was
+        # queued behind them. They stay queued for the standing worker and
+        # the next arrival that is no emergency. A verified arrival is
+        # never queued, so beside it the drain is the usual one.
         with _locked_tx_scope(conn):
             landed, _queued = window_counts(conn, tenant_id=tenant_id,
                                             source_channel=source_channel)
@@ -2126,7 +2182,10 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 try:
                     _drain_locked(conn, tenant_id=tenant_id,
                                   source_channel=source_channel,
-                                  limit=min(_DRAIN_BATCH, headroom))
+                                  limit=min(_DRAIN_BATCH, headroom),
+                                  distress_only=(
+                                      engaged
+                                      and verification_tier == "unverified"))
                 # The line says only what the class tells (#510 round three,
                 # measured): SQLSTATE 42501 is a grant the role lacks AND a
                 # row-security policy refusing a write, so it names the code
@@ -2150,8 +2209,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                         "standing worker",
                         source_channel, type(mr).__name__, getattr(mr, "sqlstate", None))
 
-            landed, queued = window_counts(conn, tenant_id=tenant_id,
-                                           source_channel=source_channel)
+            room = has_room(conn, tenant_id=tenant_id,
+                            source_channel=source_channel, priority=priority)
 
         # §5.0 step 4's FIRST clause: a burst of near-duplicates is
         # COLLAPSED. It cannot mean DISCARDED — the same step says
@@ -2176,7 +2235,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # That carve-out is safe, and here is WHY rather than an
         # assurance that it is: the structural cap still binds every one
         # of those reports. The carve-out removes only the `burst` term
-        # below — `landed + queued >= cap` is untouched — so a flood of
+        # below; `has_room` still counts every landed report, so a flood of
         # identical emergency-worded junk still lands at most `cap` per
         # window and the desk's load is unchanged. What it buys is that
         # the SECOND genuine witness to a fire is not treated as noise.
@@ -2190,14 +2249,14 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # texted reserved word — a third "SOS" inside a minute is
         # corroboration too — is never content-throttled either.
         burst = 0
-        if (verification_tier == "unverified" and landed + queued < cap
+        if (verification_tier == "unverified" and room
                 and not engaged):
             burst = record_content_key(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
                 key=precomputed_key)
         is_burst = burst > BURST["identical_tolerance"]
         damped = (verification_tier == "unverified"
-                  and (landed + queued >= cap or is_burst))
+                  and (not room or is_burst))
         if not damped:
             out = intake_report(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
@@ -2344,7 +2403,10 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
 
 
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
-                  limit: int) -> list[dict]:
+                  limit: int, distress_only: bool = False) -> list[dict]:
+    """`distress_only` (#2060): stop at the first row in the law's order
+    that is no emergency, and leave it queued. A claim moves ruling 212's
+    turn as any emergency's claim does; finding none leaves it."""
     drained = []
     for _ in range(limit):
         claimed: dict = {}
@@ -2352,7 +2414,7 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
         used_overdue_sql = False
         try:
             with conn.transaction():
-                if overdue_turn:
+                if overdue_turn and not distress_only:
                     row = _claim_overdue_row(
                         conn, tenant_id=tenant_id,
                         source_channel=source_channel,
@@ -2369,6 +2431,9 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         cur.execute(_CLAIM_SQL,
                                     (tenant_id, source_channel))
                         row = cur.fetchone()
+                if (distress_only and row is not None
+                        and row[2] != "tripwire_lexicon"):
+                    row = None  # the head is no emergency, so none waits
                 if row is None:
                     claimed["empty"] = True
                 else:
@@ -2650,7 +2715,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
 
       * **THE CAP DECIDES AGAIN.** A re-admitted report is `admitted` only if
         the window has room; otherwise it comes back `overflowed` and waits
-        its turn in the law's own order. It does not jump the queue and it
+        its turn in the law's own order. It gets the place any arrival of
+        its lane gets (`has_room`), so it does not jump the queue and it
         does not get a private lane. The caller is told WHICH, because "put
         back in the queue" and "landed on the desk" are two different facts
         and a surface that conflated them would be the presumed-vs-confirmed
