@@ -1,10 +1,11 @@
 """The built files under /assets go out compressed and with cache rules; nothing else does.
 
-A first visit downloaded the whole script uncompressed, and no answer said how long it may be kept, so a
-browser guessed and could go on showing an old page after a deploy. The ways the cure can fail, one test each:
-a corrected file frozen in a browser for a year, an error kept, a personal answer compressed (BREACH), a file
-cut off by a leaving visitor and kept for everybody, memory that grows with the spelling of a path or with the
-number of first visitors, a path whose cost grows faster than its length.
+A first visit downloaded the whole script uncompressed, and a browser that held a built file asked for it again
+though it can never change. The ways the cure can fail, one test each: a returning member's browser forbidden to
+show the emergency numbers it holds, a corrected file or half a file frozen in a browser for a year, an error
+kept, a personal answer compressed (BREACH), a file cut off by a leaving visitor and kept for everybody, memory
+that grows with the spelling of a path or with the number of first visitors, a path whose cost grows faster than
+its length.
 
 No database: the real app, with a fictional build mounted by its own `mount_console`."""
 import asyncio
@@ -18,6 +19,7 @@ import threading
 import time
 import tracemalloc
 import unittest
+from email.utils import parsedate_to_datetime
 from unittest import mock
 
 from packages.spine.api import asset_delivery
@@ -32,11 +34,13 @@ FILES = {
     PLAIN: "/* no build hash in this name */ .safety { color: black }\n" * 40,
     "notice-guidance.css": ".a{}", "notice-20261225.css": ".a{}",
     "logo-C96DlTg7.png": "fictional picture",
+    "chunk-c96dltg7.js": "// a build names 1 in 65 like this, with no capital",
     "large.js": "".join(hashlib.sha256(b"%d" % n).hexdigest() for n in range(6000)),  # 200 kB as gzip
 }
 SHELL = "<!doctype html><title>Fictional shell</title><div id=root></div>"
 YEAR = "public, max-age=31536000, immutable"
 GZIP = {"Accept-Encoding": "gzip, deflate, br"}
+MONTH = 30 * 86400
 
 
 class AssetDeliveryTest(unittest.TestCase):
@@ -47,8 +51,13 @@ class AssetDeliveryTest(unittest.TestCase):
         (self.dist / "assets").mkdir()
         for name, text in FILES.items():
             (self.dist / "assets" / name).write_text(text, encoding="utf-8")
+            self.date(self.dist / "assets" / name)
         (self.dist / "index.html").write_text(SHELL, encoding="utf-8")
         self.mount(self.dist)
+
+    def date(self, file, age=MONTH):
+        """As in an image that was built that long ago."""
+        os.utime(file, (time.time() - age,) * 2)
 
     def mount(self, dist):
         saved = list(api.app.router.routes)
@@ -130,7 +139,7 @@ class AssetDeliveryTest(unittest.TestCase):
                     **headers, "If-None-Match": tag, "If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT"})
                 self.assertEqual(status, want)
                 self.assertEqual(got["etag"], packed if headers else plain)
-                self.assertEqual((got["cache-control"], got["vary"]), ("no-cache", "Accept-Encoding"))
+                self.assertEqual((got.get("cache-control"), got["vary"]), (None, "Accept-Encoding"))
                 if want == 304:
                     self.assertEqual(body, b"")
                     self.assertNotIn("content-length", got)
@@ -146,11 +155,49 @@ class AssetDeliveryTest(unittest.TestCase):
                 self.assertEqual((status, head, body), (200, get, b""))
 
     def test_only_a_name_with_a_build_hash_is_kept_for_a_year(self):
+        """Every other name has no rule, as before. `no-cache` would be one: it forbids a browser with no network
+        to use the file it holds, and the page it holds then stands without it."""
         for headers in (GZIP, {}, {"Range": "bytes=0-1"}):
             for name in FILES:
                 with self.subTest(name=name, headers=headers):
-                    got = self.wire(f"/assets/{name}", headers=headers)[1]["cache-control"]
-                    self.assertEqual(got, YEAR if "C96DlTg7" in name or "mJit2PYn" in name else "no-cache")
+                    got = self.wire(f"/assets/{name}", headers=headers)[1].get("cache-control")
+                    self.assertEqual(got, YEAR if "C96DlTg7" in name or "mJit2PYn" in name else None)
+
+    def test_a_file_that_may_still_be_being_written_is_not_kept_for_a_year(self):
+        """A build or a copy into the folder of a running server: half a script would stay half for a year."""
+        file, whole = self.dist / "assets" / JS, FILES[JS].encode()
+        for headers in (GZIP, {}):
+            with self.subTest(headers=headers):
+                file.write_bytes(whole[:70_000])
+                self.assertNotIn("cache-control", self.wire(f"/assets/{JS}", headers=headers)[1])
+                file.write_bytes(whole)
+                self.assertNotIn("cache-control", self.wire(f"/assets/{JS}", headers=headers)[1])
+                self.date(file, 2 * 3600)
+                self.assertEqual(self.wire(f"/assets/{JS}", headers=headers)[1]["cache-control"], YEAR)
+
+    def test_a_file_that_is_written_again_between_the_look_and_the_read_is_not_kept_for_a_year(self):
+        """`StaticFiles` saw the old, whole file. What is sent is what the thread read a moment later."""
+        file, whole = self.dist / "assets" / JS, FILES[JS].encode()
+
+        def at_open(*args):
+            file.write_bytes(whole[:70_000])
+            return open(*args)
+
+        def at_compress(data, *args, **kwargs):
+            file.write_bytes(whole[:70_000])
+            return gzip_compress(data, *args, **kwargs)
+
+        gzip_compress = gzip.compress
+        for patch in (mock.patch.object(asset_delivery, "open", at_open, create=True),
+                      mock.patch.object(asset_delivery.gzip, "compress", at_compress)):
+            with self.subTest(patch.attribute), patch:
+                file.write_bytes(whole)
+                self.date(file)
+                status, headers, _ = self.wire(f"/assets/{JS}")
+                self.assertEqual((status, headers.get("cache-control")), (200, None))
+                # nor by the browser's own guess, a tenth of the age the answer names
+                age = time.time() - parsedate_to_datetime(headers["last-modified"]).timestamp()
+                self.assertLess(age, 3600)
 
     def test_no_hand_named_file_of_this_repository_looks_like_a_build_hash(self):
         """`web/public/assets` is copied into the same folder with its names unchanged."""
@@ -178,11 +225,15 @@ class AssetDeliveryTest(unittest.TestCase):
                 if want == 404:
                     self.assertEqual(body, b'{"detail":"Not Found"}')
 
-    def test_the_page_itself_is_asked_for_on_every_visit(self):
+    def test_no_rule_on_the_page_forbids_showing_it_when_nothing_answers(self):
+        """The page holds 911 and Campus Safety and needs no script. With no rule a browser that has opened it shows
+        it for a tenth of its age without asking: also with no network, with the server gone, or with one that takes
+        the connection and says nothing. `no-cache` forbids that (RFC 9111, 4.2.4): no page, no number to call."""
         for path in ("/", "/emergency-help", "/console"):
             with self.subTest(path):
                 status, headers, body = self.wire(path)
-                self.assertEqual((status, headers.get("cache-control"), body), (200, "no-cache", SHELL.encode()))
+                self.assertEqual((status, headers.get("cache-control"), body), (200, None, SHELL.encode()))
+                self.assertIn("last-modified", headers)  # the age that the browser goes by
 
     def test_nothing_outside_the_assets_folder_is_compressed(self):
         for path in ("/", "/openapi.json", "/api/nope", "/healthz"):
@@ -301,7 +352,7 @@ class AssetDeliveryTest(unittest.TestCase):
                 began = time.process_time()
                 status, got, _ = self.wire(path, headers=headers)
                 best = min(best, time.process_time() - began)
-            return status, got["cache-control"], best
+            return status, got.get("cache-control"), best
 
         for text in ("-", "-aaaaaaa", "-aaaaaaA.", "a.", ".js"):
             for headers, want in (({"Range": "bytes=0-0"}, 206), (GZIP, 200),
@@ -309,8 +360,8 @@ class AssetDeliveryTest(unittest.TestCase):
                 with self.subTest(text=text, status=want):
                     (_, _, short), (status, kept, long) = (cpu(text, n, headers) for n in (4_000, 16_000))
                     self.assertLess(long, 8 * short + 0.02)
-                    # a spelling no page of ours uses is the same file, and is asked for again each time
-                    self.assertEqual((status, kept), (want, "no-cache"))
+                    # a spelling no page of ours uses is the same file, with no rule, as before
+                    self.assertEqual((status, kept), (want, None))
 
     def test_a_reader_who_takes_nothing_holds_a_piece_and_not_the_file(self):
         _, _, body = self.wire("/assets/large.js")

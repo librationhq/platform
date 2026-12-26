@@ -1,24 +1,31 @@
-"""The built files under /assets, compressed and with cache rules.
+"""The built files under /assets: compressed, and kept for a year where the name carries the build's hash.
 
-`StaticFiles` answers as before; this layer adds `Cache-Control` and, for scripts and styles, a gzip form.
+`StaticFiles` answers as before; this layer adds one cache rule and, for scripts and styles, a gzip form.
+Every other file, and the page itself, has no rule, as before: `no-cache` would forbid a browser that has no
+network, or no answer, to show the emergency numbers it holds.
 Nothing outside /assets is touched: an API answer, `/n/`, `/r/` and `/ask` hold personal words or tokens, and
 compressing those next to text a stranger chooses tells the stranger about them (BREACH). So this is not
 Starlette's `GZipMiddleware`, which compresses every answer."""
 import gzip
 import os
 import re
+import time
+from email.utils import formatdate, mktime_tz, parsedate_tz
 
 import anyio
 from starlette.datastructures import Headers, MutableHeaders
 
 #: One flat, short name. Any other spelling of a path (`/assets/./x.js`, `/assets/-----/../x.js`) is served as the
-#: file it is and asked for again each time: it fills no memory, and no other pattern reads what a stranger wrote.
+#: file it is, with no rule: it fills no memory, and no other pattern reads what a stranger wrote.
 _FLAT = re.compile(r"/assets/[A-Za-z0-9_.-]{1,100}+")
 #: A name the build made: eight characters of its hash, one of them a capital. A hand-made name
 #: (`member.css`, `notice-guidance.css`) must not match: its words can be corrected under the same name, and a
-#: browser would go on showing the old ones for a year. A hash with no capital (1 in 65) is only asked for again.
+#: browser would go on showing the old ones for a year. A hash with no capital (1 in 65) has no rule, as before.
 #: Each part has a fixed length or cannot give back what it took, so the cost is that of the name's length.
 HASHED = re.compile(r"-(?=[a-z0-9_-]{0,7}+[A-Z])[A-Za-z0-9_-]{8}\.[a-z0-9]++\Z")
+#: A file written to in the last hour may still be half of one (a build or a copy into the folder of a running
+#: server), and half a script would stay half for a year. The files of an image are older, or are so in an hour.
+_WHOLE_AFTER = 3600
 _NOT_ON_304 = ("accept-ranges", "content-length", "content-type", "last-modified")
 _PIECE = 64 * 1024
 
@@ -52,10 +59,13 @@ class AssetDelivery:
         asked, flat = Headers(scope=scope), _FLAT.fullmatch(path)
         packable = flat and path.endswith((".js", ".css"))
 
-        def rules(raw) -> MutableHeaders:
+        def rules(raw, changed=None) -> MutableHeaders:
             headers = MutableHeaders(raw=list(raw))
-            headers["cache-control"] = (
-                "public, max-age=31536000, immutable" if flat and HASHED.search(path) else "no-cache")
+            if changed is not None:
+                headers["last-modified"] = formatdate(changed, usegmt=True)
+            written = parsedate_tz(headers.get("last-modified", ""))
+            if flat and HASHED.search(path) and written and time.time() - mktime_tz(written) > _WHOLE_AFTER:
+                headers["cache-control"] = "public, max-age=31536000, immutable"
             if packable:
                 headers["vary"] = "Accept-Encoding"
             return headers
@@ -82,7 +92,8 @@ class AssetDelivery:
             status = 304
         body = b""
         if status == 200 and file:  # one visitor makes the form, in a thread; the others wait and hold nothing
-            body = await anyio.to_thread.run_sync(self._form, file, limiter=self._one)
+            body, changed = await anyio.to_thread.run_sync(self._form, file, limiter=self._one)
+            headers = rules(raw, changed)  # of the file that was read: `StaticFiles` looked a moment before
         if status != 304 and not body:  # an error, or a file that has just gone: answered as it always was
             await self.app(scope, receive, with_rules)
             return
@@ -116,8 +127,9 @@ class AssetDelivery:
         await self.app({**scope, "method": "GET", "extensions": extensions}, receive, keep)
         return start.get("status"), start.get("headers", []), file
 
-    def _form(self, file: str) -> bytes:
-        """The file's gzip form, made once for each version of it. `_one` lets one thread in at a time."""
+    def _form(self, file: str) -> tuple[bytes, float | None]:
+        """The file's gzip form, made once for each version of it, and the time of the file's last change once it
+        has been read. `_one` lets one thread in at a time."""
         try:
             with open(file, "rb") as opened:
                 seen = os.fstat(opened.fileno())
@@ -126,6 +138,6 @@ class AssetDelivery:
                 name = file.lower()  # where a file system folds case, every spelling is this one file
                 if self._packed.get(name, (None,))[0] != version:
                     self._packed[name] = version, gzip.compress(opened.read(), 6, mtime=0)
-                return self._packed[name][1]
+                return self._packed[name][1], os.fstat(opened.fileno()).st_mtime
         except OSError:
-            return b""
+            return b"", None
