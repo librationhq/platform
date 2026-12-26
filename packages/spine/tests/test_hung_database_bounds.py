@@ -14,6 +14,7 @@ construction, and "every thread is waiting" is a count of the connections it has
 accepted. The limits below are failure bounds; nothing asserts how long a thing
 took. No database is needed.
 """
+import asyncio
 import http.client
 import importlib
 import inspect
@@ -250,6 +251,22 @@ class HungDatabase(unittest.TestCase):
                 client.get("/fictional" + path)
         own = timeout_from_conninfo({})
         self.assertEqual(waits, [own, own, own, bound.CONSOLE_SECONDS])
+
+    def test_the_wait_ends_with_its_request_also_when_the_request_fails(self):
+        """A server gives each request a context of its own. A caller that awaits the app
+        in one context must not carry a page's limit into what it does next."""
+        seen = []
+
+        async def fails(scope, receive, send):
+            seen.append(bound._WAIT.get())
+            raise RuntimeError("fictional failure")
+
+        async def caller():
+            with self.assertRaises(RuntimeError):
+                await bound.ConnectWait(fails)({"type": "http", "method": "GET", "path": "/r/fictional"}, None, None)
+            seen.append(bound._WAIT.get())
+        asyncio.run(caller())
+        self.assertEqual(seen, [(bound.PAGE_SECONDS, 1), (None, 1)])
 
     def test_each_reading_door_answers_while_the_database_is_still_silent_and_claims_nothing(self):
         """The database never replies and is never let go, so any answer at all is the
