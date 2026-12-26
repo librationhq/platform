@@ -226,7 +226,8 @@ import logging
 import os
 import re
 import uuid
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from typing import Annotated, Literal
@@ -237,6 +238,7 @@ _REAL_TIMEDELTA = timedelta
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from psycopg.conninfo import make_conninfo
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import access, dual_control as _dual_control, ride_back, roles
@@ -420,7 +422,15 @@ _FLAT_MISS_WORK_ORDER = ("no work order is readable for that id from this "
 # that edit is cheap; making it today would mean a bigger diff in the one file
 # two arcs share.
 def _dsn() -> str:
-    return os.environ["SPINE_DATABASE_URL"]
+    dsn = os.environ["SPINE_DATABASE_URL"]
+    if (limit := _handoff_act_limit.get()) is not None:
+        return make_conninfo(dsn, connect_timeout=limit.seconds)
+    return dsn
+
+
+#: The `_HandoffActLimit` of the handoff act performed in this context, whose
+#: connection is opened and kept under it. None for every other route.
+_handoff_act_limit: ContextVar = ContextVar("_handoff_act_limit", default=None)
 
 
 def _canonical_tenant_id(tenant_id: object) -> str:
@@ -468,6 +478,8 @@ def _close_conn_best_effort(conn) -> None:
 def _open_raw_conn(effective_tenant: str):
     conn = psycopg.connect(_dsn(), autocommit=True)
     try:
+        if (limit := _handoff_act_limit.get()) is not None:
+            limit.keep(conn)
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (effective_tenant,))
@@ -5375,6 +5387,13 @@ def console_close_work_order(
 
 
 # INSERT alongside incumbent imports. Existing route bodies remain byte-exact.
+import asyncio
+import socket
+import threading
+import time
+from concurrent.futures import Future
+from contextvars import copy_context
+
 from fastapi import Request, Response
 from packages.spine.triage import handoff as governed_handoff
 
@@ -5412,7 +5431,7 @@ def _handoff_conn(tenant_id: str | None = None):
             return HTTPException(409, detail={"code": codes.get(name, "store_refused"),
                 "message": "The governed handoff record refused this act."})
         if (
-            sqlstate in ("40001", "40P01", "55P03", "57014")
+            sqlstate in ("40001", "40P01", "55P03", "57014", "25P04")
             or isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError))
         ):
             return _handoff_http(exc)
@@ -5433,6 +5452,13 @@ def _handoff_conn(tenant_id: str | None = None):
                 raise
     except psycopg.Error as exc:
         converted = translated(exc)
+        if converted is not None:
+            raise converted from exc
+        raise
+    except TenancyContextError as exc:
+        # The tenant check wraps whatever cut it short. A connection lost there is
+        # lost like any other; a tenant that is truly wrong stays this error.
+        converted = translated(exc.__cause__)
         if converted is not None:
             raise converted from exc
         raise
@@ -5464,17 +5490,118 @@ def _require_non_shield_handoff_operator(
     return operator
 
 
+#: How many handoff acts one process performs at once, on threads of their own.
+#: Engineering's choice: a whole shift pressing at the same moment is let in to be
+#: told who won, and a silent database costs at most this many more connections.
+HANDOFF_ACT_THREADS = 8
+_handoff_act_free = threading.BoundedSemaphore(HANDOFF_ACT_THREADS)
+#: The longest an act may hold its place, the opening of its connection included.
+#: Engineering's choice, and it also ends an act on a database that is only slow:
+#: she is told that it is not confirmed, and her replay gets its true answer.
+HANDOFF_ACT_SECONDS = 20
+
+
+class _HandoffActLimit:
+    """Ends one act HANDOFF_ACT_SECONDS after it began, however silent its database.
+
+    The store's own limits (250 ms for a lock, 2 s for a statement) are kept by the
+    database and end nothing when the two cannot hear each other. So there is a clock
+    at each end. This process shuts the act's connection: its wait ends like any lost
+    connection, with the door's 503, and its place is free. The database ends the
+    transaction: it lets go of the act's locks and cannot perform the act later."""
+
+    def __init__(self):
+        self.seconds, self._over, self._line = HANDOFF_ACT_SECONDS, False, None
+        self._lock, self._timer = threading.Lock(), threading.Timer(self.seconds, self._end)
+        self._timer.daemon = True
+
+    def __enter__(self):
+        self._began = time.monotonic()
+        self._timer.start()
+        return self
+
+    def keep(self, conn) -> None:
+        """Take the act's connection, before its first statement."""
+        with self._lock:
+            # A descriptor of our own. The connection closes its own when it likes, and
+            # the number may then be another connection's.
+            self._line = socket.socket(fileno=os.dup(conn.fileno()))
+        if self._over:                  # it took the whole time to open
+            self._end()
+        conn.execute(f"SET transaction_timeout = '{self.seconds}s'")
+
+    def _end(self) -> None:
+        with self._lock:
+            self._over = True
+            if self._line is not None:
+                with suppress(OSError):     # already gone
+                    self._line.shutdown(socket.SHUT_RDWR)
+
+    def __exit__(self, failed, *_exc) -> None:
+        self._timer.cancel()
+        with self._lock:
+            if self._line is not None:
+                self._line.close()
+        if failed and time.monotonic() - self._began >= self.seconds:
+            logging.getLogger(__name__).warning(
+                "console_api: a handoff act was ended at its limit of %s s; "
+                "its result is not confirmed", self.seconds)
+
+
+async def _perform_handoff_act(act):
+    """Begin `act` on a thread of its own AT ONCE, or refuse it with nothing done.
+
+    The three acts below are `async` for the bounded body read alone. On the event
+    loop, one act waiting on the database stopped every request in the process,
+    `/healthz` included. On the shared worker threads an act could wait its turn
+    behind forty other requests and be performed after its sender had given up. So
+    nothing is awaited between the last byte of the body, read from a sender who is
+    still there, and the start of the act; with no thread free the answer is this
+    door's own 503, and the page keeps the request identifier to replay.
+
+    Acts in one process are parallel: the store's own locks pick the winner. A
+    sender who leaves does not stop an act that has begun; its limit does."""
+    if not _handoff_act_free.acquire(blocking=False):
+        logging.getLogger(__name__).warning(
+            "console_api: a handoff act was refused: all %s places are taken",
+            HANDOFF_ACT_THREADS)
+        raise _handoff_http(None)
+    done = Future()
+    done.set_running_or_notify_cancel()     # begun: a cancelled request does not undo it
+
+    def perform():
+        try:
+            with _HandoffActLimit() as limit:
+                _handoff_act_limit.set(limit)       # in the act's own copy of the context
+                result = act()
+        except BaseException as exc:
+            _handoff_act_free.release()
+            done.set_exception(exc)
+        else:
+            _handoff_act_free.release()
+            done.set_result(result)
+    try:
+        threading.Thread(target=copy_context().run, args=(perform,), name="handoff-act").start()
+    except BaseException:
+        _handoff_act_free.release()
+        raise
+    return await asyncio.wrap_future(done)
+
+
 @router.post("/emergency-handoff/artifacts")
 async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
         tenant_id = _operator_tenant_id(operator)
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
-        body = governed_handoff.parse_body(raw)
-        with _open_handoff_conn(tenant_id) as conn:
-            _forbid_shield_seat(conn, tenant_id, operator)
-            status, result = governed_handoff.ratify_artifact(
-                conn, tenant_id=tenant_id, operator=operator, body=body)
+
+        def act():
+            body = governed_handoff.parse_body(raw)
+            with _open_handoff_conn(tenant_id) as conn:
+                _forbid_shield_seat(conn, tenant_id, operator)
+                return governed_handoff.ratify_artifact(
+                    conn, tenant_id=tenant_id, operator=operator, body=body)
+        status, result = await _perform_handoff_act(act)
         response.status_code = status
         return result
     except governed_handoff.HandoffRefused as exc:
@@ -5502,12 +5629,15 @@ async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
     try:
         tenant_id = _operator_tenant_id(operator)
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
-        body = governed_handoff.parse_body(raw)
-        with _open_handoff_conn(tenant_id) as conn:
-            _forbid_shield_seat(conn, tenant_id, operator)
-            return governed_handoff.revoke_artifact(
-                conn, tenant_id=tenant_id, operator=operator,
-                artifact_id=str(artifact_id), body=body)
+
+        def act():
+            body = governed_handoff.parse_body(raw)
+            with _open_handoff_conn(tenant_id) as conn:
+                _forbid_shield_seat(conn, tenant_id, operator)
+                return governed_handoff.revoke_artifact(
+                    conn, tenant_id=tenant_id, operator=operator,
+                    artifact_id=str(artifact_id), body=body)
+        return await _perform_handoff_act(act)
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
 
@@ -5549,11 +5679,14 @@ async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
     try:
         tenant_id = _operator_tenant_id(operator)
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
-        body = governed_handoff.parse_body(raw)
-        with _open_handoff_conn(tenant_id) as conn:
-            _forbid_shield_seat(conn, tenant_id, operator)
-            return governed_handoff.claim_handoff(
-                conn, tenant_id=tenant_id, operator=operator,
-                episode_id=str(episode_id), body=body)
+
+        def act():
+            body = governed_handoff.parse_body(raw)
+            with _open_handoff_conn(tenant_id) as conn:
+                _forbid_shield_seat(conn, tenant_id, operator)
+                return governed_handoff.claim_handoff(
+                    conn, tenant_id=tenant_id, operator=operator,
+                    episode_id=str(episode_id), body=body)
+        return await _perform_handoff_act(act)
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
