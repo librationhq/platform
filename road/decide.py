@@ -47,6 +47,11 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
                           switching ROAD_MODE to NO-QUEUE restores the suite on pull requests and main).
   `fixed` (the checks run once beside the suite's jobs) goes with the suite.
   checks.yml never runs the attack or the approval: they are road.yml's.
+  A merge group leaves `fixed` out when it reads none of the changed paths (`fixed_needed`; a path nobody listed as
+  unread is read). Main's tip passed it, or landed with no change to anything it reads, so its last real run
+  read the same files. That holds for files only: the runner's image and Docker, the newest Python 3.14 and Node 26,
+  the npm registry and the clock are not in the tree. What one of them breaks is seen at the next group that changes a
+  file `fixed` reads, not at the next group.
 When the tier cannot be computed the change carries the full weight: suite, attack, founder and approval.
 
 THE FOUNDER'S TWIN GUARD (`unseen`), for road.yml only (pull_request_target, or `--for road`): `plan` fails, in words,
@@ -249,8 +254,26 @@ GROUP_FOUNDER = ("`founder`: GitHub's code-owner rule read this pull request's o
                  "`approval` is asked by the `approval` job: an approver's status on the head commit (APPROVAL.md).")
 
 
-def plan(event, mode, flags, for_=None):
-    """-> {job: needed} for JOBS. for_="road": road.yml's plan, which judges a merge group as a pull request (#435)."""
+# What the two steps of `fixed`, the oracle's database row and the console's witnesses, do not read: the files under these
+# folders, less FIXED_READS (the database's image is read from the test helper; an import of anything under packages/ would
+# run the package file, which nothing does today). road/test_checks.py holds this to what the steps import, open and name.
+FIXED_UNREAD = ("packages/", "verifier/", "infra/", "design/", "specs/", "crucible/", "exchange/", "briefs/", "tools/")
+FIXED_READS = ("packages/__init__.py", "packages/spine/tests/db_util.py")
+
+
+def fixed_reads(path):
+    """Whether `fixed` may read this path: yes, unless it is known that it does not."""
+    return path in FIXED_READS or not (path.startswith(FIXED_UNREAD) or ("/" not in path and path.endswith(".md")))
+
+
+def fixed_needed(paths):
+    """Whether a merge group that needs the suite needs `fixed`: when it may read a changed path, or none is given."""
+    return not paths or any(fixed_reads(p) for p in paths)
+
+
+def plan(event, mode, flags, for_=None, paths=None):
+    """-> {job: needed} for JOBS. for_="road": road.yml's plan, which judges a merge group as a pull request (#435).
+    paths: the changed paths, read for `fixed` on a merge group; without them it goes with the suite."""
     if for_ is not None and (for_ != "road" or event not in ("pull_request_target", "merge_group")):
         raise ValueError(f"no plan for road.yml under the event {event!r}")
     if event == "pull_request_target" or for_ == "road":
@@ -266,7 +289,8 @@ def plan(event, mode, flags, for_=None):
     else:
         raise ValueError(f"no plan for the event {event!r}")
     fast, suite, attack, approval = (bool(x) for x in need)
-    return {"fast": fast, "suite": suite, "fixed": suite, "attack": attack, "approval": approval}
+    fixed = suite and (event != "merge_group" or fixed_needed(paths))
+    return {"fast": fast, "suite": suite, "fixed": fixed, "attack": attack, "approval": approval}
 
 
 def verdict(tier_result, needed, results):
@@ -535,7 +559,8 @@ def tier_flags(repo, base, head, tree=None, trust_at=None, *,
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
     compared, nothing is checked out. Trust is read at `trust_at` when given (main's tip), else at `base` itself,
     not at the merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout
-    whose test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    whose test files tier.py reads. -> (flags, tier's answer with the changed `paths`). Any failure gives the full
+    weight, says why, and names no paths."""
     try:
         base, head, start = _span(repo, base, head)
     except Exception as e:  # could not compute: the full weight
@@ -554,6 +579,7 @@ def tier_flags(repo, base, head, tree=None, trust_at=None, *,
         if done.returncode != 0:
             raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
         answer = json.loads(done.stdout)
+        answer["paths"] = [path for _status, path in tier.read_changes_git(start, head, repo)]
         if answer["needs"].get("attack_after_merge") is True and base != trust_rev:
             anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
                                   trust_rev, base], capture_output=True)
@@ -901,7 +927,8 @@ def cmd_plan(a):
                                require_probe_enrollment=(a.event == "pull_request_target" or a.for_ == "road"),
                                bound_head=(a.bound_head if a.event == "merge_group" else None),
                                require_bound_head=(a.event == "merge_group" and a.for_ == "road"))
-    need = plan(a.event, a.mode, flags, a.for_)
+    paths = answer.get("paths")
+    need = plan(a.event, a.mode, flags, a.for_, paths)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
@@ -914,6 +941,11 @@ def cmd_plan(a):
     unbound = (f" Note: {UNBOUND_APPROVAL}." if flags["approval"] and approval_status.identity() == ("", True) else "")
     text += ["", "This run needs: " + (", ".join(j for j in JOBS if need[j]) or "nothing beyond the tier") + ".",
              (GROUP_FOUNDER if a.event == "merge_group" and a.for_ == "road" else FOUNDER) + unbound]
+    if a.event == "merge_group" and need["suite"]:
+        first = next((p for p in paths or () if fixed_reads(p)), None)
+        text.append("`fixed` is " + ("not needed: it reads none of the changed paths." if not need["fixed"] else
+                                     f"needed: it may read `{_safe_probe_label(first, tier.load_map())}`." if first else
+                                     "needed: the changed paths are not known."))
     if not a.tree:
         text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
     blind, lands = [], True

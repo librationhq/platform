@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import ast, contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -701,6 +701,28 @@ class Suite(Tmp):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(suite.cmd_fixed(tree), want, (cmd, mod))
 
+    def test_job_1_refuses_a_gate_check_the_groups_do_not_run_before_any_test_and_the_other_jobs_leave_it_to_it(self):
+        green = "import unittest\nclass T(unittest.TestCase):\n def test_it(self): pass\n"
+        tree = self.make(test_a=green, test_b=green)
+        oracle = put(tree, "evals/run_evals.py")
+
+        def run(job, mod):
+            put(tree, "evals/run_evals.py", "GATES, GATE_CHECK_WAIVERS = [], {}\n"
+                f"GATE_CHECKS = [('one', 'python3 -m unittest packages.spine.tests.{mod}')]\n")
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                return suite.cmd_run(tree, job), said.getvalue()
+        code, said = run("1/2", "test_gone")
+        self.assertEqual(code, 1); self.assertIn("FAIL one: not wholly run by the suite's jobs", said)
+        self.assertNotIn(suite.MARK, said)                       # no test was started
+        code, said = run("2/2", "test_gone")
+        self.assertEqual(code, 0); self.assertNotIn("one:", said)
+        code, said = run("1/2", "test_a")
+        self.assertEqual(code, 0); self.assertIn("ok   one:", said); self.assertIn(suite.MARK, said)
+        os.remove(oracle)                                        # no oracle, no row to hold here: `fixed` fails on that
+        with self.assertRaises(subprocess.CalledProcessError):
+            suite.cmd_fixed(tree)
+        self.assertTrue(decide.fixed_needed(["evals/run_evals.py"]))
+
 
 class Scan(Tmp):
     def test_a_key_shape_is_found_by_file_and_line_and_never_shown(self):
@@ -1003,6 +1025,105 @@ class Decide(Tmp):
                 self.assertRaises(ValueError, p, event, "QUEUE", flags, for_="road")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):  # a branch name is no longer read
             decide.main(["plan", "--event", "push", "--mode", "QUEUE", "--ref", "refs/heads/reform/suite-1"])
+
+    # one path each: known not to reach `fixed`; read by it, or not known not to be
+    UNREAD = ("packages/spine/notify/send.py", "packages/spine/tests/test_new.py", "verifier/a.py", "infra/a.tf", "design/a.json",
+              "specs/a.txt", "crucible/a.py", "exchange/a.txt", "briefs/a.txt", "tools/a.py", "README.md")
+    READ = ("db/migrations/0001_x.sql", "packages/spine/tests/db_util.py", "packages/__init__.py", "road/apply_probes.py",
+            "road/path_map.toml", "road/runner/guest-image/database_image.py", "web/src/App.tsx", "web/package-lock.json",
+            "package.json", "pnpm-workspace.yaml", "lerna.json", "deno.json", "evals/run_evals.py", ".github/workflows/checks.yml",
+            "newfolder/x.txt", "newfolder/x.md", "packages", "Packages/spine/a.py")
+
+    def test_a_merge_group_runs_fixed_unless_it_reads_none_of_the_changed_paths(self):
+        need = lambda *paths, event="merge_group", mode="QUEUE": decide.plan(event, mode, self.F, paths=list(paths))  # noqa: E731
+        whole = dict(fast=True, suite=True, fixed=True, attack=False, approval=False)
+        for paths in (*((p,) for p in self.UNREAD), self.UNREAD):
+            self.assertEqual(need(*paths), {**whole, "fixed": False}, paths)
+        self.assertEqual(need(), whole)                          # no list: it runs
+        for path in self.READ:
+            for paths in ((path,), (self.UNREAD[0], path), (path, self.UNREAD[0])):
+                self.assertEqual(need(*paths), whole, paths)
+        for event in ("pull_request", "push"):                   # where the suite runs there, `fixed` goes with it as before
+            self.assertEqual(need(self.UNREAD[0], event=event, mode="NO-QUEUE"), whole, event)
+        self.assertFalse(decide.plan("merge_group", "QUEUE", self.NONE, paths=["db/a.md"])["fixed"])
+
+    def test_the_plan_of_a_merge_group_reads_the_changed_paths_from_git_and_says_which_one_asks_for_fixed(self):
+        repo, page = os.path.join(self.dir, "repo"), "a page\n" * 20
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        base = commit(repo, "the start", **{"packages/spine/a.py": "1\n", "web/src/a.ts": page})
+        road = road_copy(self.dir, base)
+
+        def plan(head):
+            out = put(self.dir, "out.txt")
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "merge_group", "--mode",
+                                   "QUEUE", "--base", base, "--head", head, "--repo", repo], capture_output=True, text=True,
+                                  env=dict(os.environ, GITHUB_OUTPUT=out))
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            with open(out, encoding="utf-8") as fh:
+                got = dict(line.rstrip("\n").split("=") for line in fh)
+            return got["run_suite"], got["run_fixed"], [l for l in done.stdout.splitlines() if l.startswith("`fixed` is ")]
+        product = {"packages/spine/a.py": "2\n"}
+        for files, fixed, words in (
+                (product, "false", "not needed: it reads none of the changed paths."),
+                ({**product, "web/src/b.ts": "1\n"}, "true", "needed: it may read `web/src/b.ts`."),
+                ({**product, "sheets/fictional-name.md": "1\n"}, "true", "needed: it may read `<founder's path: sheets/**>`.")):
+            git(repo, "checkout", "-q", "--detach", base)
+            self.assertEqual(plan(commit(repo, "a change", **files)), ("true", fixed, ["`fixed` is " + words]))
+        git(repo, "checkout", "-q", "--detach", base)            # a rename out of web/ is a deletion there
+        os.remove(os.path.join(repo, "web/src/a.ts"))
+        self.assertEqual(plan(commit(repo, "a move", **{"packages/spine/a.ts": page})),
+                         ("true", "true", ["`fixed` is needed: it may read `web/src/a.ts`."]))
+        self.assertEqual(plan("0" * 40), ("true", "true", ["`fixed` is needed: the changed paths are not known."]))
+
+    def test_every_file_the_steps_of_fixed_import_open_or_name_asks_for_fixed(self):
+        """The list in road/decide.py, held to the tree: a new step, a new row of the oracle, an import that reaches a
+        folder called unread, or a path in web/ that leaves web/ turns this red, and the list is then read again."""
+        job = steps("\n".join(jobs_of(workflow("checks.yml"))["fixed"]))
+        self.assertEqual([run_of(step) for step in job if run_of(step)], [
+            "python -m pip install --quiet -r road/requirements.txt", "npm ci", "python3 road/suite.py fixed --tree .", "npx vitest run"])
+        rows = [command for label, command in suite.oracle_rows(ROOT)["gates"] if label not in (suite.SUITE_ROW, *suite.FAST_ROWS)]
+        self.assertEqual(rows, ["python3 db/apply_harness.py"])
+        image = "road/runner/guest-image/database_image.py"
+        seen = {"road/requirements.txt", "road/path_map.toml", f"{suite.TESTS}/{suite.HELPER}.py"}  # opened as data
+        todo = ["road/suite.py", "evals/run_evals.py", image] + [f"db/{n}" for n in os.listdir(os.path.join(ROOT, "db")) if n.endswith(".py")]
+        while todo:
+            rel = todo.pop()
+            if rel in seen:
+                continue
+            seen.add(rel)
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                nodes = [n for n in ast.walk(ast.parse(fh.read())) if isinstance(n, (ast.Import, ast.ImportFrom))]
+            for node in nodes:
+                stem = getattr(node, "module", None)
+                for name in [a.name for a in node.names] + [f"{stem}.{a.name}" for a in node.names if stem]:
+                    parts = name.split(".")
+                    todo += [file for k in range(1, len(parts) + 1) for folder in ("", "road", os.path.dirname(rel))
+                             for tail in (".py", "/__init__.py")
+                             if os.path.isfile(os.path.join(ROOT, file := os.path.join(folder, *parts[:k]) + tail))]
+        self.assertLessEqual({"db/__init__.py", "db/bootstrap.py", "road/apply_probes.py", "road/scan.py", "road/tier.py",
+                              "road/unittest_receipt.py"}, seen)  # the walk follows imports
+        self.assertEqual([rel for rel in sorted(seen) if not decide.fixed_needed([rel])], [])
+        # web/: no `..` climbs out of it from the file's own folder, and none names a neighbour of web/ (vitest runs in web/)
+        web, read, left = os.path.join(ROOT, "web"), 0, []
+        beside = set(os.listdir(ROOT)) - {"web", "node_modules"}
+        for folder, inner, names in os.walk(web):
+            inner[:] = [d for d in inner if d not in ("node_modules", "dist", ".cache")]
+            depth = 0 if folder == web else os.path.relpath(folder, web).count(os.sep) + 1
+            for name in names:
+                with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+                read += 1
+                left += [(name, found[0]) for found in re.finditer(r"(?<![.\w])((?:\.\.?/)*\.\.)(?![.\w])/?([\w.-]*)", text)
+                         if found[1].count("..") > depth or found[2] in beside]
+                # the same climb written as separate arguments: join(here, '..', '..', 'packages')
+                left += [(name, found[0]) for found in re.finditer(r"((?:['\"`]\.\.['\"`]\s*,\s*)*['\"`]\.\.['\"`])(?:\s*,\s*['\"`]([\w.-]*))?", text)
+                         if found[1].count("..") > depth or found[2] in beside]
+        self.assertGreater(read, 100)
+        self.assertEqual(left, [])
+        # a link is read through to its target, whose path the plan never sees among the changed ones
+        listed = subprocess.run(["git", "-C", ROOT, "ls-files", "-s", "web", "db", "evals"], capture_output=True, text=True)
+        if listed.returncode == 0:                               # a checkout; a plain copy has no index to read
+            self.assertEqual([line for line in listed.stdout.splitlines() if line.startswith("120000")], [])
 
     def test_a_result_job_passes_only_when_every_needed_job_succeeded(self):
         need = dict(fast=True, suite=True, fixed=False)

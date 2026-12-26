@@ -28,6 +28,10 @@ Raw test output stays out of the receipt and log.
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
 
+Job 1 of `run` first checks, as `fixed` does, that the suite's jobs run every module the oracle's gate-check rows name:
+a merge group that changes nothing `fixed` reads runs without it (road/decide.py). A tree without the oracle's file has
+no such row here; a change that deletes that file gets `fixed`, which fails on it.
+
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
 import argparse, ast, concurrent.futures, hashlib, json, math, os, re, runpy, shlex, statistics, subprocess, sys, time
@@ -387,6 +391,8 @@ def cmd_run(tree, text, workers=1, receipt_dir=None):
     mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers, tree=tree) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
+    if k == 1 and os.path.exists(os.path.join(tree, "evals", "run_evals.py")) and unrun_rows(tree, oracle_rows(tree)):
+        return 1
     with ExitStack() as resources:
         pinned_receipts = None
         if receipt_dir is not None:
@@ -438,10 +444,9 @@ def row_modules(command):
     return [w[len(PKG) + 1:] for w in shlex.split(command) if w.startswith(PKG + ".")]
 
 
-def cmd_fixed(tree):
-    """Every GATES row but the suite's and check-fast's, as the oracle words it. The gate-check rows name modules
-    the suite's jobs run: that is checked here, and they are not run a second time."""
-    rows, found, bad = oracle_rows(tree), set(discover(tree)), 0
+def unrun_rows(tree, rows):
+    """-> how many of the oracle's gate-check rows name a module the suite's jobs do not run, each row printed."""
+    found, bad = set(discover(tree)), 0
     for label, command in rows["checks"]:
         named = row_modules(command)
         if not named or set(named) - found:
@@ -449,6 +454,14 @@ def cmd_fixed(tree):
             bad += 1
         else:
             print(f"ok   {label}: its modules run in the suite's jobs: {' '.join(named)}")
+    return bad
+
+
+def cmd_fixed(tree):
+    """Every GATES row but the suite's and check-fast's, as the oracle words it. The gate-check rows name modules
+    the suite's jobs run: that is checked here, and they are not run a second time."""
+    rows = oracle_rows(tree)
+    bad = unrun_rows(tree, rows)
     for label, command in rows["gates"]:
         if label == SUITE_ROW or label in FAST_ROWS:
             continue
