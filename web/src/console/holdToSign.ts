@@ -195,7 +195,6 @@ export type HoldToSignCeremonyResult = {
     onKeyDown: (ev: ReactKeyboardEvent<HTMLButtonElement>) => void
     onKeyUp: (ev: ReactKeyboardEvent<HTMLButtonElement>) => void
     onBlur: (ev: ReactFocusEvent<HTMLButtonElement>) => void
-    onContextMenu: (ev: ReactMouseEvent<HTMLButtonElement>) => void
     onClick: (ev: ReactMouseEvent<HTMLButtonElement>) => void
   }
   confirmStepProps: {
@@ -1507,10 +1506,13 @@ export function useHoldToSignCeremony(
       const wasTouch = activePointerTypeRef.current === 'touch'
       if (onControl) {
         ev.preventDefault()
+        // A long press sends this menu while the finger is still down, and with
+        // the menu prevented its release is still reported.
+        if (wasTouch) return
         if (wasPointer) {
           transferActivePointerToStore()
           stopHold()
-          armSuppression(wasTouch)
+          armSuppression(false)
           return
         }
         if (wasKey) {
@@ -1537,8 +1539,11 @@ export function useHoldToSignCeremony(
         if (wasPointer) armSuppression(wasTouch)
       }
     }
-    const onScrollOrResize = () => {
+    const onScrollOrResize = (ev: Event) => {
       if (!holdActiveRef.current) return
+      // A scroll inside something that does not hold the button cannot move it:
+      // the reason box scrolls its own text back when the press takes its focus.
+      if (ev.target instanceof Element && !ev.target.contains(controlRef.current)) return
       const wasPointer = holdSourceRef.current === 'pointer'
       const wasKey = holdSourceRef.current === 'key'
       const wasTouch = activePointerTypeRef.current === 'touch'
@@ -1546,6 +1551,11 @@ export function useHoldToSignCeremony(
       else if (wasKey) activeStoreRef.current._watchSpaceRelease(getEntry())
       stopHold()
       if (wasPointer) armSuppression(wasTouch)
+    }
+    const onWindowKeyDown = (ev: KeyboardEvent) => {
+      // With Command down macOS sends no keyup for Space, and the shortcuts of
+      // input methods and window managers can swallow it with any other modifier.
+      if (holdSourceRef.current === 'key' && hasModifierKey(ev)) stopHold()
     }
     const onPageHideOrPopState = () => {
       if (!holdActiveRef.current) return
@@ -1569,6 +1579,10 @@ export function useHoldToSignCeremony(
     window.addEventListener('contextmenu', onWindowContextMenu, true)
     window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
     window.addEventListener('resize', onScrollOrResize, { passive: true })
+    // Safari gives a pressed button no focus, so no blur of the button reports
+    // that the window was left.
+    window.addEventListener('blur', abortHold, false)
+    window.addEventListener('keydown', onWindowKeyDown, true)
     window.addEventListener('pagehide', onPageHideOrPopState, false)
     window.addEventListener('popstate', onPageHideOrPopState, false)
     document.addEventListener('visibilitychange', onVisibilityChange, false)
@@ -1605,6 +1619,8 @@ export function useHoldToSignCeremony(
       window.removeEventListener('contextmenu', onWindowContextMenu, true)
       window.removeEventListener('scroll', onScrollOrResize, { capture: true })
       window.removeEventListener('resize', onScrollOrResize, false)
+      window.removeEventListener('blur', abortHold, false)
+      window.removeEventListener('keydown', onWindowKeyDown, true)
       window.removeEventListener('pagehide', onPageHideOrPopState, false)
       window.removeEventListener('popstate', onPageHideOrPopState, false)
       document.removeEventListener('visibilitychange', onVisibilityChange, false)
@@ -1616,6 +1632,7 @@ export function useHoldToSignCeremony(
       if (po !== null) po.disconnect()
     }
   }, [
+    abortHold,
     armSuppression,
     getEntry,
     handlePointerCancelDuringHold,
@@ -2221,22 +2238,14 @@ export function useHoldToSignCeremony(
       }
     },
     onKeyUp: (ev) => {
-      if (hasModifierKey(ev)) {
-        if (isSpaceKey(ev)) {
-          ev.preventDefault()
-          if (holdActiveRef.current && holdSourceRef.current === 'key') {
-            stopHold()
-          }
-        } else if (isEnterKey(ev)) {
-          ev.preventDefault()
-        }
-        return
-      }
-      if (isSpaceKey(ev)) {
-        ev.preventDefault()
-        if (holdActiveRef.current && holdSourceRef.current === 'key') {
-          stopHold()
-        }
+      if (isEnterKey(ev) && hasModifierKey(ev)) ev.preventDefault()
+      if (!isSpaceKey(ev)) return
+      ev.preventDefault()
+      if (holdActiveRef.current && holdSourceRef.current === 'key') {
+        stopHold()
+      } else {
+        // The hold of this press is already over, so its click opens nothing.
+        armSuppression(false)
       }
     },
     onBlur: () => {
@@ -2257,29 +2266,6 @@ export function useHoldToSignCeremony(
       if (wasPointer && (elapsed >= abortedHoldClickMsRef.current || shifted)) {
         armSuppression(wasTouch)
       }
-    },
-    onContextMenu: (ev) => {
-      if (!holdActiveRef.current) return
-      ev.preventDefault()
-      const wasPointer = holdSourceRef.current === 'pointer'
-      const wasKey = holdSourceRef.current === 'key'
-      const wasTouch = activePointerTypeRef.current === 'touch'
-      if (wasPointer) {
-        transferActivePointerToStore()
-        stopHold()
-        armSuppression(wasTouch)
-        return
-      }
-      if (wasKey) {
-        activeStoreRef.current._watchSpaceRelease(getEntry())
-        stopHold()
-        return
-      }
-      const entry = getEntry()
-      stopHold()
-      activeStoreRef.current._clearPointerReleaseWatch(entry)
-      activeStoreRef.current._clearSpaceReleaseWatch(entry)
-      activeStoreRef.current._clearTransientSuppression(entry)
     },
     onClick: (ev) => {
       if (hasModifierKey(ev)) {

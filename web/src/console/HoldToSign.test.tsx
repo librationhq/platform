@@ -3474,7 +3474,7 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
     expect(document.activeElement).not.toBe(holdBtn)
   })
 
-  it('Side-Kick P1 #3: prevented on-button contextmenu (Android Chrome ~500ms long-press) preserves release watch and suppresses .confirmstep on subsequent lift + synthetic click, while off-button contextmenu tears down cleanly', async () => {
+  it('Side-Kick P1 #3: prevented on-button contextmenu (Android Chrome ~500ms long-press) lets the touch hold go on and an early lift + synthetic click never opens .confirmstep, while off-button contextmenu tears down cleanly', async () => {
     vi.useFakeTimers()
     const tracker = installListenerTracker()
     const store = createHoldToSignStore()
@@ -3513,7 +3513,7 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
     holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
 
     // 3a. Android Chrome ~500ms long-press contextmenu on holdBtn (and non-bubbling inner <small>) during touch hold:
-    //     preventDefault() called, hold aborts, release watch stays active, lifting finger + synthetic click MUST NOT pop .confirmstep!
+    //     preventDefault() called, the finger is still down so the hold goes on, lifting it before HOLD_MS + synthetic click MUST NOT pop .confirmstep!
     for (const [idx, fireOnBtnCtx] of ([
       () => {
         const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
@@ -3544,12 +3544,11 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
         ctxEv = fireOnBtnCtx()
       })
       expect(ctxEv.defaultPrevented).toBe(true)
-      expect(holdBtn.getAttribute('data-holding')).toBe('no')
-      expect(store.getState('cm:1')?.pointerHeldCommitted).toBe(true)
+      expect(holdBtn.getAttribute('data-holding')).toBe('yes')
 
-      // Advancing past HOLD_MS never commits; finger lifts >450ms later + trailing synthetic click is SWALLOWED!
+      // Finger lifts at 700ms, before HOLD_MS: never commits + trailing synthetic click is SWALLOWED!
       act(() => {
-        vi.advanceTimersByTime(HOLD_MS + DEFAULT_COMPAT_CLICK_MS)
+        vi.advanceTimersByTime(200)
         dispatchPointerOnElement(holdBtn, 'pointerup', {
           pointerId: pid,
           pointerType: 'touch',
@@ -3559,6 +3558,7 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
         })
         vi.advanceTimersByTime(50)
         fireEvent.click(holdBtn)
+        vi.advanceTimersByTime(HOLD_MS)
       })
       expect(onCommit).not.toHaveBeenCalled()
       expect(screen.queryByTestId('step-cm')).toBeNull()

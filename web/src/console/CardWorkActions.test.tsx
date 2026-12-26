@@ -1293,12 +1293,10 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
     expect(api.posts).toHaveLength(0)
 
-    // 4. scroll (non-bubbling event on inner scrollable container -> caught via capture!) cancels active hold
-    const scroller = document.createElement('div')
-    container.appendChild(scroller)
+    // 4. scroll (non-bubbling event on a container of the button -> caught via capture!) cancels active hold
     fireEvent.pointerDown(btn, { button: 0 })
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
-    act(() => { scroller.dispatchEvent(new Event('scroll', { bubbles: false })) })
+    act(() => { container.dispatchEvent(new Event('scroll', { bubbles: false })) })
     expect(btn.classList.contains('holding')).toBe(false)
     fireEvent.click(btn)
     expect(within(row).queryByRole('group')).toBeNull()
@@ -1621,19 +1619,20 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
     const innerSmall = btn.querySelector('small') as HTMLElement
     fireEvent.change(reasonIn, { target: { value: 'Checking on-button vs off-button contextmenu.' } })
 
-    // 1. On-button contextmenu (including inner <small>) calls preventDefault, cancels hold,
-    //    preserves release watch, and swallows trailing click after pointer release
+    // 1. On-button contextmenu (including inner <small>) calls preventDefault, the finger's hold
+    //    goes on, and an early release posts nothing and swallows the trailing click
     fireEvent.pointerDown(btn, { button: 0, pointerId: 10, pointerType: 'touch', isPrimary: true })
     expect(btn.classList.contains('holding')).toBe(true)
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
     const onBtnEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
     act(() => { innerSmall.dispatchEvent(onBtnEv) })
     expect(onBtnEv.defaultPrevented).toBe(true)
-    expect(btn.classList.contains('holding')).toBe(false)
-    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    expect(btn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
     fireEvent.pointerUp(btn, { button: 0, pointerId: 10, pointerType: 'touch', isPrimary: true })
     fireEvent.click(btn)
     expect(within(row).queryByRole('group')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
     expect(api.posts).toHaveLength(0)
 
     // 2. Off-button contextmenu (document.body) is NOT prevented, tears down hold + watchers
