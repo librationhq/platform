@@ -1104,11 +1104,16 @@ def _lock_shield_directory(cur, tenant_id: str) -> None:
 
 
 def _emergency_card_uuid_sql(alias: str = "a") -> str:
-    """UUID-validated `#1063` born emergency card id from `concerns.emergency`."""
+    """UUID-validated `#1063` born emergency card id from `concerns.emergency`.
+
+    A sub-select on purpose. Under row security PostgreSQL keeps a comparison
+    out of an index when it calls a function that is not LEAKPROOF (here `->>`,
+    `~` and the cast), so each appeal read every card and every report of the
+    campus. The sub-select is worked out first and enters the index as a value."""
     col = f"{alias}.concerns->'emergency'->'card_id'"
     txt = f"{alias}.concerns->'emergency'->>'card_id'"
     return (
-        f"(CASE WHEN jsonb_typeof({alias}.concerns) = 'object' "
+        f"(SELECT CASE WHEN jsonb_typeof({alias}.concerns) = 'object' "
         f"AND jsonb_typeof({alias}.concerns->'emergency') = 'object' "
         f"AND jsonb_typeof({col}) = 'string' "
         f"AND ({txt}) ~ '{_PG_UUID_ARE}' "
