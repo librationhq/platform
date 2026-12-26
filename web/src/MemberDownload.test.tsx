@@ -1,6 +1,6 @@
 // The member's page and the operator console are two downloads. The ways that can fail: the console comes back
 // into the member's page through an import, and an operator whose console did not arrive is left with no way on.
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import './router' // loaded here, so that the first test that opens it does not spend its own time on that
@@ -70,6 +70,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const AGAIN = 'Try loading the console again'
+
 async function openConsole(arrives: () => Record<string, unknown>) {
   vi.doMock('./console/ConsoleShell', arrives)
   const { router } = await import('./router')
@@ -82,18 +84,58 @@ async function openConsole(arrives: () => Record<string, unknown>) {
 it.each(['Unable to preload CSS for /assets/ConsoleShell-AbCd1234.css', 'Fictional connection lost'])(
   'an operator whose console did not arrive can ask for it again (%s)', async (words) => {
     const router = await openConsole(() => { throw new Error(words) })
-    const again = await screen.findByRole('button', { name: 'Refresh' })
+    const again = await screen.findByRole('button', { name: AGAIN })
     const main = again.closest('main')!
-    expect(main.textContent).toContain('The console could not be loaded.')
+    await waitFor(() => expect(main.querySelector('[role="status"]')?.textContent).toBe('The console didn’t load.'))
     expect(document.querySelector('[role="note"][aria-label="Emergency guidance"] a[href="tel:911"]')).toBeTruthy()
     // The rest of the page still works from here.
     await act(async () => { await router.navigate({ to: '/emergency-help' }) })
     await waitFor(() => expect(document.querySelector('main[data-emergency-help]')).toBeTruthy())
-    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
+    expect(screen.queryByRole('button', { name: AGAIN })).toBeNull()
   })
 
 it('a console that arrived and then broke keeps the page it had: asking for it again would not help', async () => {
   await openConsole(() => ({ ConsoleShell: () => { throw new Error('Fictional render failure') } }))
   await waitFor(() => expect(document.querySelector('main h1')?.textContent).toBe('Something went wrong here'))
-  expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
+  expect(screen.queryByRole('button', { name: AGAIN })).toBeNull()
+})
+
+// The founder's words, letter by letter. Which of them a screen reader hears, and how often: MemberDownload.browser.test.tsx.
+it('a retry says that it is running, says "still" only when it is known to have failed, and never takes the focus off 911', async () => {
+  await openConsole(() => { throw new Error('Fictional connection lost') })
+  const again = await screen.findByRole('button', { name: AGAIN })
+  const status = again.closest('main')!.querySelector('[role="status"]')!
+  await waitFor(() => expect(status.textContent).toBe('The console didn’t load.'))
+  const answers: { fail: () => void }[] = []
+  vi.mocked(fetch).mockImplementation(() => new Promise((_, reject) => { answers.push({ fail: () => { reject(new Error('offline')) } }) }))
+  const line = document.querySelector<HTMLElement>('[role="note"][aria-label="Emergency guidance"] a[href="tel:911"]')!
+  act(() => { line.focus() })
+  for (let press = 1; press <= 2; press++) {
+    act(() => { again.click() })
+    expect(status.textContent).toBe('Trying to load the console again…')
+    act(() => { again.click() }) // one question at a time
+    expect(answers).toHaveLength(press)
+    await act(async () => { answers[press - 1].fail() })
+    await waitFor(() => expect(status.textContent).toBe('The console still didn’t load.'))
+    expect(document.activeElement).toBe(line)
+    expect(again.isConnected && line.isConnected).toBe(true)
+  }
+  act(() => { again.click() })
+  act(() => { document.querySelector<HTMLElement>('a[href="/emergency-help"]')!.focus() })
+  expect(status.textContent).toBe('The console didn’t load.') // ended by the operator, so not known to have failed
+})
+
+it('a key that went down on a number and was never reported as let go refuses one press, not every press', async () => {
+  await openConsole(() => { throw new Error('Fictional connection lost') })
+  const again = await screen.findByRole('button', { name: AGAIN })
+  const status = again.closest('main')!.querySelector('[role="status"]')!
+  await waitFor(() => expect(status.textContent).toBe('The console didn’t load.'))
+  vi.mocked(fetch).mockImplementation(() => new Promise(() => {}))
+  const before = vi.mocked(fetch).mock.calls.length
+  fireEvent.keyDown(document.querySelector('a[href="tel:555-0199"]')!, { key: 'Enter', code: 'Enter' })
+  act(() => { again.click() })
+  expect(vi.mocked(fetch).mock.calls.length).toBe(before)
+  act(() => { again.click() })
+  expect(vi.mocked(fetch).mock.calls.length).toBe(before + 1)
+  expect(status.textContent).toBe('Trying to load the console again…')
 })

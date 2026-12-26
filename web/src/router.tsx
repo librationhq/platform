@@ -3,7 +3,7 @@
 // have rebuilt an equivalent router — a copy that happens to
 // agree, which is exactly what §IX.10 forbids. The artifact is
 // here; the mount stays there.
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Outlet,
   createRootRoute,
@@ -142,27 +142,86 @@ function RouteEffects() {
   return null
 }
 
-// The reload an operator asks for, once the page can be had: with the server away the browser would put its own error
-// page where the 911 line and the button stand. One question at a time, and it has an end: after 10 s, with a click on
-// anything else, above all on 911 or the emergency link, or with the browser's Back or Forward. A late answer must not
-// undo any of them, nor reload a page on which nobody pressed.
-let asking = false
-function askAgain({ currentTarget: button }: { currentTarget: HTMLButtonElement }) {
-  if (asking) return
-  asking = true
-  const question = new AbortController()
-  const limit = setTimeout(() => { question.abort() }, 10_000)
-  const leave = (event: Event) => { if (event.target !== button) question.abort() }
-  window.addEventListener('click', leave, true)
-  window.addEventListener('popstate', leave, true)
-  fetch(window.location.href, { cache: 'no-store', signal: question.signal })
-    .then((page) => { if (page.ok) window.location.reload() }, () => {})
-    .finally(() => {
-      asking = false
-      clearTimeout(limit)
-      window.removeEventListener('click', leave, true)
-      window.removeEventListener('popstate', leave, true)
-    })
+const DID_NOT_LOAD = 'The console didn’t load.'
+
+// The console's own code did not arrive. A press asks for the page first and reloads only when it can be had: with the
+// server away the browser would put its own error page where the 911 line and the button stand. One question at a time,
+// with 10 s for the answer and 10 s for the reload. Whatever the operator begins elsewhere ends it at once, above all on a
+// phone number or the emergency link: no late answer may take the page from under a finger or a key.
+function ConsoleAgain() {
+  const button = useRef<HTMLButtonElement>(null)
+  const ask = useRef(() => {})
+  // Empty for a tenth of a second: a screen reader reads out what changes in a region that already stands there.
+  const [words, say] = useState('\u00a0')
+  useEffect(() => {
+    let end: ((words: string) => void) | undefined
+    // What is down now on anything but the button, and by what kind of hand. A new press of the same kind on the button
+    // shows that the old one is over, also when the browser never told us.
+    const held = new Map<unknown, string>()
+    const forget = (kind: string) => { held.forEach((other, id) => { if (other === kind) held.delete(id) }) }
+    const begins = (event: Event) => {
+      const own = event.composedPath().includes(button.current!) // a translated page puts elements of its own into the button
+      const { type, pointerId, pointerType, isPrimary, button: which } = event as PointerEvent
+      const { code, repeat, metaKey, ctrlKey, altKey } = event as KeyboardEvent
+      const pointer = type === 'pointerdown'
+      const kind = pointer ? pointerType : 'key'
+      if (own && (pointer ? isPrimary : type === 'keydown' && !repeat)) forget(kind)
+      if (own) return
+      // Not what calls nobody and may never be reported as let go: a key with Command, the button that opens a menu.
+      if ((pointer || type === 'keydown') && !(which || metaKey || ctrlKey || altKey)) held.set(pointer ? pointerId : code, kind)
+      end?.(DID_NOT_LOAD)
+    }
+    const lets = (event: Event) => {
+      if (event.target === window) held.clear() // the window itself lost the focus
+      else if (event.type !== 'blur') held.delete(event.type === 'keyup' ? (event as KeyboardEvent).code : (event as PointerEvent).pointerId)
+    }
+    ask.current = () => {
+      if (end) return
+      if (held.size) {
+        forget('key') // a dialog that the key opened may have swallowed its end; the next press must not be refused for it
+        return
+      }
+      const question = new AbortController()
+      let reloading = false
+      const over = (outcome: string) => {
+        if (end !== over) return
+        end = undefined
+        clearTimeout(limit)
+        question.abort()
+        if (reloading) window.stop()
+        say(outcome)
+      }
+      const failed = () => { over('The console still didn’t load.') }
+      let limit = setTimeout(failed, 10_000)
+      end = over
+      say('Trying to load the console again…')
+      fetch(window.location.href, { cache: 'no-store', signal: question.signal }).then((page) => {
+        if (!page.ok) throw new Error('The page cannot be had')
+        if (end !== over) return
+        clearTimeout(limit)
+        limit = setTimeout(failed, 10_000)
+        reloading = true
+        window.location.reload()
+      }).catch(() => { setTimeout(failed, 500) }) // offline it fails at once, and nobody would see or hear that it was tried
+    }
+    const starts = ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'focusin', 'click', 'popstate']
+    const ends = ['pointerup', 'pointercancel', 'keyup', 'blur']
+    starts.forEach((type) => { window.addEventListener(type, begins, true) })
+    ends.forEach((type) => { window.addEventListener(type, lets, true) })
+    const first = setTimeout(() => { if (!end) say(DID_NOT_LOAD) }, 100)
+    return () => {
+      clearTimeout(first)
+      end?.(DID_NOT_LOAD)
+      starts.forEach((type) => { window.removeEventListener(type, begins, true) })
+      ends.forEach((type) => { window.removeEventListener(type, lets, true) })
+    }
+  }, [])
+  return (
+    <>
+      <p role="status">{words}</p>
+      <p><button ref={button} type="button" onClick={() => { ask.current() }}>Try loading the console again</button></p>
+    </>
+  )
 }
 
 // The permanent document banner survives startup and route failures. A frame
@@ -196,12 +255,7 @@ function Stranded({ missing = false, consoleMissing = false }: { missing?: boole
             and a person answers them.
           </p>
         )}
-        {consoleMissing && (
-          <p>
-            The console could not be loaded.{' '}
-            <button type="button" onClick={askAgain}>Refresh</button>
-          </p>
-        )}
+        {consoleMissing && <ConsoleAgain />}
         <a href="/">Go to the report form</a>
       </main>
     </SafetyFrame>
@@ -231,6 +285,10 @@ const emergencyRoute = createRoute({
 // and only a press on it asks the network again. The scope that keeps unsent
 // words, `SeatMemoryScope`, stays in the page itself.
 let consoleMissing = false
+// A console without its style sheet is still a console that can be worked in, so only its script is waited for in vain.
+window.addEventListener('vite:preloadError', (event) => {
+  if ((event as Event & { payload?: Error }).payload?.message.startsWith('Unable to preload CSS')) event.preventDefault()
+})
 const ConsoleShell = lazyRouteComponent(
   () => import('./console/ConsoleShell').catch((cause: unknown) => {
     consoleMissing = true

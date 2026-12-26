@@ -22,7 +22,7 @@ beforeAll(async () => {
 }, 60_000)
 
 const SIGN_IN = `!!document.querySelector('#root input') && document.title.includes('console')`
-const REFRESH = `[...document.querySelectorAll('#root button')].find(button => button.textContent === 'Refresh')`
+const AGAIN = `[...document.querySelectorAll('#root button')].find(button => button.textContent === 'Try loading the console again')`
 const LINE_911 = `!!document.querySelector('a[href="tel:911"]')`
 const pagesAsked = (asked: string[]) => asked.filter((one) => one === '/console').length
 
@@ -39,12 +39,12 @@ it.each([['the script alone', ['js']], ['the script and the style sheet', ['js',
       }
       return false
     }, async (page) => {
-      await page.until(`!!${REFRESH} || (${SIGN_IN})`)
+      await page.until(`!!${AGAIN} || (${SIGN_IN})`)
       await new Promise((resolve) => { setTimeout(resolve, 1000) })
       expect(pagesAsked(page.asked)).toBe(1)
-      expect(await page.evaluate(`document.querySelector('#root main').innerText`)).toContain('The console could not be loaded.')
+      expect(await page.evaluate(`document.querySelector('#root main').innerText`)).toContain('The console didn’t load.')
       expect(await page.evaluate(LINE_911)).toBe(true)
-      await page.evaluate(`${REFRESH}.click()`)
+      await page.evaluate(`${AGAIN}.click()`)
       await page.until(SIGN_IN)
       expect(pagesAsked(page.asked)).toBe(3) // the press asks whether the page can be had, then loads it
     })
@@ -61,7 +61,7 @@ it('a page that could be had once more and then not: the 911 line is still on th
   }, async (page) => {
     await new Promise((resolve) => { setTimeout(resolve, 4000) })
     expect(await page.evaluate(LINE_911)).toBe(true)
-    expect(await page.evaluate(`!!${REFRESH}`)).toBe(true)
+    expect(await page.evaluate(`!!${AGAIN}`)).toBe(true)
     expect(answers).toBe(0) // nobody pressed, so nobody asked for the page again
   })
 }, 60_000)

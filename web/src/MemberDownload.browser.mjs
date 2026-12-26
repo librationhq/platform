@@ -24,8 +24,8 @@ export async function builtFiles() {
 }
 
 /** Opens `path`. For each request `lost(name, url)` says what goes wrong: `true` is a 404, as after a deploy; `'cut'` ends
- *  the connection without an answer; `'silent'` never answers. A promise holds the answer back. */
-export async function withPage(command, files, path, lost, use) {
+ *  the connection without an answer; `'silent'` never answers. A promise holds the answer back. `before` is a script that runs in each document ahead of its own. */
+export async function withPage(command, files, path, lost, use, before = '') {
   const asked = []
   const server = createServer(async (request, response) => {
     asked.push(request.url)
@@ -78,10 +78,14 @@ export async function withPage(command, files, path, lost, use) {
     const evaluate = async expression => (await Promise.race([
       send('Runtime.evaluate', { expression, returnByValue: true }, sessionId), delay(10_000, undefined, { ref: false }),
     ]))?.result?.value
+    await send('Page.enable', {}, sessionId)
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: before }, sessionId)
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}${path}` }, sessionId)
     return await use({
       asked,
       evaluate,
+      /** A person's own mouse, finger or key, or the size of the screen. Does not wait for the page to answer. */
+      input: (method, params) => { void send(method, params, sessionId) },
       /** Waits until `expression` holds; an answer lost to a reload is only asked again. */
       async until(expression) {
         for (const end = Date.now() + 15_000; Date.now() < end; await delay(50)) {
