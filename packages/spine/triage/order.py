@@ -20,7 +20,9 @@ the moment the provider recovers — which is precisely the moment the
 queue still holds every card the outage produced, unsorted. So the
 question asked here is "was THIS card's understanding degraded by an
 open breaker", and the answer is the `understand.pipeline_degraded`
-event the pipeline already seals with its real cause list.
+event the pipeline already seals with its real cause list. For a card
+whose strongest tier is LEP, landing at the card deadline
+(`understand.card_landed`) answers it too (ruling 264).
 
 **AND THAT READ IS OPERATIONAL, NOT A PROOF CLAIM.** It queries
 `spine.event_staging`, not the hash-chained `spine.events`, and the

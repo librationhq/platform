@@ -8,7 +8,7 @@ campaign re-measures.
 
 In an AC-5 outage with a silent provider the card lands at the card deadline (`card_landing_seconds`, 4.5 s,
 `understand.card_landed`) before the first-progress budget (6 s) concludes the outage. The fictional route below
-lands those cards that way, as the product does today, and leaves every other report to the change's own
+lands those cards at the ordinary rank, which ruling 264 forbids, and leaves every other report to the change's own
 fictional pass. The grader owes such a card rank 3 (its rank before the floor), so the public CLI grades the
 campaign's queue order as passed while each of those cards stands behind earlier ordinary reports.
 """
