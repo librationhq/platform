@@ -9,6 +9,7 @@ own options (#435).
         --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
         --for road: road.yml's plan, for a pull request or a merge group alike (#435).
         --bound-head: on a merge group under --for road, the bound pull request's head H for rule 1 (#1114).
+        On a push in QUEUE mode, and only there, it asks GitHub what the merge queue showed (THE QUEUE'S EVIDENCE below).
     decide.py attack --attack true|false --after true|false --statuses FILE --head <40 hex> --author LOGIN [--event E]
         road.yml's `attack` job: FILE is GitHub's list of the head commit's statuses; LOGIN opened the pull request.
         Any value of --attack but a plain `false` asks for it. On a merge group (--event merge_group) the words say
@@ -42,13 +43,28 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
       a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
-      a push to main      in QUEUE mode neither: the merge group already ran the fast checks, and the suite when
-                          the tier asked for it, on this very commit. In NO-QUEUE mode the fast checks, and the
-                          suite when the tier asks for it. Switching ROAD_MODE to NO-QUEUE restores both on main;
-                          it must say NO-QUEUE while a commit can reach main without passing the queue.
+      a push to main      in QUEUE mode the fast checks, unless GitHub shows that the merge queue ran them, and all
+                          else this change needed, on this very commit (THE QUEUE'S EVIDENCE); never the suite, which
+                          the merge group ran. In NO-QUEUE mode the fast checks, and the suite when the tier asks for
+                          it: switching ROAD_MODE to NO-QUEUE restores both on main, and asks GitHub nothing.
   `fixed` (the checks run once beside the suite's jobs) goes with the suite.
   checks.yml never runs the attack or the approval: they are road.yml's.
 When the tier cannot be computed the change carries the full weight: suite, attack, founder and approval.
+
+THE QUEUE'S EVIDENCE (`queue_ran`, #563), on a push to main in QUEUE mode. `fast` is left out only when GitHub's own
+answers show ALL of this, each list of them whole; anything missing, old, doubtful or refused, and any error: `fast`
+runs, and one sentence of the summary says why.
+  E1  One commit: HEAD, --head and the commit GitHub says was pushed (GITHUB_SHA) are the same.
+  E2  That commit has exactly one merge-group run of .github/workflows/checks.yml and one of road.yml, in this repository,
+      on the queue's own branch for main, and each ended in success. The branch's name ends with the commit main stood at
+      before this push (--base): both runs then compare with the same base.
+  E3  No run of either file on that commit was started again, and none ended in anything but success: a second start of
+      this very push run (its first may have failed) or an earlier push of the same commit speaks against the first.
+  E4  The jobs `fast`, `checks` and `road` passed there (a skipped job did not), and every job of the suite and `fixed`
+      when the tier asks for them; each ended within the last two hours.
+  E5  `checks` and `road` are the checks main requires, no more and no fewer, and main has no ruleset beside them.
+`queue_evidence` reads E2 and E3 for any one commit; the push rule asks it for its own jobs. The API answers without a
+token, but only 60 times an hour for one address, and runners share addresses; GH_TOKEN is used when the step has one.
 
 THE FOUNDER'S TWIN GUARD (`unseen`), for road.yml only (pull_request_target, or `--for road`): `plan` fails, in words,
 when the change touches a path on which a wall that asks for the founder stands at a name the code-owner file cannot see,
@@ -108,7 +124,7 @@ say that the separation of approver from maker rests on the record.
 
 WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, re, subprocess, sys, tomllib
+import argparse, calendar, json, os, re, signal, subprocess, sys, time, tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -157,6 +173,12 @@ QUEUE_REF = re.compile(r"(?:refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]*)
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 MAX_SPECULATIVE_DEPTH = 5
+# The queue's evidence for a push to main (E1 to E5 above).
+REQUIRED = {"checks", "road"}  # the checks main requires: each is the last job of the workflow file of its name
+SUITE_JOB = re.compile(r"suite ([1-9][0-9]*) of ([1-9][0-9]*)")
+FRESH = 2 * 60 * 60  # seconds a passed job counts: the queue itself waits one hour for a check
+PAUSES = (0, 5, 10)  # seconds before each try: the queue lands seconds after the last check ends
+ANSWERS = 10  # seconds one try may take, all its questions together
 LEFT = "This pull request has left the merge queue: "
 NONE_COUNTS = ("No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
                "that changes.")
@@ -250,8 +272,9 @@ GROUP_FOUNDER = ("`founder`: GitHub's code-owner rule read this pull request's o
                  "`approval` is asked by the `approval` job: an approver's status on the head commit (APPROVAL.md).")
 
 
-def plan(event, mode, flags, for_=None):
-    """-> {job: needed} for JOBS. for_="road": road.yml's plan, which judges a merge group as a pull request (#435)."""
+def plan(event, mode, flags, for_=None, ran=False):
+    """-> {job: needed} for JOBS. for_="road": road.yml's plan, which judges a merge group as a pull request (#435).
+    ran: on a push in QUEUE mode, the merge queue's evidence for this very commit holds (`queue_ran`)."""
     if for_ is not None and (for_ != "road" or event not in ("pull_request_target", "merge_group")):
         raise ValueError(f"no plan for road.yml under the event {event!r}")
     if event == "pull_request_target" or for_ == "road":
@@ -263,7 +286,7 @@ def plan(event, mode, flags, for_=None):
     elif event == "merge_group":
         need = (True, flags["suite"], False, False)
     elif event == "push":
-        need = (mode != "QUEUE", flags["suite"] and mode != "QUEUE", False, False)
+        need = (not (mode == "QUEUE" and ran is True), flags["suite"] and mode != "QUEUE", False, False)
     else:
         raise ValueError(f"no plan for the event {event!r}")
     fast, suite, attack, approval = (bool(x) for x in need)
@@ -880,6 +903,126 @@ def cmd_group(a):
     return 0
 
 
+class _Unproven(Exception):
+    """Why the queue's evidence does not hold, in words of this file alone: nothing GitHub or the step's token said."""
+
+
+def _github(path):
+    """One GET of GitHub's API about this repository, its JSON answer read. No redirect is followed, so a token goes to
+    no other host; a failure is told by GitHub's code or the error's class, never by its text."""
+    from advisory_http import Request, read_public  # only this rule needs it: the other verbs ask GitHub nothing
+    repository, token = os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GH_TOKEN")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
+        raise _Unproven("this run does not name its repository")
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Libration-road"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        return json.loads(read_public(Request(f"https://api.github.com/repos/{repository}/{path}", headers=headers), 8_000_000))
+    except _Unproven:  # `_within`'s own
+        raise
+    except Exception as e:
+        code = re.fullmatch(r"public metadata HTTP error ([0-9]{3})", str(e))
+        raise _Unproven(f"GitHub gave no answer to read ({'code ' + code[1] if code else type(e).__name__})") from None
+
+
+def _whole(answer, key):
+    """The list GitHub's answer holds under `key`, when this one page is all of it."""
+    if answer["total_count"] != len(answer[key]):
+        raise _Unproven("a list GitHub gave is not whole")
+    return answer[key]
+
+
+def _group_jobs(runs, name, base):
+    """-> {job: when it ended} for the jobs that passed in the one merge-group run of the workflow file `name`."""
+    runs = [r for r in runs if r["path"] == f".github/workflows/{name}"]
+    if any(r["run_attempt"] != 1 or r["conclusion"] not in (None, "success") for r in runs):
+        raise _Unproven(f"a run of {name} on this commit was started again or did not pass")
+    runs = [r for r in runs if r["event"] == "merge_group"]
+    if len(runs) != 1:
+        raise _Unproven(f"GitHub shows {len(runs)} merge-group runs of {name} on this commit, not one")
+    if (runs[0]["status"], runs[0]["conclusion"]) != ("completed", "success"):
+        raise _Unproven(f"the merge-group run of {name} has not ended in success")
+    branch = QUEUE_REF.fullmatch(runs[0]["head_branch"])
+    if not branch:
+        raise _Unproven(f"the merge-group run of {name} is not on the queue's own branch for main")
+    if base is not None and branch[2] != base:
+        raise _Unproven(f"the merge-group run of {name} started from another commit than main stood at")
+    jobs = _whole(_github(f"actions/runs/{runs[0]['id']:d}/jobs?filter=latest&per_page=100"), "jobs")
+    if any(j["run_attempt"] != 1 for j in jobs) or len({j["name"] for j in jobs}) != len(jobs):
+        raise _Unproven(f"a job of the merge-group run of {name} was started again or has a twin")
+    return {j["name"]: calendar.timegm(time.strptime(j["completed_at"], "%Y-%m-%dT%H:%M:%SZ")) for j in jobs
+            if (j["status"], j["conclusion"]) == ("completed", "success")}
+
+
+def queue_evidence(commit, base=None):
+    """What the merge queue showed on ONE commit (E2, E3): -> {job: when it ended, in seconds} for the jobs of checks.yml
+    that passed in the commit's merge-group run, `suite` among them when every one of its jobs did, and for `road`, the
+    other check main requires. commit: a full id; base: the commit the run must have started from, when that matters.
+    Raises _Unproven with the reason when nothing can be said."""
+    if not HEX40.fullmatch(commit):
+        raise _Unproven("the commit is not named by its full id")
+    runs = _whole(_github(f"actions/runs?head_sha={commit}&per_page=100"), "workflow_runs")
+    if any((r["head_sha"], r["repository"]["full_name"], r["head_repository"]["full_name"])
+           != (commit, *[os.environ["GITHUB_REPOSITORY"]] * 2) for r in runs):
+        raise _Unproven("GitHub answered about another commit or another repository")
+    road, passed = _group_jobs(runs, "road.yml", base), _group_jobs(runs, "checks.yml", base)
+    if "road" not in road:
+        raise _Unproven("`road` did not pass in its merge-group run")
+    parts = {name: SUITE_JOB.fullmatch(name).groups() for name in passed if SUITE_JOB.fullmatch(name)}
+    if parts and set(parts.values()) == {(str(k), str(len(parts))) for k in range(1, len(parts) + 1)}:
+        passed["suite"] = min(passed[name] for name in parts)
+    return {**passed, "road": road["road"]}
+
+
+def _push_ran(commit, base, flags):
+    """The push rule's own questions (E4, E5), after `queue_evidence`: -> the jobs that passed; raises _Unproven."""
+    passed = queue_evidence(commit, base)
+    needed = sorted(REQUIRED | {job for job, needs in plan("merge_group", "QUEUE", flags).items() if needs})
+    missing = [job for job in needed if job not in passed]
+    if missing:
+        raise _Unproven(f"{', '.join(f'`{job}`' for job in missing)} did not pass in the merge group")
+    if any(not 0 <= time.time() - passed[job] <= FRESH for job in needed):
+        raise _Unproven("the merge group's results are not of the last two hours")
+    required = _github("branches/main")["protection"]["required_status_checks"]["contexts"]
+    if sorted(required) != sorted(REQUIRED) or _github("rules/branches/main") != []:
+        raise _Unproven("main asks for other checks than `checks` and `road`, or has a ruleset nothing here reads")
+    return needed
+
+
+def _within(seconds, call):
+    """call(), or _Unproven after so many seconds, whatever it waits for (no OSError: the network's code would go on)."""
+    def late(*_):
+        raise _Unproven(f"GitHub did not answer within {seconds} seconds")
+    before = signal.signal(signal.SIGALRM, late)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        return call()
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+
+
+def queue_ran(repo, base, head, flags):
+    """THE QUEUE'S EVIDENCE for a push to main: -> (whether all of it holds, the summary's sentence). A few short tries,
+    each a whole reading of its own; every doubt and every error is a no."""
+    here = {_ask("-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options", name + "^{commit}").stdout.strip()
+            for name in ("HEAD", head)} | {os.environ.get("GITHUB_SHA")}
+    if len(here) != 1:
+        return False, "`fast` runs: the commit checked out, the one asked about and the one pushed are not the same."
+    for pause in PAUSES:
+        time.sleep(pause)
+        try:
+            jobs = _within(ANSWERS, lambda: _push_ran(*here, base, flags))
+            return True, (f"`fast` does not run again: GitHub shows that {', '.join(f'`{job}`' for job in jobs)} passed in the "
+                          f"merge queue on this very commit, from the same base `{base}`.")
+        except _Unproven as e:
+            why = str(e)
+        except Exception as e:  # an answer of another shape: its class alone
+            why = f"GitHub's answer could not be read ({type(e).__name__})"
+    return False, f"`fast` runs: {why}."
+
+
 def _event(a):
     """--event of the attack and the approval: a merge group's words, and its author never empty (#435)."""
     if a.event not in ("", "pull_request_target", "merge_group"):
@@ -902,7 +1045,8 @@ def cmd_plan(a):
                                require_probe_enrollment=(a.event == "pull_request_target" or a.for_ == "road"),
                                bound_head=(a.bound_head if a.event == "merge_group" else None),
                                require_bound_head=(a.event == "merge_group" and a.for_ == "road"))
-    need = plan(a.event, a.mode, flags, a.for_)
+    ran, evidence = queue_ran(a.repo or ".", a.base, a.head, flags) if (a.event, a.mode) == ("push", "QUEUE") else (False, "")
+    need = plan(a.event, a.mode, flags, a.for_, ran)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
@@ -915,6 +1059,8 @@ def cmd_plan(a):
     unbound = (f" Note: {UNBOUND_APPROVAL}." if flags["approval"] and approval_status.identity() == ("", True) else "")
     text += ["", "This run needs: " + (", ".join(j for j in JOBS if need[j]) or "nothing beyond the tier") + ".",
              (GROUP_FOUNDER if a.event == "merge_group" and a.for_ == "road" else FOUNDER) + unbound]
+    if evidence:
+        text.append(evidence)
     if not a.tree:
         text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
     blind, lands = [], True

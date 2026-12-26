@@ -2,14 +2,15 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, functools, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, signal, subprocess, sys, tempfile
+import textwrap, threading, time, tomllib, types, unittest, urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+import advisory_http, attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
 from test_suite_annotations import ReceiptHardening, SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
@@ -984,8 +985,13 @@ class Decide(Tmp):
         self.assertEqual(p("pull_request", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
-        self.assertEqual(p("push", "QUEUE", self.F), dict.fromkeys(decide.JOBS, False))
-        self.assertEqual(p("push", "QUEUE", self.NONE), dict.fromkeys(decide.JOBS, False))
+        for flags in (self.F, self.NONE):  # fast is left out on main only on the queue's evidence, and never in NO-QUEUE
+            self.assertEqual(p("push", "QUEUE", flags), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+            self.assertEqual(p("push", "QUEUE", flags, ran=True), dict.fromkeys(decide.JOBS, False))
+            for ran in (None, "true", 1):
+                self.assertTrue(p("push", "QUEUE", flags, ran=ran)["fast"], ran)
+            for event, mode in (("push", "NO-QUEUE"), ("pull_request", "QUEUE"), ("pull_request", "NO-QUEUE"), ("merge_group", "QUEUE")):
+                self.assertEqual(p(event, mode, flags, ran=True), p(event, mode, flags), (event, mode))
         self.assertEqual(p("push", "NO-QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
         self.assertEqual(p("push", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         for flags in (self.F, self.NONE):  # QUEUE runs the suite on the merge group; NO-QUEUE runs it on PR and push
@@ -993,11 +999,9 @@ class Decide(Tmp):
                              ["merge_group"] if flags["suite"] else [])
             self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "NO-QUEUE", flags)["suite"]],
                              ["pull_request", "merge_group", "push"] if flags["suite"] else [])
-            # QUEUE runs fast on the pull request and the merge group, not again on the same commit on main
-            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "QUEUE", flags)["fast"]],
-                             ["pull_request", "merge_group"])
-            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "NO-QUEUE", flags)["fast"]],
-                             ["pull_request", "merge_group", "push"])
+            for mode in decide.MODES:
+                self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, mode, flags)["fast"]],
+                                 ["pull_request", "merge_group", "push"])
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
@@ -1878,7 +1882,8 @@ class ApprovalOnTheRoad(Tmp):
         out = put(self.dir, "out.txt")
         done = subprocess.run([sys.executable, os.path.join(self.road, "decide.py"), "plan", "--event", event,
                                *(["--mode", mode] if mode else []), "--base", self.base, "--head", head, "--repo", self.repo],
-                              capture_output=True, text=True, env=dict(os.environ, GITHUB_OUTPUT=out))
+                              capture_output=True, text=True,  # (without the surrounding run's names it asks GitHub nothing)
+                              env={**{k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}, "GITHUB_OUTPUT": out})
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
         with open(out, encoding="utf-8") as fh:
             return dict(line.rstrip("\n").split("=") for line in fh), done.stdout + done.stderr
@@ -2058,13 +2063,279 @@ class ApprovalOnTheRoad(Tmp):
         self.assertEqual(code, 1); self.assertIn("approval: needed", words)
         self.assertEqual(self.verdict({"run_attack": "false", "run_approval": "false"}, attack="skipped", approval="skipped")[0], 0)
 
-    def test_a_push_to_main_in_queue_mode_runs_no_check_job_and_checks_passes(self):
-        for mode, fast in (("QUEUE", "false"), ("NO-QUEUE", "true")):
+    def test_a_push_to_main_that_can_show_no_evidence_needs_fast_in_both_modes(self):
+        for mode, suite_too in (("QUEUE", "false"), ("NO-QUEUE", "true")):
             with self.subTest(mode=mode):
                 got, said = self.plan({"packages/spine/x.py": "1\n"}, "push", mode)
-                self.assertEqual((got["run_fast"], got["run_suite"], got["run_fixed"]), (fast, fast, fast))
+                self.assertEqual((got["run_fast"], got["run_suite"], got["run_fixed"]), ("true", suite_too, suite_too))
+                self.assertEqual("`fast` runs: the commit checked out" in said, mode == "QUEUE", said)
                 code, words = self.verdict(got, "fast,suite,fixed", fast="skipped", suite="skipped", fixed="skipped")
-                self.assertEqual(code, 0 if mode == "QUEUE" else 1, words)  # a skipped job that was needed fails
+                self.assertEqual(code, 1, words)  # a skipped job that was needed fails
+
+
+class QueueEvidence(Tmp):
+    """#563: `fast` is left out on a push to main only when GitHub shows that the merge queue ran it on this very commit
+    (road/decide.py, E1 to E5). GitHub is a table of answers in the shape of its real ones, under the real reader
+    (road/advisory_http.py); nothing reaches the network."""
+    BRANCH = "gh-readonly-queue/main/pr-7-"
+    RULES, REQUIRED = "rules/branches/main", "branches/main"
+    CHECKS, ROAD = (f"actions/runs/{n}/jobs?filter=latest&per_page=100" for n in (1, 2))
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.dir, "repo")
+        os.makedirs(self.repo); git(self.repo, "init", "-q", "-b", "main")
+        self.before = commit(self.repo, "an older one", **{"README.md": "x\n"})
+        self.base = commit(self.repo, "main before the push", **{"README.md": "y\n"})
+        self.at(commit(self.repo, "asks for the suite", **{"PROMPTS_RATIFICATION.md": "c\n"}))
+        self.enterContext(patch.object(decide, "tier_flags", functools.cache(decide.tier_flags)))  # one tier a commit
+
+    def at(self, landed):
+        self.commit, self.runs = landed, f"actions/runs?head_sha={landed}&per_page=100"
+
+    def run_of(self, number, name, **values):
+        return {"id": number, "path": f".github/workflows/{name}", "event": "merge_group", "head_branch": self.BRANCH + self.base,
+                "head_sha": self.commit, "status": "completed", "conclusion": "success", "run_attempt": 1,
+                "repository": {"full_name": "o/r"}, "head_repository": {"full_name": "o/r"}, **values}
+
+    def jobs(self, *names, skipped=()):
+        ended = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))
+        jobs = [{"name": n, "status": "completed", "conclusion": "skipped" if n in skipped else "success", "run_attempt": 1,
+                 "completed_at": ended} for n in names + tuple(skipped)]
+        return {"total_count": len(jobs), "jobs": jobs}
+
+    def github(self):
+        """The whole evidence, as GitHub gives it while this push's own run is still going."""
+        return {self.runs: {"total_count": 3, "workflow_runs": [
+                    self.run_of(1, "checks.yml"), self.run_of(2, "road.yml"),
+                    self.run_of(3, "checks.yml", event="push", head_branch="main", status="in_progress", conclusion=None)]},
+                self.CHECKS: self.jobs("tier", "fast", "fixed", *(f"suite {k} of 16" for k in range(1, 17)), "checks"),
+                self.ROAD: self.jobs("tier", "attack", "road", skipped=("approval",)),
+                self.REQUIRED: {"protection": {"required_status_checks": {"contexts": ["road", "checks"]}}},
+                self.RULES: []}
+
+    def push(self, told, event="push", mode="QUEUE", base=None, head="HEAD", **env):
+        """`decide.py plan` where GitHub answers from `told`: a value to send as JSON, bytes, an error to raise, or a function
+        that gives one of them. -> (outputs, summary); the questions stay in self.asked, the pauses in self.slept."""
+        self.asked, self.slept = [], []
+
+        class Answer(io.BytesIO):
+            status = 200
+
+        def answer(request, timeout):
+            self.assertTrue(request.full_url.startswith("https://api.github.com/repos/o/r/"), request.full_url)
+            self.asked.append(request)
+            said = told[request.full_url.split("/repos/o/r/", 1)[1]]
+            said = said() if callable(said) else said
+            if isinstance(said, Exception):
+                raise said
+            return Answer(said if isinstance(said, bytes) else json.dumps(said).encode())
+        out = put(self.dir, "out.txt")
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": self.commit, "GITHUB_OUTPUT": out, **env}
+        kept = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_") and k != "GH_TOKEN"}
+        with patch.dict(os.environ, {**kept, **{k: v for k, v in env.items() if v is not None}}, clear=True), \
+                patch.object(advisory_http, "_public_opener", lambda _proxies: types.SimpleNamespace(open=answer)), \
+                patch.object(time, "sleep", self.slept.append), contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(decide.main(["plan", "--event", event, *(["--mode", mode] if mode else []), "--repo", self.repo,
+                                          "--base", base or self.base, "--head", head]), 0)
+        with open(out, encoding="utf-8") as fh:
+            return dict(line.rstrip("\n").split("=") for line in fh), said.getvalue()
+
+    def assertFastRuns(self, told, why, **how):
+        got, said = self.push(told, **how)
+        self.assertEqual((got["run_fast"], got["run_suite"], got["run_fixed"]), ("true", "false", "false"), said)
+        self.assertRegex(said, r"(?m)^`fast` runs: .*" + re.escape(why))
+        self.assertNotIn("does not run again", said)
+        return said
+
+    def test_the_whole_evidence_leaves_fast_out_and_checks_passes(self):
+        light = commit(self.repo, "asks for nothing", **{"docs/x.md": "d\n"})
+        for landed, base, suite_too in ((self.commit, self.base, True), (light, self.commit, False)):
+            with self.subTest(suite=suite_too):
+                git(self.repo, "checkout", "-q", landed)
+                self.at(landed); self.base = base
+                told = self.github()
+                if not suite_too:  # what GitHub shows of a matrix and a job the tier did not ask for
+                    told[self.CHECKS] = self.jobs("tier", "fast", "checks", skipped=("suite ${{ matrix.group }} of 16", "fixed"))
+                got, said = self.push(told)
+                self.assertEqual(got["suite"], str(suite_too).lower())
+                self.assertEqual((got["run_fast"], got["run_suite"], got["run_fixed"]), ("false",) * 3, said)
+                jobs = "`checks`, `fast`, `fixed`, `road`, `suite`" if suite_too else "`checks`, `fast`, `road`"
+                self.assertIn(f"`fast` does not run again: GitHub shows that {jobs} passed in the merge queue on this very commit, "
+                              f"from the same base `{base}`.", said)
+                self.assertEqual((len(self.asked), self.slept), (5, [0]))
+                needs = {"tier": {"result": "success", "outputs": got}, **{j: {"result": "skipped"} for j in ("fast", "suite", "fixed")}}
+                with patch.dict(os.environ, NEEDS=json.dumps(needs)), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(decide.main(["verdict", "--jobs", "fast,suite,fixed"]), 0)
+
+    def test_each_missing_or_doubtful_piece_of_evidence_runs_fast(self):
+        run = lambda k, **values: lambda t: t[self.runs]["workflow_runs"][k].update(values)  # noqa: E731
+
+        def another(**values):
+            def fault(t):
+                t[self.runs]["workflow_runs"].append(self.run_of(4, "checks.yml", **values)); t[self.runs]["total_count"] += 1
+            return fault
+
+        def job(where, which, **values):
+            return lambda t: next(j for j in t[where]["jobs"] if j["name"] == which).update(values)
+
+        def without(where, key, name):
+            def fault(t):
+                t[where][key] = [x for x in t[where][key] if x.get("name") != name and x.get("path") != name]
+                t[where]["total_count"] = len(t[where][key])
+            return fault
+        says = lambda where, answer: lambda t: t.update({where: answer})  # noqa: E731
+        cut = lambda where: lambda t: t[where].update(total_count=101)  # noqa: E731
+        contexts = lambda *names: says(self.REQUIRED, {"protection": {"required_status_checks": {"contexts": list(names)}}})  # noqa: E731
+        ended = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago))  # noqa: E731
+        refused = lambda code: urllib.error.HTTPError("https://api.github.com/", code, "words of GitHub", {}, io.BytesIO())  # noqa: E731
+        ends, one = "did not pass in the merge group", "merge-group runs of checks.yml on this commit, not one"
+        again, branch = "was started again or did not pass", "is not on the queue's own branch for main"
+        going, other = "has not ended in success", "GitHub answered about another commit or another repository"
+        required, old = "main asks for other checks than", "are not of the last two hours"
+        for name, why, fault in (
+                # GitHub's answers themselves
+                ("a refused request", "GitHub gave no answer to read (code 403)", says(self.runs, refused(403))),
+                ("too many requests, at the last question", "(code 429)", says(self.RULES, refused(429))),
+                ("a timeout", "GitHub gave no answer to read (TimeoutError)", says(self.CHECKS, TimeoutError())),
+                ("no network", "(URLError)", says(self.runs, urllib.error.URLError("words"))),
+                ("broken JSON", "(JSONDecodeError)", says(self.runs, b'{"total_count": 3, "workflow_runs": [{"id": 1')),
+                ("another shape", "GitHub's answer could not be read (TypeError)", says(self.runs, [])),
+                ("a page of runs that is cut off", "is not whole", cut(self.runs)),
+                ("a page of jobs that is cut off", "is not whole", cut(self.CHECKS)),
+                ("a page of road's jobs that is cut off", "is not whole", cut(self.ROAD)),
+                # the run: this commit, this repository, the trusted file, the queue's own event, branch and base
+                ("no run at all", "GitHub shows 0 merge-group runs of road.yml", says(self.runs, {"total_count": 0, "workflow_runs": []})),
+                ("another commit", other, run(0, head_sha=self.before)),
+                ("another repository", other, run(0, repository={"full_name": "o/other"})),
+                ("a fork's head", other, run(0, head_repository={"full_name": "fork/r"})),
+                ("another workflow file", "0 " + one, run(0, path=".github/workflows/other.yml")),
+                ("another event with the right commit", "0 " + one, run(0, event="pull_request")),
+                ("a push alone", "0 " + one, run(0, event="push")),
+                ("another branch of the queue", branch, run(0, head_branch=f"gh-readonly-queue/release/pr-7-{self.base}")),
+                ("a longer branch", branch, run(0, head_branch=self.BRANCH + self.base + "-x")),
+                ("a branch with the queue's inside", branch, run(0, head_branch="x/" + self.BRANCH + self.base)),
+                ("no branch's number", branch, run(0, head_branch=f"gh-readonly-queue/main/pr-0-{self.base}")),
+                ("another base", "checks.yml started from another commit", run(0, head_branch=self.BRANCH + self.before)),
+                ("road from another base", "road.yml started from another commit", run(1, head_branch=self.BRANCH + self.before)),
+                # how it ended, and what speaks against it
+                ("a run still going", going, run(0, status="in_progress", conclusion=None)),
+                ("a success not yet complete", going, run(0, status="in_progress")),
+                ("a failed run", again, run(0, conclusion="failure")),
+                ("a cancelled run", again, run(0, conclusion="cancelled")),
+                ("a rerun", again, run(0, run_attempt=2)),
+                ("this very push run started again", again, run(2, run_attempt=2)),
+                ("an earlier push of this commit failed", again, another(event="push", head_branch="main", conclusion="failure")),
+                ("two runs that disagree", again, another(conclusion="failure")),
+                ("two runs, one still going", "2 " + one, another(status="queued", conclusion=None)),
+                ("two runs that agree", "2 " + one, another()),
+                # the jobs
+                ("fast was skipped", "`fast` " + ends, job(self.CHECKS, "fast", conclusion="skipped")),
+                ("fast failed", "`fast` " + ends, job(self.CHECKS, "fast", conclusion="failure")),
+                ("fast still going", "`fast` " + ends, job(self.CHECKS, "fast", status="in_progress")),
+                ("no fast", "`fast` " + ends, without(self.CHECKS, "jobs", "fast")),
+                ("two jobs named fast", "has a twin", job(self.CHECKS, "tier", name="fast")),
+                ("fast started again", "was started again or has a twin", job(self.CHECKS, "fast", run_attempt=2)),
+                ("checks was skipped", "`checks` " + ends, job(self.CHECKS, "checks", conclusion="skipped")),
+                ("fixed was skipped", "`fixed` " + ends, job(self.CHECKS, "fixed", conclusion="skipped")),
+                ("one suite job failed", "`suite` " + ends, job(self.CHECKS, "suite 9 of 16", conclusion="failure")),
+                ("the last suite job is missing", "`suite` " + ends, without(self.CHECKS, "jobs", "suite 16 of 16")),
+                ("a suite job of another deal", "`suite` " + ends, job(self.CHECKS, "suite 9 of 16", name="suite 9 of 8")),
+                ("no suite", "`fixed`, `suite` " + ends, says(self.CHECKS, self.jobs(
+                    "tier", "fast", "checks", skipped=("suite ${{ matrix.group }} of 16", "fixed")))),
+                ("results of three hours ago", old, job(self.CHECKS, "fast", completed_at=ended(3 * 3600))),
+                ("a suite job of three hours ago", old, job(self.CHECKS, "suite 9 of 16", completed_at=ended(3 * 3600))),
+                ("results of tomorrow", old, job(self.CHECKS, "fast", completed_at=ended(-86400))),
+                ("a job without its end", "(TypeError)", job(self.CHECKS, "fast", completed_at=None)),
+                # the other required check, and what main requires
+                ("no road run", "GitHub shows 0 merge-group runs of road.yml", without(self.runs, "workflow_runs", ".github/workflows/road.yml")),
+                ("road failed", "road.yml on this commit " + again, run(1, conclusion="failure")),
+                ("the job road was skipped", "`road` did not pass", job(self.ROAD, "road", conclusion="skipped")),
+                ("a third required check", required, contexts("checks", "road", "third")),
+                ("one required check less", required, contexts("checks")),
+                ("no protection", "(KeyError)", says(self.REQUIRED, {"protected": False})),
+                ("a ruleset", required, says(self.RULES, [{"type": "required_status_checks"}]))):
+            with self.subTest(fault=name):
+                told = self.github()
+                fault(told)
+                self.assertNotIn("words", self.assertFastRuns(told, why).split("`fast` runs:")[1])
+                self.assertEqual(self.slept, [0, 5, 10])
+
+    def test_the_commit_is_the_one_checked_out_asked_about_and_pushed(self):
+        apart = "the commit checked out, the one asked about and the one pushed are not the same"
+        for name, how in (("another head", {"head": self.base}), ("another commit pushed", {"GITHUB_SHA": self.before}),
+                          ("its short name", {"GITHUB_SHA": self.commit[:12]}), ("no commit named", {"GITHUB_SHA": None})):
+            with self.subTest(name):
+                self.assertFastRuns(self.github(), apart, **how)
+                self.assertEqual((self.asked, self.slept), ([], []))
+        git(self.repo, "checkout", "-q", self.base)  # another checkout, the right commit asked about and pushed
+        self.assertFastRuns(self.github(), apart, head=self.commit)
+        git(self.repo, "checkout", "-q", "main")
+        self.assertFastRuns(self.github(), "started from another commit than main stood at", base=self.before)
+        self.assertFastRuns(self.github(), "this run does not name its repository", GITHUB_REPOSITORY=None)
+        self.assertEqual(self.asked, [])
+
+    def test_no_other_event_and_no_other_mode_asks_github(self):
+        for event, mode in (("pull_request", "QUEUE"), ("pull_request", "NO-QUEUE"), ("merge_group", "QUEUE"),
+                            ("merge_group", "NO-QUEUE"), ("push", "NO-QUEUE"), ("pull_request_target", "")):
+            with self.subTest(event=event, mode=mode):
+                got, said = self.push({}, event, mode, GH_TOKEN="fictional-token")
+                self.assertEqual((self.asked, self.slept, got["run_fast"]), ([], [], str(event != "pull_request_target").lower()))
+                self.assertNotIn("`fast` ", said)
+
+    def test_a_late_answer_is_asked_for_again_a_few_times_and_never_for_long(self):
+        told, early = self.github(), self.github()
+        early[self.runs]["workflow_runs"][0].update(status="in_progress", conclusion=None)
+        answers = iter([early[self.runs], told[self.runs]])
+        got, _said = self.push({**told, self.runs: lambda: next(answers)})
+        self.assertEqual((got["run_fast"], self.slept), ("false", [0, 5]))
+        self.assertLess(sum(decide.PAUSES) + len(decide.PAUSES) * decide.ANSWERS, 60)
+
+        def silent():  # the network's own code takes an OSError as one more address that failed, and goes on
+            try:
+                threading.Event().wait(20)
+            except OSError:
+                pass
+            return told[self.runs]
+        alarm, began = signal.getsignal(signal.SIGALRM), time.monotonic()
+        with patch.object(decide, "ANSWERS", 0.2):
+            self.assertFastRuns({**told, self.runs: silent}, "GitHub did not answer within 0.2 seconds")
+        self.assertLess(time.monotonic() - began, 10)
+        self.assertEqual((signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)[0]), (alarm, 0))
+
+    def test_a_token_goes_with_the_question_when_there_is_one_and_is_never_printed(self):
+        for token in ("fictional-token", "", None):
+            got, _said = self.push(self.github(), GH_TOKEN=token)
+            self.assertEqual({r.get_header("Authorization") for r in self.asked}, {f"Bearer {token}" if token else None})
+            self.assertEqual({r.get_method() for r in self.asked}, {"GET"})
+            self.assertEqual(got["run_fast"], "false")
+        told = {**self.github(), self.runs: ValueError("Invalid header value b'Bearer fictional-token'")}
+        self.assertNotIn("fictional-token", self.assertFastRuns(told, "(ValueError)", GH_TOKEN="fictional-token"))
+
+    def test_the_evidence_of_one_commit_is_read_apart_from_the_push_rule(self):
+        """`queue_evidence` answers for any one commit, however old and whatever a push needs."""
+        told = self.github()
+        for j in told[self.CHECKS]["jobs"]:
+            j["completed_at"] = "2026-01-02T03:04:05Z"
+        told[self.CHECKS]["jobs"][1]["conclusion"] = "skipped"
+        with patch.dict(os.environ, GITHUB_REPOSITORY="o/r"), patch.object(decide, "_github", told.__getitem__):
+            for base in ((), (self.base,)):
+                passed = decide.queue_evidence(self.commit, *base)
+                self.assertEqual({j for j in passed if " of " not in j}, {"tier", "fixed", "suite", "checks", "road"})
+                self.assertEqual(passed["suite"], 1767323045)
+            for bad in ((self.commit, self.before), (self.commit, ""), (self.commit[:12],), ("HEAD",), ("",)):
+                self.assertRaises(decide._Unproven, decide.queue_evidence, *bad)
+
+    def test_the_job_names_it_reads_are_the_workflows_own(self):
+        checks, road = (jobs_of(workflow(name)) for name in ("checks.yml", "road.yml"))
+        self.assertEqual({j: job_name(checks[j]) for j in ("fast", "fixed", "checks")}, {j: j for j in ("fast", "fixed", "checks")})
+        self.assertEqual(job_name(road["road"]), "road")
+        groups = re.search(r"group: \[([0-9, ]+)\]", "\n".join(checks["suite"]))[1].split(", ")
+        names = [job_name(checks["suite"]).replace("${{ matrix.group }}", g) for g in groups]
+        self.assertEqual([decide.SUITE_JOB.fullmatch(n).groups() for n in names],
+                         [(str(k), str(len(groups))) for k in range(1, len(groups) + 1)])
+
+
 class DependencyLocks(Tmp):
     pin = "example==1.0 --hash=sha256:" + "a" * 64 + "\n"
     options = "--require-hashes\n--only-binary=:all:\n"
