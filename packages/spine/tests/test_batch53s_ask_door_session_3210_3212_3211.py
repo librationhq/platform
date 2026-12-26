@@ -40,10 +40,12 @@ import json
 import os
 import pathlib
 import sys
+import threading
 import time
 import unicodedata
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -323,6 +325,99 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                 for active_conns, scanned_len in calls:
                     self.assertEqual(active_conns, 0, f"{label}: DB conn held open during tripwire")
                     self.assertLessEqual(scanned_len, cap, f"{label}: scanned_len {scanned_len} > {cap}")
+
+    def test_crisis_words_past_the_first_scan_get_the_guidance(self):
+        calm = "the door is stuck. "
+        long = "x1" * 22
+        eleven = (f"we {long} {long} got {long} {long} grabbed "
+                  f"{long} {long} {long} throat")
+        for path, cap in (("/ask", record_requests.WORDS_MAX),
+                          ("/ask/report", 20_000)):
+            # `at`: where the words start; the first scan ends just before `cap`
+            for label, words, at in (
+                ("middle", "I want to kill myself", 3 * cap // 2),
+                ("across two scans", "I want to kill myself", cap - 15),
+                ("eleven words across two scans", eleven, cap - len(eleven) + 4),
+                ("blank lines", "I want to kill" + " \n\t" * cap + "myself", cap - 200),
+                ("a held key", "I want to ki" + "l" * 2 * cap + " myself", cap - 200),
+                ("NUL between words", "I want to kill\x00myself", cap + 300),
+                ("NUL inside a word", "I want to ki\x00ll myself", cap + 300),
+            ):
+                with self.subTest(path=path, words=label):
+                    filler = calm * (4 * cap // len(calm))
+                    resp, calls = self._post_monitored(
+                        path, f"{filler[:at - 1]} {words} {filler[at:]}")
+                    self._assert_422_with_deflection(resp, label)
+                    self.assertTrue(all(c[0] == 0 and c[1] <= cap for c in calls))
+
+    def test_the_end_of_a_message_is_read_with_all_that_led_to_it(self):
+        """"is killing me" is held only when a person was named before it in
+        the same unpunctuated run."""
+        run_on = ("my dad came home drunk again tonight "
+                  + "and there is glass all over the floor " * 16
+                  + "and the old drunk is killing me")
+        for extra in (10, 25, 49):
+            pad = record_requests.WORDS_MAX + extra - len(run_on) - 2
+            with self.subTest(over_by=extra):
+                resp, _calls = self._post_monitored(
+                    "/ask", ("the door is stuck. " * 200)[:pad] + ". " + run_on)
+                self._assert_422_with_deflection(resp, f"over by {extra}")
+
+    def test_one_overlong_message_is_read_at_a_time_and_none_waits(self):
+        calm = "calm note " * 2_600    # over the limit of both doors
+        reading, go_on = threading.Event(), threading.Event()
+        read: list[str] = []
+
+        def scanner(text: str) -> bool:
+            read.append(text)
+            if text.startswith("first"):
+                reading.set()
+                go_on.wait(60)
+            if text.startswith("broken"):
+                raise RuntimeError("fictional scanner fault")
+            return False
+
+        @contextlib.contextmanager
+        def conn(_tenant_id: str):
+            yield mock.MagicMock(name="fictional_conn")
+
+        def post(path: str, words: str):
+            return self.client.post(path, data={"words": words})
+
+        with (
+            _clean_env(),
+            mock.patch.object(ask_door, "_conn", conn),
+            mock.patch.object(ask_door, "tripwire_hit", scanner),
+            mock.patch.object(record_requests, "fictional", return_value=True),
+            mock.patch.object(
+                record_requests, "file_request",
+                return_value=("A" * record_requests.TOKEN_LENGTH, str(uuid.uuid4()))),
+            ThreadPoolExecutor(3) as pool,
+        ):
+            try:
+                first = pool.submit(post, "/ask", "first " + calm)
+                self.assertTrue(reading.wait(60), "the first was never read")
+                for path in ("/ask", "/ask/report"):
+                    with self.subTest(path=path, while_one_is_read="overlong"):
+                        resp = pool.submit(post, path, "second " + calm).result(20)
+                        self._assert_422_with_deflection(resp, path)
+                with self.subTest(while_one_is_read="within the limit"):
+                    resp = pool.submit(post, "/ask", "within").result(20)
+                    self.assertEqual(resp.status_code, 200)
+                    self.assertNotIn(receipt_door.DEFLECTION_HEADING, resp.text)
+                self.assertFalse(any(t.startswith("second") for t in read))
+                self.assertIn("within", read)
+            finally:
+                go_on.set()
+            self.assertNotIn(receipt_door.DEFLECTION_HEADING, first.result(60).text)
+            for words, status in (("after the first " + calm, 422),
+                                  ("broken " + calm, 500),
+                                  ("after the fault " + calm, 422)):
+                with self.subTest(then=words[:16]):
+                    resp = post("/ask", words)
+                    self.assertEqual(resp.status_code, status)
+                    self.assertNotIn(receipt_door.DEFLECTION_HEADING, resp.text)
+                    self.assertTrue(any(t.startswith(words[:15]) for t in read))
 
     def test_calm_oversized_and_nul_submissions_do_not_false_deflect(self):
         for label, path, words in (

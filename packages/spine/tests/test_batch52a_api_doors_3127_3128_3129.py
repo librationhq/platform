@@ -693,6 +693,18 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
         self.assertIn(receipt_door.DEFLECTION_HEADING, r_ok.text)
         self.assertEqual([c[0] for c in ok_calls], [0])
 
+    def test_the_dearest_body_is_given_to_the_scanner_at_most_three_times_over(self):
+        # Soft hyphens cost the most to read, and a NUL has the text read twice.
+        words = "h\u00adi\u00adt m\u00ad \x00" * 20_000
+        for path in ("/ask", "/ask/report"):
+            with self.subTest(path=path), mock.patch.object(
+                    ask_door, "tripwire_hit", return_value=False):
+                resp, _elapsed, calls = self._run_monitored_post(
+                    path, b"words=" + words.encode("utf-8"))
+                self.assertEqual(resp.status_code, 422)
+                self.assertGreater(sum(n for _conns, n in calls), len(words))
+                self.assertLessEqual(sum(n for _conns, n in calls), 3 * len(words))
+
     def test_post_ask_422_caps_html_reflection_amplification(self):
         # 260,000 `"` chars (260,006 B <= 256 KiB cap) amplified 6x to 1.56 MiB!
         for label, raw_words in (
