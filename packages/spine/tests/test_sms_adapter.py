@@ -747,10 +747,27 @@ class TheAreaCodeIsDialable(_Case):
         fake = self.fake()
         for area in sorted(GEOGRAPHIC_AREA_CODES):
             with self.subTest(area=area):
-                self.assertTrue(is_dialable_fictional_number(self.number(area)))
-                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=self.number(area))
-                self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
-                self.assertEqual(ref, fake.rows()[-1]["sid"])
+                try:
+                    stage = "eligibility"
+                    self.assertTrue(is_dialable_fictional_number(self.number(area)))
+                    stage = "adapter-construction"
+                    adapter = self.adapter(fake.port)
+                    stage = "bounded-completion"
+                    ref, exc, _ = self.send(adapter, endpoint=self.number(area))
+                    stage = "send-exception"
+                    self.assertIsNone(exc)
+                    stage = "provider-reference"
+                    self.assertEqual(ref, fake.rows()[-1]["sid"])
+                except self.failureException:
+                    failure = self.failureException
+                except Exception:  # noqa: BLE001 — preserve ERROR without printing untrusted details
+                    failure = RuntimeError
+                else:
+                    continue
+                # Only the subtest header survives in the suite summary. Raise outside the
+                # handlers so neither the exception nor the compared values travel with it.
+                with self.subTest(stage=stage):
+                    raise failure(stage)
 
     def test_every_REFUSED_class_is_refused_before_a_byte(self):
         from packages.spine.notify.twilio_shape import is_dialable_fictional_number
@@ -842,6 +859,53 @@ class TheAreaCodeIsDialable(_Case):
                 ref, exc, _ = self.send(self.adapter(fake.port), endpoint=endpoint)
                 self.assertRaisedExactly(exc, SendRefused, OUTSIDE_REGISTER)
         self.assertEqual(fake.connections(), 0)
+
+
+class AreaCodeDiagnostics(unittest.TestCase):
+    def test_the_retained_failure_lines_identify_the_stage_without_send_data(self):
+        from packages.spine.notify import twilio_shape
+        case = TheAreaCodeIsDialable("test_EVERY_admitted_area_code_is_texted")
+        dialable, send = twilio_shape.is_dialable_fictional_number, case.send
+        marker = "fictional-private-detail"
+        refs = []
+
+        class Hostile(Exception):
+            def __str__(self):
+                raise ValueError(marker)
+
+        def controlled(adapter, endpoint):
+            if endpoint == case.number("201"):  # no corresponding ledger row
+                return marker, None, 0
+            if endpoint == case.number("202"):
+                case.fail(marker)  # same failure as the bounded join
+            if endpoint == case.number("212"):
+                return None, Hostile(marker), 0
+            if endpoint == case.number("303"):
+                raise RuntimeError(marker)
+            ref, exc, took = send(adapter, endpoint=endpoint)
+            if ref is not None:
+                refs.append(ref)
+            return (marker if endpoint == case.number("213") else ref), exc, took
+
+        def eligible(endpoint):
+            return endpoint != case.number("206") and dialable(endpoint)
+
+        output = io.StringIO()
+        with mock.patch.object(twilio_shape, "is_dialable_fictional_number", eligible), \
+                mock.patch.object(case, "send", controlled):
+            unittest.TextTestRunner(stream=output, verbosity=2).run(case)
+        # road/suite.py retains only these lines for individual failures.
+        lines = [line for line in output.getvalue().splitlines() if line.startswith(("FAIL: ", "ERROR: "))]
+        expected = (("201", "ERROR", "provider-reference"), ("202", "FAIL", "bounded-completion"),
+                    ("206", "FAIL", "eligibility"), ("212", "FAIL", "send-exception"),
+                    ("213", "FAIL", "provider-reference"), ("303", "ERROR", "bounded-completion"))
+        self.assertEqual(len(lines), len(expected))
+        for area, kind, stage in expected:
+            with self.subTest(area=area, stage=stage):
+                self.assertTrue(any(line.startswith(kind + ": ") and f"area={area!r}" in line
+                                    and f"stage={stage!r}" in line for line in lines))
+        private = [marker, ACCOUNT, SECRET, SENDER, WORDS, *refs, *map(case.number, case.ADMITTED)]
+        self.assertFalse(any(value in output.getvalue() for value in private))
 
 
 class TheDeadlinesAreSane(_Case):
