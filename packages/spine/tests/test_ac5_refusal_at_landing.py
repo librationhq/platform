@@ -5,7 +5,7 @@ from threading import Event
 from unittest.mock import patch
 
 from packages.spine.tests import test_ac5_collector as routes
-from packages.spine.tests.test_ac5_campaign_observations import collect, grade
+from packages.spine.tests.test_ac5_campaign_observations import grade
 from tools import ac5_collector as collector
 
 
@@ -80,7 +80,7 @@ def collect_refusal(case, *, before_landing):
 
 class RefusalAtLanding(unittest.TestCase):
     def test_an_earlier_refusal_needs_first_lane_priority_on_the_first_actionable_page(self):
-        baseline = [collect("fictional-control-a"), collect("fictional-control-b")]
+        baseline = list(routes.shared_baseline_runs())
         timely = collect_refusal(self, before_landing=False)
         self.assertEqual(grade([*baseline, timely]), (0, 780, []))
         late = collect_refusal(self, before_landing=True)

@@ -47,7 +47,7 @@ def grade(runs):
 class CampaignObservations(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.baseline = [collect("fictional-first"), collect("fictional-second")]
+        cls.baseline = list(routes.shared_baseline_runs())
 
     def assert_campaign_rejected(self, run):
         status, timed, failures = grade([*self.baseline, run])
