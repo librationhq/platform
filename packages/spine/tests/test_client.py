@@ -16,6 +16,7 @@ import contextvars
 import errno
 import json
 import pathlib
+import queue
 import socket
 import sys
 import threading
@@ -26,6 +27,7 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.tests.local_wire import LocalWire  # noqa: E402
+from packages.spine.understand import client  # noqa: E402
 from packages.spine.understand.client import (  # noqa: E402
     ANTHROPIC, CallAborted, anthropic_is_progress,
     anthropic_is_terminal, stream_call)
@@ -1077,6 +1079,79 @@ class ClientSeamTest(unittest.TestCase):
     def test_a_WELL_BEHAVED_stream_returns_its_events(self):
         out = self._call("good", first=1.0, hard=3.0)
         self.assertEqual(len(out["events"]), 3)
+
+
+class TheRealClockTest(unittest.TestCase):
+    """No `clock=`: what every caller of the product gets. The other witnesses
+    move a clock of their own, so none of them can see a wrong default."""
+
+    def test_a_SILENT_provider_is_aborted_in_REAL_time(self):
+        """No upper limit in seconds judges the call: a machine may stop a
+        thread for any time. The two things that can make an abort late are
+        judged by themselves: here the clock the budget runs on, in the next
+        test the pause between two looks."""
+        srv = _Server("silent")
+        srv._stall = srv.over.wait              # silent, and moves no clock
+        dogs, out = queue.Queue(), []
+
+        class Dog(client._Watchdog):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                dogs.put(self)
+
+        def work():
+            try:
+                with srv.wire.client_connection():
+                    out.append(stream_call(
+                        host="127.0.0.1", port=srv.port, path="/v1/messages",
+                        headers={}, body={}, on_progress=lambda: None,
+                        adapter=ANTHROPIC, first_progress_seconds=0.5,
+                        hard_timeout_seconds=300.0))
+            except BaseException as exc:        # noqa: BLE001 - judged below
+                out.append(exc)
+
+        call = threading.Thread(target=work, daemon=True)
+        self.addCleanup(srv.close)
+        self.addCleanup(call.join, _HANG)
+        self.addCleanup(srv.over.set)           # runs first: it ends the call
+        with patch.object(client, "_Watchdog", Dog):
+            started = time.monotonic()
+            call.start()
+            dog = dogs.get(timeout=_HANG)
+            # Read inside the budget's clock: whatever stops this thread
+            # between two lines makes the real time in the middle no longer
+            # than what that clock has to show.
+            seen, since = dog._clock(), time.monotonic()
+            call.join(0.2)
+            passed = time.monotonic() - since
+            self.assertGreaterEqual(
+                dog._clock() - seen, passed / 2,
+                f"{passed:.2f} s passed, and the clock the budget runs on "
+                "stands still or is slow: a real abort comes too late")
+            call.join(_HANG)
+        self.assertFalse(call.is_alive(),
+                         "a silent provider still holds the call")
+        self.assertIsInstance(out[0], CallAborted)
+        self.assertEqual(out[0].cause, "first_progress")
+        self.assertGreaterEqual(time.monotonic() - started, 0.5,
+                                "aborted a provider still inside its budget")
+
+    def test_the_watchdog_never_sleeps_long_past_a_look(self):
+        """How late an abort can be is how long the watchdog sleeps between
+        two looks: a budget may be spent just after one of them."""
+        dog = client._Watchdog(MagicMock(), first_progress=6.0,
+                               hard_timeout=30.0, clock=lambda: 1000.0,
+                               started=1000.0)
+        asked = []
+
+        def wait(seconds):
+            asked.append(seconds)
+            dog.cancel()
+
+        dog._stop.wait = wait
+        dog._watch()
+        self.assertEqual(len(asked), 1)
+        self.assertLessEqual(asked[0], 0.25)
 
 
 if __name__ == "__main__":

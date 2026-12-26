@@ -588,8 +588,9 @@ class OpenAIProgressParity2854Test(unittest.TestCase):
                 b'{"choices":[{"delta":{"tool_calls":[{}]}}]}',
             )
             # Until the client hangs up: whatever the pace, the first budget
-            # to run out names whether these frames counted as progress.
-            while True:
+            # to run out names whether these frames counted as progress. The
+            # end, 30 s or more, is only for a client that never hangs up.
+            for _ in range(300):
                 for frame in frames:
                     peer.sendall(_sse_chunk(frame))
                     time.sleep(0.05)
