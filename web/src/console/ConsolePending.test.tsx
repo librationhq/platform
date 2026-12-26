@@ -550,24 +550,25 @@ async function tryAgain(c: HTMLElement, f: Form) {
 // One fake clock for the whole case, assertions included. It also moves with
 // the real clock, so waitFor still ends; press and outlast spend a hold on it
 // at once. It carries every timer vitest fakes by default (timeouts,
-// intervals, animation frames, performance and Date among them) and
-// AbortSignal.timeout, which vitest leaves real, so a hold control measures a
-// held press on it and every clock the console starts earlier in the case
-// moves on with it. queueMicrotask and nextTick stay real, as vitest leaves them.
+// intervals, animation frames, performance and Date among them), so a hold
+// control measures a held press on it and every clock the console starts
+// earlier in the case moves on with it. queueMicrotask and nextTick stay real,
+// as vitest leaves them. So does AbortSignal.timeout, which a hold spent at once
+// would not move: the console starts none today, and a case in which it does
+// fails (see afterEach) instead of passing without having seen it run out.
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
-  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-    const timer = new AbortController()
-    setTimeout(() => timer.abort(new DOMException('signal timed out', 'TimeoutError')), ms)
-    return timer.signal
-  })
+  vi.spyOn(AbortSignal, 'timeout')
 })
 
 afterEach(() => {
   cleanup()
+  const unmoved = vi.mocked(AbortSignal.timeout).mock.calls.length
+  vi.restoreAllMocks() // before the real timers return: a case may have spied on a fake one
   vi.useRealTimers()
-  vi.restoreAllMocks()
   window.history.replaceState({}, '', '/')
+  expect(unmoved, 'the console started an AbortSignal.timeout, which the fake clock of these '
+    + 'cases does not move: put it on that clock before relying on them').toBe(0)
 })
 
 // ── P1, P5, P7: the measured defect, on the holds panel ──────────────────
@@ -761,12 +762,11 @@ describe('issue 941 slice 0 — P5: accepted after a remount, every form that ke
 
 describe('issue 941 slice 0 — the clock a case spends is the clock the console runs on', () => {
   it.each([
-    ['a timeout of 1500 ms', (ends: () => void) => { setTimeout(ends, 1500) }],
-    ['an interval of 1500 ms', (ends: () => void) => { const id = setInterval(() => { clearInterval(id); ends() }, 1500) }],
-    ['an AbortSignal.timeout of 1500 ms', (ends: () => void) => { AbortSignal.timeout(1500).addEventListener('abort', ends) }],
-    ['a drain of 1500 ms drawn frame by frame, as the hold controls draw theirs,', (ends: () => void) => {
+    ['a timeout of one and a half drawn holds', (ends: () => void) => { setTimeout(ends, 1.5 * HOLD_MS) }],
+    ['an interval of one and a half drawn holds', (ends: () => void) => { const id = setInterval(() => { clearInterval(id); ends() }, 1.5 * HOLD_MS) }],
+    ['a drain of one and a half drawn holds, drawn frame by frame, as the hold controls draw theirs,', (ends: () => void) => {
       const from = performance.now()
-      const step = () => { if (performance.now() - from < 1500) requestAnimationFrame(step); else ends() }
+      const step = () => { if (performance.now() - from < 1.5 * HOLD_MS) requestAnimationFrame(step); else ends() }
       requestAnimationFrame(step)
     }],
   ] as const)('%s that starts as her request leaves has run out after she tries again, '
@@ -774,9 +774,9 @@ describe('issue 941 slice 0 — the clock a case spends is the clock the console
     const w = world()
     const attempt = form('the attempt to reach')
     let ranOut = false
-    // The wire starts a 1500 ms clock at the instant the console sends her
-    // attempt, as a lapse of the mark or a resend of an unanswered request
-    // would. Her attempt then stays out for the 1800 ms that tryAgain spends.
+    // The wire starts the clock at the instant the console sends her attempt,
+    // as a lapse of the mark or a resend of an unanswered request would. Her
+    // attempt then stays out for the two drawn holds that tryAgain spends.
     w.pending = (url) => {
       if (url !== attempt.route) return false
       start(() => { ranOut = true })
@@ -787,7 +787,7 @@ describe('issue 941 slice 0 — the clock a case spends is the clock the console
     await press(c, attempt, w)
     await endAndSignIn(c, w)
     await tryAgain(c, attempt)
-    expect(ranOut, 'a 1500 ms clock started when her request left was cut off: nothing that '
+    expect(ranOut, 'a clock of one and a half holds, started when her request left, was cut off: nothing that '
       + 'takes longer than the hold can be seen by any case here').toBe(true)
   }, 30000)
 })
