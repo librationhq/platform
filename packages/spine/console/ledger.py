@@ -49,7 +49,9 @@ into one that would be true of neither.
 layers a database read can prove on its own, CANONICAL and CHAIN, and the
 verifier's own code computes the first of them (`_canonical` is imported, not
 re-typed — a third copy of a byte-exact hashing rule is how a console comes
-to report `0 breaks` about a chain a skeptic's verifier rejects). The MERKLE
+to report `0 breaks` about a chain a skeptic's verifier rejects; the one
+shortcut, `_sealed_as_verifier`, answers only where the verifier must agree
+and leaves it every other event). The MERKLE
 root and the RFC-3161 anchor are **not** checked here and this read says so
 in `checked`: they need the export and a CA the reader pins out of band,
 which is the export button sitting beside this header (§5.7).
@@ -64,7 +66,9 @@ not taken**: see the report's law-ambiguity list.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
+import sys
 import unicodedata
 import uuid
 from contextlib import contextmanager
@@ -83,9 +87,11 @@ _TX_INTRANS = _PgTransactionStatus.INTRANS
 # private by name and that is the point of naming it here: `store/fold.py`
 # writes these bytes and `proof/verify.py` re-derives them, and if this file
 # grew a third opinion the console could say "0 breaks" about a chain the
-# skeptic's verifier fails. The import direction is safe for the verifier's
+# skeptic's verifier fails (`_sealed_as_verifier` says why it is not one).
+# The import direction is safe for the verifier's
 # doctrine — it still imports nothing from a producer; a reader imports IT.
-from packages.spine.proof.verify import _canonical
+from packages.spine.proof.verify import (
+    MAX_BYTES, MAX_DEPTH, MAX_NODES, _canonical)
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
@@ -239,13 +245,24 @@ def serves_actor_ref(kind: str) -> bool:
     """Only a seat's and a machine's line is named on this read."""
     return kind in ("seat", "machine")
 
-_EVENTS = """
-SELECT event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
+_TENANT_EVENTS = """
+SELECT statement_timestamp() AS observed_at,
+       event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
        payload, canonical_bytes, prev_hash, row_hash, recorded_at
 FROM spine.events
-WHERE tenant_id = %(t)s
+WHERE tenant_id = %(t)s"""
+
+_EVENTS = _TENANT_EVENTS + """ AND seq >= %(start)s
 ORDER BY seq
+FETCH FIRST %(page)s ROWS WITH TIES
 """
+
+_UNNUMBERED_EVENTS = _TENANT_EVENTS + " AND seq IS NULL"
+
+#: Rows of the chain a ledger read asks for at a time. 500 hold about 2 MB for
+#: each reader. 1,000 hold twice that and spare 40 of 80 statements on a chain
+#: of 40,000; 100 spare 1 MB and ask five times as often.
+_PAGE = 500
 
 _READER_GUCS = """
 SELECT current_setting('app.reader_seat', true),
@@ -254,20 +271,19 @@ SELECT current_setting('app.reader_seat', true),
        current_setting('app.operator_id', true)
 """
 
+#: No row: there is no such card here. A row says whom an elevated card
+#: implicates; NULL or empty, and the card is withheld from nobody.
 _ELEVATED_IMPLICATED = """
-SELECT c.implicated_refs
+SELECT CASE WHEN EXISTS (
+           SELECT 1
+           FROM spine.reports r
+           WHERE r.tenant_id = %(t)s
+             AND r.card_id = c.card_id
+             AND r.shield_level = 'elevated'
+       ) THEN c.implicated_refs END AS implicated_refs
 FROM spine.cards c
 WHERE c.tenant_id = %(t)s
   AND c.card_id = %(card_id)s
-  AND c.implicated_refs IS NOT NULL
-  AND cardinality(c.implicated_refs) > 0
-  AND EXISTS (
-      SELECT 1
-      FROM spine.reports r
-      WHERE r.tenant_id = %(t)s
-        AND r.card_id = c.card_id
-        AND r.shield_level = 'elevated'
-  )
 """
 
 _TENANT_OPERATORS = """
@@ -719,6 +735,10 @@ def _assert_not_implicated_elevated(
     `app.operator_id`) matches `spine.cards.implicated_refs` on an elevated
     card — directly or via tenant-scoped `spine.operators` handle <-> UUID
     alias matching inside the same read snapshot.
+
+    A card that is not there is refused here too, after the same statements
+    as one that is withheld: a refusal must not tell the two apart by its
+    time. (A card's row is written before its first event and never deleted.)
     """
     cur.execute(_READER_GUCS)
     guc_row = cur.fetchone() or ()
@@ -729,18 +749,17 @@ def _assert_not_implicated_elevated(
         return
     cur.execute(_ELEVATED_IMPLICATED, {"t": tenant_id, "card_id": str(card_id)})
     row = cur.fetchone()
-    if row is None or not row[0]:
+    if row is not None and not row[0]:
         return
-
-    def _fetch_ops():
-        cur.execute(_TENANT_OPERATORS, {"t": tenant_id})
-        return cur.fetchall()
-
+    cur.execute(_TENANT_OPERATORS, {"t": tenant_id})
+    operators = cur.fetchall()
+    if row is None:
+        raise LookupError("card_not_found")
     _check_implicated_claims(
         caller_parts=caller_parts,
         has_unparseable_caller=has_unparseable_caller,
         implicated_refs=row[0],
-        operators_iter=_fetch_ops,
+        operators_iter=lambda: operators,
     )
 
 
@@ -776,9 +795,37 @@ def _fetch_intrans_atomic_snapshot(
         operators_iter=lambda: (guard.get("operators") or ()),
     )
     return [r for r in raw_rows[1:] if r.get("row_kind") == 1]
-# ponytail: the whole tenant chain, in memory, per ledger read. That is the
-# genesis-rooting law's price and it is the honest one at T0 (a campus has
-# hundreds of events, not millions). The upgrade path is the one
+
+def _event_pages(cur, tenant_id: str):
+    """Every event of the tenant in seq order, `_PAGE` rows at a time.
+
+    ONLY INSIDE `_read_snapshot`'s OWN TRANSACTION, which is REPEATABLE READ:
+    there the pages are one state of the chain, whatever is sealed between
+    them. A caller's open transaction may be READ COMMITTED and keeps its one
+    statement. `observed_at` is each page's own clock; an answer has one, its
+    first row's. WITH TIES, and the rows without a number last: UNIQUE and NOT
+    NULL allow neither a second row under one number nor a row with none, and
+    a forger who dropped them must not hide a row that way."""
+    start = -2**63  # the least bigint: no row lies before the first page
+    while True:
+        cur.execute(_EVENTS, {"t": tenant_id, "start": start, "page": _PAGE})
+        cols = [d.name for d in cur.description]
+        page = [dict(zip(cols, r)) for r in cur.fetchall()]
+        if page and min(page[0]["seq"], page[-1]["seq"]) < start:
+            raise RuntimeError(
+                "ledger read refused: a page of events did not move forward")
+        yield from page
+        if len(page) < _PAGE:
+            break
+        start = page[-1]["seq"] + 1
+    cur.execute(_UNNUMBERED_EVENTS, {"t": tenant_id})
+    yield from (dict(zip(cols, r)) for r in cur.fetchall())
+
+
+# ponytail: the whole tenant chain, read and walked per ledger read, and held
+# in memory where one statement must answer (a caller's open transaction).
+# That is the genesis-rooting law's price and it is the honest one at T0 (a
+# campus has hundreds of events, not millions). The upgrade path is the one
 # `proof/export.py` already names as its own residual — a Merkle consistency
 # proof that lets a window prove its prefix — and the day that exists, this
 # walk starts at the last verified checkpoint instead of at seq 1.
@@ -874,6 +921,53 @@ def _as_bytes(raw: object) -> bytes | None:
     return None
 
 
+#: `_canonical`'s own last step, without the copy and the checks before it.
+_dump = json.JSONEncoder(sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=True, allow_nan=False).encode
+#: A NUL or a UTF-16 surrogate as `_dump` writes it. An emoji is written as
+#: two surrogates, so it matches too and takes the full check.
+_REFUSED_CHAR = re.compile(rb"\\u(?:0000|d[89a-f])").search
+#: No event this short can pass the verifier's two size limits: every value
+#: it counts takes a byte or more, and it counts at most two bytes for one.
+_SURELY_SMALL = min(MAX_NODES, MAX_BYTES // 2)
+
+
+def _sealed_as_verifier(envelope: dict, canonical: bytes) -> bool:
+    """Whether the verifier's `_canonical(envelope)` is `canonical`, the
+    stored bytes. A refusal is a no.
+
+    `_canonical` copies the event, checks every part of the copy and dumps
+    it; the copy and the checks are most of the work. They decide only
+    whether it REFUSES: when it does not, its bytes are `_dump`'s. So an
+    event whose dump IS the stored bytes needs no more, if those bytes show
+    that no refusal was possible:
+      * a NUL or a surrogate: `_REFUSED_CHAR`;
+      * more than MAX_DEPTH containers deep: each writes one `{` or `[`;
+      * too many values or bytes: `_SURELY_SMALL`;
+      * NaN, an infinity, a cycle, a type JSON lacks, an integer past
+        Python's print limit: `_dump` refuses these itself. With that limit
+        off (0) the verifier has a cap of its own, and every event asks it;
+      * a subclass, or a key that is no string: not in the bytes, and not in
+        a row. The columns are the driver's own and a payload is what
+        `json.loads` returned.
+    EVERYTHING ELSE, a mismatch included, is `_canonical`'s to judge: this
+    can spare its work, never overrule it. `test_ledger_walk_work.py` holds
+    each line, and goes red when the verifier's rule changes."""
+    if (len(canonical) <= _SURELY_SMALL
+            and canonical.count(b"{") + canonical.count(b"[") <= MAX_DEPTH
+            and _REFUSED_CHAR(canonical) is None
+            and sys.get_int_max_str_digits() != 0):
+        try:
+            if _dump(envelope).encode() == canonical:
+                return True
+        except (ValueError, TypeError, RecursionError):
+            pass
+    try:
+        return _canonical(envelope) == canonical
+    except (ValueError, TypeError, RecursionError):
+        return False
+
+
 def _walk(rows) -> tuple[int, list[str]]:
     """Re-derive CANONICAL and CHAIN over the tenant's events in seq order.
 
@@ -887,7 +981,8 @@ def _walk(rows) -> tuple[int, list[str]]:
     """
     breaks: list[str] = []
     prev: bytes | None = b""
-    for i, r in enumerate(rows):
+    walked = 0
+    for walked, r in enumerate(rows, 1):
         envelope = {
             "tenant_id": str(r["tenant_id"]), "seq": r["seq"],
             "card_id": str(r["card_id"]) if r["card_id"] is not None else None,
@@ -896,14 +991,10 @@ def _walk(rows) -> tuple[int, list[str]]:
             "payload": r["payload"],
         }
         canonical = _as_bytes(r["canonical_bytes"])
-        try:
-            derived_canonical = _canonical(envelope)
-        except (ValueError, TypeError, RecursionError):
-            derived_canonical = None
-        if canonical is None or derived_canonical is None or derived_canonical != canonical:
+        if canonical is None or not _sealed_as_verifier(envelope, canonical):
             breaks.append(f"seq {r['seq']}: the sealed bytes do not reflect "
                           f"the event's own columns (canonical)")
-        if i == 0:
+        if walked == 1:
             # Genesis MUST store SQL NULL (``None``), never non-NULL empty ``b''``.
             if r["prev_hash"] is not None:
                 breaks.append(
@@ -929,7 +1020,7 @@ def _walk(rows) -> tuple[int, list[str]]:
         # inflates with distance from the tamper is a number an operator
         # cannot act on.
         prev = row_hash
-    return len(rows), breaks
+    return walked, breaks
 
 
 def read_ledger(conn, *, tenant_id: str, card_id: str,
@@ -942,7 +1033,10 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
     The caller turns that into ONE flat refusal (`console_api.py`): a card that
     does not exist, a card in another campus, a card nothing has sealed yet,
     and an elevated card implicating the caller must be indistinguishable from
-    outside, or the route is an enumeration oracle.
+    outside, or the route is an enumeration oracle. Their time must not tell
+    either: the first two and the last ask the same of the database and read
+    no event. The third is found by the walk, and only by a reader from whom
+    that card is not withheld.
     """
     with _read_snapshot(conn) as (cur, single_tx_snapshot):
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE VALIDATING `card_id` OR
@@ -975,23 +1069,29 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
             _assert_not_implicated_elevated(
                 cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
-            cur.execute(_EVENTS, {"t": tenant_id})
-            cols = [d.name for d in cur.description]
-            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+            rows = _event_pages(cur, tenant_id)
         else:
             rows = _fetch_intrans_atomic_snapshot(
                 cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
-    mine = [r for r in rows if r["card_id"] == wanted]
-    if not mine:
+        entries: list[LedgerEntry] = []
+
+        def passing():
+            """Each row to the walk; this card's lines are kept."""
+            for r in rows:
+                if r["card_id"] == wanted:
+                    entries.append(_entry(r))
+                yield r
+
+        walked, breaks = _walk(passing())
+    if not entries:
         raise LookupError("card_not_found")
-    walked, breaks = _walk(rows)
     return CardLedger(
         # THE CANONICAL FORM, not the caller's spelling — the surface builds
         # the export link from this, and echoing back what was typed would
         # carry a caller's capitalisation into the proof's filename.
         card_id=str(wanted),
-        entries=[_entry(r) for r in mine],
+        entries=entries,
         chain=ChainCondition(
             entries=walked, breaks=len(breaks),
             first_break=breaks[0] if breaks else None,
@@ -1019,16 +1119,6 @@ class AsRecordedLedger(BaseModel):
     not_established: list[str]
 
 
-_AS_RECORDED_EVENTS = """
-SELECT statement_timestamp() AS observed_at,
-       event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
-       payload, canonical_bytes, prev_hash, row_hash, recorded_at
-FROM spine.events
-WHERE tenant_id = %(t)s
-ORDER BY seq
-"""
-
-
 def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
                             recorded_before: datetime,
                             reader_seat: str | None = None,
@@ -1040,8 +1130,8 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
     share LookupError (checked before evaluating `recorded_before`, closing
     the pre-birth existence oracle). No current card, graph, membership or
     pending-staging read supplies an invented historical answer.
-    Like the incumbent, this walks the whole tenant chain in memory; no
-    bounded-prefix or performance claim follows from the timestamp filter.
+    The whole tenant chain is walked whatever the cutoff; no bounded-prefix
+    or performance claim follows from the timestamp filter.
     """
     with _read_snapshot(conn) as (cur, single_tx_snapshot):
         assert_session_tenant(cur, tenant_id)
@@ -1093,26 +1183,39 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
             _assert_not_implicated_elevated(
                 cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
-            # One SELECT supplies presence, selection, chain and observation clock.
-            # No second read can mix a newer committed tail into the same answer.
-            cur.execute(_AS_RECORDED_EVENTS, {"t": tenant_id})
-            cols = [d.name for d in cur.description]
-            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+            # Several SELECTs, one snapshot, taken before the first of them:
+            # presence, selection and chain are one state, and no later page
+            # can mix a newer committed tail into the same answer. The
+            # observation clock is the first page's.
+            rows = _event_pages(cur, tenant_id)
         else:
             rows = _fetch_intrans_atomic_snapshot(
                 cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
-    mine = [r for r in rows if r["card_id"] == wanted]
-    if not mine:
+        present, observed = False, None
+        entries: list[LedgerEntry] = []
+
+        def passing():
+            """Each row to the walk; this card's selected lines are kept, and
+            that it has a row at all is noted whatever the cutoff."""
+            nonlocal present, observed
+            for r in rows:
+                if observed is None:
+                    observed = r["observed_at"].astimezone(timezone.utc)
+                if r["card_id"] == wanted:
+                    present = True
+                    if r["recorded_at"] <= cutoff:
+                        entries.append(_entry(r))
+                yield r
+
+        walked, breaks = _walk(passing())
+    if not present:
         raise LookupError("card_not_found")
-    observed = rows[0]["observed_at"].astimezone(timezone.utc)
-    selected = [r for r in mine if r["recorded_at"] <= cutoff]
-    walked, breaks = _walk(rows)
     return AsRecordedLedger(
         card_id=str(wanted), recorded_before=cutoff, observed_at=observed,
         basis="stored sealed-event recorded_at",
-        selection="matching sealed entries" if selected else "no matching sealed entries",
-        entries=[_entry(r) for r in selected],
+        selection="matching sealed entries" if entries else "no matching sealed entries",
+        entries=entries,
         chain_at_read=ChainCondition(
             entries=walked, breaks=len(breaks),
             first_break=breaks[0] if breaks else None, at=observed,

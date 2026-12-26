@@ -315,7 +315,7 @@ class _StrictCursor:
             )]
             return
 
-        if "SELECT c.implicated_refs FROM spine.cards c" in norm:
+        if "THEN c.implicated_refs END AS implicated_refs FROM spine.cards c" in norm:
             tid = params["t"]
             cid = params["card_id"]
             card = self._conn.cards.get((tid, cid))
@@ -323,7 +323,7 @@ class _StrictCursor:
             if card is not None and card["elevated"] and card["implicated_refs"]:
                 self._rows = [(list(card["implicated_refs"]),)]
             else:
-                self._rows = []
+                self._rows = [] if card is None else [(None,)]
             return
 
         if "SELECT operator_id, handle FROM spine.operators" in norm:
@@ -348,7 +348,7 @@ class _StrictCursor:
             self._rows = [
                 tuple(r[c] for c in cols)
                 for r in self._conn.events
-                if str(r["tenant_id"]) == tid
+                if str(r["tenant_id"]) == tid and not norm.endswith("seq IS NULL")
             ]
             return
 
