@@ -120,6 +120,7 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0135_the_hardener_rechecks_each_pending_trigger.sql": ("8ce5ae87d6fb91592fd434aa3af41a58a9c258c6889423dff0aaca4834968c61", "E"),
     "0158_spine_app_can_assume_console_reader.sql": ("997daf5135346760708c96d02ff33aaa9be684aa3b02a5c1478658cebaf187be", "D"),
     "0171_triage_signals_w6_3_shield.sql": ("5f7d70460b1e7ad5d07418a6809b192c61fddad92059959d5caf567222595a7d", "D"),
+    "0174_the_app_role_runs_without_jit.sql": ("fd46e0a3b8fa12f87ff9b17040d826b0eabab3952d4ced10c7c56a325614a823", "D"),
 }
 
 
