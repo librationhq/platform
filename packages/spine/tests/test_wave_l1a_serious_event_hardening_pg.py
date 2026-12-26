@@ -35,7 +35,6 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
-import threading
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -54,6 +53,7 @@ from packages.spine.notify.compose import (  # noqa: E402
 )
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "wave-l1a-graph/v1"
@@ -432,38 +432,26 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
                 (T1,),
             )
 
-        outcome: list[object] = []
-
-        def _worker():
-            c = psycopg.connect(self._app_dsn(), autocommit=True)
-            try:
-                with c.cursor() as cur:
-                    cur.execute("SET ROLE spine_app")
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-                se.activate_serious_event_mode(
-                    c,
-                    tenant_id=T1,
-                    actor_ref="l1a-race-approver",
-                    reason="Concurrent race activation",
-                    now=now + timedelta(minutes=2),
-                    ttl_minutes=30,
-                    scope_zone="bldg-l1a-beta",
-                )
-                outcome.append("ADMITTED")
-            except Exception as exc:
-                outcome.append(exc)
-            finally:
-                c.close()
-
-        t = threading.Thread(target=_worker)
-        t.start()
-        t.join(timeout=0.4)
-        self.assertTrue(t.is_alive(), "activation must block behind concurrent operator update")
-        locker.commit()
-        t.join(timeout=5.0)
-        self.assertFalse(t.is_alive())
-        self.assertEqual(len(outcome), 1)
-        self.assertIsInstance(outcome[0], se.SeriousEventUnauthorized)
+        c = psycopg.connect(self._app_dsn(), autocommit=True)
+        self.addCleanup(c.close)
+        c.execute("SET ROLE spine_app")
+        c.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        outcome = lock_waits.behind(
+            self,
+            locker,
+            lambda: se.activate_serious_event_mode(
+                c,
+                tenant_id=T1,
+                actor_ref="l1a-race-approver",
+                reason="Concurrent race activation",
+                now=now + timedelta(minutes=2),
+                ttl_minutes=30,
+                scope_zone="bldg-l1a-beta",
+            ),
+            "activation beside a concurrent operator update",
+            waiter=c,
+        )
+        self.assertIsInstance(outcome, se.SeriousEventUnauthorized)
 
     def test_2685_pg_non_iana_0075_timezone_abbreviations_deliver_life_safety(self):
         conn = self._app_conn()

@@ -38,6 +38,7 @@ import sys
 import time
 import unicodedata
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -294,27 +295,39 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
                     f"{label}: scanned {counter.chars_scanned} chars > {max_chars}",
                 )
 
-        # Hardware-independent O(N) vs O(N^2) scaling witness on single giant token:
-        # 6x input size scales ~6x for O(N) vs ~36x for quadratic _merged_windows().
+        # O(N), by count and not by clock: `_merged_windows` reads each character
+        # of one giant token a bounded number of times. Expanding every span to
+        # the token's edges reads the whole token once per span instead.
+        class Counted(str):
+            reads = 0
+
+            def __getitem__(self, key):
+                if type(key) is int:
+                    Counted.reads += 1
+                return str.__getitem__(self, key)
+
+        real_windows = tripwire._merged_windows
+        passed_in = []
+
+        def counted_windows(text, spans, *args, **kwargs):
+            passed_in.append(len(text))
+            return real_windows(Counted(text), spans, *args, **kwargs)
+
         for scale_label, unit in (
             ("giant token", "aaabbb"),
             ("shy-joined giant token", "bottttleee\u00ad"),
         ):
-            small = (unit * (10_000 // len(unit) + 1))[:10_000]
-            large = (unit * (60_000 // len(unit) + 1))[:60_000]
-            t_s0 = time.process_time()
-            self.assertFalse(tripwire._lexicon_match(tripwire._PATTERN, small))
-            t_small = max(time.process_time() - t_s0, 1e-4)
-            t_l0 = time.process_time()
-            self.assertFalse(tripwire._lexicon_match(tripwire._PATTERN, large))
-            t_large = time.process_time() - t_l0
-            ratio = t_large / t_small
-            self.assertLess(
-                ratio,
-                18.0,
-                f"{scale_label}: 6x size scaled {ratio:.1f}x "
-                f"({t_small:.3f}s -> {t_large:.3f}s; quadratic would be ~36x)",
-            )
+            with self.subTest(case=scale_label), mock.patch.object(
+                    tripwire, "_merged_windows", counted_windows):
+                Counted.reads = 0
+                passed_in.clear()
+                self.assertFalse(tripwire._lexicon_match(
+                    tripwire._PATTERN, (unit * 600)[:3_600]))
+                self.assertTrue(passed_in, "no window was ever merged")
+                self.assertLessEqual(
+                    Counted.reads, 4 * sum(passed_in),
+                    f"{scale_label}: {Counted.reads} character reads over "
+                    f"{sum(passed_in)} characters passed in")
 
 
 class Tripwire3180SeparatorBoundaryLexiconMatchTest(unittest.TestCase):

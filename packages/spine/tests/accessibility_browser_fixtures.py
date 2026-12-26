@@ -17,13 +17,12 @@ COLD_RUNNER_COMMAND_DEADLINE_MS = 30000
 COLD_RUNNER_COMMAND_DEADLINE = {COMMAND_DEADLINE_VARIABLE: str(COLD_RUNNER_COMMAND_DEADLINE_MS)}
 COLD_RUNNER_BROWSER_DEADLINES = {**COLD_RUNNER_VERSION_DEADLINE, **COLD_RUNNER_COMMAND_DEADLINE}
 
-# A fictional browser that answers `--version` only after 5.5 s (the audit of issue 1523 reproduced the hosted failures
-# with 5.2 s), then serves the native audit: it reports `label` for a textarea without a label, and nothing else.
-SLOW_FICTIONAL_AUDIT_BROWSER = r"""#!/usr/bin/env node
+# A fictional browser that serves the native audit: it reports `label` for a textarea without a label, and nothing else.
+FICTIONAL_AUDIT_BROWSER = r"""#!/usr/bin/env node
 const { createReadStream, readFileSync, writeSync } = require('node:fs')
 const { fileURLToPath } = require('node:url')
 if (process.argv.includes('--version')) {
-  setTimeout(() => { console.log('Chromium 159.0.0.0'); process.exit(0) }, 5500)
+  console.log('Chromium 159.0.0.0')
 } else {
   let url = null
   let input = ''
@@ -73,6 +72,7 @@ EXITS_3 = ('process.stderr.write("error while loading shared libraries: libficti
 KILLED = 'process.kill(process.pid, "SIGHUP");\nsetInterval(() => {}, 1000);'
 NO_VERSION = 'console.log("Fictional Browser build seven");\nprocess.exit(0);'
 ANSWERS = 'console.log("Google Chrome for Testing 159.0.0.0");\nprocess.exit(0);'
+# The audit of issue 1523 reproduced the hosted failures with 5.2 s.
 SLOW = 'setTimeout(() => { console.log("Google Chrome for Testing 159.0.0.0"); process.exit(0) }, 5500);'
 
 

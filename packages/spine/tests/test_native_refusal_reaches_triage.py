@@ -48,12 +48,14 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.own_work import noted_sleeps  # noqa: E402
 from packages.spine.tests.test_provider import (  # noqa: E402
     _HEAD, _LAWFUL, _frame)
 from packages.spine.triage.order import triage_order  # noqa: E402
@@ -131,9 +133,9 @@ class _RoutedFakeAnthropic:
             step = m.group(1).decode() if m else "?"
             if step == "u3":
                 self.u3_held.set()
-                # HELD ON THE WIRE: no headers, no frames. Bounded, and
-                # longer than the raised first-progress budget below.
-                self.release_u3.wait(45)
+                # HELD ON THE WIRE: no headers, no frames, until the test
+                # (or `close`) lets it go.
+                self.release_u3.wait()
             c.sendall(_HEAD)
             c.sendall(_frame({"type": "message_start", "message": {
                 "id": f"msg_{step}", "model": "claude-haiku-4-5",
@@ -254,17 +256,15 @@ class NativeRefusalReachesTriageTest(unittest.TestCase):
                 "final_rows": final_rows, "u3_rows": u3_rows}
 
     def test_a_native_refusal_is_in_the_queue_while_a_sibling_is_held(self):
-        # The confound (failure mode 5): no deadline landing during this test.
-        saved = P.BUDGETS["card_landing_seconds"]
-        P.BUDGETS["card_landing_seconds"] = 60.0
-        self.addCleanup(P.BUDGETS.__setitem__, "card_landing_seconds", saved)
-        # Early delivery (failure mode 4): no budget may resolve the held
-        # u3 before the poll ends. 25 s is at or below the 30 s round bound
-        # (`hard_timeout_seconds`, unchanged) and below the fake's 45 s hold.
-        saved_fp = P.BUDGETS["first_progress_seconds"]
-        P.BUDGETS["first_progress_seconds"] = 25.0
-        self.addCleanup(P.BUDGETS.__setitem__, "first_progress_seconds",
-                        saved_fp)
+        # Neither a deadline landing (failure mode 5) nor a budget that
+        # resolves the held u3 (failure mode 4) may stand in for the early
+        # delivery: every budget outlasts the poll's hang bound, so only
+        # `release_u3` ends the hold.
+        budgets = mock.patch.dict(P.BUDGETS, {
+            "card_landing_seconds": 600.0, "first_progress_seconds": 600.0,
+            "hard_timeout_seconds": 600.0})
+        budgets.start()
+        self.addCleanup(budgets.stop)
 
         card = self._card_with_report()
         fake = _RoutedFakeAnthropic()
@@ -289,22 +289,26 @@ class NativeRefusalReachesTriageTest(unittest.TestCase):
             except BaseException as exc:  # noqa: BLE001 — asserted below
                 outcome["error"] = exc
 
+        # The refusal's way to the queue has no clock here, so it may not sleep.
+        slept = self.enterContext(noted_sleeps())
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
-        self.addCleanup(worker.join, 30)
+        self.addCleanup(worker.join, 60)
         self.addCleanup(fake.release_u3.set)
 
-        self.assertTrue(fake.u3_held.wait(10),
+        self.assertTrue(fake.u3_held.wait(60),
                         "round 2 never reached the wire (u3 not dispatched)")
-        # Bounded poll, at most 3 s, while u3 is still HELD.
-        deadline = time.monotonic() + 3.0
+        # Poll while u3 is still HELD, for as long as the pass can still
+        # deliver; the 60 s only end a hang.
+        deadline = time.monotonic() + 60.0
         seen = self._seen(card)
-        while time.monotonic() < deadline:
+        while worker.is_alive() and time.monotonic() < deadline:
             if (seen["base"] == "triage_review" and seen["refused"]
                     and seen["listed"]):
                 break
             time.sleep(0.05)
             seen = self._seen(card)
+        self.assertEqual(slept, [])
         self.assertFalse(fake.release_u3.is_set())
         self.assertNotIn("u3", fake.served, "u3 must still be held")
         self.assertEqual((seen["base"], seen["overlay"]),
@@ -325,7 +329,7 @@ class NativeRefusalReachesTriageTest(unittest.TestCase):
                          f"u3 is not sealed while it is held: {seen}")
 
         fake.release_u3.set()
-        worker.join(30)
+        worker.join(60)
         self.assertFalse(worker.is_alive(), "the pass must end")
         self.assertNotIn("error", outcome,
                          f"the pass must end without error: "

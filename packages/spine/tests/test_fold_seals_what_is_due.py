@@ -33,14 +33,17 @@ back) on the nearest seat the database allows; R1, in the reviewer's
 guards on the stepped clock. D10 holds it on a real step of the test
 database's clock (`db_util.step_clock`, #877). T1 checks that the migration's
 guard is 0127's text but one arm.
-D6, D7 and D9 race the database's clock only where their property needs it.
+D6 and D7 run on the test database's clock held still (`held_clock`): it
+moves only where they, or a harness that runs them, move it, so no slow run
+can lose their lead. D9 races the clock only where its property needs it.
 Each checks what the product did first, in words about her; whether the run
 kept its lead is read last and states the numbers only, naming no cause; a
-run that lost it fails saying it proved nothing.
+run that lost it (the matrix and F6/F7 move the clock past it on purpose)
+fails saying it proved nothing.
 Every identity and campus is fictional; each test gets its own isolated
 fictional campus (`handoff_isolated_store_fixture`). Every wait is on a
-named event or on an instant the test names (`pg_sleep_until` the fixture
-row's own moment), never on a race."""
+named event; an instant the test names (the fixture row's own moment) is
+reached by moving the database's clock to it, never by waiting."""
 import difflib
 import importlib
 import json
@@ -52,7 +55,7 @@ from uuid import uuid4
 
 import psycopg
 
-from packages.spine.tests import db_util
+from packages.spine.tests import db_util, held_clock
 from packages.spine.tests import test_governed_handoff as gh
 
 #: How long any one step may take before the test stops waiting on it.
@@ -367,8 +370,8 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         # it with an earlier moment included
         self.assertEqual(sorted(map(str, sealed_first)), sorted(map(str, due)),
                          f"rows that were due were held back: {first}")
-        # the row's own moment, waited for as a named instant (no poll)
-        self.conn.execute("SELECT pg_sleep_until(%s)", (ahead_at,))
+        # the row's own moment, reached by stepping the clock the fold reads
+        self._clock_reaches(ahead_at)
         second = self._fold()
         sealed = self._sealed([ahead])
         print(f"D2: second fold {second}; the waiting row sealed at seq "
@@ -513,6 +516,21 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         [(end,)] = self._q("SELECT clock_timestamp()")
         return beat, (start, end)
 
+    def _clock_reaches(self, at):
+        """The database's clock moved on to `at` (never back, and not at all
+        when it is already past), read back on the product's connection."""
+        [(left,)] = self._q("SELECT extract(epoch FROM %s - clock_timestamp())", at)
+        if left > 0:
+            self._step_the_database_clock(float(left))
+        self.assertIs(self._q("SELECT clock_timestamp() >= %s AND now() >= %s", at, at)[0][0], True,
+                      f"the database's clock did not reach {at}")
+
+    def _later_beat(self, fake, claimant):
+        """A beat one second after whatever came before it, on the held
+        clock, which does not move while the beat runs."""
+        self._step_the_database_clock(1)
+        return self._beat_on_the_clock(fake, claimant)
+
     def _observed(self, card):
         """Her episode's last observation, as the guard stamped it."""
         [(observed,)] = self._q(
@@ -588,7 +606,7 @@ class FoldSealsWhatIsDue(unittest.TestCase):
     def test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual(self):
         """Her render dated `D6_AHEAD` seconds ahead of the database's clock.
         Beat 1 discovers her episode. Then the named instant (her callback's
-        moment, `pg_sleep_until`) and three beats: her callback is sealed by
+        moment, `_clock_reaches`) and three beats: her callback is sealed by
         its fold, and her episode binds and is contacted automatically.
         PROPERTY: a lead shorter than a beat never reaches a human as a
         doubted clock: no beat moves her to manual, pages anyone, or has its
@@ -604,8 +622,9 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         stamp of her discovery). A run that discovered her after her moment,
         or left a beat undecidable, proved nothing, and fails saying so, with
         the numbers only."""
+        held_clock.hold(self, self.conn)
         fake, card, at = self._campus_with_her_callback_ahead(D6_AHEAD)
-        b1, ran1 = self._beat_on_the_clock(fake, "fictional-due-d6-1")
+        b1, ran1 = self._later_beat(fake, "fictional-due-d6-1")
         s1 = self._state(card, b1)
         split = (f"her callback dated {at}; beat 1 ran on the database's clock "
                  f"from {ran1[0]} to {ran1[1]}")
@@ -633,10 +652,10 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         else:
             undecided.append(f"beat 1's page: it ended at {ran1[1]}, not "
                              f"before her first deadline {due}")
-        self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
+        self._clock_reaches(at)
         later = []
         for n in range(3):
-            beat, ran = self._beat_on_the_clock(fake, f"fictional-due-d6-{n + 2}")
+            beat, ran = self._later_beat(fake, f"fictional-due-d6-{n + 2}")
             later.append((self._state(card, beat), ran))
         split += "; " + "; ".join(
             f"beat {k} ran from {a} to {b}"
@@ -703,10 +722,11 @@ class FoldSealsWhatIsDue(unittest.TestCase):
         after her moment may have run that pass after it, when a correct
         product rightly hands nobody over; it decided nothing about them,
         and fails last, saying so, with the numbers only."""
+        held_clock.hold(self, self.conn)
         fake, card, at = self._campus_with_her_callback_ahead(D7_AHEAD)
         clocks = []
         for n in (1, 2):
-            beat, ran = self._beat_on_the_clock(fake, f"fictional-due-d7-{n}")
+            beat, ran = self._later_beat(fake, f"fictional-due-d7-{n}")
             clocks.append(ran)
         s2 = self._state(card, beat)
         left = (at - clocks[1][1]).total_seconds()
@@ -734,7 +754,7 @@ class FoldSealsWhatIsDue(unittest.TestCase):
                 "database's clock, so its pass 1e ran while she was ahead, "
                 "and it did not hand her to the on-call or its handoff organ "
                 f"was refused on her: {s2}; " + split)
-        self.conn.execute("SELECT pg_sleep_until(%s)", (at,))
+        self._clock_reaches(at)
         beat = gh.cutc_beat(self, fake, "fictional-due-d7-3")
         s3 = self._state(card, beat)
         # her render's own two rows (dated exactly her callback's moment),
@@ -752,7 +772,7 @@ class FoldSealsWhatIsDue(unittest.TestCase):
             for sid, literal in mine]
         [(status,)] = self._q("SELECT spine.eh_predecessor(%s, %s)->>'status'",
                               db_util.TENANT, card)
-        s4 = self._state(card, gh.cutc_beat(self, fake, "fictional-due-d7-4"))
+        s4 = self._state(card, self._later_beat(fake, "fictional-due-d7-4")[0])
         print(f"D7: {split}; beat 2: {s2}; beat 3: {s3}; beat 4: {s4}; "
               f"sealed {sealed}; predecessor {status}", flush=True)
         # PROPERTY, at any speed: once the clock passes, her callback is

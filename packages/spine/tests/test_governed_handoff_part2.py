@@ -30,6 +30,7 @@ from packages.spine.tests.governed_handoff_common import (
     cutc_operations,
     cutc_organ,
     cutc_pages,
+    cutc_patient,
     cutc_ratify,
     cutc_store,
     cutc_until,
@@ -554,6 +555,7 @@ class GovernedHandoffCutCDiscoveryAndRefusal(unittest.TestCase):
 
     def setUp(self):
         handoff_isolated_store_fixture(self)
+        cutc_patient(self.conn)  # uncontended: a stalled statement is not contention
 
     _second_tenant = CutBHelpers._second_tenant
 
@@ -648,7 +650,7 @@ class GovernedHandoffCutCDiscoveryAndRefusal(unittest.TestCase):
         contact fact, awaiting_human; at entry + 60 s → contact_advanced to
         index 1, which the store accepts.
         σ: skip the advance after a refused outcome (door 4659's replacement
-        σ) → asserts on STATE. Role: owner DSN. Real wait: one 60-s cadence.
+        σ) → asserts on STATE. Role: owner DSN. Stepped over: one 60-s cadence.
         First RED on B: "attempt observed/refused" (no attempt).
         """
         cutc_ratify(self, contacts=(CUTC_DESK, CUTC_SECOND))

@@ -2,10 +2,17 @@
 
 No observer evaluator imported. Same ID and exact payload reuse one receipt;
 receipt is returned only after the receiver's own SQLite commit completes.
+
+The socket's path appears only once the receiver listens, so a test that waits
+for the path never meets a refused connection. A connected client has the
+receiver's whole budget to send its line: the page road connects, commits its
+intent row in the database and only then writes, and how long that takes is not
+this fixture's to judge. A client that goes away ends its read at once.
 """
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import signal
 import socket
@@ -14,6 +21,20 @@ import time
 from uuid import uuid4
 
 from packages.spine.operations.alert_port import BOUNDARY, canonical, read_line
+
+
+#: Seconds. Each only ends a hang; no test asserts either.
+HANG = 30
+DRAIN_HANG = 10  # below ProcessFixture.close_children's 15 s for a child to end
+
+
+def _hold(gate):
+    """A send in flight for as long as the test wants: say that the page was
+    read (`<gate>.read`), then answer once the test writes `<gate>.release`."""
+    Path(f'{gate}.read').touch()
+    end = time.monotonic() + HANG
+    while not Path(f'{gate}.release').exists() and time.monotonic() < end:
+        time.sleep(0.02)
 
 
 def accept(conn, message, receiver_id, refuse_first):
@@ -50,10 +71,10 @@ def _serve_client(client, conn, args, read_deadline):
     with client:
         try:
             message = read_line(client, read_deadline)
-            if args.page_delay and isinstance(message, dict) and message.get('kind') == 'page':
-                time.sleep(args.page_delay)  # a send in flight, for the resume race
+            if args.page_gate and isinstance(message, dict) and message.get('kind') == 'page':
+                _hold(args.page_gate)  # for the resume race
             response = accept(conn, message, args.receiver_id, args.refuse_first)
-            client.settimeout(1)
+            client.settimeout(HANG)
             client.sendall((canonical(response) + '\n').encode())
         except (OSError, ValueError, TimeoutError):
             pass  # journal remains independently readable
@@ -67,7 +88,7 @@ def serve(args):
         raise ValueError('fixture_requires_fresh_state')
     conn = None
     sock = None
-    bound = False
+    bound = None
     stop = False
 
     def _stop(*_args):
@@ -88,11 +109,15 @@ def serve(args):
         conn.execute('CREATE TABLE messages(message_id TEXT PRIMARY KEY,payload TEXT,receipt TEXT)')
         conn.execute('CREATE TABLE requests(sequence INTEGER PRIMARY KEY,message_id TEXT,payload TEXT)')
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        sock.bind(str(path))
-        bound = True
+        fresh = path.with_name(path.name + '.new')
+        sock.bind(str(fresh))
+        bound = fresh
         sock.listen(4)
+        os.rename(fresh, path)
+        bound = path
         deadline = time.monotonic() + args.budget
-        while not stop and time.monotonic() < deadline:
+        parent = os.getppid()  # a test process that is gone leaves nobody to stop this one
+        while not stop and time.monotonic() < deadline and os.getppid() == parent:
             if args.finish_file is not None and args.finish_file.exists():
                 break
             sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
@@ -100,7 +125,7 @@ def serve(args):
                 client, _ = sock.accept()
             except (TimeoutError, InterruptedError):
                 continue
-            _serve_client(client, conn, args, min(deadline, time.monotonic() + 1))
+            _serve_client(client, conn, args, deadline)
         # Drain any connections already queued in the listening socket before exit.
         sock.setblocking(False)
         while True:
@@ -110,13 +135,13 @@ def serve(args):
                 continue
             except BlockingIOError:
                 break
-            _serve_client(client, conn, args, time.monotonic() + 1)
+            _serve_client(client, conn, args, time.monotonic() + DRAIN_HANG)
     finally:
         try:
             if sock:
                 sock.close()
             if bound:
-                path.unlink(missing_ok=True)
+                bound.unlink(missing_ok=True)
             if conn:
                 conn.close()
         finally:
@@ -135,10 +160,10 @@ def main():
     parser.add_argument('--budget', type=float)
     parser.add_argument('--finish-file', type=Path)
     parser.add_argument('--refuse-first', type=int, default=0)
-    parser.add_argument('--page-delay', type=float, default=0)
+    parser.add_argument('--page-gate')
     args = parser.parse_args()
     if args.command == 'serve':
-        if args.budget is None or not 0 < args.budget <= 60 or not args.socket or not args.receiver_id:
+        if args.budget is None or not 0 < args.budget <= 3600 or not args.socket or not args.receiver_id:
             parser.error('finite fixture configuration required')
         serve(args)
     else:

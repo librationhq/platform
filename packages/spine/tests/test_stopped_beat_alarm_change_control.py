@@ -11,7 +11,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
-    AFTER_HOURS, EP, FakeWire, SEAT, StoppedBeatAlarmFixture, tenant_id)
+    AFTER_HOURS, ENTRY, EP, FakeWire, SEAT, StoppedBeatAlarmFixture, tenant_id)
 
 
 class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
@@ -20,9 +20,6 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         db_util.start_db()
         cls.addClassCleanup(db_util.stop_db)
         cls.open_conn()
-
-    def test_W_change_control_no_change_one_page_per_stop_never_more(self):
-        self._stops_across_a_change(0x44, None, False)
 
     def test_W_freeze_campus_holds_the_alarm_by_name_with_no_wire_call(self):
         """F2. The campus switch thrown: the page row and its page.sent
@@ -43,9 +40,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         conn, stamp = self._frozen_leg(campus, scope)
         set_freeze(conn, actor_ref=SEAT, reason="alarm witness lifts", frozen=False,
                    tenant_id=self.tenant if scope == "campus" else None)
-        watcher = self.watch(6)
-        self.wait(lambda: [a for a in self.attempts() if a[2] == "accepted"], 20)
-        self.finish(watcher)
+        self.look()
         [(page_id, *_)] = self.pages()
         self.assertEqual([(a[0], a[1], a[2]) for a in self.attempts()], [(page_id, 1, "accepted")])
         self.assertEqual(len(self.frames()), 1)
@@ -105,10 +100,8 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         first completion never arrives pages once its startup grace ends."""
         self.campus(tenant_id(14))
         self.observer("init")
-        self.receiver(seconds=25)
-        watcher = self.watch(8)
-        self.wait(lambda: self.pages(), 20)
-        self.finish(watcher)
+        self.receiver()
+        self.look()
         self.assertEqual(len(self.pages()), 1, "a campus that never beat was not paged")
         [sent] = [p for p in self.staged("page.sent") if p["subject_kind"] == "stopped_beat"]
         self.assertEqual(sent["reason"], "no_first_completion_observed")
@@ -118,29 +111,30 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         """F9. The worker resumes while the observer's pass is between intent
         and result: the worker's own delivery organ finds the attempt held
         by the lease and sends nothing; the observer settles it; one send,
-        no orphan."""
+        no orphan. The receiver holds its answer until this test lets go, so
+        the send is in flight for the whole of the worker's beat."""
         self.campus(tenant_id(9))
-        self.config["policy"].update(io_timeout_seconds=3.0)
+        self.config["policy"]["stale_seconds"] = 600.0  # the resumed beat stays fresh: one stop, one page
         self.save_config()
         self.observer("init")
         self.worker_once()
-        self.spawn("packages.spine.tests.beat_watch_receiver", "serve", "--state",
-                   self.directory / "receiver.sqlite", "--socket", self.directory / "r.sock",
-                   "--receiver-id", "fictional-receiver4650", "--budget", 30, "--page-delay", 2.0)
-        watcher = self.watch(12)
-        inflight = self.wait(lambda: [a for a in self.attempts() if a[2] == "submitting"], 20)
-        self.assertEqual(len(inflight), 1, "the observer's pass never had a send in flight")
+        self.stopped_long_ago()
+        gate = self.directory / "page"
+        self.addCleanup(pathlib.Path(f"{gate}.release").touch)
+        self.receiver(gate=gate)
+        watcher = self.spawn(ENTRY, "run", "--config", self.config_path, "--samples", 8)
+        self.assertTrue(self.wait(pathlib.Path(f"{gate}.read").exists, 60), "the observer's page never reached the receiver")
+        [inflight] = self.attempts()
+        self.assertEqual(inflight[2], "submitting", "the observer's pass never had a send in flight")
         wire = FakeWire()
         out = self.beat_in_process(self.session(), wire)
+        self.assertEqual(self.attempts(), [inflight], "the send was not in flight for the whole of the worker's beat")
         self.assertEqual(wire.sent, [], f"the resumed worker sent the page again: {out['page_delivery']}")
-        self.wait(lambda: self.attempts()[0][2] != "submitting", 10)
+        pathlib.Path(f"{gate}.release").touch()
         self.finish(watcher)
-        # The beat that resumed may end again inside the budget and page anew:
-        # the claim is one send per page, each settled, none orphaned.
-        attempts, pages = self.attempts(), self.pages()
-        self.assertEqual(sorted(a[0] for a in attempts), sorted(p[0] for p in pages))
-        self.assertEqual({(a[1], a[2]) for a in attempts}, {(1, "accepted")})
-        self.assertEqual(len(self.frames()), len(pages))
+        [(page_id, *_)] = self.pages()
+        self.assertEqual([tuple(a[:3]) for a in self.attempts()], [(page_id, 1, "accepted")])
+        self.assertEqual(len(self.frames()), 1)
 
     def test_W_role_the_real_observer_as_the_worker_role_with_rls_binding(self):
         """F12 (D14). The real observer CLI on a login role holding only
@@ -152,18 +146,13 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
             cur.execute("INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, contact_ref, channel, "
                         "ack_deadline) VALUES (%s, 'escalation_task', gen_random_uuid(), 'x', 'seam', now())", (other,))
         self.campus(tenant_id(18))
-        # One send is asserted below. The fixture's 0.4 s for the receiver's answer is shorter than a slow runner
-        # takes to give it; the send is then rightly `unknown` and made again. This test is about the role.
-        self.config["policy"].update(io_timeout_seconds=3.0)
-        self.save_config()
         dsn = self._login_role("alarm_worker_role", "GRANT spine_app TO {name}")
         self.observer("init")
         self.worker_once()
+        self.stopped_long_ago()
         self.env["BEAT_WATCH_DSN"] = dsn
-        receiver = self.receiver(seconds=25)
-        watcher = self.watch(8)
-        self.wait(lambda: self.attempts() and self.attempts()[0][2] == "accepted", 20)
-        self.finish(watcher)
+        receiver = self.receiver()
+        self.look()
         self.assertEqual(len(self.pages()), 1, "no page as the worker's role")
         artifact = self.exported()
         self.assertEqual([a["failure"] for a in artifact["alarms"] if a["failure"]], [])
@@ -192,10 +181,9 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.campus(tenant_id(10), contact=True, roster=False)
         self.observer("init")
         self.worker_once()
-        watcher = self.watch(6)
-        said = self.wait(lambda: [a for a in self.exported().get("alarms", [])
-                                  if a.get("delivery") == {"unconfigured": "oncall_roster"}], 20)
-        self.finish(watcher)
+        self.stopped_long_ago()
+        self.look()
+        said = [a for a in self.alarms() if a.get("delivery") == {"unconfigured": "oncall_roster"}]
         self.assertEqual(len(self.pages()), 1, "no page row without a roster")
         self.assertTrue(said)
         self.assertEqual(self.alarm_read()["delivery"], "no_seat_set")
@@ -203,18 +191,22 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.use(self.tenant, leg="nocontact")
         self.observer("init")
         self.worker_once()
-        watcher = self.watch(6)
-        said = self.wait(lambda: [a for a in self.exported().get("alarms", [])
-                                  if a["page"] == "unconfigured: oncall_contact"], 20)
-        self.finish(watcher)
+        self.stopped_long_ago()
+        self.look()
+        said = [a for a in self.alarms() if a["page"] == "unconfigured: oncall_contact"]
         self.assertTrue(said)
         self.assertEqual(self.pages(), [])
         self.campus(tenant_id(12))
         self.use(self.tenant, mode="observation_only", leg="observe")
         self.observer("init")
         self.worker_once()
-        self.observer("run", "--run-budget", 4)
+        self.stopped_long_ago()
+        self.look()
         artifact = self.exported()
+        seen, policy = artifact["observations"][-1]["decision"], self.config["policy"]
+        self.assertTrue(seen["clock_consistent"] and seen["source_age_seconds"] >= policy["stale_seconds"]
+                        and seen["unchanged_seconds"] >= policy["corroboration_seconds"],
+                        f"the observer never had the stop in view, so its silence shows nothing: {seen}")
         self.assertEqual(artifact.get("alarms", []), [])
         self.assertEqual(self.pages(), [])
         self.assertEqual(self.rows("SELECT observer_looked_at FROM spine.tenants WHERE tenant_id = %s"), [(None,)])

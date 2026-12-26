@@ -54,8 +54,6 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
-import threading
-import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -72,6 +70,7 @@ from packages.spine.notify import living_audience as la_mod  # noqa: E402
 from packages.spine.notify import serious_event as se  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-000000005399"
@@ -675,42 +674,28 @@ class Batch53vNotify3227To3231PgTest(unittest.TestCase):
         # makes immutable for non-superuser `spine_app` (Conn 2 stays `spine_app`).
         writer = psycopg.connect(db_util.DSN, autocommit=False)
         self.addCleanup(writer.close)
-        result: dict[str, object] = {}
-        err: list[BaseException] = []
-        writer_ready = threading.Event()
-
-        def _run_compose():
-            try:
-                writer_ready.wait(timeout=5)
-                result["notice_id"] = compose_mod.compose_notice(
-                    conn2,
-                    tenant_id=T1,
-                    card_id=card_id,
-                    audience_idx=0,
-                    owner_ref="ops-lead",
-                    entities=["bldg-aspen"],
-                    urgency="routine",
-                    safety_adjacent=False,
-                )
-            except BaseException as exc:  # noqa: BLE001
-                err.append(exc)
-
-        t = threading.Thread(target=_run_compose)
-        t.start()
-        with writer.transaction(), writer.cursor() as wcur:
-            wcur.execute(
-                "UPDATE spine.reports SET intake_priority = 'tripwire_lexicon' "
-                "WHERE tenant_id = %s AND report_id = %s",
-                (T1, report_id),
-            )
-            writer_ready.set()
-            # Give compose_notice time to reach `spine.reports FOR SHARE` and block on us
-            time.sleep(0.15)
-        t.join(timeout=10)
-        self.assertFalse(t.is_alive(), "compose_notice thread hung / deadlocked")
-        self.assertEqual(err, [], f"unexpected compose_notice error: {err}")
-
-        nid = result["notice_id"]
+        writer.execute(
+            "UPDATE spine.reports SET intake_priority = 'tripwire_lexicon' "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, report_id),
+        )
+        nid = lock_waits.behind(
+            self,
+            writer,
+            lambda: compose_mod.compose_notice(
+                conn2,
+                tenant_id=T1,
+                card_id=card_id,
+                audience_idx=0,
+                owner_ref="ops-lead",
+                entities=["bldg-aspen"],
+                urgency="routine",
+                safety_adjacent=False,
+            ),
+            "compose_notice beside an uncommitted emergency report",
+            waiter=conn2,
+        )
+        self.assertNotIsInstance(nid, BaseException, f"unexpected compose_notice error: {nid!r}")
         with conn1.cursor() as cur:
             cur.execute(
                 "SELECT urgency, safety_adjacent, template_id FROM spine.notices "

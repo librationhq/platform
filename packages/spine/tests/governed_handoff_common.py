@@ -7,11 +7,12 @@ without importing `unittest.TestCase` subclasses across test modules.
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import tempfile
 import time
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -19,7 +20,7 @@ from uuid import uuid4
 import psycopg
 from fastapi.testclient import TestClient
 
-from packages.spine.tests import db_util
+from packages.spine.tests import db_util, held_clock
 
 
 def handoff_bytes(value):
@@ -312,21 +313,56 @@ def cutc_until(case, sql, args, bound, what):
         if case.conn.execute(sql, args).fetchone()[0]:
             return
         time.sleep(0.2)
+    # Read once more: a stall that carried the poll past the bound says
+    # nothing about whether `sql` holds.
+    if case.conn.execute(sql, args).fetchone()[0]:
+        return
     case.fail(f'bound reached: {what} did not hold within {bound} s')
 
 
-def cutc_after_entry(case, attempt_id, bound=90):
-    """Wait until an attempt's DB entry_at + 60 s (the ladder's cadence) has passed."""
-    cutc_until(case, "SELECT clock_timestamp()>=entry_at+interval '60 seconds' "
-               'FROM spine.emergency_handoff_attempts WHERE tenant_id=%s AND attempt_id=%s',
-               (db_util.TENANT, attempt_id), bound, 'entry_at + 60 s of attempt ' + attempt_id)
+def cutc_step_to(case, instant, args, most, what, *conns):
+    """Move the DATABASE's clock (`db_util.step_clock`) to the instant the SQL
+    expression `instant` names, instead of waiting for it. The instant is
+    read from the row, never assumed: one more than `most` seconds ahead is a
+    failure (a lease or a cadence longer than the product's), one already
+    past, or none, moves nothing. Then the instant must have been reached on
+    the clock the product's guards read. `conns`: other open connections of
+    the test that must read the same clock; new ones do by themselves."""
+    left = case.conn.execute('SELECT extract(epoch FROM (' + instant + ')-clock_timestamp())', args).fetchone()[0]
+    if left is None or left <= 0:
+        return
+    case.assertLessEqual(left, most, f'{what} is more than {most} s ahead')
+    if not getattr(case, '_cutc_clock_stepped', False):
+        case._cutc_clock_stepped = True
+        case.addCleanup(db_util.reset_clock, case.conn, *conns)
+    db_util.step_clock(float(left), case.conn, *conns)
+    case.assertTrue(case.conn.execute('SELECT (' + instant + ')<=clock_timestamp()', args).fetchone()[0],
+                    f'the stepped clock has not reached {what}')
 
 
-def cutc_leases_expired(case, tenants=None, bound=25):
-    cutc_until(case, "SELECT NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_outbox "
-               "WHERE tenant_id=ANY(%s::uuid[]) AND state IN ('claimed','reconcile') "
-               'AND lease_expires_at>clock_timestamp())', (list(tenants or [db_util.TENANT]),),
-               bound, 'every claimed or reconcile lease expired')
+def cutc_after_entry(case, attempt_id):
+    """Step the clock to an attempt's DB entry_at + 60 s (the ladder's cadence)."""
+    cutc_step_to(case, "SELECT entry_at+interval '60 seconds' FROM spine.emergency_handoff_attempts "
+                 'WHERE tenant_id=%s AND attempt_id=%s', (db_util.TENANT, attempt_id), 60,
+                 'entry_at + 60 s of attempt ' + attempt_id)
+
+
+_CUTC_LEASES = ("FROM spine.emergency_handoff_outbox WHERE tenant_id=ANY(%s::uuid[]) "
+                "AND state IN ('claimed','reconcile')")
+
+
+def cutc_leases_expired(case, tenants=None, *conns):
+    """Step the clock to the end of the last live 10-s lease. No lease may be
+    held by an open transaction here: the first step alters column defaults."""
+    cutc_step_to(case, 'SELECT max(lease_expires_at) ' + _CUTC_LEASES, (list(tenants or [db_util.TENANT]),), 10,
+                 'the end of the last claimed or reconcile lease', *conns)
+
+
+def cutc_leases_run_out(case):
+    """Wait out the real 10-s lease on the unstepped clock (C-W14 alone: a
+    callback that truly outlasts its lease). The bound only ends a hang."""
+    cutc_until(case, 'SELECT NOT EXISTS(SELECT 1 ' + _CUTC_LEASES + ' AND lease_expires_at>clock_timestamp())',
+               ([db_util.TENANT],), 60, 'every claimed or reconcile lease expired')
 
 
 def cutc_counting(fake):
@@ -338,6 +374,29 @@ def cutc_counting(fake):
             return _real(*args, **kwargs)
         setattr(fake, name, counted)
     return counts
+
+
+_ORGAN_LIMIT = re.compile(r"SET LOCAL (lock_timeout|statement_timeout) ?= ?'(\w+)'")
+#: What the organ asks for in every transaction it opens (`handoff.py`'s `_start` and `claim_handoff`).
+CUTC_ORGAN_LIMITS = {('lock_timeout', '250ms'), ('statement_timeout', '2000ms')}
+
+
+def cutc_patient(conn):
+    """The organ's two waiting limits, on this one connection, sent as 60 s: a machine that stalls cannot turn an
+    uncontended act into counted contention, nor end a wait the test holds. The product is not changed, and what it
+    asked for is kept: returns the list of `(setting, value)` it sent, for the caller to compare with
+    `CUTC_ORGAN_LIMITS`. Never for a witness of the limits themselves (C-W5, C-W17, E-W5)."""
+    asked = []
+
+    class Patient(conn.cursor_factory):
+        def execute(self, query, params=None, **kwargs):
+            limit = _ORGAN_LIMIT.fullmatch(query) if isinstance(query, str) else None
+            if limit:
+                asked.append(limit.groups())
+                query = f"SET LOCAL {limit[1]} = '60s'"
+            return super().execute(query, params, **kwargs)
+    conn.cursor_factory = Patient
+    return asked
 
 
 def cutc_beat(case, adapter, claimant, **kwargs):
@@ -438,17 +497,17 @@ class CutBHelpers:
             (json.dumps([observation]),db_util.TENANT,attempt))
 
     def _wait_old_lease(self, attempt):
-        # Future owned runtime uses the genuine DB clock; no timestamp mutation.
-        # At most the fixed 10-second lease plus scheduling margin, not a mock clock.
-        deadline=time.monotonic()+15
-        while time.monotonic()<deadline:
-            expired=self.conn.execute('SELECT lease_expires_at<=clock_timestamp() '
-                'FROM spine.emergency_handoff_outbox WHERE tenant_id=%s AND attempt_id=%s',
-                (db_util.TENANT,attempt)).fetchone()[0]
-            if expired:
-                return
-            time.sleep(0.05)
-        self.fail('The actual fixed lease did not expire within the fixture bound')
+        # The genuine DB clock, placed at the row's own expiry; no timestamp
+        # mutation. One microsecond before it the guard refuses the not_seen
+        # that every caller's settlement goes on to append.
+        expires=self.conn.execute('SELECT lease_expires_at FROM spine.emergency_handoff_outbox '
+            'WHERE tenant_id=%s AND attempt_id=%s',(db_util.TENANT,attempt)).fetchone()[0]
+        held_clock.hold(self,self.conn)
+        self.assertLessEqual((expires-held_clock.reading(self.conn)).total_seconds(),10)
+        held_clock.move_to(expires-timedelta(microseconds=1),self.conn)
+        with handoff_named(self,'eh_observation_binding'):
+            self._append_observation(attempt,self._observation(attempt,'not_seen'))
+        held_clock.move_to(expires,self.conn)
 
     def _settle(self, episode, card, attempt):
         self._wait_old_lease(attempt)

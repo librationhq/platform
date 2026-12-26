@@ -533,7 +533,8 @@ class Batch54AIssue3262SubclassAndThrottleTest(unittest.TestCase):
         for _ in range(20):
             dag = [dag, dag]
         dag_prov = {"source": "member_web", "chain": dag}
-        t0 = time.perf_counter()
+        # This thread's CPU time: the call only computes, and a busy machine does not spend it.
+        t0 = time.thread_time()
         with self.assertRaises(ValueError):
             damper._validate(
                 source_channel="member_web",
@@ -541,7 +542,7 @@ class Batch54AIssue3262SubclassAndThrottleTest(unittest.TestCase):
                 content_text="Routine fictional report.",
                 provenance=dag_prov,
             )
-        elapsed = time.perf_counter() - t0
+        elapsed = time.thread_time() - t0
         self.assertLess(elapsed, 0.5, f"shared DAG validation took {elapsed:.3f}s")
         with self.assertRaises(ValueError):
             intake.intake_report(
@@ -560,7 +561,7 @@ class Batch54AIssue3262SubclassAndThrottleTest(unittest.TestCase):
         # `[10**4300 - 1] * 9990` (43 MB) fast BEFORE json.dumps().
         huge_int_list = [10**4300 - 1] * 9990
         huge_prov = {"source": "member_web", "chain": huge_int_list}
-        t0 = time.perf_counter()
+        t0 = time.thread_time()
         with self.assertRaises(ValueError):
             damper._validate(
                 source_channel="member_web",
@@ -568,7 +569,7 @@ class Batch54AIssue3262SubclassAndThrottleTest(unittest.TestCase):
                 content_text="Routine fictional report.",
                 provenance=huge_prov,
             )
-        elapsed_huge = time.perf_counter() - t0
+        elapsed_huge = time.thread_time() - t0
         self.assertLess(
             elapsed_huge,
             0.05,
@@ -918,9 +919,9 @@ class Batch54AIssue3264ReDoSAndPreLockContentKeyTest(unittest.TestCase):
         )
         for label, body in payloads:
             with self.subTest(case=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 digest = damper.content_key(body)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertEqual(len(digest), 32)
                 self.assertLess(
                     elapsed,

@@ -93,6 +93,7 @@ from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
+from packages.spine.understand.pipeline import BUDGETS  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     prompts_for as ratified_prompts)
 from packages.spine.understand.health_store import (  # noqa: E402
@@ -538,11 +539,24 @@ def prepare_living_campus(cls):
     assert stopped.json()["disposition"] == "consent", stopped.text
 
 
+def patient_mind(cls):
+    """No story here is about how long a mind may take, and its model answers at
+    once: the three budgets that would cut a slow machine off are set out of
+    reach for the class. The client reads its two from the same dict. The
+    budgets themselves are `test_pipeline`'s, on a clock the test moves."""
+    budgets = mock.patch.dict(BUDGETS, {
+        "card_landing_seconds": 3600.0, "first_progress_seconds": 3600.0,
+        "hard_timeout_seconds": 3600.0})
+    budgets.start()
+    cls.addClassCleanup(budgets.stop)
+
+
 class LivingLoop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
         prepare_living_campus(cls)
+        patient_mind(cls)
 
     @classmethod
     def tearDownClass(cls):
@@ -559,20 +573,9 @@ class LivingLoop(unittest.TestCase):
         debt tripwire named.
         """
         def call(step, prompt, on_progress):
-            # **`on_progress()` WAS TRIED HERE AND MEASURED WORTHLESS —
-            # recorded so the next hand does not re-spend the hour.** 33 of
-            # this suite's 37 `call` stubs open with it, and this one does
-            # not, which reads like the bug. It is not. `_wait_alive`
-            # re-arms on a progress report, but ONE report buys exactly ONE
-            # more 4.0s window measured from that report — and a stub
-            # reports at spawn+ε, so the gain is ε. DRIVEN 2026-08-19:
-            # stalling u1 4.5s inside its own thread is RED with this line
-            # and RED without it, identically. The real dependence is on
-            # §5.1's 4.0s `first_progress` budget being met by a local
-            # stub on a host that may deschedule it, and no line in this
-            # witness can own that. `_notice_of` below now NAMES that case
-            # instead of unpacking None; the budget question itself is
-            # production law and is the founder's.
+            # No `on_progress()`: it would buy one more first-progress
+            # window from spawn+ε, which is nothing. A host that deschedules
+            # this stub is `patient_mind`'s business.
             # `urgency` is a KNOB because Q-32's quiet-hours band and
             # Q-38's opt-out band are different widths: `elevated`
             # OVERRIDES quiet hours (measured — the held leg below went RED
@@ -1479,19 +1482,29 @@ class LivingLoop(unittest.TestCase):
             self.client.get(f"/api/console/cards/{card}/ledger").json()[
                 "entries"] if e["literal"] == "correction.issued"][-1]
 
-        # ── THE DOOR'S OWN SHAPE. A three-second apology, authorized
-        # honestly, with NO adapter configured — so the beat cannot send it
+        # ── THE DOOR'S OWN SHAPE. An apology with an expiry a human chose,
+        # authorized honestly, with NO adapter configured — so the beat cannot send it
         # and it waits on §5.7's rail exactly as a T0 campus's would.
+        chosen = datetime.now(timezone.utc) + timedelta(days=2)
         confessed = self.client.post(
             f"/api/console/cards/{card}/confessions",
             json={"correction_event_id": correction_event,
-                  "expiry": (datetime.now(timezone.utc)
-                             + timedelta(seconds=3)).isoformat()})
+                  "expiry": chosen.isoformat()})
         self.assertEqual(confessed.status_code, 200, confessed.text)
         confession, _ = self._notice_of(card, harm=True)
         held = self._beat(wire=None)                      # T0: no wire
         self.assertIn("unconfigured", held["dispatch"])
-        time.sleep(4)                                     # the clock passes
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT expiry FROM spine.notices WHERE notice_id=%s",
+                        (confession,))
+            self.assertEqual(cur.fetchone()[0], chosen,
+                             "the notice does not carry the expiry the human "
+                             "chose")
+            cur.execute(                                  # the clock passes
+                "UPDATE spine.notices SET expiry = now() - interval '1 hour' "
+                "WHERE tenant_id=%s AND notice_id=%s AND state='approved'",
+                (T1, confession))
+            self.assertEqual(cur.rowcount, 1)
 
         # THE FENCE REFUSES, AND NAMES THE CLOCK. Before the cure this beat
         # put an expired apology on the wire.

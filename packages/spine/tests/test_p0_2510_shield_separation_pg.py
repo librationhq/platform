@@ -46,7 +46,6 @@ import os
 import pathlib
 import sys
 import tempfile
-import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -64,6 +63,7 @@ from packages.spine.api.session import WitnessedOperator  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.triage import handoff  # noqa: E402
 from packages.spine.triage.handoff_fake import (  # noqa: E402
     GovernedHandoffFake,
@@ -294,22 +294,6 @@ class ShieldSeparationPgTest(unittest.TestCase):
             "mode": "fake_auto",
         }
 
-    def _wait_until_session_waits_on_lock(self, worker_pid: int, timeout_s: float = 5.0) -> bool:
-        gate = threading.Event()
-        waited = 0.0
-        while waited < timeout_s:
-            with self.su_conn.cursor() as cur:
-                cur.execute(
-                    "SELECT wait_event_type, state FROM pg_stat_activity WHERE pid = %s",
-                    (worker_pid,),
-                )
-                row = cur.fetchone()
-            if row and row[0] == "Lock" and row[1] == "active":
-                return True
-            gate.wait(0.02)
-            waited += 0.02
-        return False
-
     # ── Defect 1: verification.attest_verification + console route ──────────
     def test_defect_1_attest_verification_shield_inactive_whitespace_and_http_403(self):
         conn = _app_conn(T1)
@@ -402,42 +386,29 @@ class ShieldSeparationPgTest(unittest.TestCase):
         attestor = _app_conn(T1)
         try:
             card_id = self._seed_attestable_card(setup_conn)
-            attestor_pid = int(attestor.execute("SELECT pg_backend_pid()").fetchone()[0])
-            locked_evt = threading.Event()
-            done_evt = threading.Event()
-            caught: list[BaseException] = []
-
-            def run_attest():
-                try:
-                    locked_evt.wait(timeout=5.0)
-                    attest_verification(
-                        attestor,
-                        tenant_id=T1,
-                        card_id=card_id,
-                        actor_ref=temp_handle,
-                        reason_code=VALID_CODE,
-                        evidence=EVIDENCE,
-                    )
-                except BaseException as exc:
-                    caught.append(exc)
-                finally:
-                    done_evt.set()
-
-            thread = threading.Thread(target=run_attest, daemon=True)
-            thread.start()
-            with deactivator.transaction():
-                deactivator.execute(
-                    "UPDATE spine.operators SET active = false "
-                    "WHERE tenant_id = %s AND handle = %s",
-                    (T1, temp_handle),
-                )
-                locked_evt.set()
-                waited = self._wait_until_session_waits_on_lock(attestor_pid)
-                self.assertTrue(waited, "attest_verification did not block on spine.operators lock")
-            done_evt.wait(timeout=5.0)
-            thread.join(timeout=5.0)
-            self.assertEqual(len(caught), 1, f"expected ValueError after deactivation, got {caught!r}")
-            self.assertIsInstance(caught[0], ValueError)
+            # The row is locked before the attestor starts, so its first locked
+            # read of the seat must wait, whatever either side is slowed by.
+            deactivator.execute("BEGIN")
+            deactivator.execute(
+                "UPDATE spine.operators SET active = false "
+                "WHERE tenant_id = %s AND handle = %s",
+                (T1, temp_handle),
+            )
+            caught = lock_waits.behind(
+                self,
+                deactivator,
+                lambda: attest_verification(
+                    attestor,
+                    tenant_id=T1,
+                    card_id=card_id,
+                    actor_ref=temp_handle,
+                    reason_code=VALID_CODE,
+                    evidence=EVIDENCE,
+                ),
+                "attest_verification beside a deactivation",
+                waiter=attestor,
+            )
+            self.assertIsInstance(caught, ValueError, f"expected ValueError after deactivation, got {caught!r}")
             row = setup_conn.execute(
                 "SELECT base, resolve FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
                 (T1, card_id),

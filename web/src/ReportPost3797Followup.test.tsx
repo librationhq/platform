@@ -343,12 +343,36 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   window.getSelection()?.removeAllRanges()
   document.documentElement.style.fontSize = ''
   cleanup()
   vi.restoreAllMocks()
   resetInputSafetyForTests()
 })
+
+// The page counts how long the guidance was visible from the first frame after it. Here the test draws the frames and
+// moves the clock. Call this before the mount, and start() after it: the mount itself needs real timers.
+function exposureClock() {
+  const frames = new Map<number, FrameRequestCallback>()
+  let last = 0
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((draw) => {
+    frames.set(++last, draw)
+    return last
+  })
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => { frames.delete(id) })
+  return {
+    start: () => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }) },
+    pass(ms: number) {
+      act(() => {
+        const due = [...frames.values()]
+        frames.clear()
+        for (const draw of due) draw(performance.now())
+        vi.advanceTimersByTime(ms)
+      })
+    },
+  }
+}
 
 describe('Issue 1: slow initial safety-posture (elevate_safety_line: false) layout stability', () => {
   it('Failure 1A (320x568 large spacing, scrolled editor): withdrawing slow posture keeps focused editor first line in view at exact viewport Y', async () => {
@@ -1560,6 +1584,44 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
     },
   )
 
+  it('guidance exposed for 149 ms, one short of the limit, takes no layout hold', async () => {
+    const posture = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return posture.promise
+      return new Response(null, { status: 404 })
+    })
+    installLayoutSimulation({
+      viewportWidth: 320,
+      viewportHeight: 800,
+      headerHeight: 120,
+      h1Height: 56,
+      h1MarginBottom: 21.44,
+      guidanceHeight: 248,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
+    })
+    const exposure = exposureClock()
+    await at('/')
+    exposure.start()
+    const beforeSendTop = screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top
+    exposure.pass(149)
+    await act(async () => {
+      posture.resolve(response({ elevate_safety_line: false }))
+    })
+    expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top).toBeLessThan(beforeSendTop)
+    expect(document.querySelector('[data-posture-layout-hold]')).toBeNull()
+  })
+
   it.each([
     ['pointer hovered over temporary Help link before posture resolves', 'hover'],
     ['no pointer move at all after temporary guidance has been exposed for >=150ms', 'exposed'],
@@ -1592,7 +1654,9 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
         initialScrollY: 0,
       })
 
+      const exposure = exposureClock()
       await at('/')
+      exposure.start()
       expect(document.activeElement).toBe(document.body)
       const guidance = screen.getByRole('region', { name: guidanceRegionName })
       const helpLink = within(guidance).getByRole('link', { name: 'Is this an emergency?' })
@@ -1602,9 +1666,7 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
       if (trigger === 'hover') {
         fireEvent.pointerMove(helpLink, { clientX: 90, clientY: helpLine2Y })
       } else {
-        await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 200))
-        })
+        exposure.pass(150)
       }
 
       await act(async () => {
@@ -1650,7 +1712,9 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
         initialScrollY: 0,
       })
 
+      const exposure = exposureClock()
       await at('/')
+      exposure.start()
       expect(document.activeElement).toBe(document.body)
       const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
       const askLink = screen.getByRole('link', { name: 'Ask a person at the campus' })
@@ -1659,9 +1723,7 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
       const targetY = beforeFieldTop + 20
 
       // Guidance stays visibly exposed past POSTURE_EXPOSURE_MS (150ms).
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 220))
-      })
+      exposure.pass(150)
 
       // 2px wheel bounce (0 -> 2 -> 0) must NOT wipe the already-earned exposure!
       layout.setScrollY(2)
@@ -1669,8 +1731,9 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
       expect(layout.getScrollY()).toBe(0)
 
       // Slow posture resolves 51ms after returning to scrollY === 0.
+      // A product that wrongly started again would not have earned the exposure by now.
+      exposure.pass(51)
       await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 51))
         posture.resolve(response({ elevate_safety_line: false }))
       })
 

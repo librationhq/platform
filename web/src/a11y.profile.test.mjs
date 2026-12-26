@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { subscribe, unsubscribe } from 'node:diagnostics_channel'
+import { readFileSync, writeFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -9,7 +11,67 @@ import { describe, test } from 'node:test'
 import axe from 'axe-core'
 import { JSDOM } from 'jsdom'
 import ts from 'typescript'
-import { BrowserDiagnostic, commandDeadlineVariable, findChromium, runChromium, versionDeadlineVariable } from './a11y.chromium.mjs'
+import { auditServer, BrowserDiagnostic, commandDeadlineVariable, findChromium, runChromium, versionDeadlineVariable } from './a11y.chromium.mjs'
+
+// Ends a hang. No test proves anything with it.
+const HANG_MS = 60000
+
+// A clock that moves only when the test moves it, so that no limit of the driver is spent on starting processes.
+function steppedClock() {
+  let now = 0
+  const timers = new Set()
+  return {
+    now: () => now,
+    setTimeout(run, ms) {
+      const timer = { run, ms, at: now + ms, unref() {} }
+      timers.add(timer)
+      return timer
+    },
+    clearTimeout: timer => { timers.delete(timer) },
+    // The lengths of the limits now running.
+    running: () => [...timers].map(timer => timer.ms),
+    async advance(ms) {
+      const end = now + ms
+      while (true) {
+        const next = [...timers].filter(timer => timer.at <= end).sort((a, b) => a.at - b.at)[0]
+        if (!next) break
+        timers.delete(next)
+        now = next.at
+        next.run()
+        await turns()
+      }
+      now = end
+      await turns()
+    },
+  }
+}
+
+// Let the event loop deliver what has already happened.
+async function turns(count = 5) {
+  for (let turn = 0; turn < count; turn++) await new Promise(resolve => setImmediate(resolve))
+}
+
+async function until(holds, what) {
+  const deadline = performance.now() + HANG_MS
+  while (!(await holds())) {
+    if (performance.now() > deadline) throw new Error(`Still waiting for ${what}`)
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+}
+
+// A run whose end the test looks at, and never an unhandled rejection.
+function watch(promise) {
+  const run = { settled: false }
+  promise.then(
+    value => { Object.assign(run, { settled: true, value }) },
+    error => { Object.assign(run, { settled: true, error }) },
+  )
+  run.ended = () => until(() => run.settled, 'the end of the run')
+  return run
+}
+
+const asked = async (command, method) => (await fs.readFile(command + '.trace', 'utf8').catch(() => ''))
+  .split('\n').filter(line => line.split(' ')[0] === method).length
 
 function spawnAsync(command, args, { env, input, timeout } = {}) {
   return new Promise((resolve) => {
@@ -36,6 +98,15 @@ function spawnAsync(command, args, { env, input, timeout } = {}) {
     if (input !== undefined) child.stdin.end(input)
     else child.stdin.end()
   })
+}
+
+// The browser's own process as the driver sees it, for a test that must know what node has told the driver of its end.
+function browserProcess(t, command) {
+  const started = []
+  const note = message => { started.push(message.process) }
+  subscribe('child_process', note)
+  t.after(() => unsubscribe('child_process', note))
+  return () => started.find(child => child.spawnfile === command)
 }
 
 // The subprocess answers only the DevTools commands used by runChromium.
@@ -89,7 +160,7 @@ commands.on('data', chunk => {
 })
 `
 
-async function profileCase(t, { auditFails = false, busy = 'once', shell = 'passed' } = {}) {
+async function profileCase(t, { auditFails = false, busy = 'once', shell = 'passed', clock, meanwhile } = {}) {
   const owned = await fs.mkdtemp(join(tmpdir(), 'libration-profile-test-'))
   const command = join(owned, auditFails ? 'failed' : shell)
   const remove = fs.rm
@@ -127,7 +198,8 @@ async function profileCase(t, { auditFails = false, busy = 'once', shell = 'pass
   syncBuiltinESMExports()
   let result, error
   try {
-    result = await runChromium(command, '<title>Fictional page</title>', 320)
+    const run = runChromium(command, '<title>Fictional page</title>', 320, false, { clock })
+    ;[result] = await Promise.all([run, meanwhile?.(command)])
   } catch (caught) {
     error = caught
   }
@@ -150,7 +222,51 @@ function processAlive(pid) {
   }
 }
 
-async function runProtocolFault(t, name, handlerBody) {
+// The pid that a helper wrote, or null. The file is there before it is filled, and Number('') is 0: a signal to 0 goes to
+// this whole process group, so it would kill this test, its runner and what started them, without a word.
+function readPid(path) {
+  let text = ''
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  const pid = /^[1-9][0-9]*$/.test(text) ? Number(text) : null
+  return pid === process.pid ? null : pid
+}
+
+async function waitForPid(path) {
+  await until(() => readPid(path) !== null, `the pid in ${path}`)
+  return readPid(path)
+}
+
+// Ends a process that a failed case left. 0 and the numbers below it are groups, and 1 is not ours.
+function killLeftover(pid) {
+  if (Number.isInteger(pid) && pid > 1 && pid !== process.pid && processAlive(pid)) process.kill(pid, 'SIGKILL')
+}
+
+// The driver's graces of one second end only when the helper's pid can be read: a loaded machine may start the helper late.
+// It stands alone, because one case gives its text to a process of its own.
+function patientClock(pidFile, readFileSync) {
+  const written = () => {
+    try { return /^[1-9][0-9]*$/.test(readFileSync(pidFile, 'utf8')) } catch { return false }
+  }
+  return {
+    now: () => performance.now(),
+    setTimeout(run, ms) {
+      const over = performance.now() + ms
+      const poll = setInterval(() => {
+        if (performance.now() < over || (ms === 1000 && !written())) return
+        clearInterval(poll)
+        run()
+      }, 10)
+      return poll
+    },
+    clearTimeout: poll => clearInterval(poll),
+  }
+}
+
+async function runProtocolFault(t, name, handlerBody, diagnostic) {
   const owned = await fs.mkdtemp(join(tmpdir(), 'libration-protocol-test-'))
   t.after(() => fs.rm(owned, { recursive: true, force: true }))
   const command = join(owned, name)
@@ -161,7 +277,7 @@ if (process.argv.includes('--version')) {
   process.exit(0)
 }
 fs.writeFileSync(__filename + '.pid', String(process.pid))
-setTimeout(() => process.exit(97), 20000)
+setTimeout(() => process.exit(97), 90000)
 let input = ''
 fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('error', () => {}).on('data', chunk => {
   input += chunk
@@ -175,7 +291,6 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('error', () => {}).on(
 `
   await fs.writeFile(command, script, { mode: 0o700 })
   const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
-  const started = performance.now()
   const run = await spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
     env: {
       PATH: process.env.PATH,
@@ -184,25 +299,22 @@ fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('error', () => {}).on(
       LIBRATION_REQUIRE_BROWSER: '1',
     },
     input: JSON.stringify({ fixture: '<!doctype html><title>Fictional page</title>' }),
-    timeout: 8000,
+    timeout: HANG_MS,
   })
-  const elapsedMs = performance.now() - started
-  const pidText = await fs.readFile(command + '.pid', 'utf8').catch(() => '')
-  const pid = pidText ? Number(pidText) : null
+  const pid = readPid(command + '.pid')
   const alive = pid !== null && processAlive(pid)
-  if (alive) process.kill(pid, 'SIGKILL')
+  killLeftover(pid)
   const entries = await fs.readdir(owned)
   const profiles = entries.filter(entry => entry.startsWith('libration-wcag-'))
   assert.ifError(run.error)
   assert.ok(pid !== null, 'fictional browser should have started')
   assert.equal(run.stderr, '', 'driver must not crash with an uncaught exception')
   assert.equal(run.status, 1)
-  const report = JSON.parse(run.stdout)
-  assert.ok(Array.isArray(report.browserErrors) && report.browserErrors.length > 0, 'expected browserErrors')
+  // The exact words say that the frame itself ended the run. A driver that ignored it would end at its command limit
+  // or at the browser's own exit, and each of those has other words.
+  assert.deepEqual(JSON.parse(run.stdout).browserErrors, [diagnostic])
   assert.equal(alive, false, 'driver must terminate the browser process')
   assert.deepEqual(profiles, [], 'driver must remove its temporary profile')
-  assert.ok(elapsedMs < 5000, `expected fast fail without 20s timeout, took ${Math.round(elapsedMs)}ms`)
-  return report
 }
 
 let browserScanModulePromise
@@ -220,7 +332,7 @@ function loadBrowserScan() {
   return browserScanModulePromise
 }
 
-async function waitForFile(path, timeoutMs = 10000) {
+async function waitForFile(path, timeoutMs = HANG_MS) {
   const deadline = performance.now() + timeoutMs
   while (performance.now() < deadline) {
     try {
@@ -233,7 +345,8 @@ async function waitForFile(path, timeoutMs = 10000) {
   throw new Error(`Timed out waiting for ${path}`)
 }
 
-async function waitForExit(pid, timeoutMs = 2000) {
+// A killed process stays visible until init has reaped it.
+async function waitForExit(pid, timeoutMs = HANG_MS) {
   const deadline = performance.now() + timeoutMs
   while (processAlive(pid) && performance.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 15))
@@ -241,11 +354,32 @@ async function waitForExit(pid, timeoutMs = 2000) {
   return !processAlive(pid)
 }
 
+// It runs before the suite, because it takes process.kill away.
+test('a pid file that names no other process gives no pid, and nothing is sent to a group', async t => {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-pid-'))
+  t.after(() => fs.rm(owned, { recursive: true, force: true }))
+  const path = join(owned, 'helper.pid')
+  assert.equal(readPid(path), null, 'no file')
+  for (const text of ['', '0', '-1', '-0', ' ', '12x', '1.5', '1e3', String(process.pid)]) {
+    writeFileSync(path, text)
+    assert.equal(readPid(path), null, JSON.stringify(text))
+  }
+  writeFileSync(path, '4242')
+  assert.equal(readPid(path), 4242)
+  const sent = []
+  t.mock.method(process, 'kill', (...signal) => { sent.push(signal); return true })
+  for (const pid of [null, undefined, NaN, 0, -0, 1, -1, -4242, process.pid]) killLeftover(pid)
+  assert.deepEqual(sent, [])
+  killLeftover(4242)
+  assert.deepEqual(sent, [[4242, 0], [4242, 'SIGKILL']])
+})
+
 describe('a11y profile and driver suite', { concurrency: 2 }, () => {
   describe('in-process driver checks', { concurrency: 1 }, () => {
     describe('profile cleanup with mocked fs.rm', { concurrency: 1 }, () => {
       test('transient ENOTEMPTY permits success only after the profile is gone', async t => {
-        const { result, error, profile, calls, codes, trace } = await profileCase(t)
+        // The clock stands still: on a slow machine the grace would end the browser before it has noted Browser.close.
+        const { result, error, profile, calls, codes, trace } = await profileCase(t, { clock: steppedClock() })
         assert.ifError(error)
         assert.deepEqual(result, { fixture: true })
         assert.deepEqual(codes, ['ENOTEMPTY'])
@@ -275,18 +409,102 @@ describe('a11y profile and driver suite', { concurrency: 2 }, () => {
       })
 
       test('profile removal waits for an inherited Chromium pipe to drain', async t => {
-        const { error, calls, profile } = await profileCase(t, { busy: 'never', shell: 'drain' })
+        // The clock stands still: only the pipe's end can finish the close.
+        const { error, calls, profile } = await profileCase(t, { busy: 'never', shell: 'drain', clock: steppedClock() })
         assert.ifError(error)
         assert.equal(calls, 1)
         await assert.rejects(fs.stat(profile), { code: 'ENOENT' })
       })
 
       test('a browser that ignores graceful close and TERM is reaped before success', async t => {
-        const { error, calls, trace, profile } = await profileCase(t, { busy: 'never', shell: 'stubborn' })
+        const clock = steppedClock()
+        const { error, calls, trace, profile } = await profileCase(t, {
+          busy: 'never', shell: 'stubborn', clock,
+          async meanwhile(command) {
+            for (const received of ['Browser.close', 'SIGTERM']) {
+              await until(() => asked(command, received), received)
+              await clock.advance(1000)
+            }
+          },
+        })
         assert.ifError(error)
         assert.deepEqual(trace.slice(-2), ['Browser.close', 'SIGTERM'])
         assert.equal(calls, 1)
         await assert.rejects(fs.stat(profile), { code: 'ENOENT' })
+      })
+    })
+
+    describe('closing the browser', { concurrency: 1 }, () => {
+      // Its --version answers, it runs the audit, and at Browser.close it does what the case says.
+      const closing = async (t, atClose) => {
+        const owned = await fs.mkdtemp(join(tmpdir(), 'libration-closing-'))
+        t.after(() => fs.rm(owned, { recursive: true, force: true }))
+        const command = join(owned, 'browser')
+        await fs.writeFile(command, fixture
+          .replace("let width\n", "for (const [name, value] of [['.profile', process.env.HOME], ['.pid', process.pid]]) {\n  require('node:fs').writeFileSync(__filename + name, String(value))\n}\nlet width\n")
+          .replace("      process.exit(0)\n    }\n  }\n})", `      ${atClose}\n    }\n  }\n})`), { mode: 0o700 })
+        return command
+      }
+
+      test('a driver that stood still past the grace still sees that the browser has closed', async t => {
+        const command = await closing(t, 'process.exit(0)')
+        const signals = []
+        const kill = process.kill
+        t.mock.method(process, 'kill', (pid, signal) => { signals.push(signal); return kill.call(process, pid, signal) })
+        const clock = {
+          now: () => performance.now(),
+          clearTimeout: timer => clearTimeout(timer),
+          setTimeout(run, ms) {
+            const timer = setTimeout(run, ms)
+            // Stand still from the start of the grace until it is over and the browser is gone.
+            if (ms === 1000) {
+              setImmediate(() => {
+                const over = performance.now() + ms + 200
+                // Its parent stands still, so a browser that is gone stays a zombie; one that was reaped before has no line at all.
+                const pid = String(readPid(command + '.pid'))
+                const gone = () => /^(Z|$)/.test(spawnSync('ps', ['-o', 'stat=', '-p', pid], { encoding: 'utf8' }).stdout.trim())
+                while (performance.now() < over || (!gone() && performance.now() < over + HANG_MS));
+              })
+            }
+            return timer
+          },
+        }
+        assert.deepEqual(await runChromium(command, '<title>Fictional stall</title>', 320, false, { clock }), { fixture: true })
+        assert.ok(!signals.includes('SIGTERM'), `the closed browser was sent ${signals.join(', ')}`)
+      })
+
+      test('a browser that never closes ends the run after the last wait, says why, and keeps its profile', async t => {
+        // The leader leaves; a descendant in a group of its own keeps stderr open.
+        const command = await closing(t, `
+          const holder = require('node:child_process').spawn(process.execPath,
+            ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'ignore', 2], detached: true })
+          require('node:fs').writeFileSync(__filename + '.holder', String(holder.pid))
+          process.exit(0)`)
+        const clock = steppedClock()
+        const leader = browserProcess(t, command)
+        const run = watch(runChromium(command, '<title>Fictional holder</title>', 320, false, { clock }))
+        let holder = null
+        try {
+          holder = await waitForPid(command + '.holder')
+          assert.equal(await waitForExit(await waitForPid(command + '.pid')), true, 'the leader leaves by itself')
+          // Node may tell the driver of the end of the leader's own pipes some time after its exit.
+          await until(() => leader().exitCode !== null && leader().stdio[3].closed && leader().stdio[4].closed, "the end of the leader's own pipes")
+          await turns()
+          assert.deepEqual(clock.running(), [1000], 'the first grace')
+          await clock.advance(1000)
+          await clock.advance(1000)
+          await clock.advance(29999)
+          assert.equal(run.settled, false, 'nothing more can be sent, so the last wait is long')
+          await clock.advance(1)
+          await run.ended()
+          assert.equal(run.error?.message, 'Chromium did not close before the shutdown deadline'
+            + ' (exit 0, open pipes: 2). Its profile was retained.')
+          const profile = await fs.readFile(command + '.profile', 'utf8')
+          await fs.stat(profile)
+          await fs.rm(profile, { recursive: true, force: true })
+        } finally {
+          killLeftover(holder)
+        }
       })
     })
 
@@ -469,7 +687,7 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
         t.after(() => fs.rm(owned, { recursive: true, force: true }))
         const command = join(owned, 'slow-cdp')
         await fs.writeFile(command, `#!/usr/bin/env node
-const { createReadStream, writeSync } = require('node:fs')
+const { appendFileSync, createReadStream, existsSync, writeSync } = require('node:fs')
 if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
 let input = ''
 createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
@@ -478,13 +696,19 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
   while ((end = input.indexOf('\\0')) !== -1) {
     const { id, method, params } = JSON.parse(input.slice(0, end))
     input = input.slice(end + 1)
+    appendFileSync(__filename + '.trace', method + '\\n')
     const reply = (result) => {
       try { writeSync(4, JSON.stringify({ id, result }) + '\\0') } catch {}
     }
     if (method === 'Target.getTargets') {
       reply({ targetInfos: [{ targetId: 'fictional-target', type: 'page' }] })
     } else if (method === 'Target.attachToTarget') {
-      setTimeout(() => reply({ sessionId: 'fictional-session' }), 900)
+      // The reply is as slow as the test makes it.
+      const waiting = setInterval(() => {
+        if (!existsSync(__filename + '.release')) return
+        clearInterval(waiting)
+        reply({ sessionId: 'fictional-session' })
+      }, 5)
     } else if (method === 'Runtime.evaluate') {
       reply(params.expression.includes('document.readyState')
         ? { result: { value: true } }
@@ -497,17 +721,25 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
 })
 `, { mode: 0o700 })
 
-        const started = performance.now()
-        const [ok] = await Promise.all([
-          runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: 2500 }),
-          assert.rejects(
-            runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: 600 }),
-            error => error instanceof BrowserDiagnostic
-              && error.message === 'Chromium did not answer Target.attachToTarget within 600 ms.',
-          ),
-        ])
-        assert.deepEqual(ok, { slowOk: true })
-        assert.ok(performance.now() - started < 5000, 'expected fast fail under 600 ms command deadline')
+        const refusedShell = join(owned, 'never-released')
+        await fs.copyFile(command, refusedShell)
+
+        const start = async (shell, commandTimeoutMs) => {
+          const clock = steppedClock()
+          const run = watch(runChromium(shell, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs, clock }))
+          await until(() => run.settled || asked(shell, 'Target.attachToTarget'), 'the slow command')
+          await clock.advance(commandTimeoutMs - 1)
+          assert.equal(run.settled, false, `the command must have all of its ${commandTimeoutMs} ms`)
+          return { clock, run }
+        }
+        const [slow, refused] = await Promise.all([start(command, 2500), start(refusedShell, 600)])
+        await fs.writeFile(command + '.release', '')
+        await slow.run.ended()
+        assert.deepEqual(slow.run.value, { slowOk: true })
+        await refused.clock.advance(1)
+        await refused.run.ended()
+        assert.ok(refused.run.error instanceof BrowserDiagnostic)
+        assert.equal(refused.run.error.message, 'Chromium did not answer Target.attachToTarget within 600 ms.')
       })
 
       test('pollPage fails fast on renderer exceptionDetails and honors commandTimeoutMs when load stalls', async t => {
@@ -516,7 +748,7 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
         const makeShell = async (name, evalResult) => {
           const command = join(owned, name)
           await fs.writeFile(command, `#!/usr/bin/env node
-const { createReadStream, writeSync } = require('node:fs')
+const { appendFileSync, createReadStream, writeSync } = require('node:fs')
 if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
 let input = ''
 createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
@@ -525,6 +757,7 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
   while ((end = input.indexOf('\\0')) !== -1) {
     const { id, method } = JSON.parse(input.slice(0, end))
     input = input.slice(end + 1)
+    appendFileSync(__filename + '.trace', method + '\\n')
     let result = {}
     if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
     if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
@@ -544,24 +777,25 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
           ),
           makeShell('stalls-on-poll', `{ result: { value: false } }`),
         ])
-        const startedThrow = performance.now()
-        const startedStall = performance.now()
-        await Promise.all([
-          assert.rejects(
-            runChromium(throwsShell, '<title>Fictional throw</title>', 320, false, { commandTimeoutMs: 5000 }),
-            error => error instanceof BrowserDiagnostic
-              && error.message === 'Chromium renderer threw while waiting for the audit page.',
-          ).then(() => {
-            assert.ok(performance.now() - startedThrow < 2000, 'renderer exception during poll must fail immediately')
-          }),
-          assert.rejects(
-            runChromium(stallsShell, '<title>Fictional stall</title>', 320, false, { commandTimeoutMs: 800 }),
-            error => error instanceof BrowserDiagnostic
-              && error.message === 'Chromium did not finish loading the audit page.',
-          ).then(() => {
-            assert.ok(performance.now() - startedStall < 5000, 'stalled load must respect commandTimeoutMs')
-          }),
-        ])
+        await assert.rejects(
+          runChromium(throwsShell, '<title>Fictional throw</title>', 320),
+          error => error instanceof BrowserDiagnostic
+            && error.message === 'Chromium renderer threw while waiting for the audit page.',
+        )
+        assert.equal(await asked(throwsShell, 'Runtime.evaluate'), 1, 'a renderer exception must end the poll at once')
+
+        const clock = steppedClock()
+        const stall = watch(runChromium(stallsShell, '<title>Fictional stall</title>', 320, false, { commandTimeoutMs: 800, clock }))
+        // The pause after the first unfinished reply is 50 ms; the second question then has 60 ms left.
+        await until(() => stall.settled || clock.running().includes(50), 'the first pause')
+        await clock.advance(740)
+        await until(() => stall.settled || clock.running().includes(50), 'the second pause')
+        await clock.advance(59)
+        assert.equal(stall.settled, false, 'the load must have all of its 800 ms')
+        await clock.advance(1)
+        await stall.ended()
+        assert.ok(stall.error instanceof BrowserDiagnostic)
+        assert.equal(stall.error.message, 'Chromium did not finish loading the audit page.')
       })
 
       test('pollPage translates a final-sliver Runtime.evaluate timeout into timeoutMessage and preserves pipe-close diagnostics', async t => {
@@ -571,9 +805,9 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
         const pipeCloseOnPoll = join(owned, 'pipe-close-on-poll')
         await Promise.all([
           fs.writeFile(slowStall, `#!/usr/bin/env node
-const { createReadStream, writeSync } = require('node:fs')
+const { appendFileSync, createReadStream, writeSync } = require('node:fs')
 if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
-let firstEvalAt = null
+let evaluations = 0
 let input = ''
 createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
   input += chunk
@@ -585,16 +819,10 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     if (method === 'Target.getTargets') result = { targetInfos: [{ targetId: 'fictional-target', type: 'page' }] }
     if (method === 'Target.attachToTarget') result = { sessionId: 'fictional-session' }
     if (method === 'Runtime.evaluate') {
-      const now = performance.now()
-      firstEvalAt ??= now
-      const elapsed = now - firstEvalAt
-      // Land the penultimate reply ~56 ms before the 600 ms deadline so pollPage's
-      // 50 ms wait leaves a ~6 ms sliver shorter than the ~12 ms reply delay.
-      const gap = 544 - elapsed
-      const replyDelayMs = gap >= 12 && gap <= 74 ? Math.ceil(gap) : 12
-      setTimeout(() => {
-        try { writeSync(4, JSON.stringify({ id, result: { result: { value: false } } }) + '\\0') } catch {}
-      }, replyDelayMs)
+      appendFileSync(__filename + '.trace', method + '\\n')
+      evaluations += 1
+      // The first question is answered; the last one never is.
+      if (evaluations === 1) writeSync(4, JSON.stringify({ id, result: { result: { value: false } } }) + '\\0')
       continue
     }
     try { writeSync(4, JSON.stringify({ id, result }) + '\\0') } catch {}
@@ -605,7 +833,7 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
           fs.writeFile(pipeCloseOnPoll, `#!/usr/bin/env node
 const { closeSync, createReadStream, writeSync } = require('node:fs')
 if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
-setTimeout(() => process.exit(97), 20000)
+setTimeout(() => process.exit(97), 90000)
 let input = ''
 createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
   input += chunk
@@ -627,18 +855,28 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
 `, { mode: 0o700 }),
         ])
 
-        await Promise.all([
-          assert.rejects(
-            runChromium(slowStall, '<title>Fictional slow stall</title>', 320, false, { commandTimeoutMs: 600 }),
-            error => error instanceof BrowserDiagnostic
-              && error.message === 'Chromium did not finish loading the audit page.',
-          ),
-          assert.rejects(
-            runChromium(pipeCloseOnPoll, '<title>Fictional pipe close</title>', 320, false, { commandTimeoutMs: 2000 }),
-            error => error instanceof BrowserDiagnostic
-              && error.message === 'Chromium did not answer Runtime.evaluate (DevTools pipe closed before the process exited).',
-          ),
-        ])
+        const clock = steppedClock()
+        const sliver = watch(runChromium(slowStall, '<title>Fictional slow stall</title>', 320, false, { commandTimeoutMs: 600, clock }))
+        await until(() => sliver.settled || clock.running().includes(50), 'the pause after the first reply')
+        await clock.advance(50)
+        await until(() => sliver.settled || asked(slowStall, 'Runtime.evaluate').then(count => count === 2), 'the last question')
+        assert.deepEqual(clock.running(), [550], 'the last question has what is left of the 600 ms')
+        await clock.advance(549)
+        assert.equal(sliver.settled, false)
+        await clock.advance(1)
+        await sliver.ended()
+        assert.ok(sliver.error instanceof BrowserDiagnostic)
+        assert.equal(sliver.error.message, 'Chromium did not finish loading the audit page.')
+        assert.equal(await asked(slowStall, 'Runtime.evaluate'), 2)
+
+        const pipeClock = steppedClock()
+        const pipe = watch(runChromium(pipeCloseOnPoll, '<title>Fictional pipe close</title>', 320, false, { clock: pipeClock }))
+        await until(() => pipe.settled || pipeClock.running().includes(500), 'the closed pipe to be seen')
+        await pipeClock.advance(500)
+        await pipe.ended()
+        assert.ok(pipe.error instanceof BrowserDiagnostic)
+        assert.equal(pipe.error.message,
+          'Chromium did not answer Runtime.evaluate (DevTools pipe closed before the process exited).')
       })
 
       test('child exit cancels pipeCloseTimer so delayed stderr drain preserves startup classification', async t => {
@@ -647,16 +885,39 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
         const command = join(owned, 'delayed-stderr-exit')
         await fs.writeFile(command, `#!/usr/bin/env node
 const { spawn } = require('node:child_process')
-if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
-// Hold fd 2 open for 300 ms in a child while the browser leader writes its startup error and exits 23 immediately.
-spawn(process.execPath, ['-e', 'setTimeout(() => {}, 300)'], { stdio: ['ignore', 'ignore', 2] })
-process.stderr.write('No usable sandbox!\\n', () => process.exit(23))
+const { closeSync, existsSync } = require('node:fs')
+// The leader closes its pipes and exits 23 when it is told to. Its child still holds fd 2, and says why only later.
+spawn(process.execPath, ['-e', \`
+  const { existsSync, writeSync } = require('node:fs')
+  setTimeout(() => process.exit(97), 90000)
+  setInterval(() => { if (existsSync(process.argv[1])) { writeSync(2, 'No usable sandbox!'); process.exit(0) } }, 5)
+\`, __filename + '.drain'], { stdio: ['ignore', 'ignore', 2] })
+closeSync(3)
+closeSync(4)
+setTimeout(() => process.exit(97), 90000)
+setInterval(() => { if (existsSync(__filename + '.exit')) process.exit(23) }, 5)
 `, { mode: 0o700 })
-        await assert.rejects(
-          runChromium(command, '<title>Fictional exit race</title>', 320, false, { commandTimeoutMs: 5000 }),
-          error => error instanceof BrowserDiagnostic
-            && error.message === 'Chromium startup failed at Target.getTargets (exit 23): sandbox unavailable.',
-        )
+        const clock = steppedClock()
+        // All but the command's own 30 s.
+        const limits = () => clock.running().filter(ms => ms < 30000)
+        const leader = browserProcess(t, command)
+        const run = watch(runChromium(command, '<title>Fictional exit race</title>', 320, false, { clock }))
+        try {
+          await until(() => run.settled || limits().length > 0, 'the closed pipe to be seen')
+          assert.deepEqual(limits(), [500], 'the limit for the exit after the pipe has closed')
+          await clock.advance(499)
+          assert.equal(run.settled, false, 'the browser must have all of its 500 ms to exit')
+          await fs.writeFile(command + '.exit', '')
+          await until(() => leader().exitCode !== null, 'the exit of the browser')
+          assert.deepEqual(limits(), [500], "the exit must end the pipe's limit and start the one for stderr")
+          await clock.advance(499)
+          assert.equal(run.settled, false, 'stderr must have all of its 500 ms')
+        } finally {
+          await Promise.all(['.exit', '.drain'].map(name => fs.writeFile(command + name, '')))
+          await run.ended()
+        }
+        assert.ok(run.error instanceof BrowserDiagnostic)
+        assert.equal(run.error.message, 'Chromium startup failed at Target.getTargets (exit 23): sandbox unavailable.')
       })
 
       test('probeVersion drainTimer reaps non-detached helper children on exit 0 and exit 3', { concurrency: true }, async t => {
@@ -685,7 +946,7 @@ process.exit(${exitCode})
             const result = await findChromium({
               PATH: process.env.PATH,
               LIBRATION_BROWSER_SHELL: command,
-              [versionDeadlineVariable]: '5000',
+              [versionDeadlineVariable]: String(HANG_MS),
             })
             if (exitCode === 0) {
               assert.equal(result.command, command)
@@ -693,19 +954,11 @@ process.exit(${exitCode})
             } else {
               assert.match(result.error, /exited with status 3/)
             }
-            const pidText = await fs.readFile(helperPidFile, 'utf8')
-            helperPid = Number(pidText)
-            assert.ok(Number.isInteger(helperPid) && helperPid > 0, 'helper child should have started')
-            // Allow the OS briefly to finish reaping the SIGKILLed non-detached child.
-            const deadline = performance.now() + 1000
-            while (processAlive(helperPid) && performance.now() < deadline) {
-              await new Promise(resolve => setTimeout(resolve, 15))
-            }
-            assert.equal(processAlive(helperPid), false, `probeVersion drainTimer must reap non-detached helper on ${label}`)
+            helperPid = readPid(helperPidFile)
+            assert.ok(helperPid !== null, 'helper child should have started')
+            assert.equal(await waitForExit(helperPid), true, `probeVersion drainTimer must reap non-detached helper on ${label}`)
           } finally {
-            if (helperPid !== null && processAlive(helperPid)) {
-              process.kill(helperPid, 'SIGKILL')
-            }
+            killLeftover(helperPid)
           }
         })))
       })
@@ -734,15 +987,15 @@ process.exit(0)
               const result = await findChromium({
                 PATH: process.env.PATH,
                 LIBRATION_BROWSER_SHELL: command,
-                [versionDeadlineVariable]: '5000',
+                [versionDeadlineVariable]: String(HANG_MS),
               })
               assert.equal(result.command, command)
               assert.equal(result.version, 'Chromium 159.0.0.0')
-              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
-              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              helperPid = readPid(helperPidFile)
+              assert.ok(helperPid !== null, 'helper child should have started')
               assert.equal(await waitForExit(helperPid), true, 'probeVersion close must reap non-detached stdio:ignore helper')
             } finally {
-              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+              killLeftover(helperPid)
             }
           }),
 
@@ -766,16 +1019,16 @@ process.exit(0)
               const result = await findChromium({
                 PATH: process.env.PATH,
                 LIBRATION_BROWSER_SHELL: command,
-                [versionDeadlineVariable]: '5000',
+                [versionDeadlineVariable]: String(HANG_MS),
               })
               assert.equal(result.command, command)
               assert.equal(result.version, 'Chromium 159.0.0.0')
-              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
-              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              helperPid = readPid(helperPidFile)
+              assert.ok(helperPid !== null, 'helper child should have started')
               await new Promise(resolve => setTimeout(resolve, 60))
               assert.equal(processAlive(helperPid), true, 'detached descendant must survive probeVersion close')
             } finally {
-              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+              killLeftover(helperPid)
             }
           }),
         ])
@@ -802,16 +1055,21 @@ process.stderr.write('No usable sandbox!\\n', () => process.exit(23))
 
             let helperPid = null
             try {
-              await assert.rejects(
-                runChromium(command, '<title>Fictional crash stderr</title>', 320, false, { commandTimeoutMs: 5000 }),
-                error => error instanceof BrowserDiagnostic
-                  && error.message === 'Chromium startup failed at Target.getTargets (exit 23): sandbox unavailable.',
-              )
-              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
-              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              const clock = steppedClock()
+              const leader = browserProcess(t, command)
+              const run = watch(runChromium(command, '<title>Fictional crash stderr</title>', 320, false, { clock }))
+              await until(() => run.settled || Number.isInteger(leader()?.exitCode), 'the exit of the browser')
+              await clock.advance(499)
+              assert.equal(run.settled, false, 'stderr must have all of its 500 ms')
+              await clock.advance(1)
+              await run.ended()
+              assert.ok(run.error instanceof BrowserDiagnostic)
+              assert.equal(run.error.message, 'Chromium startup failed at Target.getTargets (exit 23): sandbox unavailable.')
+              helperPid = readPid(helperPidFile)
+              assert.ok(helperPid !== null, 'helper child should have started')
               assert.equal(await waitForExit(helperPid), true, 'exitDrainTimer/closeChromium must reap stderr-holding helper')
             } finally {
-              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+              killLeftover(helperPid ?? readPid(helperPidFile))
             }
           }),
 
@@ -851,13 +1109,14 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
 
             let helperPid = null
             try {
-              const result = await runChromium(command, '<title>Fictional rc0</title>', 320)
+              const result = await runChromium(command, '<title>Fictional rc0</title>', 320, false,
+                { clock: patientClock(helperPidFile, readFileSync) })
               assert.deepEqual(result, { ok: true })
-              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
-              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              helperPid = readPid(helperPidFile)
+              assert.ok(helperPid !== null, 'helper child should have started')
               assert.equal(await waitForExit(helperPid), true, 'closeChromium must reap non-detached stdio:ignore helper on rc=0')
             } finally {
-              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+              killLeftover(helperPid)
             }
           }),
 
@@ -877,15 +1136,16 @@ process.exit(23)
 
             let helperPid = null
             try {
-              await assert.rejects(
-                runChromium(command, '<title>Fictional crash ignore</title>', 320, false, { commandTimeoutMs: 5000 }),
-                error => error instanceof BrowserDiagnostic,
-              )
-              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
-              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              // The clock stands still: only the end of the browser can end the run.
+              const run = watch(runChromium(command, '<title>Fictional crash ignore</title>', 320, false, { clock: steppedClock() }))
+              await run.ended()
+              assert.ok(run.error instanceof BrowserDiagnostic)
+              assert.equal(run.error.message, 'Chromium startup failed at Target.getTargets (exit 23): unclassified startup failure.')
+              helperPid = readPid(helperPidFile)
+              assert.ok(helperPid !== null, 'helper child should have started')
               assert.equal(await waitForExit(helperPid), true, 'closeChromium must reap non-detached stdio:ignore helper on crash')
             } finally {
-              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+              killLeftover(helperPid)
             }
           }),
 
@@ -926,14 +1186,15 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
 
             let helperPid = null
             try {
-              const result = await runChromium(command, '<title>Fictional detached</title>', 320)
+              const result = await runChromium(command, '<title>Fictional detached</title>', 320, false,
+                { clock: patientClock(helperPidFile, readFileSync) })
               assert.deepEqual(result, { detachedOk: true })
-              helperPid = Number(await fs.readFile(helperPidFile, 'utf8'))
-              assert.ok(Number.isInteger(helperPid) && helperPid > 0)
+              helperPid = readPid(helperPidFile)
+              assert.ok(helperPid !== null, 'helper child should have started')
               await new Promise(resolve => setTimeout(resolve, 60))
               assert.equal(processAlive(helperPid), true, 'detached descendant must survive closeChromium')
             } finally {
-              if (helperPid !== null && processAlive(helperPid)) process.kill(helperPid, 'SIGKILL')
+              killLeftover(helperPid)
             }
           }),
         ])
@@ -962,7 +1223,7 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
       const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
       const run = await spawnAsync(process.execPath, ['--import', preload, driver, '--server'], {
         env: { PATH: process.env.PATH, TMPDIR: owned, LIBRATION_BROWSER_SHELL: command },
-        input: JSON.stringify({ fixture: '<title>Fictional page</title>' }), timeout: 15000,
+        input: JSON.stringify({ fixture: '<title>Fictional page</title>' }), timeout: HANG_MS,
       })
       assert.ifError(run.error)
       assert.equal(run.status, 1)
@@ -974,14 +1235,14 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     })
 
     test('unstringifiable DevTools error.message fails with BrowserDiagnostic and cleans up', async t => {
-      const report = await runProtocolFault(
+      await runProtocolFault(
         t,
         'bad-error-message',
         `if (message.method === 'Target.getTargets') {
           fs.writeSync(4, JSON.stringify({ id: message.id, error: { message: { toString: null, valueOf: null } } }) + '\\0')
         }`,
+        'DevTools command failed.',
       )
-      assert.deepEqual(report.browserErrors, ['DevTools command failed.'])
     })
 
     test('malformed DevTools frames, missing ids, and truncated pipe close fail fast without 20s hang', { concurrency: 3 }, async t => {
@@ -1007,8 +1268,13 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
           fs.closeSync(4)
         }`],
       ]
+      const said = {
+        'missing-target-id': 'Chromium first reply did not identify a target.',
+        'non-string-session-id': 'Chromium did not identify a target session.',
+      }
       await Promise.all(cases.map(([name, body]) => t.test(name, async sub => {
-        await runProtocolFault(sub, name, body)
+        const diagnostic = said[name] ?? 'Chromium returned an unreadable DevTools message.'
+        await runProtocolFault(sub, name, body, diagnostic)
       })))
     })
 
@@ -1035,7 +1301,7 @@ console.log('Chromium 159.0.0.0')
             [commandDeadlineVariable]: bad,
           },
           input: JSON.stringify({ fixture: '<title>Fictional page</title>' }),
-          timeout: 15000,
+          timeout: HANG_MS,
         }))),
         Promise.all(memberBad.map(bad => spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
           env: {
@@ -1045,7 +1311,7 @@ console.log('Chromium 159.0.0.0')
             [commandDeadlineVariable]: bad,
           },
           input: JSON.stringify({ fixture: '<title>Fictional page</title>' }),
-          timeout: 15000,
+          timeout: HANG_MS,
         }))),
       ])
       for (const run of plainRuns) {
@@ -1085,7 +1351,7 @@ console.log('Chromium 159.0.0.0')
           [commandDeadlineVariable]: String(maxTimeoutMs),
         },
         input: JSON.stringify({ fixture: '<title>Fictional page</title>' }),
-        timeout: 15000,
+        timeout: HANG_MS,
       })
       assert.ifError(maxAccepted.error)
       assert.equal(maxAccepted.stderr, '', '0x7fffffff must not emit TimeoutOverflowWarning on stderr')
@@ -1131,16 +1397,17 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
 
       const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
       const run = await spawnAsync(process.execPath, ['--input-type=module', '-e', `
+        import { readFileSync } from 'node:fs'
         import { runChromium } from ${JSON.stringify(driver)}
-        console.log(JSON.stringify(await runChromium(${JSON.stringify(command)}, '<title>Fictional pgid</title>', 320)))
+        const clock = (${patientClock})(${JSON.stringify(helperPidFile)}, readFileSync)
+        console.log(JSON.stringify(await runChromium(${JSON.stringify(command)}, '<title>Fictional pgid</title>', 320, false, { clock })))
       `], {
         env: { PATH: process.env.PATH, TMPDIR: owned },
-        timeout: 15000,
+        timeout: HANG_MS,
       })
-      const helperPidText = await fs.readFile(helperPidFile, 'utf8').catch(() => '')
-      const helperPid = helperPidText ? Number(helperPidText) : null
-      const helperAlive = helperPid !== null && processAlive(helperPid)
-      if (helperAlive) process.kill(helperPid, 'SIGKILL')
+      const helperPid = readPid(helperPidFile)
+      const helperAlive = helperPid !== null && !(await waitForExit(helperPid))
+      killLeftover(helperPid)
       const profiles = (await fs.readdir(owned)).filter(entry => entry.startsWith('libration-wcag-'))
       assert.ifError(run.error)
       assert.equal(run.status, 0, run.stderr)
@@ -1160,12 +1427,12 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
       const [usage, member] = await Promise.all([
         spawnAsync(process.execPath, [link], {
           env: { PATH: process.env.PATH, TMPDIR: owned },
-          timeout: 15000,
+          timeout: HANG_MS,
         }),
         spawnAsync(process.execPath, [link, '--server', '--member-report'], {
           env: { PATH: owned, TMPDIR: owned, LIBRATION_REQUIRE_BROWSER: '1' },
           input: JSON.stringify({ fixture: '<title>Fictional symlink</title>' }),
-          timeout: 15000,
+          timeout: HANG_MS,
         }),
       ])
       assert.ifError(usage.error)
@@ -1245,7 +1512,7 @@ commands.on('data', chunk => {
           LIBRATION_REQUIRE_BROWSER: '1',
         },
         input: JSON.stringify({ fixture: '<!doctype html><title>Fictional page</title>' }),
-        timeout: 15000,
+        timeout: HANG_MS,
       })
       const profiles = (await fs.readdir(owned)).filter(entry => entry.startsWith('libration-wcag-'))
       assert.ifError(run.error)
@@ -1263,9 +1530,10 @@ commands.on('data', chunk => {
       const owned = await fs.mkdtemp(join(tmpdir(), 'libration-readbytes-crash-'))
       t.after(() => fs.rm(owned, { recursive: true, force: true }))
       const command = join(owned, 'crash-on-readbytes')
-      const crashTimeFile = command + '.crashed'
+      const crashFile = command + '.crash'
+      const profileFile = command + '.profile'
       await fs.writeFile(command, `#!/usr/bin/env node
-const { writeFileSync, writeSync } = require('node:fs')
+const { existsSync, writeFileSync, writeSync } = require('node:fs')
 const { Socket } = require('node:net')
 if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
 let input = ''
@@ -1289,10 +1557,8 @@ commands.on('data', chunk => {
     }
     if (method === 'Runtime.evaluate' && params.expression.includes('document.readyState')) {
       writeSync(4, JSON.stringify({ id, result: { result: { value: true } } }) + '\\0')
-      setTimeout(() => {
-        writeFileSync(${JSON.stringify(crashTimeFile)}, String(Date.now()))
-        process.exit(139)
-      }, 20)
+      writeFileSync(${JSON.stringify(profileFile)}, process.env.HOME)
+      setInterval(() => { if (existsSync(${JSON.stringify(crashFile)})) process.exit(139) }, 5)
       continue
     }
     writeSync(4, JSON.stringify({ id, result }) + '\\0')
@@ -1301,8 +1567,22 @@ commands.on('data', chunk => {
 })
 `, { mode: 0o700 })
 
+      // The limit on the page's bytes is 2000 ms and this clock never moves: only the crash itself can end the wait.
+      const pages = { fixture: '<!doctype html><title>Fictional page</title>' }
+      const clock = steppedClock()
+      const crash = watch(auditServer(pages, true, {
+        PATH: process.env.PATH, LIBRATION_BROWSER_SHELL: command, LIBRATION_REQUIRE_BROWSER: '1',
+      }, clock))
+      await until(() => crash.settled || clock.running().includes(2000), 'the wait for the bytes')
+      await fs.writeFile(crashFile, '')
+      await until(() => crash.settled, 'the crash to end the audit')
+      assert.match(crash.error.message, /Chromium audit failed at .* \(exit 139\): DevTools connection closed\./)
+      await assert.rejects(fs.stat(await fs.readFile(profileFile, 'utf8')), { code: 'ENOENT' })
+
+      // The command line, whose limits are on the real clock: any order of the crash and the wait must end the same way.
+      await Promise.all([crashFile, profileFile].map(file => fs.rm(file)))
       const driver = fileURLToPath(new URL('./a11y.chromium.mjs', import.meta.url))
-      const run = await spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
+      const [run] = await Promise.all([spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
         env: {
           PATH: process.env.PATH,
           TMPDIR: owned,
@@ -1310,10 +1590,8 @@ commands.on('data', chunk => {
           LIBRATION_REQUIRE_BROWSER: '1',
         },
         input: JSON.stringify({ fixture: '<!doctype html><title>Fictional page</title>' }),
-        timeout: 15000,
-      })
-      const finishedAt = Date.now()
-      const crashedAt = Number(await fs.readFile(crashTimeFile, 'utf8'))
+        timeout: HANG_MS,
+      }), waitForFile(profileFile).then(() => fs.writeFile(crashFile, ''))])
       const profiles = (await fs.readdir(owned)).filter(entry => entry.startsWith('libration-wcag-'))
       assert.ifError(run.error)
       assert.equal(run.status, 1, `expected exit 1 (not 13), got ${run.status}; stderr=${run.stderr}`)
@@ -1321,10 +1599,6 @@ commands.on('data', chunk => {
       const report = JSON.parse(run.stdout)
       assert.ok(Array.isArray(report.browserErrors) && report.browserErrors.length > 0, 'expected browserErrors')
       assert.deepEqual(profiles, [], 'driver must not leak libration-wcag-* profiles on readDocumentBytes crash')
-      assert.ok(
-        finishedAt - crashedAt < 1800,
-        `expected fast wake after crash without 2s timeout, took ${finishedAt - crashedAt}ms`,
-      )
     })
 
     test('SIGTERM during hanging findChromium candidate 1 reaps PGID, skips candidate 2, and exits with SIGTERM', async t => {
@@ -1372,8 +1646,8 @@ console.log('Chromium 159.0.0.0')
           child.once('close', (code, signal) => resolve({ code, signal }))
         })
         await waitForFile(cand1ReadyFile)
-        cand1Pid = Number(await fs.readFile(cand1PidFile, 'utf8'))
-        cand1HelperPid = Number(await fs.readFile(cand1HelperPidFile, 'utf8'))
+        cand1Pid = await waitForPid(cand1PidFile)
+        cand1HelperPid = await waitForPid(cand1HelperPidFile)
         child.kill('SIGTERM')
         const result = await closed
         assert.equal(result.code, null)
@@ -1383,9 +1657,7 @@ console.log('Chromium 159.0.0.0')
         await assert.rejects(fs.stat(cand2SpawnedFile), { code: 'ENOENT' }, 'candidate 2 must never be spawned')
       } finally {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-        for (const pid of [cand1Pid, cand1HelperPid]) {
-          if (pid !== null && processAlive(pid)) process.kill(pid, 'SIGKILL')
-        }
+        for (const pid of [cand1Pid, cand1HelperPid]) killLeftover(pid)
       }
     })
 
@@ -1444,7 +1716,7 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
           child.once('close', (code, signal) => resolve({ code, signal }))
         })
         await waitForFile(pollingReadyFile)
-        browserPid = Number(await fs.readFile(browserPidFile, 'utf8'))
+        browserPid = await waitForPid(browserPidFile)
         await new Promise(resolve => setTimeout(resolve, 15))
         child.kill('SIGTERM')
         const result = await closed
@@ -1455,7 +1727,7 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
         assert.deepEqual(profiles, [], 'driver must not leak libration-wcag-* profiles on SIGTERM during pollPage')
       } finally {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-        if (browserPid !== null && processAlive(browserPid)) process.kill(browserPid, 'SIGKILL')
+        killLeftover(browserPid)
       }
     })
 
@@ -1568,12 +1840,12 @@ console.log('Chromium 159.0.0.0')
         plain: await spawnAsync(process.execPath, [driver, '--server'], {
           env: { PATH: process.env.PATH, TMPDIR: owned, LIBRATION_BROWSER_SHELL: command },
           input: payload,
-          timeout: 15000,
+          timeout: HANG_MS,
         }),
         member: await spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
           env: { PATH: process.env.PATH, TMPDIR: owned, LIBRATION_BROWSER_SHELL: command },
           input: payload,
-          timeout: 15000,
+          timeout: HANG_MS,
         }),
       })))
       for (const { payload, plain, member } of runs) {
@@ -1602,9 +1874,10 @@ console.log('Chromium 159.0.0.0')
       const makeBrowser = async (name, bodyHandler) => {
         const command = join(owned, name)
         await fs.writeFile(command, `#!/usr/bin/env node
-const { appendFileSync, createReadStream, readFileSync, writeSync } = require('node:fs')
+const { appendFileSync, createReadStream, readFileSync, writeFileSync, writeSync } = require('node:fs')
 const { fileURLToPath } = require('node:url')
 if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }
+writeFileSync(__filename + '.profile', process.env.HOME)
 let width = 1280
 let lastUrl = null
 let bodyAttempts = 0
@@ -1673,34 +1946,24 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
 
       await t.test('timeout on Network.getResponseBody rethrows on attempt 1 without 5x amplification', async () => {
         const command = await makeBrowser('hang-response-body', 'continue')
-        const runTmp = await fs.mkdtemp(join(owned, 'tmp-hang-'))
-        const run = await spawnAsync(process.execPath, [driver, '--server', '--member-report'], {
-          env: {
-            PATH: process.env.PATH,
-            TMPDIR: runTmp,
-            LIBRATION_BROWSER_SHELL: command,
-            LIBRATION_REQUIRE_BROWSER: '1',
-            [commandDeadlineVariable]: '1000',
-          },
-          input: JSON.stringify({ fixture: html }),
-          timeout: 15000,
-        })
-        const trace = await readTrace(command)
-        assert.ifError(run.error)
-        assert.equal(run.status, 1)
-        assert.equal(run.stderr, '')
-        const report = JSON.parse(run.stdout)
-        assert.equal(report.browserErrors.length, 1)
-        assert.match(report.browserErrors[0].message, /Chromium did not answer Network\.getResponseBody within/)
-        const bodyCalls = trace.filter(entry => entry.method === 'Network.getResponseBody')
-        const closeCall = trace.find(entry => entry.method === 'Browser.close')
-        assert.equal(bodyCalls.length, 1, 'must not retry timed-out getResponseBody')
-        assert.equal(trace.filter(entry => entry.method === 'Page.getResourceContent').length, 0, 'must not fall through to Page.getResourceContent on timeout')
-        assert.ok(closeCall, 'expected Browser.close after getResponseBody timeout')
-        const waitMs = closeCall.ts - bodyCalls[0].ts
-        assert.ok(waitMs < 2500, `must fail in ~1x 1000ms deadline without 5x amplification, waited ${waitMs}ms`)
-        const profiles = (await fs.readdir(runTmp)).filter(entry => entry.startsWith('libration-wcag-'))
-        assert.deepEqual(profiles, [])
+        const clock = steppedClock()
+        const run = watch(auditServer({ fixture: html }, true, {
+          PATH: process.env.PATH,
+          LIBRATION_BROWSER_SHELL: command,
+          LIBRATION_REQUIRE_BROWSER: '1',
+          [commandDeadlineVariable]: '1000',
+        }, clock))
+        await until(() => run.settled || asked(command, 'Network.getResponseBody'), 'the question for the bytes')
+        await clock.advance(999)
+        assert.equal(run.settled, false, 'the question must have all of its 1000 ms')
+        await clock.advance(1)
+        await run.ended()
+        assert.equal(run.error.pageIndex, 0)
+        assert.equal(run.error.message, 'fixture at 1280: Chromium did not answer Network.getResponseBody within 1000 ms.')
+        assert.equal(await asked(command, 'Network.getResponseBody'), 1, 'must not retry timed-out getResponseBody')
+        assert.equal(await asked(command, 'Page.getResourceContent'), 0, 'must not fall through to Page.getResourceContent on timeout')
+        assert.equal(await asked(command, 'Browser.close'), 1, 'expected Browser.close after getResponseBody timeout')
+        await assert.rejects(fs.stat(await fs.readFile(command + '.profile', 'utf8')), { code: 'ENOENT' })
       })
 
       await t.test('terminal non-missing-resource CDP error on Network.getResponseBody rethrows on attempt 1', async () => {
@@ -1715,10 +1978,9 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
             TMPDIR: runTmp,
             LIBRATION_BROWSER_SHELL: command,
             LIBRATION_REQUIRE_BROWSER: '1',
-            [commandDeadlineVariable]: '5000',
           },
           input: JSON.stringify({ fixture: html }),
-          timeout: 15000,
+          timeout: HANG_MS,
         })
         const trace = await readTrace(command)
         assert.ifError(run.error)
@@ -1745,10 +2007,9 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
             TMPDIR: runTmp,
             LIBRATION_BROWSER_SHELL: command,
             LIBRATION_REQUIRE_BROWSER: '1',
-            [commandDeadlineVariable]: '5000',
           },
           input: JSON.stringify({ fixture: html }),
-          timeout: 15000,
+          timeout: HANG_MS,
         })
         const trace = await readTrace(command)
         assert.ifError(run.error)

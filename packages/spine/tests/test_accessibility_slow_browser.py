@@ -51,11 +51,13 @@ def _run_slow_member_audit_case(browser_path: str, required: str, out_path: str)
 
 class SlowBrowserReachesTheMemberAudit(unittest.TestCase):
     def test_the_member_audit_passes_its_cold_runner_limit_to_the_version_check(self):
-        """A browser that answers `--version` after 5.5 s is audited, required or not: neither failed nor skipped."""
+        """The browser is audited, required or not, and the version check gets the cold-runner limit.
+
+        That a browser needing 5.5 s passes under that limit is shown in test_accessibility_version_check_slow."""
         repo_root = str(pages.WEB.parent)
         with tempfile.TemporaryDirectory(prefix="libration-slow-browser-") as folder:
             browser = pathlib.Path(folder) / "fictional-chromium"
-            browser.write_text(pages.SLOW_FICTIONAL_AUDIT_BROWSER, encoding="utf-8")
+            browser.write_text(pages.FICTIONAL_AUDIT_BROWSER, encoding="utf-8")
             browser.chmod(0o700)
 
             def launch(required):

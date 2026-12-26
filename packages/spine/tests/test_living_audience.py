@@ -85,6 +85,7 @@ from datetime import timedelta
 from unittest import mock
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from packages.spine import worker
 from packages.spine.criteria import people
@@ -93,6 +94,7 @@ from packages.spine.notify.audience_delta import _SEEDS
 from packages.spine.notify.compose import record_approval
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as loop
+from packages.spine.tests.own_work import noted_sleeps, noted_statements
 
 T1, HALL, NOW = loop.T1, loop.HALL, loop.NOW
 PARK_KIND = "living_audience_parked"
@@ -106,17 +108,26 @@ P, Q, ABSOLUTE = _SEEDS["D048-row6"]
 #: runner reaches it, and so does a product that hangs in Python with no
 #: statement running (a hang inside a statement is cut by the guard first).
 SLOW_BOUND = 120
-#: W5 judges the race only when the organ's park write began to WAIT at most
-#: this long after the human did, both read from `pg_locks` (#874, part B).
-#: So a product must keep at least this much between its yield and the
-#: human's own deadlock check; the runner may delay the organ this much.
+#: How much sooner than the human's own deadlock check the organ's park write
+#: must yield (W5): the human begins waiting first, and the organ this much
+#: later at most still lets go of her in time.
 W5_MARGIN_MS = 100
+
+
+#: The record step's lock on the card, and all it sends from there to its park
+#: write. The race is judged by its timers' values, so a slow record step is
+#: not felt here: one more statement is a choice to make on purpose.
+CARD_LOCK = "SELECT base, protect FROM spine.cards"
+WHILE_SHE_WAITS = ["SELECT card_id, audience_idx,",
+                   "SELECT living_delta_digest, living_delta_parked",
+                   "UPDATE spine.notices SET",
+                   "INSERT INTO spine.escalation_tasks"]
 
 
 class CannotJudge(Exception):
     """This run judges nothing. Either the runner did not bring the
     witness's state about within `SLOW_BOUND`, or the timing the race itself
-    requires was not met (W5's margin; W4's overlap). The second can also
+    requires was not met (W4's overlap). The second can also
     be reached by a product that is slow in that very place: the database
     cannot tell a slow product from a stalled runner there, so the message
     says so and prints what was measured. It is not an `AssertionError`, so
@@ -268,6 +279,7 @@ def _open_campus(cls):
     cls.addClassCleanup(lambda: getattr(cls, "client", None)
                         and cls.client.close())
     loop.prepare_living_campus(cls)
+    loop.patient_mind(cls)
 
 
 class _Campus:
@@ -414,6 +426,51 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         conn.execute(f"SET statement_timeout='{HANG_GUARD}'")
         return conn
 
+    def _deadlock_checks_out_of_the_way(self, organ_conn):
+        """No session of this test is refused by a deadlock check from here
+        on. Returns the check a console session would have had, in ms."""
+        from packages.spine.api import console_api
+
+        as_shipped = console_api._dsn()
+        with psycopg.connect(as_shipped, autocommit=True) as hers:
+            [check_ms] = hers.execute(
+                "SELECT setting::int FROM pg_settings "
+                "WHERE name = 'deadlock_timeout'").fetchone()
+        options = conninfo_to_dict(as_shipped).get("options") or ""
+        patient = make_conninfo(
+            as_shipped, options=f"{options} -c deadlock_timeout=1h".strip())
+        patched = mock.patch.object(console_api, "_dsn", lambda: patient)
+        patched.start()
+        self.addCleanup(patched.stop)
+        organ_conn.execute("SET deadlock_timeout = '1h'")
+        return check_ms
+
+    def _lock_timeouts_of_park_writes(self, organ_conn, card, seen):
+        """The lock timeout (ms) in force on each park write `organ_conn`
+        makes on `card`, as PostgreSQL reaches the wait; `seen` is called at
+        each. The name sorts after every other trigger's, so it fires last."""
+        self.conn.execute(
+            "CREATE FUNCTION public.zzzz_w5_reads_lock_timeout() "
+            "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            "RAISE NOTICE 'w5 % %', NEW.card_id, (SELECT setting FROM "
+            "pg_settings WHERE name = 'lock_timeout'); RETURN NEW; END $$")
+        self.addCleanup(self.conn.execute, "DROP FUNCTION "
+                        "public.zzzz_w5_reads_lock_timeout() CASCADE")
+        self.conn.execute(
+            "CREATE TRIGGER zzzz_w5_reads_lock_timeout BEFORE INSERT ON "
+            "spine.escalation_tasks FOR EACH ROW EXECUTE FUNCTION "
+            "public.zzzz_w5_reads_lock_timeout()")
+        read = []
+
+        def notice(diagnostic):
+            words = (diagnostic.message_primary or "").split()
+            if words[:2] == ["w5", card]:
+                read.append(int(words[2]))
+                seen()
+
+        organ_conn.add_notice_handler(notice)
+        return read
+
     def test_a_a_snapshot_with_NO_SEEDS_is_UNOBSERVABLE_never_GUESSED(self):
         """W3. The notice's snapshot is sealed as every snapshot before the
         seeds column was: the first look's own seal, with `seeds` withheld."""
@@ -452,7 +509,12 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         WHAT EACH WORKER DID is the verdict (#874, round two), not only how
         many seals there are: for this notice a pass records (`parked`), is
         refused by the once-only guard (`unchanged`), or yields on a lock
-        (`LockNotAvailable`, its 250 ms record lock timeout).
+        (`LockNotAvailable`: a lock it would not or could not wait for).
+
+        THE RECORD STEPS WAIT 8 s HERE, just under the hang guard, not the
+        shipped 250 ms: in 250 ms a stall between "worker 1 is waiting" and
+        worker 0's commit let that wait expire, and nothing overlapped. The
+        shipped yield is W5's to prove.
 
         THE TWO RECORD STEPS OVERLAP BY CONSTRUCTION (#874, part B), on
         events and `pg_locks` only. Worker 0 records; worker 1's record step
@@ -460,7 +522,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         the card held, nothing committed). Worker 0 is held there until
         `pg_locks` shows worker 1 waiting behind it, then released. If worker
         1's first pass has already ended when worker 0's park INSERT returns
-        (it yielded: a slow runner, or a hold before that INSERT), worker 0
+        (it yielded: a product that takes the lock `NOWAIT`), worker 0
         is held again and worker 1 passes again at once: its reads before
         the lock run against worker 0's uncommitted record, its lock request
         is gated until worker 0 is held, and worker 0 is released only when
@@ -610,6 +672,8 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
 
         with mock.patch.object(living_audience, "acquire_candidate",
                                together), \
+                mock.patch.object(living_audience, "RECORD_LOCK_TIMEOUT",
+                                  "8s"), \
                 mock.patch.object(living_audience, "_observe", what_it_did), \
                 mock.patch.object(living_audience, "lock_notice_parent",
                                   gate), \
@@ -670,33 +734,26 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         The machine must yield (its 250 ms lock timeout) before PostgreSQL's
         deadlock check (1 s) refuses the human.
 
-        WHAT THE SESSIONS DID DECIDES, NEVER A SETTING (#874, part B). The
-        human began waiting at `T_h` and the organ's park write began to wait
-        at `T_o`: both are `pg_locks.waitstart`, the second read in the same
-        loop as the first, after the release. Once the organ waits, only
-        PostgreSQL's two timers decide the race — the organ's yield, under
-        whatever lock timeout is in force on that wait however it was set,
-        and the human's own deadlock check, under the human session's own
-        setting — and the human is refused exactly when the organ began
-        waiting late by more than the margin between the two. So the runner
-        moves one thing, `T_o - T_h`, and the database measures it. At or
-        below `W5_MARGIN_MS` every product assertion decides: a refused human
-        then means the product keeps less than `W5_MARGIN_MS` between its
-        yield and the human's check. Above it, or when the organ yielded on a
-        wait the watcher never read, the RACE is not judged and the run is
-        never a pass (a late start can hide a human check shorter than the
-        yield). One that never waited is judged.
+        THE RACE IS JUDGED BY ITS TWO TIMERS' VALUES, NOT BY RUNNING THEM.
+        PostgreSQL checks the human for a deadlock once, `deadlock_timeout`
+        after she began to wait, and refuses her if the organ is waiting for
+        her then. So the organ must have let go sooner than that, by
+        `W5_MARGIN_MS`. Run against each other on a stalled machine the two
+        timers refuse her on a correct product. Read at their source they
+        cannot:
 
-        THE EXCUSE COMES LAST (#930, round one). It is about the race alone.
-        A human answered means the organ's record transaction had already
-        ended (it held the card), so the organ's yield, what that attempt
-        left, the next beat and the parks are the product's at any delay:
-        they are asserted first, and only then is the run `CannotJudge`. A
-        human refused by PostgreSQL's deadlock check, the one refusal the
-        race itself can cause, with the race unjudged is `CannotJudge` at
-        once: such a run cannot tell the product from the runner. A human
-        refused by anything else (the route failing, her own lock timeout)
-        is the product's FAIL at any delay (#930, round two)."""
+        - the lock timeout is the one PostgreSQL ENFORCES on the park write's
+          own wait, however it was set: a trigger of this test's, the last to
+          fire before the INSERT waits, reports it. Several park writes in
+          one record step add up;
+        - the deadlock check is the one a console session really gets, asked
+          of a connection opened as the console opens hers.
+
+        Everything else then really happens, with both sessions' deadlock
+        checks out of the way: she waits behind the organ, the organ yields,
+        she is answered, the attempt that yielded leaves nothing, the next
+        beat records. A human refused by anything is the product's FAIL, at
+        any delay."""
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
@@ -734,11 +791,31 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         # `ended` step, so a request that completes without ever waiting
         # ends the watch at once, as a product failure. No deadline decides
         # the verdict: `SLOW_BOUND` only turns a runner that never got there
-        # into `CannotJudge`. (4) The same loop then reads the organ's own
-        # lock wait (the docstring).
+        # into `CannotJudge`. (4) The organ's park write reports the lock
+        # timeout it waits under (the docstring).
         organ_conn, watch = self._connection(), self._connection()
         organ_pid = organ_conn.info.backend_pid
         steps, result = _Steps(), {}
+        her_check_ms = self._deadlock_checks_out_of_the_way(organ_conn)
+        sent, while_she_waits = [], []
+        self.enterContext(noted_statements(organ_conn, sent.append))
+        slept = self.enterContext(noted_sleeps())
+
+        def at_the_park_write():
+            took_the_card = max((i for i, text in enumerate(sent)
+                                 if text.startswith(CARD_LOCK)), default=-1)
+            while_she_waits.append([" ".join(text.split()[:3])
+                                    for text in sent[took_the_card + 1:]])
+            steps.mark("park_write")
+
+        yields_after_ms = self._lock_timeouts_of_park_writes(
+            organ_conn, card, at_the_park_write)
+
+        def in_time():
+            """Whether the organ lets go of her before her own check: a lock
+            timeout of 0 waits for ever."""
+            return (all(yields_after_ms) and sum(yields_after_ms)
+                    + W5_MARGIN_MS <= her_check_ms)
         real_open = living_audience.open_task
 
         def paused(cur, **kwargs):
@@ -782,7 +859,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                 "SELECT min(waitstart) FROM pg_locks WHERE pid = %s "
                 "AND NOT granted", (organ_pid,)).fetchone()[0]
 
-        human_started, waitstart, organ_waits = False, None, None
+        human_started, organ_waited = False, False
         with mock.patch.object(living_audience, "open_task", paused):
             threading.Thread(target=organ, daemon=True).start()
             try:
@@ -812,8 +889,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                 human_started = True
                 bound = time.monotonic() + SLOW_BOUND
                 while True:
-                    waitstart = human_waits_since()
-                    if waitstart is not None:
+                    if human_waits_since() is not None:
                         break
                     if steps.until("human_ended", bound=0.002):
                         self.fail(
@@ -827,14 +903,15 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                 steps.mark("release")
                 bound = time.monotonic() + SLOW_BOUND
                 while True:
-                    organ_waits = organ_waits_since()
-                    if (organ_waits is not None
-                            or steps.until("organ_ended", bound=0.002)):
+                    organ_waited |= organ_waits_since() is not None
+                    if steps.until("park_write", "organ_ended", bound=0.002):
                         break
                     if time.monotonic() > bound:
                         raise CannotJudge(
                             f"the organ neither waited nor ended within "
                             f"{SLOW_BOUND} s of its release")
+                if not in_time():           # both would only wait it out
+                    organ_conn.cancel()
             finally:
                 steps.mark("release")
                 ended = steps.until(
@@ -845,33 +922,15 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             raise CannotJudge(
                 f"the organ and the human did not finish within {SLOW_BOUND} "
                 f"s of the organ's release: {result}")
-        # WHAT THE SESSIONS DID (the docstring): first whether the race can
-        # be judged, then everything its timing cannot move, then the excuse.
-        yielded = {"notice_id": notice, "error": "LockNotAvailable"} in (
-            result.get("organ") or {}).get("errors", [])
-        excuse = None
-        if organ_waits is None and yielded:
-            excuse = ("the organ yielded on a lock wait the watcher never "
-                      "read, so when it began to wait is unknown. This run "
-                      "cannot judge the race (a product that yields without "
-                      "ever waiting reaches this too)")
-        elif organ_waits is not None:
-            began = (organ_waits - waitstart).total_seconds()
-            if began > W5_MARGIN_MS / 1000:
-                excuse = (
-                    f"the organ's park write began {began:.3f} s after the "
-                    f"human began waiting (each session's own lock wait in "
-                    f"pg_locks); the race is judged only within "
-                    f"{W5_MARGIN_MS / 1000:.3f} s (W5_MARGIN_MS). This run "
-                    f"cannot judge the race: a product that spends that long "
-                    f"between its release and its park write and a runner "
-                    f"that stalls there look the same to the database")
-        if excuse and isinstance(result.get("human_refused_by"),
-                                 psycopg.errors.DeadlockDetected):
-            raise CannotJudge(
-                f"{excuse}. The human was refused by the database's deadlock "
-                f"check, the one refusal the race itself can cause, so this "
-                f"run cannot tell the product from the runner: {result}")
+        self.assertTrue(
+            in_time(),
+            f"the machine does not yield to a named person in time: its park "
+            f"write waits {yields_after_ms} ms for her, and her own deadlock "
+            f"check refuses her after {her_check_ms} ms: {result}")
+        self.assertFalse(
+            organ_waited and not yields_after_ms,
+            f"the organ waited for a named person outside its park write, "
+            f"under a lock timeout nothing here has read: {result}")
         self.assertEqual(result.get("human", (None,))[0], 200,
                          f"a named person's answer did not get 200: {result}")
         self.assertIn({"notice_id": notice, "error": "LockNotAvailable"},
@@ -884,12 +943,10 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         parks = self._parks(card)
         self.assertEqual([o for _, o in parks], [False, True], parks)
         self.assertEqual(parks[0][0], first)
-        if excuse:
-            raise CannotJudge(
-                f"{excuse}. The human was answered, and every assertion the "
-                f"delay cannot move held (the organ's yield, no seal from "
-                f"it, the next beat's record, the parks); only the race "
-                f"itself is not judged: {result}")
+        self.assertEqual(
+            (while_she_waits, slept), ([WHILE_SHE_WAITS], []),
+            "what the machine does while it holds the card she waits for is "
+            "added to its yield, and her own check does not wait for it")
 
     def test_d_a_NON_FICTIONAL_tenant_is_ENCLOSED_and_NOTHING_is_read(self):
         """W6. A carve-out under the doctrine's §5: a privacy boundary."""

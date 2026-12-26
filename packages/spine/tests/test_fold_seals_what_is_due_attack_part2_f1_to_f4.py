@@ -10,7 +10,9 @@ until one amendment in part two's review (the reviewer's own): F1, F2 and F3
 now also hold the half of their property that the returned witnesses' new
 words would let them pass without (a failure that says the run "proved
 nothing" or "decided nothing" names no product), and no message here calls
-the product's own text "fixture".
+the product's own text "fixture". Since D6 and D7 hold the database's
+clock and step it, F3's and F4's slow pass steps that clock by its ten and
+twenty-two seconds; a real sleep would no longer pass the callback's moment.
 Placed in `packages/spine/tests/` with D6 and D7 present in
 `test_fold_seals_what_is_due.py` under their names, each runs D6 or D7 whole
 under a broken product built in-process. Without D6 and D7 the loader's
@@ -18,13 +20,12 @@ placeholder errors with an AttributeError and each would pass testing
 nothing: part two must keep the names, or change `_D6` and `_D7` below.
 """
 import importlib
-import time
 import unittest
 from unittest import mock
 # imported by name, not only loaded by a string, so the road's fast checks
 # see that this module reaches the database (through the witnesses' own
 # `db_util`) and leave it to the suite
-from packages.spine.tests import test_fold_seals_what_is_due  # noqa: E402,F401
+from packages.spine.tests import db_util, test_fold_seals_what_is_due  # noqa: E402,F401
 
 _D6 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
        "test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual")
@@ -166,7 +167,7 @@ class TheLeadIsNeverTheProductsExcuse(unittest.TestCase):
                         "h.origin_basis='callback_stage' AND "
                         "h.origin_at>clock_timestamp()", (t, ep)).fetchone():
                     H._manual(cur, t, ep, "clock_uncertain", out)
-            time.sleep(10)
+            db_util.step_clock(10)
         with mock.patch.object(H, "_AHEAD", nominate), \
                 mock.patch.object(H, "_ahead", early_and_slow):
             result, said = self._run(_D6)
@@ -195,7 +196,7 @@ class TheLeadIsNeverTheProductsExcuse(unittest.TestCase):
         failure that says the run decided nothing names no cause, and is
         allowed: this product is slow inside the beat that would decide.)"""
         H = _handoff()
-        with mock.patch.object(H, "_ahead", lambda *_a, **_k: time.sleep(22)):
+        with mock.patch.object(H, "_ahead", lambda *_a, **_k: db_util.step_clock(22)):
             result, said = self._run(_D7)
         print(f"F4: D7 ran {result.testsRun}; caught {len(said)}; said "
               f"{[s[:300] for s in said]}", flush=True)

@@ -95,8 +95,12 @@ class Walked:
 def walk_under(patches, *, seed=None, attrs=None):
     """The whole walk, once, under `patches`: what it printed, step by step,
     and the result. `attrs` are class attributes the walk lets an attack
-    set (`child_env`, `verifier`, `restart`)."""
-    body = dict(attrs or {})
+    set (`child_env`, `verifier`, `restart`, `send_unknown`).
+
+    THE ONE PLACE that asks for step 8b's minute to be moved and not waited:
+    no attack's break depends on the length of that wait, and the sound walk
+    (`test_completion_walk.py` run as itself) waits it for real."""
+    body = {"send_unknown": "moved", **(attrs or {})}
     if seed is not None:
         def _seed(cls, owner):
             walk.CompletionWalk._seed.__func__(cls, owner)

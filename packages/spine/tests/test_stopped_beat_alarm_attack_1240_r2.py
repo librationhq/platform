@@ -5,7 +5,7 @@ episode that an outage opened. The state is held by construction: the observer
 cannot read the database while the worker beats on, and every wait is for a
 recorded state on the database's own clock. Fictional data only.
 """
-from datetime import datetime, timedelta
+from datetime import datetime
 import pathlib
 import sys
 import unittest
@@ -34,25 +34,27 @@ class StoppedBeatAlarmAttackRoundTwo(StoppedBeatAlarmFixture, unittest.TestCase)
         pages it under the episode's id, and the sealed page.sent carries the outage's
         start as the stop's: earlier than a beat the worker really completed."""
         self.campus(tenant_id(0x76))
+        self.config["policy"]["stale_seconds"] = 0.5  # no observer reads the database while the worker beats
+        self.save_config()
         self.observer("init")
         self.worker_once()
-        self.observer("run", "--samples", 2)
+        self.observer("run", "--once")  # one look reads the beat and can open no stop
         self.env["BEAT_WATCH_DSN"] = UNAVAILABLE_LOCAL_DSN
         self.observer("run", "--samples", 3)
         [episode] = self.exported()["episodes"]
         self.assertEqual(episode["reason"], "source_observation_unavailable")
         outage_began = datetime.fromisoformat(episode["opened_at"])
-        self.assertTrue(self.wait(lambda: self._db_now() > outage_began + timedelta(seconds=3), 30),
+        self.assertTrue(self.wait(lambda: self._db_now() > outage_began, 30),
                         "the database's clock never passed the outage's start")
         self.worker_once()
         beat_during = self.last_beat()
+        self.assertGreater(beat_during, outage_began, "the beat is not after the outage began: nothing to tell apart")
         stale = self.config["policy"]["stale_seconds"]
         self.assertTrue(self.wait(lambda: (self._db_now() - beat_during).total_seconds() > stale, 40),
                         "the beat never went stale")
         self.env["BEAT_WATCH_DSN"] = db_util.DSN
-        watcher = self.watch(10)
-        self.assertTrue(self.wait(self.pages, 25), "the stop was never paged")
-        self.finish(watcher)
+        self.look()
+        self.assertTrue(self.pages(), "the stop was never paged")
         [sealed] = [p for p in self.staged("page.sent") if p["subject_kind"] == "stopped_beat"]
         self.assertGreater(datetime.fromisoformat(sealed["episode_opened_at"]), beat_during,
                            "the sealed record says this stop began before a beat that completed")

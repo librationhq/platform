@@ -39,6 +39,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from packages.spine.proof import tsa  # noqa: E402
+from packages.spine.proof import verify as proof_verify  # noqa: E402
 from packages.spine.proof.verify import (  # noqa: E402
     MAX_DEPTH,
     _TOO_DEEP,
@@ -52,6 +53,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     tenant_root,
 )
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 from packages.spine.tests.local_tsa import (  # noqa: E402
     WIDE,
     _generate_local_tsa,
@@ -626,9 +628,10 @@ class TestIssue3314SubclassSmuggling(_Batch54LBase):
         cyc["self"] = cyc
         b_cyc = self._honest_bundle()
         b_cyc["events"][0]["payload"] = cyc
-        t0 = time.monotonic()
+        # This thread's CPU time: the call only computes, and a busy machine does not spend it.
+        t0 = time.thread_time()
         r_cyc = verify_export(b_cyc, trusted_ca_pem=self.ca_pem)
-        self.assertLess(time.monotonic() - t0, 0.5)
+        self.assertLess(time.thread_time() - t0, 0.5)
         self.assertFalse(r_cyc.ok)
         self.assertEqual(r_cyc.failed_layer, "unusable")
         self.assertEqual(r_cyc.detail, _TOO_DEEP)
@@ -639,9 +642,9 @@ class TestIssue3314SubclassSmuggling(_Batch54LBase):
             bad_dag = [bad_dag, bad_dag]
         b_dag = self._honest_bundle()
         b_dag["events"][0]["payload"] = bad_dag
-        t1 = time.monotonic()
+        t1 = time.thread_time()
         r_dag = verify_export(b_dag, trusted_ca_pem=self.ca_pem)
-        self.assertLess(time.monotonic() - t1, 0.5)
+        self.assertLess(time.thread_time() - t1, 0.5)
         self.assertFalse(r_dag.ok)
         self.assertEqual(r_dag.failed_layer, "unusable")
 
@@ -654,9 +657,9 @@ class TestIssue3314SubclassSmuggling(_Batch54LBase):
             deep_arm = [deep_arm]
         b_mixed = self._honest_bundle()
         b_mixed["events"][0]["payload"] = {"shallow": [shared_sub], "deep": deep_arm}
-        t2 = time.monotonic()
+        t2 = time.thread_time()
         r_mixed = verify_export(b_mixed, trusted_ca_pem=self.ca_pem)
-        self.assertLess(time.monotonic() - t2, 0.5)
+        self.assertLess(time.thread_time() - t2, 0.5)
         self.assertFalse(r_mixed.ok)
         self.assertEqual(r_mixed.failed_layer, "unusable")
         self.assertEqual(r_mixed.detail, _TOO_DEEP)
@@ -1122,19 +1125,24 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
 
     def test_finding_2_clean_40_level_diamond_dag_rejected_fast_without_dos(self):
         """[P1] Clean (no NUL/surrogates) 40-level binary diamond DAG must fail
-        unusable in < 50 ms via bottom-up expanded node count cap."""
+        unusable via the bottom-up expanded node count cap, after a walk of its 41
+        distinct containers (about 120 checks), not of its 2^40 paths. The same
+        refusal after an expanding walk takes over a million checks."""
+
+        def refuse(bundle):
+            with work_count.calls_of(proof_verify, "_is_exact_container", 1_000):
+                res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
+            self.assertFalse(res.ok, res)
+            self.assertEqual(res.failed_layer, "unusable", res)
+            self.assertEqual(res.detail, proof_verify._TOO_LARGE, res)
+
         dag: object = {"leaf": "clean"}
         for _ in range(40):
             dag = [dag, dag]
 
         bundle = self._honest_bundle()
         bundle["events"][0]["payload"] = dag
-        t0 = time.monotonic()
-        res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
-        elapsed_ms = (time.monotonic() - t0) * 1000.0
-        self.assertFalse(res.ok, res)
-        self.assertEqual(res.failed_layer, "unusable", res)
-        self.assertLess(elapsed_ms, 50.0, f"40-level diamond DAG took {elapsed_ms:.1f}ms")
+        refuse(bundle)
 
         # Also test diamond DAG via dict values and via tuple keys
         dict_dag: object = "clean"
@@ -1142,22 +1150,14 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
             dict_dag = {"a": dict_dag, "b": dict_dag}
         b_dict_dag = self._honest_bundle()
         b_dict_dag["events"][0]["payload"] = dict_dag
-        t1 = time.monotonic()
-        res2 = verify_export(b_dict_dag, trusted_ca_pem=self.ca_pem)
-        self.assertFalse(res2.ok, res2)
-        self.assertEqual(res2.failed_layer, "unusable", res2)
-        self.assertLess((time.monotonic() - t1) * 1000.0, 50.0)
+        refuse(b_dict_dag)
 
         tup_dag: object = "clean"
         for _ in range(40):
             tup_dag = (tup_dag, tup_dag)
         b_tup_dag = self._honest_bundle()
         b_tup_dag["events"][0]["payload"] = {"t": tup_dag}
-        t2 = time.monotonic()
-        res3 = verify_export(b_tup_dag, trusted_ca_pem=self.ca_pem)
-        self.assertFalse(res3.ok, res3)
-        self.assertEqual(res3.failed_layer, "unusable", res3)
-        self.assertLess((time.monotonic() - t2) * 1000.0, 50.0)
+        refuse(b_tup_dag)
 
     def test_finding_3_huge_int_over_4300_digits_returns_unusable_never_raises(self):
         """[P1] >4300-digit exact int (10**5000) in any field must return unusable, never raise."""

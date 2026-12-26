@@ -116,6 +116,7 @@ function nextTabStopFrom(current: Element | null): HTMLElement | null {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   window.getSelection()?.removeAllRanges()
   document.documentElement.style.fontSize = ''
   cleanup()
@@ -4341,6 +4342,8 @@ describe('R6 Chromium #563 (22:05 UTC): late field touch release must never undo
       expect(document.activeElement).toBe(standing911)
 
       // Lift the original field touch -> reveals secondary Deflection without stealing focus from standing 911!
+      // The lifted press lives 450 ms, on the test's clock.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       await act(async () => {
         dispatchPointerEvent(field, 'pointerup', { pointerId: 302, pointerType: 'touch', clientX: 195, clientY: 420 })
         const te = new Event('touchend', { bubbles: true, cancelable: true })
@@ -8056,6 +8059,8 @@ describe('R16 local attacker R15-P1-1 and R15-P1-2 regressions', () => {
       await waitFor(() => expect(sendBtn.disabled).toBe(true))
       expect(postCount).toBe(1)
 
+      // From here the settled press lives 450 ms and the guard 600 ms: they live on the test's clock.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       const isMouse = clickPointerType === 'mouse'
       const ptrType = isMouse ? 'mouse' : 'touch'
       // Quick rounded-corner tap hitting <form> (NOT disabled <button>) completing BEFORE 503 arrives.
@@ -8081,7 +8086,7 @@ describe('R16 local attacker R15-P1-1 and R15-P1-2 regressions', () => {
         resolveSubmit(new Response('busy', { status: 503 }))
         await Promise.resolve()
       })
-      const retryBtn = await screen.findByRole<HTMLButtonElement>('button', { name: 'Send report again' })
+      const retryBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Send report again' })
       vi.spyOn(retryBtn, 'getBoundingClientRect').mockReturnValue({
         x: 20, y: 420, left: 20, top: 420, right: 140, bottom: 460, width: 120, height: 40,
         toJSON: () => ({}),
@@ -8154,7 +8159,8 @@ describe('R16 local attacker R15-P1-1 and R15-P1-2 regressions', () => {
       await waitFor(() => expect(retryBtn.disabled).toBe(true))
       expect(sealCalls).toBe(2)
 
-      // Quick rounded-corner touch on <div role="status"> before retry resolves.
+      // Quick rounded-corner touch on <div role="status"> before retry resolves. The guard's 600 ms are on the test's clock.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       dispatchPointerEvent(statusBox, 'pointerdown', { pointerId: 81, pointerType: 'touch', clientX: 239, clientY: 241 })
       const te = new Event('touchend', { bubbles: true, cancelable: true })
       statusBox.dispatchEvent(te)
@@ -8174,14 +8180,14 @@ describe('R16 local attacker R15-P1-1 and R15-P1-2 regressions', () => {
       })
 
       if (outcome === 'failed') {
-        await waitFor(() => expect(retryBtn.disabled).toBe(false))
+        expect(retryBtn.disabled).toBe(false)
         dispatchPointerEvent(retryBtn, 'pointerdown', { pointerId: 82, pointerType: 'touch', clientX: 239, clientY: 241 })
         dispatchPointerEvent(retryBtn, 'pointerup', { pointerId: 82, pointerType: 'touch', clientX: 239, clientY: 241 })
         const dupClick = dispatchClick(retryBtn, { detail: 1, clientX: 239, clientY: 241, pointerType: 'touch', pointerId: 82 })
         expect(dupClick.defaultPrevented).toBe(true)
         expect(sealCalls).toBe(2)
       } else {
-        await screen.findByText('This guidance was recorded.')
+        screen.getByText('This guidance was recorded.')
         const receiptLink = screen.getByRole('link', { name: statusLink })
         vi.spyOn(receiptLink, 'getBoundingClientRect').mockReturnValue({
           x: 20, y: 220, left: 20, top: 220, right: 245, bottom: 260, width: 225, height: 40,

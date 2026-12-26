@@ -71,6 +71,7 @@ from packages.spine import (  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
 from packages.spine.store.anchor import local_tsa_signer  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.workorder import store as wo_store  # noqa: E402
 
@@ -528,36 +529,23 @@ class Batch53TLivePgWitness(unittest.TestCase):
                 (t, r_race["report_id"]),
             )
 
-        b_err: list[BaseException] = []
-        b_done = threading.Event()
-
-        def run_b():
-            try:
-                retention.place_legal_hold(
-                    tx_b,
-                    tenant_id=t,
-                    scope={"kind": "card", "card_id": r_race["card_id"]},
-                    placed_by="dean-rivera",
-                    reason="Fictional concurrent retro-elevation race.",
-                    now=T0 + timedelta(minutes=8),
-                )
-            except BaseException as exc:
-                b_err.append(exc)
-            finally:
-                b_done.set()
-
-        th = threading.Thread(target=run_b)
-        th.start()
-        # Tx B MUST block on `spine.reports FOR SHARE` while Tx A holds the row lock!
-        self.assertFalse(
-            b_done.wait(timeout=0.35),
-            "place_legal_hold must wait on spine.reports FOR SHARE during concurrent retro-elevation",
+        # Tx B MUST block on `spine.reports FOR SHARE` while Tx A holds the row
+        # lock. Tx A holds nothing else, so a wait behind it is that lock.
+        b_out = lock_waits.behind(
+            self,
+            tx_a,
+            lambda: retention.place_legal_hold(
+                tx_b,
+                tenant_id=t,
+                scope={"kind": "card", "card_id": r_race["card_id"]},
+                placed_by="dean-rivera",
+                reason="Fictional concurrent retro-elevation race.",
+                now=T0 + timedelta(minutes=8),
+            ),
+            "place_legal_hold during a concurrent retro-elevation",
+            waiter=tx_b,
         )
-        tx_a.commit()
-        th.join(timeout=5.0)
-        self.assertTrue(b_done.is_set())
-        self.assertEqual(len(b_err), 1)
-        self.assertIsInstance(b_err[0], LookupError)
+        self.assertIsInstance(b_out, LookupError)
 
     # ── 3. [P1] #3221 ──────────────────────────────────────────────────────
 
@@ -725,35 +713,22 @@ class Batch53TLivePgWitness(unittest.TestCase):
                 (t,),
             )
 
-        pass_err: list[BaseException] = []
-        pass_done = threading.Event()
-
-        def run_pass():
-            try:
-                record_requests.pass_to_backup(
-                    tx_pass,
-                    tenant_id=t,
-                    request_id=rid1,
-                    seat="shield-officer",
-                    reason="conflict_of_interest",
-                )
-            except BaseException as exc:
-                pass_err.append(exc)
-            finally:
-                pass_done.set()
-
-        th_p = threading.Thread(target=run_pass)
-        th_p.start()
-        self.assertFalse(
-            pass_done.wait(timeout=0.35),
-            "pass_to_backup must block on spine.operators FOR SHARE while backup departure is in-flight",
+        # Tx A holds only the operators row: a wait behind it is that lock.
+        pass_out = lock_waits.behind(
+            self,
+            tx_dep,
+            lambda: record_requests.pass_to_backup(
+                tx_pass,
+                tenant_id=t,
+                request_id=rid1,
+                seat="shield-officer",
+                reason="conflict_of_interest",
+            ),
+            "pass_to_backup while the backup's departure is in flight",
+            waiter=tx_pass,
         )
-        tx_dep.commit()
-        th_p.join(timeout=5.0)
-        self.assertTrue(pass_done.is_set())
-        self.assertEqual(len(pass_err), 1)
-        self.assertIsInstance(pass_err[0], record_requests.Refused)
-        self.assertEqual(pass_err[0].why, "no_backup")
+        self.assertIsInstance(pass_out, record_requests.Refused)
+        self.assertEqual(pass_out.why, "no_backup")
         routed_to = self._q(
             app,
             "SELECT routed_to FROM spine.record_requests WHERE tenant_id = %s AND request_id = %s::uuid",
@@ -795,25 +770,16 @@ class Batch53TLivePgWitness(unittest.TestCase):
                 (t,),
             )
 
-        sw_out: list[dict] = []
-        sw_done = threading.Event()
-
-        def run_sweep():
-            try:
-                sw_out.append(record_requests.sweep(tx_sw, tenant_id=t))
-            finally:
-                sw_done.set()
-
-        th_s = threading.Thread(target=run_sweep)
-        th_s.start()
-        self.assertFalse(
-            sw_done.wait(timeout=0.35),
-            "sweep() must block on LOCK TABLE spine.operator_roles IN SHARE MODE during backup role revocation",
+        # sweep() must block on LOCK TABLE spine.operator_roles IN SHARE MODE.
+        sw_out = lock_waits.behind(
+            self,
+            tx_rev,
+            lambda: record_requests.sweep(tx_sw, tenant_id=t),
+            "sweep() while the backup's role is being revoked",
+            waiter=tx_sw,
         )
-        tx_rev.commit()
-        th_s.join(timeout=5.0)
-        self.assertTrue(sw_done.is_set())
-        self.assertEqual(sw_out[0].get("escalated"), 1)
+        self.assertIsInstance(sw_out, dict, repr(sw_out))
+        self.assertEqual(sw_out.get("escalated"), 1)
         routed2 = self._q(
             app,
             "SELECT routed_to FROM spine.record_requests WHERE tenant_id = %s AND request_id = %s::uuid",
@@ -915,24 +881,51 @@ class Batch53TLivePgWitness(unittest.TestCase):
         t = "00000000-0000-4000-8000-0000000053a6"
         self._seed_campus(t, "b53t-3225-campus", (("shield-officer", "shield_officer"),))
 
+        # The waves below make an overlap likely; this pair makes it certain. The
+        # first writer's policy is written and not yet committed when the second
+        # writer arrives: on an empty schedule, then on one with an active policy.
+        t_pair = "00000000-0000-4000-8000-0000000053a7"
+        self._seed_campus(t_pair, "b53t-3225-pair", (("shield-officer", "shield_officer"),))
+        for n in range(2):
+            first = self._app_conn(t_pair, autocommit=False)
+            second = self._app_conn(t_pair, autocommit=True)
+
+            def establish(conn, who, n=n):
+                return retention.establish_retention_policy(
+                    conn,
+                    tenant_id=t_pair,
+                    policy_ref=f"b53t-3225-pair-{n}-{who}",
+                    retention_seconds=7200 + 10 * n + who,
+                    established_by="shield-officer",
+                    now=T0 + timedelta(minutes=5 + n),
+                )
+
+            # In a transaction already open, the act is a savepoint and its lock
+            # stays; on an idle connection it would commit by itself.
+            first.execute("SELECT 1")
+            establish(first, 1)
+            out = lock_waits.behind(
+                self, first, lambda: establish(second, 2),
+                "the second policy writer", waiter=second,
+            )
+            self.assertIsInstance(out, dict, f"the second writer was refused: {out!r}")
+            self.assertEqual(out["superseded_policy_ref"], f"b53t-3225-pair-{n}-1")
+
         # Race 1: 6 concurrent threads racing from 0 policies (initial insert race)
         # Race 2: 6 concurrent threads racing to supersede the active policy (EPQ 0-row skip race)
         for wave in (1, 2):
-            barrier = threading.Barrier(6)
+            barrier = threading.Barrier(6, timeout=lock_waits.HANG)
             errors: list[BaseException] = []
             results: list[dict] = []
             lock = threading.Lock()
 
+            # Connected here, so that no worker spends the barrier's bound on it.
+            conns = [self._app_conn(t, autocommit=True) for _ in range(6)]
+
             def worker_fn(idx: int, wave_num: int = wave):
-                conn = psycopg.connect(
-                    f"postgresql://spine_app:batch53t-pg-test@127.0.0.1:"
-                    f"{db_util.PORT}/postgres",
-                    autocommit=True,
-                )
+                conn = conns[idx]
                 try:
-                    with conn.cursor() as cur:
-                        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
-                    barrier.wait(timeout=5.0)
+                    barrier.wait()
                     out = retention.establish_retention_policy(
                         conn,
                         tenant_id=t,
@@ -952,8 +945,7 @@ class Batch53TLivePgWitness(unittest.TestCase):
             threads = [threading.Thread(target=worker_fn, args=(i,)) for i in range(6)]
             for th in threads:
                 th.start()
-            for th in threads:
-                th.join(timeout=15.0)
+            lock_waits.finish(self, *threads)
 
             self.assertEqual(errors, [], f"wave {wave} must suffer zero UniqueViolation errors: {errors}")
             self.assertEqual(len(results), 6)

@@ -135,14 +135,18 @@ class AttackR1TheExcuseIsReachableByABrokenProduct(unittest.TestCase):
         sends after it, in the server's batch: that work runs inside the
         uncertain write's 250 ms by construction. Here ROWS does one more
         300 ms read at its end (a wrapper on `H._rows`): the write's 55P03 must
-        be a FAIL, never the runner's excuse (round one: it was the excuse)."""
+        be a FAIL, never the runner's excuse (round one: it was the excuse).
+        E27-W5 itself sends the organ's limits as 60 s (`gh.cutc_patient`), and
+        nothing would then time out; here they go to the server as the organ
+        asked for them."""
         from packages.spine.triage import handoff as H
         real = H._rows
 
         def slow_rows(cur, tenant_id, episode_id):
             real(cur, tenant_id, episode_id)
             cur.execute('SELECT pg_sleep(0.3)')
-        with patch.object(H, '_rows', slow_rows):
+        with patch.object(H, '_rows', slow_rows), \
+                patch.object(R.gh, 'cutc_patient', lambda conn: list(R.gh.CUTC_ORGAN_LIMITS)):
             self._a_product_verdict('E27-W5', lambda: R.GovernedHandoffCutCPerformerCure.test_E27_W5_an_uncertain_write_and_a_sibling_holding_rows_never_meet_in_a_lock_cycle(self))
 
     def test_E27_W6_a_slow_campus_write_never_hides_the_stamp_defect(self):

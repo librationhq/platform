@@ -1188,7 +1188,10 @@ class SideKickRound5AttackResistanceTest(unittest.TestCase):
 
     def test_hanging_worker_enforces_proof_timeout_deadline(self):
         import importlib.util
-        import time
+        import itertools
+        import signal
+        import threading
+        import types
         from unittest import mock
 
         spec = importlib.util.spec_from_file_location("_ac_cov_timeout", TOOL)
@@ -1201,21 +1204,49 @@ class SideKickRound5AttackResistanceTest(unittest.TestCase):
                 root = Path(tmp)
                 tree = _make_tree(root, {
                     "test_hang.py": """
-                        import time, unittest
+                        import threading, unittest
 
                         class HangTest(unittest.TestCase):
                             # acceptance-floor: AC-5 measurement
-                            def test_sleeps_too_long(self):
-                                time.sleep(2.5)
+                            def test_never_ends(self):
+                                threading.Event().wait()
                     """,
                 })
                 annotated = mod.scan_tree(tree)
-                start = time.monotonic()
-                with mock.patch.object(mod, "PROOF_TIMEOUT_SECONDS", 0.5):
-                    with self.assertRaisesRegex(ValueError, "timed out"):
-                        mod.run_execution_proof(tree, annotated)
-                elapsed = time.monotonic() - start
-                self.assertLess(elapsed, 1.8, f"timeout took too long: {elapsed:.2f}s")
+                real_popen = subprocess.Popen
+                # The tool's own clock, stepped: it stands still, so only the bounded wait on the pipe can end the
+                # worker; or the deadline has passed by the first look.
+                for case, clock in (("still waiting", itertools.repeat(0.0)), ("already late", itertools.count())):
+                    with self.subTest(case=case):
+                        workers, hung = [], threading.Event()
+
+                        def popen(*args, **kwargs):
+                            workers.append(real_popen(*args, **kwargs))
+                            return workers[-1]
+
+                        def end_the_hang():
+                            hung.set()
+                            for worker in workers:
+                                worker.kill()
+
+                        # The worker never ends by itself. Only the tool's own deadline may end it; the watchdog ends
+                        # the test when that deadline is gone.
+                        watchdog = threading.Timer(60, end_the_hang)
+                        watchdog.daemon = True
+                        watchdog.start()
+                        try:
+                            with (
+                                mock.patch.object(mod, "PROOF_TIMEOUT_SECONDS", 0.1),
+                                mock.patch.object(mod, "time", types.SimpleNamespace(monotonic=clock.__next__)),
+                                mock.patch.object(mod.subprocess, "Popen", popen),
+                                self.assertRaisesRegex(ValueError, "timed out"),
+                            ):
+                                mod.run_execution_proof(tree, annotated)
+                        finally:
+                            watchdog.cancel()
+                        self.assertFalse(hung.is_set(), "the deadline did not end the hung worker; the watchdog did")
+                        self.assertEqual([worker.returncode for worker in workers], [-signal.SIGKILL],
+                                         "the hung worker must be killed and reaped")
         finally:
             sys.modules.pop(spec.name, None)
 

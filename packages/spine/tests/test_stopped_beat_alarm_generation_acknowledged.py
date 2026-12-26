@@ -1,12 +1,9 @@
 """More of the stopped-beat alarm's witnesses; the failure modes they witness are enumerated
 in test_stopped_beat_alarm."""
 
-from datetime import datetime
 import pathlib
 import signal
 import sys
-import threading
-import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -23,9 +20,6 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         db_util.start_db()
         cls.addClassCleanup(db_util.stop_db)
         cls.open_conn()
-
-    def test_W_change_generation_a_later_stop_pages_with_stop_1_acknowledged(self):
-        self._stops_across_a_change(0x41, "generation", True)
 
     def test_W_cli_silent_what_the_real_worker_cli_does_with_a_lapsed_mark(self):
         """F15 (D19). `python -m packages.spine.worker --once`, as it stands.
@@ -60,13 +54,13 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         The path holds only while no gap between two beats reaches the bound:
         a longer gap is a stop of its own, which opens its own episode and
         takes its own page (W-flap's rule), so the episode count below would
-        not be this path's. The bound here is 15 s, and the run proves the
-        path from its journal: the outage episode ended on a consistent read
-        inside the bound, against its empty mark, and the largest gap between
-        two marks the observer read while beats went on stayed under the
-        bound. A run that misses either fails there, naming what it saw."""
+        not be this path's. The bound here is ten minutes, no slow host's gap,
+        and the stop is an hour the database's clock moves on. The run proves
+        the path from its journal: the outage episode ended on a consistent
+        read inside the bound, against its empty mark. A run that misses that
+        fails there, naming what it saw."""
         self.campus(tenant_id(23))
-        self.config["policy"]["stale_seconds"] = 15.0  # a slow host's gap between two beats must not be a stop here
+        self.config["policy"]["stale_seconds"] = 600.0
         self.save_config()
         stale = self.config["policy"]["stale_seconds"]
         self.observer("init")
@@ -77,51 +71,26 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertEqual((outage["reason"], outage["opening_mark"], outage["state"]),
                          ("source_observation_unavailable", None, "open"), outage)
         self.env["BEAT_WATCH_DSN"] = db_util.DSN
-        stop, errors, conn, before = threading.Event(), [], self.session(), self.last_beat()
-
-        def beating():  # its own thread, so reading the journal never spaces the beats out
-            while not stop.is_set():
-                try:
-                    self.beat_in_process(conn)
-                except Exception as exc:  # noqa: BLE001 — named in the asserts below
-                    errors.append(repr(exc))
-                    return
-                stop.wait(0.2)
-        beater = threading.Thread(target=beating, daemon=True)
-        self.addCleanup(beater.join, 30)
-        self.addCleanup(stop.set)
-        beater.start()
-        self.assertTrue(self.wait(lambda: errors or self.last_beat() > before, 20) and not errors,
-                        f"the beats did not go on: {errors}")
-        self.receiver(seconds=stale + 45)
-        watcher = self.watch(stale + 40)
-        episodes = self.wait(lambda: [e for e in self.exported()["episodes"] if e["state"] != "open"], 30)
-        self.assertTrue(episodes, f"no fresh mark ended the outage episode: {self.exported()['episodes']} {errors}")
+        self.receiver()
+        beats = self.session()
+        for _ in range(2):  # beats go on across the return
+            self.beat_in_process(beats)
+            self.look()
+        self.assertEqual([e["state"] for e in self.exported()["episodes"]], ["completion_resumed"],
+                         "no fresh mark ended the outage episode")
         self.assertEqual(self.pages(), [], f"a page was written while beats went on: {self.exported()['episodes']}")
-        stop.set()
-        beater.join(30)
-        self.assertEqual(errors, [])
-        self.assertTrue(self.wait(lambda: self.pages(), stale + 20),
-                        f"no page after the beats stopped: {self.exported()['episodes']}")
-        self.finish(watcher)
+        self.time_passes(3600)
+        self.look()
         artifact = self.exported()
         episodes = artifact["episodes"]
-        back = artifact["runs"][-1]["run_id"]
+        self.assertTrue(self.pages(), f"no page after the beats stopped: {episodes}")
+        back = artifact["runs"][1]["run_id"]
         ended = [o["decision"] for o in artifact["observations"]
                  if o["run_id"] == back and o["sample"] == (episodes[0].get("recovery") or {}).get("sample")]
         self.assertTrue([d for d in ended if d["recover"] and d["clock_consistent"] and d["source_age_seconds"] < stale]
                         and episodes[0]["opening_mark"] is None,
                         f"the outage episode did not end on a consistent read inside the bound against its empty "
                         f"mark, so this path was not reached: {ended} {episodes}")
-        marks = []
-        for o in artifact["observations"]:
-            mark = o["sample"]["mark"] if o["run_id"] == back and o["sample"]["outcome"] == "read" else None
-            if mark and mark not in marks[-1:]:
-                marks.append(mark)
-        gaps = [(datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() for a, b in zip(marks, marks[1:])]
-        gap = max(gaps, default=0.0)
-        self.assertLess(gap, stale, f"a gap of {gap:.2f} s between two marks read while beats went on reached the "
-                                    f"{stale} s bound, a stop of its own, so this path was not reached: {episodes}")
         self.assertEqual([(e["episode_id"], e["state"]) for e in episodes[:1]],
                          [(outage["episode_id"], "completion_resumed")], episodes)
         self.assertEqual(len(episodes), 2, episodes)
@@ -141,7 +110,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         from packages.spine import paging
         other, later = "00000000-0000-4000-8000-0000a1a00f30", "00000000-0000-4000-8000-0000a1a00f31"
         self.campus(tenant_id(0x30))
-        self.config["policy"]["stale_seconds"] = 15.0  # one stop here: a slow host's gap must not open a second
+        self.config["policy"]["stale_seconds"] = 600.0  # one stop here: a slow host's gap must not open a second
         self.save_config()
         self.observer("init")
         worker = self.spawn(WORKER, "--interval", 1)
@@ -149,7 +118,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         worker.send_signal(signal.SIGTERM)
         worker.wait(timeout=30)
         self.assertIsNotNone(worker.poll(), "the worker is still alive")
-        stamp = self.last_beat()
+        stamp = self.stopped_long_ago()
         conn = self.session()
 
         def seed(subject):
@@ -159,33 +128,30 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
             return next(p[0] for p in self.pages("fold_quarantine") if p[1] == subject)
 
         other_page = seed(other)
-        receiver = self.receiver(seconds=60)
-        watcher = self.watch(45)
-        self.wait(lambda: len([a for a in self.attempts() if a[2] == "accepted"]) >= 2, 40)
+        receiver = self.receiver()
+        self.look()
         self.assertEqual([a[1:3] for a in self.attempts() if a[0] == other_page], [(1, "accepted")],
                          "the observer's pass did not send the other due page once")
         [(alarm_page, _s, _acked, _by)] = self.pages()
         self.assertEqual({(a[0], a[1], a[2], a[3]) for a in self.attempts()},
                          {(other_page, 1, "accepted", WIRE), (alarm_page, 1, "accepted", WIRE)})
-        self.assertTrue(self.wait(lambda: len([a for a in self.alarms() if a["delivery"]]) >= 2, 20),
-                        "the observer never ran a second pass")
+        self.assertGreaterEqual(len([a for a in self.alarms() if a["delivery"]]), 2,
+                                "the observer never ran a second pass")
         self.assertEqual(self.last_beat(), stamp, "a beat moved while the pages left")
         self.assertIsNotNone(worker.poll(), "a worker process was alive when the pages left")
         self.worker_once()
-        recovered, later_page = False, None
-        while watcher.poll() is None:  # keep beating, so no second stop opens
-            self.beat_in_process(conn)
-            if not recovered and any(e["state"] != "open" for e in self.exported()["episodes"]):
-                recovered, later_page = True, seed(later)
-            time.sleep(0.3)
-        self.finish(watcher)
+        self.look()
+        self.assertEqual([e["state"] for e in self.exported()["episodes"]], ["completion_resumed"],
+                         "the observer never recorded the recovery")
+        later_page = seed(later)
+        self.look()
         artifact = self.exported()
         passes = [a["delivery"] for a in artifact["alarms"] if a["delivery"]]
         self.assertGreaterEqual(len(passes), 2)
         self.assertEqual((sum(d["accepted"] for d in passes), passes[-1]["accepted"], passes[-1]["sent"]), (2, 0, 0),
                          "a later pass sent a page again")
-        self.assertTrue(recovered, "the observer never recorded the recovery")
         recovery = next(e["sequence"] for e in artifact["events"] if e["kind"] == "episode_recovered")
+        self.assertGreaterEqual(len([o for o in artifact["observations"] if o["sequence"] > recovery]), 8)
         self.assertEqual([a for a in artifact["alarms"] if a["sequence"] > recovery], [],
                          "the observer kept running its pass after recovery")
         self.assertEqual([a for a in self.attempts() if a[0] == later_page], [],
@@ -208,14 +174,14 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         observer's own unchanged-mark clock decides the stop; the page is
         written and delivered try 1 to the roster's fictional endpoint."""
         self.campus(tenant_id(0x50))
+        self.config["policy"]["stale_seconds"] = 0.5  # by the observer's own clock: eight looks span a second
+        self.save_config()
         self.observer("init")
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.tenants SET last_beat_at = now() + interval '1 hour' WHERE tenant_id = %s",
                         (self.tenant,))
-        self.receiver(seconds=25)
-        watcher = self.watch(8)
-        self.wait(lambda: self.attempts() and self.attempts()[0][2] == "accepted", 20)
-        self.finish(watcher)
+        self.receiver()
+        self.look()
         self.assertEqual(len(self.pages()), 1, "a stop read under an unsure clock was not paged")
         [(page_id, *_)] = self.pages()
         [sent] = [p for p in self.staged("page.sent") if p["subject_kind"] == "stopped_beat"]

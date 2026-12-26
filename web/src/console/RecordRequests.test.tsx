@@ -5,6 +5,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HOLD_MS, RecordRequests } from './RecordRequests'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const SEAT = { handle: 'shield-officer' }
 const MARKUP = '<img src=x onerror="alert(1)"><b>bold</b> What do you hold?'
@@ -28,7 +31,6 @@ afterEach(() => vi.restoreAllMocks())
 const RECORD = /Hold to record this answer/
 const PASS = /Hold to pass to the backup/
 const hold = (button: HTMLElement) => { fireEvent.pointerDown(button) }
-const held = { timeout: HOLD_MS * 3 }
 
 describe('record requests for the shield seats', () => {
   it('renders her words as inert text, never as markup', async () => {
@@ -59,8 +61,9 @@ describe('record requests for the shield seats', () => {
       expect(document.activeElement).toBe(control)
     }
     hold(record)
+    await fullHold(HOLD_MS)
     await waitFor(() => expect(screen.getByRole('status').textContent)
-      .toContain('Answer recorded for aaaaaaaa'), held)
+      .toContain('Answer recorded for aaaaaaaa'))
     expect(calls.find(c => c.url.endsWith('/answer'))).toEqual({
       url: '/api/console/record-requests/aaaaaaaa-0000-4000-8000-000000000001/answer',
       body: { answer_class: 'proofing_needed' } })
@@ -78,8 +81,9 @@ describe('record requests for the shield seats', () => {
     fireEvent.change(within(article).getByLabelText('Reason to pass'),
       { target: { value: 'conflict_of_interest' } })
     hold(within(article).getByRole('button', { name: PASS }))
+    await fullHold(HOLD_MS)
     await waitFor(() => expect(screen.getByRole('status').textContent)
-      .toContain('Refused: it already has that answer, it was passed on, only the officer may pass it, or no active backup can receive it.'), held)
+      .toContain('Refused: it already has that answer, it was passed on, only the officer may pass it, or no active backup can receive it.'))
   })
 
   it('a seat that holds no shield role sees nothing', async () => {
@@ -103,8 +107,9 @@ describe('record requests for the shield seats', () => {
     await waitFor(() => expect(container.textContent).toContain('Her words were removed'))
     hold(screen.getByRole('button',
       { name: /Hold to close the flood and answer every marked request with no answer yet/ }))
+    await fullHold(HOLD_MS)
     await waitFor(() => expect(screen.getByRole('status').textContent)
-      .toContain('Flood ffffffff closed; 2 requests answered'), held)
+      .toContain('Flood ffffffff closed; 2 requests answered'))
     expect(calls.some(c => c.startsWith(
       'POST /api/console/record-requests/floods/ffffffff-0000-4000-8000-000000000001/end'
       ) && c.includes('"answer_all_not_a_record_request":true'))).toBe(true)
@@ -126,8 +131,9 @@ describe('record requests for the shield seats', () => {
     fireEvent.change(within(member).getByLabelText('Answer'),
       { target: { value: 'answered_after_proof' } })
     hold(within(member).getByRole('button', { name: RECORD }))
+    await fullHold(HOLD_MS)
     await waitFor(() => expect(calls).toContain(
-      'POST /api/console/record-requests/bbbbbbbb-0000-4000-8000-000000000002/answer'), held)
+      'POST /api/console/record-requests/bbbbbbbb-0000-4000-8000-000000000002/answer'))
   })
 
   it('offers no pass when no active backup can receive it', async () => {
@@ -150,14 +156,16 @@ describe('record requests for the shield seats', () => {
     const choice = within(article).getByLabelText('Answer') as HTMLSelectElement
     fireEvent.change(choice, { target: { value: 'not_proved' } })
     hold(within(article).getByRole('button', { name: RECORD }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Refused'), held)
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Refused'))
     expect((within(await screen.findByRole('article')).getByLabelText('Answer') as HTMLSelectElement).value)
       .toBe('not_proved')
     status = 200
     const again = within(await screen.findByRole('article')).getByRole('button', { name: RECORD })
     fireEvent.pointerUp(again)
     hold(again)
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Answer recorded'), held)
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Answer recorded'))
     expect((within(await screen.findByRole('article')).getByLabelText('Answer') as HTMLSelectElement).value)
       .toBe('')
   })
@@ -175,7 +183,7 @@ describe('record requests for the shield seats', () => {
     fireEvent.keyDown(record, { key: 'Enter' })
     fireEvent.pointerDown(record)
     fireEvent.pointerUp(record)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(posts).toEqual([])
     expect(record.textContent).toContain('answered by shield-officer · sealed')
   })

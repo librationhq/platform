@@ -107,6 +107,17 @@ def _waiters(conn, n):
     raise AssertionError(f"fixture: {n} lock waits never came")
 
 
+def settles_in(seconds):
+    """The product's bound on a seat's wait for her card
+    (`appeal.SETTLE_SECONDS`, sent to the database as its `lock_timeout` by
+    each call as it is made), set for the calls inside. Short where the
+    test's own lock outlasts the call, so the refusal is owed at any bound;
+    past `BOUND` where only the test's release may end the wait. The console
+    keeps its own copy, so `Retry-After` still says the shipped one."""
+    from packages.spine import appeal
+    return mock.patch.object(appeal, "SETTLE_SECONDS", seconds)
+
+
 class FakeWire:
     """The fictional pager's receiving side (`test_appeal_clock`'s)."""
 
@@ -1422,8 +1433,7 @@ class Races(_Campus):
             self.assertNotIn(untrue, r.text)
         self.assertEqual(r.json()["detail"], {
             "code": code, "message": appeal.CARD_HELD})
-        self.assertEqual(r.headers.get("retry-after"),
-                         str(int(appeal.SETTLE_SECONDS)))
+        self.assertEqual(r.headers.get("retry-after"), "5")
 
     def test_L1_an_act_begun_before_her_contest_is_on_her_card_before_its_seat_answers(self):  # noqa: E501
         """Issue #814 / migration 0169 per-card fence + `clock_timestamp()`:
@@ -1449,8 +1459,11 @@ class Races(_Campus):
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid)[:2], ("routed", OPS))
         page, before = self._her_page(mine["receipt"]), self._written()
-        self._busy(self._answer(OPS, aid), "card_busy")
-        self._busy(self._take(OKAFOR, aid), "card_busy")
+        from packages.spine import appeal
+        self.assertEqual(appeal.SETTLE_SECONDS, 5, "the shipped bound")
+        with settles_in(0.1):
+            self._busy(self._answer(OPS, aid), "card_busy")
+            self._busy(self._take(OKAFOR, aid), "card_busy")
         self.assertEqual(self._written(), before, "a busy refusal wrote")
         self.assertEqual(self._her_page(mine["receipt"]), page)
         act.commit()
@@ -1507,7 +1520,8 @@ class Races(_Campus):
                      "card_id = %s FOR NO KEY UPDATE",
                      (T1, mine["card_id"]))
         before = self._written()
-        self._busy(self._answer(OPS, aid), "card_busy")
+        with settles_in(0.1):
+            self._busy(self._answer(OPS, aid), "card_busy")
         self.assertEqual(self._written(), before)
         held.commit()
         self.assertEqual(self._answer(OPS, aid).status_code, 200)
@@ -1522,6 +1536,7 @@ class Races(_Campus):
         her card first (the seat's close of her report waits, then
         closes). Each held by a lock or the gate on the appeal's lock read,
         never by speed; the database's deadlock count does not move."""
+        self.enterContext(settles_in(2 * BOUND))  # a lock ends each wait
         deadlocks = self._deadlocks()
         mine, aid = self._held_by(OPS, "l4-act-first")
         act = self._connection(autocommit=False)
@@ -1868,11 +1883,11 @@ class Orders(_Campus):
             while tx.is_alive() and \
                     self.conn.execute(
                         "SELECT count(*) FROM pg_stat_activity WHERE "
-                        "wait_event_type = 'Lock' AND pid <> "
-                        "pg_backend_pid()").fetchone()[0] < 1:
+                        "%s = ANY(pg_blocking_pids(pid))",
+                        (act.info.backend_pid,)).fetchone()[0] < 1:
                 self.assertLess(time.monotonic(), deadline,
                                 "fixture: the answer neither ended nor "
-                                "waited on Lock")
+                                "waited on the act")
                 time.sleep(0.02)
             act.commit()
         answered = _result(self, tx, bx)
@@ -1980,6 +1995,7 @@ class Orders(_Campus):
     def test_O1_every_order_of_an_act_and_her_contest_agrees_with_the_record(self):  # noqa: E501
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
         self.assertEqual(len(ORDER_CELLS), 40)
+        self.enterContext(settles_in(2 * BOUND))  # the act ends each wait
         for cell in ORDER_CELLS:
             with self.subTest(cell="/".join(map(str, cell))):
                 self._cell(*cell)

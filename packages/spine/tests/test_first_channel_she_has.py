@@ -35,7 +35,8 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.tests import test_withdrawn_fallback as wf  # noqa: E402
 
 T1 = wf.T1
-TZ = "America/Los_Angeles"
+#: the campus clock `_quiet_over` sets: a zone without daylight saving
+TZ = "America/Phoenix"
 STAGGER = "staggered 15 min behind the primary channel"
 
 

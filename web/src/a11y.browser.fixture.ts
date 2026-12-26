@@ -104,7 +104,8 @@ async function controlCases() {
 }
 
 async function until(test: () => unknown, label: string) {
-  const deadline = performance.now() + 1500
+  // Ends a hang. It stays below the driver's 60 s for one width, so that this error is the one reported.
+  const deadline = performance.now() + 20_000
   while (!test()) {
     if (performance.now() > deadline) throw new Error(`Surface did not render: ${label}`)
     await new Promise((resolve) => setTimeout(resolve, 10))

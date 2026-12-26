@@ -5,7 +5,6 @@ from datetime import datetime
 import pathlib
 import signal
 import sys
-import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -28,15 +27,17 @@ class StoppedBeatAlarmEndToEnd(StoppedBeatAlarmEndToEndFixture, unittest.TestCas
         Subsumes W-road's road on the seeded campus and the acknowledgement
         half of W-recovery."""
         self.observer("init")
+        others = self.sessions()
         worker = self.spawn(WORKER, "--interval", 1)
         first = self.wait(self.last_beat, 40)
         self.assertTrue(self.wait(lambda: (self.last_beat() or first) > first, 20), "the worker was not beating")
         worker.send_signal(signal.SIGKILL)
         worker.wait(timeout=10)
-        receiver = self.receiver(seconds=30)
-        watcher = self.watch(10)
-        self.wait(lambda: self.frames(), 20)
-        self.finish(watcher)
+        self.assertTrue(self.wait(lambda: self.sessions() <= others, 60),
+                        "the killed worker's session still runs, and a last beat of it could still commit")
+        self.stopped_long_ago()
+        receiver = self.receiver()
+        self.look()
         artifact = self.exported()
         episode = artifact["episodes"][-1]["episode_id"]
         mine = self.mine(episode)
@@ -66,26 +67,24 @@ class StoppedBeatAlarmEndToEnd(StoppedBeatAlarmEndToEndFixture, unittest.TestCas
         """F8. Beats resume: the observer records recovery and stops running
         its pass; only the acknowledge route, under a person's name, answers
         the page; the console shows both."""
-        self.config["policy"]["stale_seconds"] = 10.0  # one stop here: a slow host's gap must not open a second
+        self.config["policy"]["stale_seconds"] = 600.0  # one stop here: a slow host's gap must not open a second
         self.save_config()
         self.observer("init")
         self.worker_once()
-        receiver = self.receiver(seconds=60)
-        watcher = self.watch(40)
-        self.wait(lambda: self.exported()["episodes"] and self.mine(self.exported()["episodes"][-1]["episode_id"]), 30)
+        self.stopped_long_ago()
+        receiver = self.receiver()
+        self.look()
         episode = self.exported()["episodes"][-1]["episode_id"]
         self.assertEqual(len(self.mine(episode)), 1, "the stop wrote no page")
         self.worker_once()
-        conn = self.session()
-        while watcher.poll() is None:  # keep beating, so no second stop opens
-            self.beat_in_process(conn)
-            time.sleep(0.3)
-        self.finish(watcher)
+        self.look()
         artifact = self.exported()
         recoveries = [e["sequence"] for e in artifact["events"] if e["kind"] == "episode_recovered"
                       and e["data"]["episode_id"] == episode]
         self.assertTrue(recoveries, "the observer never recorded the recovery")
         recovered = recoveries[0]
+        self.assertGreaterEqual(len([o for o in artifact["observations"] if o["sequence"] > recovered]), 2,
+                                "no look after the recovery, so no pass after it shows nothing")
         after = [a for a in artifact.get("alarms", []) if a["sequence"] > recovered and a["episode_id"] == episode]
         self.assertEqual(after, [], "the observer kept running its pass after recovery")
         [(page_id, _s, acked_at, _by)] = self.mine(episode)
@@ -131,11 +130,10 @@ class StoppedBeatAlarmExport(StoppedBeatAlarmExportFixture, unittest.TestCase):
         card = self.card()
         self.observer("init")
         self.worker_once()
-        receiver = self.receiver(seconds=30)
-        watcher = self.watch(8)
-        self.wait(lambda: self.attempts() and self.attempts()[0][2] == "accepted", 20)
+        self.stopped_long_ago()
+        receiver = self.receiver()
+        self.look()
         self.assertEqual(len(self.pages()), 1, "the alarm wrote no page to measure")
-        self.finish(watcher)
         self.close_children()
         self.assertEqual(receiver.returncode, 0)
         self.assert_green_inside_the_tenant_checkpoint(self.verdicts(card, "alarm.json"), "alarm.json",

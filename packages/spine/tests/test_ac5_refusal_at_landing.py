@@ -38,14 +38,14 @@ def collect_refusal(case, *, before_landing):
                 return self.drive(receipt, call, health)
             if not before_landing:
                 row.update(base="triage_review", intake_rank=3, floored=False)
-                case.assertTrue(landing_read.wait(3))
+                case.assertTrue(landing_read.wait(60))
             facts = self.drive(receipt, call, health)
             case.assertTrue(call.native_refusal)
             case.assertEqual(facts["causes"], {"refusal"})
             # The fictional step store and its public projection are independent.
             recorded_steps[receipt.report_id] = "native_refusal"
             if before_landing:
-                case.assertTrue(landing_read.wait(3))
+                case.assertTrue(landing_read.wait(60))
             pass_finishing.set()
             return facts
 
@@ -80,9 +80,13 @@ def collect_refusal(case, *, before_landing):
 
 class RefusalAtLanding(unittest.TestCase):
     def test_an_earlier_refusal_needs_first_lane_priority_on_the_first_actionable_page(self):
-        baseline = [collect("fictional-control-a"), collect("fictional-control-b")]
-        timely = collect_refusal(self, before_landing=False)
+        with routes.ticking_clock():
+            baseline = [collect("fictional-control-a"), collect("fictional-control-b")]
+            timely = collect_refusal(self, before_landing=False)
+            late = collect_refusal(self, before_landing=True)
         self.assertEqual(grade([*baseline, timely]), (0, 780, []))
-        late = collect_refusal(self, before_landing=True)
         status, timed, failures = grade([*baseline, late])
         self.assertNotEqual(status, 0, f"Credited {timed} timings with an already recorded refusal: {failures}")
+        refused = next(r for r in late.observations if r.fixture_key == "model_refusal-001")
+        self.assertIn(f"fictional-sealed-before-True/model_refusal-001: expected effective rank 1 for "
+                      f"{refused.intake_id}, observed 3", failures)

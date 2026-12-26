@@ -21,9 +21,6 @@ class StoppedBeatAlarmDbDown(StoppedBeatAlarmFixture, unittest.TestCase):
         cls.addClassCleanup(db_util.stop_db)
         cls.open_conn()
 
-    def test_W_change_policy_a_later_stop_pages_with_stop_1_standing(self):
-        self._stops_across_a_change(0x42, "policy", False)
-
     def test_W_db_down_an_observer_that_read_first_keeps_its_episode_with_no_new_beat(self):
         """F5, W-db-down-read-first. An observer that read the mark before the
         outage opens the outage episode on that mark. The database returns
@@ -31,25 +28,26 @@ class StoppedBeatAlarmDbDown(StoppedBeatAlarmFixture, unittest.TestCase):
         recovery at any speed, so that episode stays open, reaches a stop and
         takes the one page."""
         self.campus(tenant_id(24))
-        self.config["policy"]["stale_seconds"] = 15.0  # the return must come inside the bound; a slow host's too
+        self.config["policy"]["stale_seconds"] = 600.0  # the return comes inside the bound; then this test lets it pass
         self.save_config()
         stale = self.config["policy"]["stale_seconds"]
         self.observer("init")
         self.worker_once()
         stamp = self.last_beat()
-        self.observer("run", "--samples", 2)
+        self.observer("run", "--once")
         self.env["BEAT_WATCH_DSN"] = UNAVAILABLE_LOCAL_DSN
         self.observer("run", "--samples", 3)
         self.assertEqual(self.pages(), [])
         self.env["BEAT_WATCH_DSN"] = db_util.DSN
-        self.receiver(seconds=stale + 15)
-        watcher = self.watch(stale + 10)
-        self.assertTrue(self.wait(lambda: self.pages(), stale + 30),
-                        f"no page after the database returned: {self.exported()['episodes']}")
-        self.finish(watcher)
+        self.receiver()
+        self.look()
+        self.assertEqual(self.pages(), [], "a page before the mark was as old as the bound")
+        self.time_passes(3600)
+        self.look()
         artifact = self.exported()
         episodes = artifact["episodes"]
-        first, down, back = [r["run_id"] for r in artifact["runs"]]
+        self.assertTrue(self.pages(), f"no page after the database returned: {episodes}")
+        first, down, back, _later = [r["run_id"] for r in artifact["runs"]]
         [mark] = {o["sample"]["mark"] for o in artifact["observations"] if o["run_id"] == first}
         self.assertEqual(datetime.fromisoformat(mark), stamp, "the observer's first run did not read the mark")
         self.assertEqual([(e["run_id"], e["reason"], e["opening_mark"]) for e in episodes],

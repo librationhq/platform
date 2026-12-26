@@ -907,6 +907,21 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
     def test_sms_burst_collapse_never_logs_phone_number_and_legacy_row_drains_cleanly(self):
         phone = "+12015550142"
         sms_text = "The parking gate keypad blinks red on level two."
+        # The logged row holds two ids. Random ones hold "0142" by chance about
+        # once in 2,300 runs, so this test issues every id itself, a plain count
+        # that does not reach the number's ending. The search below still covers
+        # the whole row, ids included: an id built from the number is a leak
+        # like any other.
+        issued: list[str] = []
+
+        def next_id() -> uuid.UUID:
+            made = uuid.UUID(f"aaaaaaaa-aaaa-4aaa-8aaa-{len(issued) + 0xb00000000000:012x}")
+            issued.append(str(made))
+            return made
+
+        ids = mock.patch.object(uuid, "uuid4", next_id)
+        ids.start()
+        self.addCleanup(ids.stop)
         self.assertEqual(
             self._submit(sms_text, channel="member_sms", ref=phone)["disposition"],
             "admitted",
@@ -925,7 +940,11 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
         blob = json.dumps(logs[0])
         self.assertNotIn(phone, blob)
         self.assertNotIn(phone.lstrip("+"), blob)
-        self.assertNotIn("0142", blob)
+        local, last = phone[-7:], phone[-4:]
+        for ending in (local, f"{local[:3]}-{last}", last):
+            self.assertNotIn(ending, blob)
+        for field in ("id", "overflow_id"):
+            self.assertIn(logs[0][field], issued)
         self.assertNotIn("keypad", blob)
         self.assertEqual(non_fictional_pii(blob), [])
 

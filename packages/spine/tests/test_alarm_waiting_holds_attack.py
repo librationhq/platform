@@ -26,8 +26,8 @@ identities only.
 """
 import os
 import pathlib
+import re
 import sys
-import threading
 import time
 import unittest
 from unittest import mock
@@ -258,11 +258,12 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
         and, refused "an alarm may be arriving ... try again", tried again,
         as its sentence says: each try holds its card's row and waits up to
         50 ms on the channel lock, queued behind the reports. The arrival
-        lets go when the first report has waited 0.85 s by the database's
-        own clock, so the reports' own deadlock checks (the database's 1 s)
-        come while the alarms take the channel lock in turn and meet their
+        lets go once every close has been refused once, so each is in its
+        tries. The alarms then take the channel lock in turn and meet their
         cards' rows, each held by a close waiting on that lock behind the
-        reports. What is asked: no deadlock (the issue's acceptance: the
+        reports; and the database looks for a cycle 10 ms into each of the
+        doors' waits (`deadlock_timeout`, 1 s as shipped, set for the test's
+        login alone), so it looks while a 50 ms wait still stands. What is asked: no deadlock (the issue's acceptance: the
         database's deadlock count unchanged); every report admitted and
         every alarm answered, never an error; every close refused; and
         after the drain every card held. The cure's lock table says a
@@ -271,6 +272,13 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
         three times in the test, since the database's check comes on its
         own timer: the count must stay unchanged in all three."""
         n, m = 12, 4
+        self.conn.execute(  # the login goes with the class, and this with it
+            f"ALTER ROLE {nw.APP_LOGIN} SET deadlock_timeout = '10ms'")
+        self.addCleanup(self.conn.execute, f"ALTER ROLE {nw.APP_LOGIN} "
+                        "RESET deadlock_timeout")
+        with psycopg.connect(self.app_dsn) as door:
+            self.assertEqual(door.execute(
+                "SHOW deadlock_timeout").fetchone(), ("10ms",))
         rounds = []
         for _ in range(3):
             rounds.append(self._one_convoy(n, m))
@@ -300,6 +308,13 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
             cards.append((report, made._alarm(tag)))
         d0 = nw._deadlocks(self.conn)
         arrival = self._seat_conn()
+
+        def clients():
+            return {pid for (pid,) in self.conn.execute(
+                "SELECT pid FROM pg_stat_activity WHERE datname = "
+                "current_database() AND backend_type = 'client backend'")}
+        standing = clients()
+        tried = set()
 
         def until(pred):
             deadline = time.monotonic() + BOUND
@@ -340,6 +355,7 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
                         except Exception as exc:  # noqa: BLE001
                             if ALARM_MAY_BE_ARRIVING not in str(exc):
                                 return type(exc).__name__
+                            tried.add(report["card_id"])
             return "never decided"
         with mock.patch.object(app_module, "_conn",
                                nw._app_conn(self.app_dsn)):
@@ -365,29 +381,19 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
                 until(lambda: waiting_on_the_channel() >= n + m)
                 closes = [made._run(lambda r=report: close_until_decided(r))
                           for report, _ in cards]
-                # the arrival lets go at 0.85 s of the first report's wait,
-                # read from the database's own clock
-                until(lambda: self.conn.execute(
-                    "SELECT coalesce(max(extract(epoch FROM "
-                    "clock_timestamp() - query_start)), 0) >= 0.85 FROM "
-                    "pg_stat_activity WHERE datname = current_database() "
-                    "AND wait_event = 'advisory' AND pid <> %s AND query "
-                    "LIKE %s", (arrival.info.backend_pid,
-                                "%advisory_xact_lock%")).fetchone()[0])
+                until(lambda: len(tried) >= n
+                      or not any(t.is_alive() for t, _ in closes))
             nw._answered(alarms + reports + closes)
             told = [made._result(self, t, b) for t, b in alarms]
             filed = [made._result(self, t, b) for t, b in reports]
             closed = [made._result(self, t, b) for t, b in closes]
+        # a session hands in its statistics as it ends, before it leaves
+        # `pg_stat_activity`: once this convoy's have left, the count is whole
+        until(lambda: not clients() - standing)
+        seen = nw._deadlocks(self.conn) - d0
         self._due()
         intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
         finals = [self._card(r["card_id"])[0] for r, _ in cards]
-        # the database's statistics are flushed after the fact: read until
-        # they settle or the bound passes
-        deadline = time.monotonic() + 2
-        seen = nw._deadlocks(self.conn) - d0
-        while time.monotonic() < deadline:
-            time.sleep(0.1)
-            seen = nw._deadlocks(self.conn) - d0
         return {"deadlocks": seen,
                 "not_admitted": [f for f in filed if f != (200, "admitted")],
                 "errors": [t for t in told if not isinstance(t, tuple)],
@@ -409,32 +415,43 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
         door then waits for it without a bound (the door's own wait on that
         lock), the intake drain's try fails each tick, and every seat's act
         on a card that can hold is refused.
-        Built: a session at the web door takes the channel lock and lets it
-        go after 40 to 60 ms (swept, one millisecond a step), while a seat's
-        not-campus close on a card that can hold, by the route's own
-        function on one long-lived connection, asks for it under the act's
-        50 ms bound; the close is rolled back each time, so the card stays
-        able to hold. After each try, whatever the close's outcome, the
-        seat's connection must hold no advisory lock. (A race, so it is
-        swept 400 times; at this head about one try in twenty leaves the
-        lock held.) Once one is left, another member's report at the web
-        door is read waiting on it."""
-        from packages.spine.route.apply import ActionRefused
+        That race is the timer's, so it is not run here: it needs a
+        statement that WAITS for the channel lock, or a lock that is the
+        SESSION's. Built: on one long-lived connection, whose every statement
+        is kept, a seat's not-campus close by the route's own function on a
+        card that can hold, first while a session at the web door holds the
+        channel lock (refused as busy), then with the door free (admitted;
+        the caller rolls it back). On both roads each statement that names an
+        advisory lock is a TRY at TRANSACTION level, whatever its lane, and
+        the connection holds no advisory lock once the act has ended; then
+        another member's report at the web door is admitted at once.
+        (Until 2026-12-25 the race itself was swept, 400 tries of 40 to
+        60 ms: about one in twenty left the lock held on the head it was
+        written against.)"""
+        from packages.spine.route.apply import (
+            DOOR_BUSY_REFUSAL, ActionRefused)
         from packages.spine.triage import ratify
         report, tag = self._report()
         card, key = report["card_id"], f"{db_util.TENANT}:member_web"
         door, seat = self._seat_conn(), self._seat_conn()
         spid = seat.info.backend_pid
+        asked = []
+
+        class Kept(psycopg.Cursor):
+            def execute(self, query, *args, **kwargs):
+                asked.append(query if isinstance(query, str)
+                             else query.as_string(self)
+                             if hasattr(query, "as_string") else str(query))
+                return super().execute(query, *args, **kwargs)
+        seat.cursor_factory = Kept
 
         class Undo(Exception):
             pass
-        left, outcomes, blocked = [], {}, None
-        for i in range(400):
-            door.execute("BEGIN")
-            door.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (key,))
-            timer = threading.Timer(0.040 + (i % 21) * 0.001,
-                                    lambda: door.execute("COMMIT"))
-            timer.start()
+
+        def close():
+            """What the close came to, and the advisory locks its session
+            holds once it has ended."""
+            asked.clear()
             try:
                 with seat.transaction():
                     try:
@@ -444,40 +461,43 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
                             reason="Fictional: not this campus.")
                         outcome = "admitted"
                     except ActionRefused as exc:
-                        outcome = ("may be arriving" if "may be arriving"
-                                   in str(exc) else "refused")
+                        outcome = str(exc)
                     raise Undo
             except Undo:
                 pass
-            timer.join()
-            outcomes[outcome] = outcomes.get(outcome, 0) + 1
-            held = self.conn.execute(
+            names = [name for q in asked
+                     for name in re.findall(r"pg_\w*advisory\w*", q)]
+            self.assertTrue(names, "the act never asked for the channel lock")
+            for name in names:
+                self.assertRegex(
+                    name, r"\Apg_try_advisory_xact_lock(_shared)?\Z",
+                    "the act waits for a lock, or takes one that is its "
+                    "session's and outlives it")
+            return outcome, self.conn.execute(
                 "SELECT count(*) FROM pg_locks WHERE pid = %s AND locktype = "
-                "'advisory' AND granted", (spid,)).fetchone()[0]
-            if held:
-                left.append(outcome)
-                if blocked is None:
-                    # another member's report at the web door, meanwhile
-                    other = made._client()
-                    self.addCleanup(other.close)
-                    tr, br = made._run(lambda: other.post(
-                        "/api/reports", json={
-                            "reporter_ref": "door-locked@example.edu",
-                            "content_text": "The fictional door-locked hall "
-                                            "light is out."}))
-                    waited, _ = _blocked_or_done(self.conn, tr, [spid])
-                    blocked = waited
-                    seat.execute("SELECT pg_advisory_unlock_all()")
-                    made._result(self, tr, br)
-                else:
-                    seat.execute("SELECT pg_advisory_unlock_all()")
+                "'advisory'", (spid,)).fetchone()[0]
+        with door.transaction():
+            door.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (key,))
+            outcome, held = close()
+        self.assertIn(DOOR_BUSY_REFUSAL, outcome)
+        self.assertEqual(held, 0, "refused as busy, the seat's session still "
+                         "holds the web door's channel lock")
+        self.assertEqual(close(), ("admitted", 0),
+                         "with the door free: the act, and the locks held "
+                         "once it had ended")
         self.assertEqual(self._card(card), ("none", "received"),
                          "fixture: the card moved")
-        self.assertEqual(
-            left, [], f"after {len(left)} of 400 tries ({outcomes}) the "
-            "seat's connection still held the web door's channel lock once "
-            "its act had ended; another member's report at the door waited "
-            f"on it: {blocked}")
+        # another member's report at the web door, on the same key
+        other = made._client()
+        self.addCleanup(other.close)
+        tr, br = made._run(lambda: other.post(
+            "/api/reports", json={
+                "reporter_ref": "door-locked@example.edu",
+                "content_text": "The fictional door-locked hall light is "
+                                "out."}))
+        self.assertEqual(_blocked_or_done(self.conn, tr, [spid]),
+                         (False, None), "her report waits on the seat")
+        self.assertEqual(made._result(self, tr, br).status_code, 200)
 
     def test_OPEN_a_refused_close_names_an_alarm_only_when_one_may_be_for_this_report(self):
         """OPEN (attack on #808, round three: the cure's F1; owned by #821).

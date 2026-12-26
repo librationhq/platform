@@ -46,7 +46,7 @@ class PollingPages(unittest.TestCase):
                            if row["content_text"].endswith("AC-5 first_failure-001."))
                 waiting.append(old["report_id"])
                 site.step_store[old["report_id"]] = source
-            self.assertTrue(sampled.wait(3))
+            self.assertTrue(sampled.wait(60))
             with site.commit_lock:
                 old["intake_rank"] = 1
             return site.drive(receipt, call, health)
@@ -107,7 +107,7 @@ class PollingPages(unittest.TestCase):
 
         try:
             site.setUp()
-            with patch.object(collector, "_operator_landing", side_effect=observe), \
+            with routes.ticking_clock(), patch.object(collector, "_operator_landing", side_effect=observe), \
                     patch.object(collector, "_sample_page", side_effect=handled_between_pages):
                 run = collector.collect_run(site.client, "fictional-handled", site.drive, poll_seconds=0.001)
         finally:

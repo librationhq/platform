@@ -37,7 +37,6 @@ import os
 import pathlib
 import re
 import sys
-import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -606,19 +605,17 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
                 },
             ),
         ):
-            t0 = time.perf_counter()
             resp = self.client.post(
                 path,
                 content=raw_body,
                 headers={"content-type": "application/x-www-form-urlencoded"},
             )
-            elapsed = time.perf_counter() - t0
-        return resp, elapsed, seen_during_tripwire
+        return resp, seen_during_tripwire
 
     def test_post_ask_runs_tripwire_outside_db_conn_and_bounds_255kib_ufdfa(self):
         # 255 KiB of U+FDFA (85,000 chars -> 1.53M NFKD chars if unbounded).
         payload = b"words=" + ("\ufdfa" * 85_000).encode("utf-8")
-        resp, elapsed, calls = self._run_monitored_post("/ask", payload)
+        resp, calls = self._run_monitored_post("/ask", payload)
 
         self.assertEqual(resp.status_code, 422)
         self.assertIn(ask_door.WHY_TOO_LONG, html.unescape(resp.text))
@@ -636,13 +633,9 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
                 record_requests.WORDS_MAX,
                 f"POST /ask passed {scanned_len} chars (> WORDS_MAX) to tripwire_hit()",
             )
-        self.assertLess(
-            elapsed,
-            1.5,
-            f"POST /ask 255 KiB U+FDFA stalled for {elapsed:.2f}s",
-        )
+        self.assertLessEqual(len(calls), 3, "POST /ask scanned more than a head, a bridge and a tail")
         # Valid submission also runs tripwire outside _conn.
-        ok_resp, _ok_dt, ok_calls = self._run_monitored_post(
+        ok_resp, ok_calls = self._run_monitored_post(
             "/ask", f"words={DANGER}".encode("utf-8")
         )
         self.assertEqual(ok_resp.status_code, 200)
@@ -651,10 +644,11 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
 
     def test_post_ask_report_runs_tripwire_outside_db_conn_and_bounds_invalid_ufdfa(self):
         payload = b"words=" + ("\ufdfa" * 85_000).encode("utf-8")
-        resp, elapsed, calls = self._run_monitored_post("/ask/report", payload)
+        resp, calls = self._run_monitored_post("/ask/report", payload)
 
         self.assertEqual(resp.status_code, 422)
         self.assertIn(ask_door.REPORT_REFUSED, html.unescape(resp.text))
+        self.assertTrue(calls, "tripwire_hit should still inspect a bounded prefix on /ask/report")
         for active_conns, scanned_len in calls:
             self.assertEqual(
                 active_conns,
@@ -666,11 +660,7 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
                 ask_door._REPORT_MAX_CHARS,
                 f"POST /ask/report passed {scanned_len} invalid chars (> _REPORT_MAX_CHARS) to tripwire_hit()",
             )
-        self.assertLess(
-            elapsed,
-            1.5,
-            f"POST /ask/report 255 KiB U+FDFA stalled for {elapsed:.2f}s",
-        )
+        self.assertLessEqual(len(calls), 3, "POST /ask/report scanned more than a head, a bridge and a tail")
 
         # Oversized & NUL emergency submissions STILL receive §5.8 deflection.
         for label, bad_words in (
@@ -678,7 +668,7 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
             ("nul_emergency", f"{DANGER}\x00."),
         ):
             with self.subTest(case=label):
-                r_em, _dt, em_calls = self._run_monitored_post(
+                r_em, em_calls = self._run_monitored_post(
                     "/ask/report", b"words=" + bad_words.encode("utf-8")
                 )
                 self.assertEqual(r_em.status_code, 422, label)
@@ -686,7 +676,7 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
                 self.assertTrue(all(c[0] == 0 for c in em_calls), label)
 
         # Valid report submission also runs tripwire outside _conn.
-        r_ok, _dt_ok, ok_calls = self._run_monitored_post(
+        r_ok, ok_calls = self._run_monitored_post(
             "/ask/report", f"words={DANGER}".encode("utf-8")
         )
         self.assertEqual(r_ok.status_code, 200)
@@ -703,7 +693,7 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
         ):
             with self.subTest(case=label):
                 payload = b"words=" + raw_words.encode("utf-8")
-                resp, _dt, _calls = self._run_monitored_post("/ask", payload)
+                resp, _calls = self._run_monitored_post("/ask", payload)
                 self.assertEqual(resp.status_code, 422, label)
                 self.assertLessEqual(
                     len(resp.content),
@@ -719,7 +709,7 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
             ("20001_z", "z" * 20_001, False),
         ):
             with self.subTest(preserve=label):
-                resp, _dt, _calls = self._run_monitored_post(
+                resp, _calls = self._run_monitored_post(
                     "/ask", b"words=" + words.encode("utf-8")
                 )
                 self.assertEqual(resp.status_code, 422, label)

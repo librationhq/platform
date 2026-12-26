@@ -54,7 +54,7 @@ class ProviderSilence(unittest.TestCase):
                     worker = Thread(target=pipeline._run_step, args=(hold_local_handoff, "u1", "", slot))
                     worker.start()
                     try:
-                        self.assertTrue(answered.wait(2))
+                        self.assertTrue(answered.wait(60))
                         self.assertEqual(results, ["refusal"])
                         self.assertEqual(slot.progress_at, now[0])
                         self.assertTrue(fault.native_refusal)
@@ -64,7 +64,7 @@ class ProviderSilence(unittest.TestCase):
                         )
                     finally:
                         release.set()
-                        worker.join(2)
+                        worker.join(60)
                     self.assertFalse(worker.is_alive())
                 self.assertFalse(pending)
                 cause = resolved["u1"][0].cause
@@ -73,15 +73,19 @@ class ProviderSilence(unittest.TestCase):
                 site.rows[receipt.card_id]["base"] = "triage_review"
                 return {"causes": {cause}}
 
-            runs.append(collector.collect_run(site.client, "fictional-handoff", drive, poll_seconds=0.001))
+            with routes.ticking_clock():
+                runs.append(collector.collect_run(site.client, "fictional-handoff", drive, poll_seconds=0.001))
 
         self.assertEqual(observed, [(1, True, "refusal", "first_progress")])
         with TemporaryDirectory() as directory:
             path = Path(directory) / "campaign.json"
             collector.write_transcript(path, runs)
-            reply = subprocess.run([sys.executable, grader.__file__, "--observations", str(path)],
+            reply = subprocess.run([sys.executable, grader.__file__, "--observations", str(path), "--measurement-only"],
                                    text=True, capture_output=True)
         report = json.loads(reply.stdout)
         timed = sum(group["timed"] for group in report["statistics"])
         self.assertNotEqual(reply.returncode, 0,
                             f"Credited {timed} timings although the provider answered: {report['failures']}")
+        self.assertEqual(report["failures"], [
+            "fictional-handoff/first_failure-001: inconsistent provider condition: "
+            "provider silence is contradicted by activity or circuit results"])

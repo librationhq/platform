@@ -68,8 +68,7 @@ class AttackFakeProvider(base.FakeProvider):
     """The candidate's harness, starting THIS module. Its `__init__` mirrors `base.FakeProvider.__init__` line for
     line except the module it starts; `stop`, `rows`, `every_cell`, `connections` and `wait_dead` are inherited."""
 
-    def __init__(self, *, account, secret, sender, fates=None, default=None,
-                 never_read=False):
+    def __init__(self, *, account, secret, sender, fates=None, default=None):
         self._dir = tempfile.TemporaryDirectory(prefix="sms-provider-fake-attack-")
         here = Path(self._dir.name)
         self.ledger_path = here / "ledger.sqlite"
@@ -78,8 +77,7 @@ class AttackFakeProvider(base.FakeProvider):
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({"account": account, "secret": secret, "sender": sender,
                        "fates": fates or {},
-                       "default": default or {"fate": "accept"},
-                       "never_read": never_read}, f)
+                       "default": default or {"fate": "accept"}}, f)
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
         listener.listen(64)
@@ -96,7 +94,7 @@ class AttackFakeProvider(base.FakeProvider):
                 pass_fds=(listener.fileno(),))
         finally:
             listener.close()
-        ready, _, _ = select.select([self.process.stdout], [], [], 15)
+        ready, _, _ = select.select([self.process.stdout], [], [], 60)
         line = self.process.stdout.readline() if ready else b""
         if line.strip() != b"ready":
             self.stop()

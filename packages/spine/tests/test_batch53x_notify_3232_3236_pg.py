@@ -24,7 +24,6 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
-import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -275,38 +274,37 @@ class Batch53XNotifyPgTest(unittest.TestCase):
             harmed_recipients=["student-53x@example.edu"],
         )
 
-        misses: list[int] = []
-        stop = threading.Event()
+        # The fold commits right after the reader's first statement that reads
+        # the sealed or the staged corrections: the one point at which a read
+        # made of two statements finds the row in neither place.
+        folds: list[dict] = []
 
-        def _reader():
-            with psycopg.connect(app_dsn, autocommit=False) as rconn:
-                with rconn.cursor() as rcur:
-                    rcur.execute("SET ROLE spine_app")
-                    rcur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
-                rconn.commit()
-                i = 0
-                while not stop.is_set():
-                    with rconn.transaction():
-                        h = correction_mod.active_correction_holds(
-                            rconn, tenant_id=tenant, card_id=card_race
-                        )
-                    if not h:
-                        misses.append(i)
-                    i += 1
+        class FoldAfterTheFirstRead(psycopg.Cursor):
+            def execute(self, query, params=None, **kw):
+                answer = super().execute(query, params, **kw)
+                text = str(query)
+                if not folds and ("spine.events" in text or "spine.event_staging" in text):
+                    folds.append(fold_staging(owner, tenant_id=tenant))
+                return answer
 
-        t = threading.Thread(target=_reader, daemon=True)
-        t.start()
-        try:
-            fold_staging(owner, tenant_id=tenant)
+        with psycopg.connect(
+            app_dsn, autocommit=False, cursor_factory=FoldAfterTheFirstRead
+        ) as rconn:
+            rconn.execute("SET ROLE spine_app")
+            rconn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+            rconn.commit()
+            with rconn.transaction():
+                during = correction_mod.active_correction_holds(
+                    rconn, tenant_id=tenant, card_id=card_race
+                )
+            self.assertEqual(len(folds), 1, "the read never touched the corrections")
+            self.assertGreaterEqual(folds[0]["sealed"], 1, folds)
+            self.assertTrue(during, "active_correction_holds experienced a READ COMMITTED fold tear")
             # Also confirm post-fold holds remain non-empty.
-            after_holds = correction_mod.active_correction_holds(
-                app, tenant_id=tenant, card_id=card_race
-            )
-            self.assertTrue(after_holds)
-        finally:
-            stop.set()
-            t.join(timeout=5.0)
-        self.assertEqual(misses, [], "active_correction_holds experienced a READ COMMITTED fold tear")
+            with rconn.transaction():
+                self.assertTrue(correction_mod.active_correction_holds(
+                    rconn, tenant_id=tenant, card_id=card_race
+                ))
 
     def test_3233_and_3234_subclass_and_cyclic_policy_forgeries_persist_nothing(self):
         tenant = "00000000-0000-4000-8000-000000005302"

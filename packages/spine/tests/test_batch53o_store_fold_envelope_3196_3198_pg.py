@@ -58,6 +58,7 @@ from packages.spine.store.envelope import (  # noqa: E402
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
 
@@ -734,44 +735,35 @@ class Batch53OStoreFoldEnvelopeLivePgWitness(unittest.TestCase):
 
         conn_hold = self._app_conn(t, autocommit=False)
         conn_shred = self._app_conn(t, autocommit=True)
-        shred_started = threading.Event()
-        shred_box: dict = {}
-
         with conn_hold.cursor() as cur:
             cur.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                 (_legal_hold_lock_key(t),),
             )
-
-        def _race_shred():
-            shred_started.set()
-            try:
-                shred_envelope(conn_shred, tenant_id=t, dek_id=dek_race)
-                shred_box["ok"] = True
-            except Exception as exc:  # noqa: BLE001
-                shred_box["exc"] = exc
-
-        th_race = threading.Thread(target=_race_shred, daemon=True)
-        th_race.start()
-        self.assertTrue(shred_started.wait(BOUND))
-        with conn_hold.cursor() as cur:
-            cur.execute("SELECT pg_sleep(0.06)")
-        race_hold = retention.place_legal_hold(
+        # The shred is seen waiting BEFORE place_legal_hold runs: that call takes
+        # the slice lock as well, which would hide a shred that does not take
+        # the legal-hold lock.
+        placed_race: list[dict] = []
+        shred_out = lock_waits.behind(
+            self,
             conn_hold,
-            tenant_id=t,
-            scope={"kind": "card", "card_id": c_race},
-            placed_by="shield-officer",
-            reason="Concurrent hold beats shred",
-            now=T0 + timedelta(seconds=50),
+            lambda: shred_envelope(conn_shred, tenant_id=t, dek_id=dek_race),
+            "shred_envelope while a legal hold is being placed",
+            waiter=conn_shred,
+            meanwhile=lambda: placed_race.append(retention.place_legal_hold(
+                conn_hold,
+                tenant_id=t,
+                scope={"kind": "card", "card_id": c_race},
+                placed_by="shield-officer",
+                reason="Concurrent hold beats shred",
+                now=T0 + timedelta(seconds=50),
+            )),
         )
-        conn_hold.commit()
-
-        th_race.join(BOUND)
-        self.assertFalse(th_race.is_alive())
+        race_hold = placed_race[0]
         self.assertIsInstance(
-            shred_box.get("exc"),
+            shred_out,
             ValueError,
-            f"shred_envelope should have been refused by concurrent hold: {shred_box}",
+            f"shred_envelope should have been refused by concurrent hold: {shred_out!r}",
         )
         self.assertEqual(
             self._q(

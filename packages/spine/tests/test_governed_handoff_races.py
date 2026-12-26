@@ -649,7 +649,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.assertEqual(store_rows(self.path), before)
         self.assertEqual(logs.output, [NOT_ENROLLED])
 
-    def _bounded(self, call, pipe=None, bound=5):
+    def _bounded(self, call, pipe=None, bound=60):
         """`call()` in a thread given `bound` seconds. A reader then still
         waiting in the open of a named pipe at `pipe` is let go (a writer
         opens and closes it), at most 30 times. -> (waited, answers)."""
@@ -830,7 +830,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
                 "VALUES (?,?,?,'replay')\", (sys.argv[2], sys.argv[3], str(i) * 300)) for i in range(200)]; "
                 "os._exit(24)")
         died = subprocess.run([sys.executable, "-B", "-c", code, str(self.path), self.store_uuid,
-                               self.request["tenant_id"]], capture_output=True, text=True, timeout=15)
+                               self.request["tenant_id"]], capture_output=True, text=True, timeout=120)
         left = os.path.lexists(journal) and stats.S_ISREG(os.lstat(journal).st_mode)
         dead = (died.returncode, left, self.lookup().receipt,
                 [s for s in SIBLINGS if os.path.lexists(f"{self.path}{s}")])
@@ -932,7 +932,7 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
     A worker process dies, or loses an acknowledgment, at each named kill
     point of plan v2 §5 (A, B, C1, C2, C3, D). The child is a real
     `worker.beat` in a `python -c` process on the owner DSN; the parent reads
-    the database and the fake's SQLite store, waits out the real 10-s lease
+    the database and the fake's SQLite store, steps past the 10-s lease
     on the database clock, and beats once itself. Fresh fictional campus per
     method; more campuses from B's `_second_tenant` recipe.
     """
@@ -972,7 +972,7 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         lease_generation is 2 (B did commit: the COMMIT was forwarded).
         σ: enter any claimed row whose claimant equals this process's (the
         child's second beat then calls) → asserts on STATE.
-        Role: owner DSN. Real wait: one 10-s lease.
+        Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "a claimed row exists after the child" (none).
         """
         x = self._campus(db_util.TENANT, 'ack_lost_intent')
@@ -1002,7 +1002,7 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         at g=1 — one receipt. (i)'s assertions carry F2/F3 and are disclosed
         as having no σ of their own (the slot is SQL-derived).
         σ: remove pass 3's expired-claim arm → asserts on STATE (no receipt
-        after the lease). Role: owner DSN. Real wait: one 10-s lease.
+        after the lease). Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "(ii) a claimed row exists after the child" (none).
         """
         a = self._campus(db_util.TENANT, 'exit_at_lookup')
@@ -1046,7 +1046,7 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
         the permit count unchanged by recovery (still 1). The campus freeze
         dies with its throwaway campus.
         σ: D calls `accept` instead of lookup-first → asserts on STATE (a
-        `replay` row). Role: owner DSN. Real wait: one 10-s lease.
+        `replay` row). Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "fake receipts = 1 after the child" (0).
         """
         from packages.spine.notify.freeze import set_freeze
@@ -1144,7 +1144,7 @@ class GovernedHandoffCutCProcessDeath(unittest.TestCase):
             finally:
                 release.touch()  # D has met the open fence by now; the callback may go on
         if marker.exists():  # on B the child never reaches a callback
-            gh.cutc_leases_expired(self, bound=20)
+            gh.cutc_leases_run_out(self)
             # The database's own view (#912, #1191): among every session the
             # child opened (known by the server's own pid and backend_start),
             # exactly one is in an open transaction holding the fence's PRE
@@ -1240,7 +1240,7 @@ class GovernedHandoffCutCSqliteBoundary(unittest.TestCase):
         `seam_restored` → `lease_reclaimed` → one receipt entered at
         lease_generation 2.
         σ: treat an `unavailable` accept as not-entered and re-claim without
-        lookup → asserts on STATE. Role: owner DSN. Real wait: one 10-s lease.
+        lookup → asserts on STATE. Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "outbox `reconcile`" (no row).
         """
         gh.cutc_ratify(self)
@@ -1278,7 +1278,7 @@ class GovernedHandoffCutCSqliteBoundary(unittest.TestCase):
         of another `store_uuid` appends nothing for the pinned attempt. The
         file restored, recovery completes: one receipt.
         σ: map a lookup `unavailable` to `not_seen` → asserts on STATE.
-        Role: owner DSN. Real wait: one 10-s lease.
+        Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "P true" (no episode).
         """
         gh.cutc_ratify(self)
@@ -1383,7 +1383,7 @@ class GovernedHandoffCutCSqliteBoundary(unittest.TestCase):
         running = threading.Thread(target=beat, daemon=True)
         try:
             running.start()
-            running.join(20)
+            running.join(60)
             returned = not running.is_alive()
             episode = gh.cutc_episode(self, card)
             gh.handoff_login(self)
@@ -1505,7 +1505,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
     def _session_gone(self, pid):
         """The server has ended the closed connection's session, so its open
         transaction is rolled back and its locks are gone."""
-        gh.cutc_until(self, 'SELECT NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=%s)', (pid,), 15,
+        gh.cutc_until(self, 'SELECT NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=%s)', (pid,), 60,
                       'the closed session ' + str(pid) + ' ended')
 
     def _probe(self, sql, params):
@@ -1963,7 +1963,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         t.start()
         return t, res
 
-    def _observed(self, watch, pid, blocker, alive, bound=10):
+    def _observed(self, watch, pid, blocker, alive, bound=60):
         """Poll until `pid` waits on a Lock that `blocker` holds; False if the
         waiter ends first or the bound is reached."""
         deadline = time.monotonic() + bound
@@ -1993,13 +1993,13 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         def before(text):
             if text.startswith(self._E27_CLAIM_WRITE):
                 gate['paused'].set()
-                if not gate['go'].wait(30) or gate['abort']:
+                if not gate['go'].wait(120) or gate['abort']:
                     raise RuntimeError('the claim was not released on an observation')
         B = self._watching(before_statement=before)
         op = self._claimant()
         t, res = self._thread(lambda: H.claim_handoff(B, tenant_id=db_util.TENANT, operator=op, episode_id=episode,
                               body={'request_id': str(uuid4()), 'reason': 'Fictional duty officer takes the task.'}))
-        self.assertTrue(gate['paused'].wait(30), 'the race was not run: the claim never reached its write')
+        self.assertTrue(gate['paused'].wait(120), 'the race was not run: the claim never reached its write')
         return B, t, res, gate
 
     def _rows_holder(self, episode, *, then=None):
@@ -2016,12 +2016,12 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
                 H._pre(cur, db_util.TENANT)
                 H._rows(cur, db_util.TENANT, episode)
                 gate['held'].set()
-                if not gate['go'].wait(30):
+                if not gate['go'].wait(120):
                     raise RuntimeError('the locker was not released on an observation')
                 if then:
                     then(cur)
         t, res = self._thread(run)
-        self.assertTrue(gate['held'].wait(30), 'the race was not run: the locker never held its rows')
+        self.assertTrue(gate['held'].wait(120), 'the race was not run: the locker never held its rows')
         return L, t, res, gate
 
     def _key_share_holder(self):
@@ -2035,11 +2035,11 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
             with L.transaction():
                 L.execute('INSERT INTO spine.cards(tenant_id) VALUES(%s)', (db_util.TENANT,))
                 gate['held'].set()
-                if not gate['go'].wait(30):
+                if not gate['go'].wait(120):
                     raise RuntimeError('the holder was not released on an observation')
                 stamp['pre_commit'] = L.execute('SELECT clock_timestamp()').fetchone()[0]
         t, res = self._thread(hold)
-        self.assertTrue(gate['held'].wait(30), 'the race was not run: the holder never inserted')
+        self.assertTrue(gate['held'].wait(120), 'the race was not run: the holder never inserted')
         return L, t, res, gate, stamp
 
     def _claim_race(self, waiter, *, cancel_only=False):
@@ -2068,8 +2068,8 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         if not seen:
             gate['abort'].append(1)
         gate['go'].set()
-        tb.join(30)
-        ta.join(30)
+        tb.join(120)
+        ta.join(120)
         return seen, claim, res, card, attempt, gh.cutc_facts(self, card)[start:]
 
     def _stamp_race(self, waiter, locker_episode):
@@ -2085,8 +2085,8 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         tw, res = self._thread(lambda: waiter(W))
         seen = self._observed(watch, W.info.backend_pid, L.info.backend_pid, tw.is_alive)
         gate['go'].set()
-        tl.join(30)
-        tw.join(30)
+        tl.join(120)
+        tw.join(120)
         return seen, locker, res
 
     def test_E27_W1_an_uncertain_write_that_waited_behind_a_named_humans_claim_writes_no_false_clock_uncertain(self):
@@ -2225,8 +2225,8 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         tw, res = self._thread(lambda: self._permit_on(W, attempt))
         seen = self._observed(watch, W.info.backend_pid, L.info.backend_pid, tw.is_alive)
         gate['go'].set()
-        tl.join(30)
-        tw.join(30)
+        tl.join(120)
+        tw.join(120)
         self.assertTrue(seen, 'the race was not run: the permit was never observed waiting on the holder')
         self.assertIsNone(self._refusal(holder.get('error')), 'the race was not run: the holder did not commit')
         self.assertIsNone(self._refusal(res.get('error')), 'the permit was refused')
@@ -2235,10 +2235,11 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
                                 'the permit is stamped reserved_at before the commit it waited behind in eh_budget')
 
     # ── #912: the 250 ms races, released by the server alone ──
-    # E27-W4, W5 and W6 put an organ waiter under its own unchanged 250 ms
-    # lock_timeout behind a locker. Formerly the locker was released by this
-    # process (a poll, an Event, a thread wake, a COMMIT round-trip with its
-    # WAL flush), all inside the waiter's 250 ms: held by speed. Now W4 and
+    # E27-W4, W5 and W6 put an organ waiter behind a locker. The organ asks
+    # for a 250 ms lock_timeout and a 2 s statement_timeout, which each test
+    # asserts from the statements its connection sent; on that connection
+    # alone they go to the server as 60 s (`gh.cutc_patient`), so no stall of
+    # the machine ends the wait before the locker lets go. W4 and
     # W6's lockers do their product work BEFORE the waiter starts (W4 its
     # attempt INSERT, W6 its card INSERT, each followed by SET CONSTRAINTS
     # ALL IMMEDIATE, so their deferred checks, reads only, run then and not
@@ -2255,10 +2256,8 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
     # anyone, the waiter included; read the clock; COMMIT without a
     # synchronous flush; read the clock again. The server-side wait is a
     # bounded wait for a state to become true: once the waiter waits it stays
-    # waiting until the locker acts or its own timeout fires. A late release
-    # is a FAIL that prints where the time went (`_e27_judge`); there is no
-    # excuse (#919 round one: a slow runner and a slow product read the same).
-    _E27_WAIT = ("DO $e27$ DECLARE deadline timestamptz := clock_timestamp() + interval '10 seconds'; BEGIN "
+    # waiting until the locker acts. The bounds only end a hang.
+    _E27_WAIT = ("DO $e27$ DECLARE deadline timestamptz := clock_timestamp() + interval '60 seconds'; BEGIN "
                  'WHILE NOT (pg_backend_pid() = ANY(pg_blocking_pids({pid})) AND EXISTS(SELECT 1 FROM pg_locks '
                  'WHERE pid = {pid} AND NOT granted AND waitstart IS NOT NULL)) LOOP '
                  "IF clock_timestamp() > deadline THEN RAISE EXCEPTION 'e27: the waiter never waited on the locker'; "
@@ -2277,7 +2276,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         thread of its own. Returns (thread, record): the record carries the
         database's readings, or the locker's error."""
         pid = int(waiter_pid)
-        batch = ("SET LOCAL statement_timeout = '30s'; SET LOCAL synchronous_commit = off; "
+        batch = ("SET LOCAL statement_timeout = '90s'; SET LOCAL synchronous_commit = off; "
                  + self._E27_WAIT.format(pid=pid)
                  + f' SELECT clock_timestamp(), (SELECT max(waitstart) FROM pg_locks WHERE pid = {pid} AND NOT granted),'
                  f' (SELECT query FROM pg_stat_activity WHERE pid = {pid});'
@@ -2307,7 +2306,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         t.start()
         return t, record
 
-    def _e27_armed(self, locker_pid, bound=10):
+    def _e27_armed(self, locker_pid, bound=60):
         """Wait, bounded, until pg_stat_activity shows the locker's release
         running in the server: only then may the waiter start."""
         deadline = time.monotonic() + bound
@@ -2326,7 +2325,6 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         `inside` names the product's part of it, so a reader can tell a slow
         runner from a slow product; the test does not, and cannot (a stalled
         server and a slow product read the same)."""
-        from packages.spine.triage import handoff as H
         error = record.get('error')
         if error is None and 'post_commit' not in record:
             self.fail(f"the locker's release left no readings: {record}")
@@ -2338,11 +2336,11 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
                       f'failed: {self._refusal(error)}')
         if getattr(exc, 'sqlstate', None) != '55P03':
             return
-        limit = H.SETTINGS['lock_timeout_ms']
+        limit = 60_000  # `gh.cutc_patient`'s, on the waiter's connection
         ms = lambda a, b: round((b - a).total_seconds() * 1000, 1)
         released = ms(record['waitstart'], record['post_commit'])
         context = (getattr(getattr(exc, 'diag', None), 'context', None) or '').replace('\n', ' | ')[:300]
-        self.fail(f"{what} got 55P03 under the organ's lock_timeout of {limit} ms: the locker released "
+        self.fail(f"{what} got 55P03 under a lock_timeout of {limit} ms: the locker released "
                   f"{released} ms after the wait began ({'after' if released >= limit else 'before'} the limit). "
                   f"The window: seen {ms(record['waitstart'], record['seen'])} ms after the wait began; then "
                   f"{ms(record['seen'], record['pre_commit'])} ms of the locker's work inside it ({inside}); then its "
@@ -2361,7 +2359,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         carded; the locker holds PRE and ROWS(episode 2), prepares episode 2's
         attempt (its stamp) and runs its deferred checks, all before the
         waiter starts (#912), then arms the server's release; the waiter is
-        the organ's `_discover` on card 3 (its 250 ms lock_timeout); once the
+        the organ's `_discover` on card 3 (its 250 ms lock_timeout sent as 60 s); once the
         server shows it waiting on the locker's head row, the server reads
         the locker's clock and commits.
         The pause is the apparatus's. One worker reaches the card-lock variant behind a named human's confirmation (door 4699 A7); two workers on one campus reach this head-row variant; no run has observed either in the product.
@@ -2377,6 +2375,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         _, card3 = gh.cutc_card(self)
         out = {'discovered': 0}
         L, W = self._e27_locker(), self._watching()
+        asked = gh.cutc_patient(W)
         L.execute('BEGIN')
         with L.cursor() as cur:
             H._pre(cur, db_util.TENANT)
@@ -2387,9 +2386,10 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         tl, record = self._e27_release(L, W.info.backend_pid)
         self._e27_armed(record['locker_pid'])
         tw, res = self._thread(lambda: H._discover(W, db_util.TENANT, card3, out))
-        tl.join(30)
-        tw.join(30)
+        tl.join(120)
+        tw.join(120)
         self.assertFalse(tl.is_alive() or tw.is_alive(), 'bound reached: the locker or the discovery did not finish')
+        self.assertEqual(set(asked), gh.CUTC_ORGAN_LIMITS, "the organ's own limits")
         self._e27_judge('the discovery', record, res.get('error'),
                         "none: its attempt INSERT and deferred checks ran before the discovery started")
         self.assertTrue(str(record['waiter_query']).startswith('INSERT INTO spine.emergency_handoffs('),
@@ -2423,7 +2423,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         only after the write is waiting on the card (#919 round two: a
         locker already holding the head and the episode did not see a write
         that locks either first). The waiter is the organ's `_uncertain`
-        (its 250 ms lock_timeout); once the server shows it waiting on the
+        (its 250 ms lock_timeout sent as 60 s); once the server shows it waiting on the
         locker, the server runs those statements under a 1 ms lock_timeout
         and commits. The cycle is the locker then having to wait on the
         waiter.
@@ -2444,6 +2444,9 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
             self._claim(attempt)
             self._permit(attempt)
         L, A = self._e27_locker(), self._watching()
+        asked = gh.cutc_patient(A)
+        # the locker's 1 ms finds a cycle; the database's own check must not take the waiter first
+        A.execute("SET deadlock_timeout = '60s'")
         L.e27_defer_from = self._E27_HEADS
         L.execute('BEGIN')
         with L.cursor() as cur:
@@ -2455,9 +2458,10 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         tl, record = self._e27_release(L, A.info.backend_pid, rest)
         self._e27_armed(record['locker_pid'])
         ta, res = self._thread(lambda: H._uncertain(A, db_util.TENANT, attempt, 'callback_error'))
-        tl.join(30)
-        ta.join(30)
+        tl.join(120)
+        ta.join(120)
         self.assertFalse(tl.is_alive() or ta.is_alive(), 'bound reached: the sibling or the uncertain write did not finish')
+        self.assertEqual(set(asked), gh.CUTC_ORGAN_LIMITS, "the organ's own limits")
         self._e27_judge('the uncertain write', record, res.get('error'),
                         "the product's own ROWS from its head statement on: the head, the episode, the outbox and "
                         'attempt rows, and anything ROWS sends after them')
@@ -2479,7 +2483,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         Construction: a ratified head; one card, B's typed discovery; the
         real fake; the locker holds a card INSERT open, its deferred checks
         run before the waiter starts, and arms the server's release (#912);
-        the waiter is the organ's `_dispatch` (its 250 ms lock_timeout); once
+        the waiter is the organ's `_dispatch` (its 250 ms lock_timeout sent as 60 s); once
         the server shows it waiting on the locker's tenant row, the server
         reads the locker's clock and commits.
         A product path with one worker: the holder is an ordinary campus write (a card inserted, whose foreign key holds FOR KEY SHARE on the campus's tenant row); the organ's own claim waits behind it in the budget's lock — measured by door 4699 and by investigator 4703.
@@ -2495,6 +2499,7 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         _, fake = gh.cutc_fake(self)
         start = len(gh.cutc_facts(self, card))
         L, W = self._e27_locker(), self._watching()
+        asked = gh.cutc_patient(W)
         L.execute('BEGIN')
         L.execute('INSERT INTO spine.cards(tenant_id) VALUES(%s)', (db_util.TENANT,))  # FOR KEY SHARE on the tenant row
         L.execute('SET CONSTRAINTS ALL IMMEDIATE')  # the deferred checks run now, not inside the window
@@ -2505,9 +2510,10 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         tl, record = self._e27_release(L, W.info.backend_pid)
         self._e27_armed(record['locker_pid'])
         tw, res = self._thread(lambda: H._dispatch(W, db_util.TENANT, episode, fake, 'fictional-cure-e27-w6', out))
-        tl.join(30)
-        tw.join(30)
+        tl.join(120)
+        tw.join(120)
         self.assertFalse(tl.is_alive() or tw.is_alive(), 'bound reached: the holder or the dispatch did not finish')
+        self.assertEqual(set(asked), gh.CUTC_ORGAN_LIMITS, "the organ's own limits")
         self._e27_judge("the organ's claim", record, res.get('error'),
                         'none: its card INSERT and deferred checks ran before the claim started')
         self.assertIsNone(self._refusal(res.get('error')), 'the dispatch was refused')

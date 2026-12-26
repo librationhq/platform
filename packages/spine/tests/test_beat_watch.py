@@ -27,6 +27,11 @@ FICTIONAL_TENANT = '00000000-0000-4000-8000-000000000001'
 UNAVAILABLE_LOCAL_DSN = 'postgresql://postgres:test@127.0.0.1:1/postgres'
 
 
+#: Seconds a connect, a statement or an answer may take before the observer gives up on it. A stalled runner makes
+#: the observer lawfully record "unreadable" or "unknown", so only a test about such a bound sets a short one.
+HANG = 30
+
+
 def fixture_config(state, socket_path):
     return dict(observer_id='fictional-worker4650-watch', tenant_id=FICTIONAL_TENANT,
                 configured_generation='fictional-generation-1', enabled=True,
@@ -36,19 +41,25 @@ def fixture_config(state, socket_path):
                 policy=dict(policy_id='fictional-4650-v1', poll_seconds=0.15,
                             stale_seconds=2.5, corroboration_seconds=0.4,
                             startup_grace_seconds=3.0, clock_tolerance_seconds=0.3,
-                            connect_timeout_seconds=1, statement_timeout_seconds=1,
-                            io_timeout_seconds=0.4, retry_seconds=0.2,
+                            connect_timeout_seconds=HANG, statement_timeout_seconds=HANG,
+                            io_timeout_seconds=HANG, retry_seconds=0.2,
                             max_attempts=4, alert_unavailable=True))
 
 
-def journal_rows(state_dir, seconds):
-    """An observer's SQLite journal (a file in the test's own folder, not the
-    spine database), read in one statement: its identity and every event, with
-    a lock wait of `seconds`."""
-    path = (Path(state_dir) / 'journal.sqlite').resolve()
-    conn = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, isolation_level=None,
-                           timeout=max(seconds, 0.001))
+def journal_rows(state_dir):
+    """A running observer's SQLite journal (a file in the test's own folder, not the spine database): its identity and
+    every event, read from a copy in memory. The file itself is never locked: the observer waits a second for its
+    journal and then ends, so a reader that a slow host stalls must hold nothing.
+
+    A copy taken during a write can hold rows that are not committed and may be rolled back. So it counts only if
+    SQLite's rollback file, which stays until a commit is done, is not there and the file still equals the copy."""
+    path = Path(state_dir) / 'journal.sqlite'
+    copy = path.read_bytes()
+    if path.with_name('journal.sqlite-journal').exists() or path.read_bytes() != copy:
+        raise sqlite3.DatabaseError('the journal was being written during the read')
+    conn = sqlite3.connect(':memory:', isolation_level=None)
     try:
+        conn.deserialize(copy)
         return conn.execute('SELECT (SELECT data FROM identity), (SELECT json_group_array('
                             'json_array(sequence, kind, data)) FROM events)').fetchone()
     finally:
@@ -82,7 +93,7 @@ class ProcessFixture:
 
     def run_child(self, module, *args, expected=0):
         cmd = self.command(module, *args)
-        p = subprocess.run(cmd, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=45)
+        p = subprocess.run(cmd, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=120)
         self.child_records.append(dict(command=cmd, exit=p.returncode, stdout=p.stdout, stderr=p.stderr))
         if expected is not None:  # None: the caller asserts the exit itself
             self.assertEqual(p.returncode, expected, p.stderr)
@@ -140,41 +151,43 @@ class ProcessFixture:
     def exported(self):
         return json.loads(self.observer('export').stdout)
 
-    def until(self, predicate, state, seconds=8):
-        # Waits for a recorded state while an observer may be committing. An
-        # export child here would wait at most the journal's own one-second lock
-        # bound, which a slow commit outlasts (issue 1133: an export refused that
-        # way failed a hosted run). So the wait reads the journal itself: its
-        # lock wait is bounded only by this wait's budget, the backstop of a
-        # failed test. Asserted reads after an observer has ended stay on the
-        # public entry (exported()).
+    def until(self, predicate, state, seconds=60):
+        """Wait for a recorded state while an observer may be writing. It only finds the moment to go on: what a test
+        asserts it reads with exported(), the public entry, once the observer has ended. A read during a write is
+        no answer yet, so a row shown here is committed; the last read is named if the wait runs out."""
         deadline = time.monotonic() + seconds
-        value = None
+        last = 'the journal was never read'
         while time.monotonic() < deadline:
-            value = self.recorded(deadline - time.monotonic(), state)
-            if predicate(value):
-                return value
+            try:
+                value = self.recorded()
+                if predicate(value):
+                    return value
+                last = json.dumps(value)
+            except (sqlite3.DatabaseError, ValueError, LookupError, TypeError) as exc:
+                last = repr(exc)
             time.sleep(0.1)
-        self.fail('finite observation budget elapsed before %s: %s' % (state, json.dumps(value)))
+        self.fail('finite observation budget elapsed before %s: %s' % (state, last))
 
-    def recorded(self, seconds, state):
-        """The journal as export materializes it, read in one statement, so the
-        read lock is held for one step and never across parsing."""
-        try:
-            identity, rows = journal_rows(self.config['state_dir'], seconds)
-        except sqlite3.OperationalError as exc:
-            if 'locked' not in str(exc):
-                raise
-            self.fail('finite observation budget elapsed before %s: the journal stayed locked (%s)'
-                      % (state, exc))
+    def recorded(self):
+        """The journal as export materializes it."""
+        identity, rows = journal_rows(self.config['state_dir'])
         events = sorted((dict(sequence=n, kind=k, data=json.loads(d)) for n, k, d in json.loads(rows)),
                         key=lambda event: event['sequence'])
         return json.loads(canonical(materialize(json.loads(identity), events)))
 
-    def receiver(self, seconds=22, refuse=0):
-        return self.spawn(RECEIVER, 'serve', '--state', self.directory / 'receiver.sqlite',
-                          '--socket', self.directory / 'r.sock', '--receiver-id', 'fictional-receiver4650',
-                          '--budget', seconds, '--refuse-first', refuse)
+    def receiver(self, seconds=3600, refuse=0, state='receiver.sqlite', socket='r.sock', gate=None):
+        """A receiver that is already listening: its socket's path appears only then. It serves until the test ends
+        it; its budget must never end a story that a slow host draws out, for then a page meets no receiver at all."""
+        path = self.directory / socket
+        proc = self.spawn(RECEIVER, 'serve', '--state', self.directory / state, '--socket', path,
+                          '--receiver-id', 'fictional-receiver4650', '--budget', seconds, '--refuse-first', refuse,
+                          *(('--page-gate', gate) if gate else ()))
+        deadline = time.monotonic() + 60
+        while not path.exists():
+            self.assertIsNone(proc.poll(), 'the fictional receiver ended before it listened (exit %s)' % proc.returncode)
+            self.assertLess(time.monotonic(), deadline, 'the fictional receiver never listened')
+            time.sleep(0.02)
+        return proc
 
     def receiver_read(self):
         return json.loads(self.run_child(RECEIVER, 'export', '--state', self.directory / 'receiver.sqlite').stdout)
@@ -204,23 +217,34 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         return dict(tenant_id=row[0], mark=row[1].isoformat() if row[1] else None,
                     db_time=row[2].isoformat())
 
+    def long_ago(self):
+        """The real beat just recorded becomes an hour old: ten minutes is the bound here, so nothing but this makes
+        a mark stale. Only while no observer runs."""
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            conn.execute("UPDATE spine.tenants SET last_beat_at = last_beat_at - interval '1 hour' WHERE tenant_id=%s",
+                         (db_util.TENANT,))
+        return self.sample()
+
+    def interrupt(self, watcher):
+        self.assertIsNone(watcher.poll(), 'the watcher had ended by itself (exit %s)' % watcher.returncode)
+        watcher.send_signal(signal.SIGINT)
+        watcher.wait(timeout=60)
+        self.assertEqual(watcher.returncode, -signal.SIGINT)
+
     def test_real_stopped_worker_receipt_recovery_restart_second_episode(self):
-        # Explicit margin: the first finite run ends after recovery but before
-        # a second stale interval; the new episode must arise after restart.
-        # stale_seconds=6.0 gives worker --once ample margin under heavy CI load
-        # before the 11s budget ends, while still ending before a second stale
-        # interval (recovery ~7-9s + 6.4s > 11s).
-        self.config['policy']['stale_seconds'] = 6.0
+        # Every step waits for a recorded state. The first watcher ends by an
+        # interrupt once the recovery is accepted; its budget only ends a hang.
+        self.config['policy']['stale_seconds'] = 600.0
         self.save_config()
         # This exact public-entry assertion is the initial committed red.
         self.observer('init')
-        receiver = self.receiver(seconds=45, refuse=1)
+        receiver = self.receiver(refuse=1)
         self.run_child('packages.spine.worker', '--once')
-        first = self.sample()
+        first = self.long_ago()
         self.assertIsNotNone(first['mark'])
-        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 11)
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 300)
         opened = self.until(lambda a: len(a['episodes']) == 1 and a['messages'][0]['status'] == 'accepted',
-                            'one episode whose opening message is accepted', seconds=14)
+                            'one episode whose opening message is accepted')
         self.assertEqual(opened['episodes'][0]['opening_mark'], first['mark'])
         self.assertGreaterEqual(len(opened['attempts']), 2)
         self.assertEqual(opened['attempts'][0]['outcome'], 'refused')
@@ -229,17 +253,17 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         fresh = self.sample()
         self.assertGreater(fresh['mark'], first['mark'])
         recovered = self.until(lambda a: any(m['kind'] == 'recovery' and m['status'] == 'accepted' for m in a['messages']),
-                               'an accepted recovery message', seconds=14)
+                               'an accepted recovery message')
         self.assertEqual(recovered['episodes'][0]['episode_id'], opened['episodes'][0]['episode_id'])
         self.assertEqual(recovered['messages'][1]['payload']['opening_message_id'], opening_id)
-        watcher.wait(timeout=18)
-        self.assertEqual(watcher.returncode, 0)
+        self.interrupt(watcher)
         before = self.exported()
         self.assertEqual(len(before['episodes']), 1)
         self.assertEqual(before['episodes'][0]['state'], 'completion_resumed')
-        self.observer('run', '--samples', 60, '--run-budget', 9)
+        self.long_ago()
+        self.observer('run', '--samples', 10)
         final = self.exported()
-        self.assertGreaterEqual(len(final['episodes']), 2)
+        self.assertEqual(len(final['episodes']), 2)
         self.assertNotEqual(final['episodes'][0]['episode_id'], final['episodes'][1]['episode_id'])
         self.assertEqual(sum(m['message_id'] == opening_id for m in final['messages']), 1)
         self.assertEqual(len(final['runs']), 2)
@@ -260,27 +284,30 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
                            observer=final, receiver=received)
 
     def test_continued_real_beats_do_not_open_stale_episode(self):
-        # Allow a subprocess-spawned worker beat up to 5s (2x main's 2.5s) under
-        # heavy CI load while holding --run-budget at 10s (2.0x stale_seconds) so
-        # the watcher always observes past stale_seconds + corroboration_seconds.
-        self.config['policy']['stale_seconds'] = 5.0
+        # The database's clock moves twice the stale bound on in all, never the
+        # whole bound between two real beats, under one observer that reads
+        # each. Its own monotonic count is BeatWatchDecisions' (a series).
+        self.config['policy']['stale_seconds'] = 600.0
         self.save_config()
+        self.addCleanup(db_util.reset_clock)
         self.observer('init')
         self.run_child('packages.spine.worker', '--once')
         marks = [self.sample()]
-        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 10)
-        loop_deadline = time.monotonic() + 20
-        while watcher.poll() is None and time.monotonic() < loop_deadline:
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 600)
+
+        def read(mark):
+            self.until(lambda a: any(o['sample']['mark'] == mark for o in a['observations'][-1:]), 'a look at ' + mark)
+        read(marks[0]['mark'])
+        for _ in range(3):
+            db_util.step_clock(400)
             self.run_child('packages.spine.worker', '--once')
             marks.append(self.sample())
-            time.sleep(0.35)
-        watcher.wait(timeout=15)
-        self.assertEqual(watcher.returncode, 0)
+            read(marks[-1]['mark'])
+        self.interrupt(watcher)
         artifact = self.exported()
         self.assertEqual(artifact['episodes'], [])
-        self.assertGreaterEqual(len(marks), 2)
         self.assertTrue(all(a['mark'] < b['mark'] for a, b in zip(marks, marks[1:])))
-        self.assertTrue(any(o['decision']['progress'] for o in artifact['observations']))
+        self.assertGreaterEqual(sum(o['decision']['progress'] for o in artifact['observations']), 3)
         self.close_children()
         self.save_evidence('continued', samples=marks, observer=artifact)
 
@@ -290,6 +317,7 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
             conn.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES (%s,%s,%s,true)',
                          (tenant, 'fictional-watch4650', 'Fictional Watch Campus'))
         self.config.update(tenant_id=tenant, mode='observation_only', receiver_id=None, socket_path=None)
+        self.config['policy'].update(poll_seconds=0.001, retry_seconds=0.001)  # counted looks: no need to wait between
         self.save_config()
         self.observer('init')
         self.observer('run', '--samples', 3)
@@ -337,14 +365,14 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
     def test_unreadable_source_receiver_and_singleton_are_independent(self):
         self.env['BEAT_WATCH_DSN'] = 'postgresql://postgres:test@127.0.0.1:1/postgres'
         self.observer('init')
-        # Give the receiver the same 30-second backstop budget as the watcher and
-        # stop it cleanly once the watcher has exited so CI load never races it.
-        receiver = self.receiver(seconds=30)
+        # The receiver listens before the watcher starts, and is stopped once the
+        # watcher has exited; both budgets are only the backstop of a failed test.
+        receiver = self.receiver()
         # The watcher holds the singleton from before its first record until it
         # ends. It is ended below by an interrupt once the states this test needs
         # are recorded; its budget is only the backstop of a failed test, never
         # the bound of the probe (issue 1132: a two-second budget raced it).
-        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 30)
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 60)
         initial = self.until(lambda a: bool(a['observations']), "the watcher's first observation")
         probe = self.observer('run', '--once', expected=None)
         self.assertIsNone(watcher.poll(), 'the watcher had ended before the second observer returned, '
@@ -360,7 +388,7 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
         receiver.wait(timeout=15)
         final = self.exported()
         # The waits above read the journal as the public export shows it.
-        self.assertEqual(self.recorded(8, 'the final journal'), final)
+        self.assertEqual(self.recorded(), final)
         self.assertEqual(final['observations'][0]['sample']['outcome'], 'source_unreadable')
         self.assertEqual(final['episodes'][0]['reason'], 'source_observation_unavailable')
         self.assertEqual(len(final['runs']), 1)
@@ -491,6 +519,16 @@ class BeatWatchDecisions(unittest.TestCase):
         fresh, _ = self.pair(self.sample(0, 100, 0), self.sample(2.1, 102.1, 102), self.episode())
         self.assertTrue(fresh['recover'])
 
+    def test_unchanged_time_is_counted_from_the_last_beat_and_never_across_one(self):
+        from packages.spine.operations.beat_watch import evaluate
+        timing = {}
+        for at in range(0, 41, 4):  # four stale bounds of looks, a new beat before each
+            decision, timing = evaluate(self.config, self.sample(at, 100 + at, 99 + at), timing)
+            self.assertIsNone(decision['reason'], 'a beating worker was called stopped %s s in' % at)
+        for at in (44, 48, 52):  # and then the beats stop
+            decision, timing = evaluate(self.config, self.sample(at, 100 + at, 139), timing)
+        self.assertEqual(decision['reason'], 'no_completed_beat_recorded')
+
     def test_reacquisition_can_confirm_same_fresh_mark_after_gap_or_clock_jump(self):
         from packages.spine.operations.beat_watch import evaluate
         for gap in (self.sample(1, 101, None, 'source_unreadable'), self.sample(1, 200, 0)):
@@ -589,6 +627,122 @@ class BeatWatchDecisions(unittest.TestCase):
 
 
 class BeatWatchJournal(ProcessFixture, unittest.TestCase):
+    def test_an_answer_that_never_comes_ends_the_read_at_its_bound(self):
+        """The bound every other test here sets far away (HANG): a database that accepts the question and never answers
+        must end the observer's read, not hold the watching. The bound is counted on a clock this test moves."""
+        from types import SimpleNamespace
+        from unittest import mock
+        from packages.spine.operations import beat_watch as bw
+        at = [0.0]
+
+        def answer(after):  # psycopg's own protocol: a generator that yields until its answer is in
+            for _ in range(after):
+                at[0] += 1.0
+                yield psycopg.waiting.WAIT_R
+            return 'answered'
+
+        def drive(gen, _fileno, interval):
+            try:
+                want = next(gen)
+                while True:
+                    want = gen.send(want)
+            except StopIteration as done:
+                return done.value
+        conn = SimpleNamespace(io_seconds=5.0, pgconn=SimpleNamespace(socket=-1))
+        with (mock.patch.object(bw, 'time', SimpleNamespace(monotonic=lambda: at[0])),
+              mock.patch.object(bw.psycopg.waiting, 'wait', drive)):
+            self.assertEqual(bw.ReadDeadlineConnection.wait(conn, answer(3)), 'answered')
+            with self.assertRaisesRegex(psycopg.OperationalError, 'read_deadline'):
+                bw.ReadDeadlineConnection.wait(conn, answer(1000))
+            self.assertEqual(at[0], 8.0, 'the read did not end at its bound')
+
+    def test_a_wait_for_a_recorded_state_never_holds_the_journal(self):
+        """`until` reads the journal of a running observer. At every step inside that read the observer writes, and asks
+        once: a held file is refused without a wait."""
+        from unittest import mock
+        from packages.spine.operations import beat_watch as bw
+        config = bw.load_config(self.config_path)
+        bw.initialize(config)
+        observer = bw.Journal(config)
+        self.addCleanup(observer.close)
+        observer.conn.execute('PRAGMA busy_timeout = 0')
+        connect, inside, refused = sqlite3.connect, [], []
+
+        def write():
+            if len(inside) < 50:
+                inside.append(1)
+                try:
+                    observer.append([('fictional', dict(note='fictional'))])
+                except sqlite3.Error as exc:
+                    refused.append(repr(exc))
+            return 0
+
+        def reader(*args, **kw):
+            conn = connect(*args, **kw)
+            conn.set_progress_handler(write, 1)
+            return conn
+        with mock.patch.object(sqlite3, 'connect', reader):
+            self.until(lambda a: len(inside) == 50, 'fifty writes tried during the reads')
+        self.assertEqual(refused, [], 'the wait held the journal that the observer writes')
+
+    def test_a_wait_never_shows_a_row_before_its_commit(self):
+        """A row that is written and not committed can still be rolled back; a wait that ends on it is a false start.
+        A transaction with its pages already in the file begins and ends at every point of one read by `until`."""
+        from unittest import mock
+        from packages.spine.operations import beat_watch as bw
+        config = bw.load_config(self.config_path)
+        bw.initialize(config)
+        observer = bw.Journal(config)
+        self.addCleanup(observer.close)
+        path = Path(self.config['state_dir']) / 'journal.sqlite'
+        observer.append([('fictional', dict(note='-' * 1000)) for _ in range(100)])
+        observer.conn.execute('PRAGMA cache_size = 1')  # so changed pages go to the file before the commit
+        real = {name: getattr(Path, name) for name in ('read_bytes', 'exists')}
+
+        def begin(note):
+            observer.conn.execute('BEGIN IMMEDIATE')
+            observer.conn.execute('UPDATE events SET data = ?', (canonical(dict(note=note * 1000)),))
+            self.assertIn(note.encode() * 1000, real['read_bytes'](path), 'the open transaction has no page in the file')
+
+        def notes():
+            try:
+                return {e['data']['note'][0] for e in self.recorded()['events']}
+            except sqlite3.DatabaseError:
+                return 'no answer'
+
+        def read(acts):
+            """One read, with acts[n] done after n of its three steps on the file."""
+            done = [0]
+
+            def step(name):
+                def call(*args):
+                    value = real[name](*args)
+                    done[0] += 1
+                    acts.pop(done[0], lambda: None)()
+                    return value
+                return call
+            acts.pop(0, lambda: None)()
+            with mock.patch.multiple(Path, **{name: step(name) for name in real}):
+                return notes()
+        committed, names = '-', iter('abcdefghijklmnopqrstuvwxyz')
+        for how in ('ROLLBACK', 'COMMIT'):
+            for first in range(3):
+                for last in range(first, 4):
+                    with self.subTest(ends=how, begins_after_step=first, ends_after_step=last):
+                        note, plan = next(names), {}
+                        for at, act in ((first, lambda: begin(note)), (last, lambda: observer.conn.execute(how))):
+                            plan.setdefault(at, []).append(act)
+                        acts = {at: (lambda todo=todo: [act() for act in todo]) for at, todo in plan.items()}
+                        got = read(acts)
+                        for act in acts.values():  # a read that knew its answer sooner did not reach these
+                            act()
+                        if first < last:
+                            self.assertEqual(got, 'no answer', 'a transaction was open during the read')
+                        else:
+                            self.assertIn(got, ('no answer', {committed}, {note} if how == 'COMMIT' else None))
+                        committed = note if how == 'COMMIT' else committed
+                        self.assertEqual(notes(), {committed}, 'the read after the end of the transaction')
+
     def test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance(self):
         from packages.spine.operations import beat_watch as bw
         from packages.spine.operations.alert_port import FictionalLocalPort, Outcome
@@ -620,15 +774,9 @@ class BeatWatchJournal(ProcessFixture, unittest.TestCase):
         bw.dispatch_pending(journal, config, 'fixture-run', unknown, {})
         self.assertEqual(unknown.seen, [mid])
         self.assertEqual(journal.export()['messages'][1]['status'], 'blocked_on_unaccepted_opening')
-        # Hold the receiver open with a 30-second backstop budget and end it by
-        # SIGINT once all four submissions finish so a slow export subprocess on
-        # a busy runner cannot outlast a 3-second budget before the mismatch check.
-        receiver = self.receiver(seconds=30)
-        deadline = time.monotonic() + 10
-        while not (self.directory / 'r.sock').exists() and time.monotonic() < deadline:
-            time.sleep(.02)
-        self.assertTrue((self.directory / 'r.sock').exists(), 'receiver socket did not appear within 10s')
-        port = FictionalLocalPort(config.socket_path, config.receiver_id, 1)
+        # Ended by SIGINT once all four submissions are made; its budget is only a backstop.
+        receiver = self.receiver()
+        port = FictionalLocalPort(config.socket_path, config.receiver_id, HANG)
         bw.dispatch_pending(journal, config, 'fixture-run', port, {})
         view = self.exported()
         self.assertEqual([m['status'] for m in view['messages']], ['accepted', 'accepted'])

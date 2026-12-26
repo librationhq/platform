@@ -34,7 +34,6 @@ import contextlib
 import json
 import pathlib
 import sys
-import time
 import unittest
 import uuid
 from datetime import datetime, timezone
@@ -915,12 +914,20 @@ class Wave56AFIssue3719JsonBudgetTest(unittest.TestCase):
                     intake._materialize_provenance(payload)
                 self.assertIn("maximum serialized payload size", str(ctx.exception))
 
-        # Huge non-BMP string (would serialize to 12 MiB) aborts rapidly in O(budget).
-        t0 = time.perf_counter()
-        with self.assertRaises(ValueError):
-            intake._materialize_provenance({"source": "member_web", "chain": "\U0001f525" * 1_000_000})
-        elapsed = time.perf_counter() - t0
-        self.assertLess(elapsed, 0.25)
+        # Huge non-BMP string (would serialize to 12 MiB) aborts in O(budget): it is encoded chunk by chunk, and
+        # no chunk is encoded after the one that spends the budget (each character costs 12).
+        real, encoded = json.dumps, []
+
+        def dumps(value, *args, **kwargs):
+            encoded.append(len(value))
+            return real(value, *args, **kwargs)
+
+        with mock.patch.object(intake.json, "dumps", dumps):
+            with self.assertRaises(ValueError):
+                intake._materialize_provenance({"source": "member_web", "chain": "\U0001f525" * 1_000_000})
+        self.assertTrue(encoded)
+        self.assertLessEqual(max(encoded), intake._STR_BUDGET_CHUNK)
+        self.assertLessEqual(sum(encoded), intake._MAX_PAYLOAD_CHARS // 12 + intake._STR_BUDGET_CHUNK)
 
         # Lawful non-BMP payload safely under 1 MiB serialized length succeeds.
         ok = intake._materialize_provenance({"source": "member_web", "chain": "\U0001f525" * 80_000})

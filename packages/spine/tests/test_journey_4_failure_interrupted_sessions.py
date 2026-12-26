@@ -21,11 +21,11 @@ route, the worker process and the CLI.
 
 | leg | property | evidence |
 |---|---|---|
-| ① the standing worker | `python3 -m packages.spine.worker --interval 1`, a real process whose environment is PATH, the database, the tenant and the local authority with its CA pinned, and nothing else, beats twice; its mind is unconfigured and its anchor is not | two marks of `spine.tenants.last_beat_at`, each read on a fresh connection, the second later than the first; its output names `understanding: unconfigured` and never `anchoring unconfigured` |
+| ① the standing worker | `worker.main` with `--interval 1` and a backoff of a second (the seams' `standing_command`), a real process whose environment is PATH, the database, the tenant and the local authority with its CA pinned, and nothing else, beats twice; its mind is unconfigured and its anchor is not | two marks of `spine.tenants.last_beat_at`, each read on a fresh connection, the second later than the first; its output names `understanding: unconfigured` and never `anchoring unconfigured` |
 | ② before the restart | report A, filed through `POST /api/reports`, is admitted, then folded and anchored by that process | A's export, signed in, answers 200 with a Merkle leaf over each of A's events, within `BACKOFF_SECONDS` + 30 s |
 | ③ the restart | `docker restart` of this class's own container returns 0 | a fresh connection is answered, and the mark it reads is `down` |
 | ④ after the restart | report B is filed through the route and admitted | the receipt's `disposition` |
-| ⑤ the reconnect | within `BACKOFF_SECONDS` + 30 s the same process reconnects, beats, and folds and anchors B; on SIGTERM it exits 0 | the reconnect: the operator's `GET /api/console/health` shows a `last_beat_at` later than `down`, the process's `poll()` is None, and B's export answers 200 with a Merkle leaf over each of B's events; then exit 0, and its output holds the reconnect line at least once. The same read's `db_reachable` is asserted too, but it is the route's own reads reaching the database, not the worker's connection |
+| ⑤ the reconnect | the same process reconnects, beats, and folds and anchors B; on SIGTERM it exits 0 | the reconnect: the operator's `GET /api/console/health` shows a `last_beat_at` later than `down`, the process's `poll()` is None, and B's export answers 200 with a Merkle leaf over each of B's events; then exit 0, and its output holds the reconnect line at least once. The same read's `db_reachable` is asserted too, but it is the route's own reads reaching the database, not the worker's connection |
 | ⑥ the stranger | with the worker gone, B's export bytes are GREEN in the published CLI's own process, CA and head pinned, and that chain holds A's and B's `report.received` events | `verifier/verify_libration_export.py`'s exit 0, `GREEN:` and `head pinned and reached`; the literals read from the exported events |
 
 **WHICH SIDE OF THE LINE.** Every human act is a route crossed through
@@ -100,7 +100,6 @@ from unittest import mock
 
 import psycopg
 
-from packages.spine import worker
 from packages.spine.tests import db_util
 from packages.spine.tests.local_tsa import _generate_local_tsa
 # Modules, not classes: a TestCase imported here would be run here too.
@@ -168,7 +167,7 @@ class StandingWorkerAcrossADatabaseRestart(unittest.TestCase):
 
     def test_a_STANDING_worker_carries_a_report_filed_AFTER_its_DATABASE_RESTARTS_to_a_GREEN_export(  # noqa: E501
             self):
-        bound = worker.BACKOFF_SECONDS + 30  # the seams' bound
+        bound = seams.HANG  # it only ends a hang
         procs = []
 
         def reap():  # registered before the process exists
@@ -180,10 +179,12 @@ class StandingWorkerAcrossADatabaseRestart(unittest.TestCase):
         out = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
         self.addCleanup(out.close)
 
-        # ① THE STANDING WORKER: the production entry, five variables, no
-        # provider key, no session secret.
+        # ① THE STANDING WORKER: the production `main` in its own process,
+        # its reconnect backoff a second (the seams' launcher; the shipped
+        # value is pinned there), five variables, no provider key, no
+        # session secret.
         standing = subprocess.Popen(
-            [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
+            seams.standing_command(1, backoff=1),
             cwd=REPO, stdout=out, stderr=subprocess.STDOUT, text=True,
             env={"PATH": os.environ["PATH"],
                  "SPINE_DATABASE_URL": db_util.DSN,
@@ -191,9 +192,9 @@ class StandingWorkerAcrossADatabaseRestart(unittest.TestCase):
                  "SPINE_LOCAL_TSA_DIR": self.tsa,
                  "SPINE_TSA_CA": self.ca})
         procs.append(standing)
-        first = self._moved(None, 60)
+        first = self._moved(None, bound)
         self.assertIsNotNone(first, "the standing worker never beat")
-        self.assertIsNotNone(self._moved(first, 30),
+        self.assertIsNotNone(self._moved(first, bound),
                              "the standing worker never beat twice")
         said = self._said(out)
         self.assertIn("understanding: unconfigured", said)

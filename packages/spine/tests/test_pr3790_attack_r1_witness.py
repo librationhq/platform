@@ -5,6 +5,8 @@ Covers three blocking defects introduced by PR #3790:
   raises policy.stale_seconds from 2.5 to 8.0 while leaving watcher --run-budget at 5, so
   run_budget (5s) < stale_seconds (8.0s). The watcher always exits before stale_seconds can elapse,
   passing vacuously with 0 episodes even when beats stop after beat 1 or stale reset is broken.
+  Since that test moves the database's clock instead of waiting, what it observes is the sum of
+  those steps, and its --run-budget only ends a hang; the witness holds the steps to the bound.
 - B2 (cleanup timeout / leaked receiver process): BeatWatchProcesses.test_real_stopped_worker_receipt_recovery_restart_second_episode
   raises receiver budget from 20s to 45s while ProcessFixture.close_children() still calls
   p.communicate(timeout=45) without signaling surviving receivers. Because beat_watch_receiver.py
@@ -30,7 +32,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest import mock
 
@@ -70,12 +71,20 @@ def _find_method(tree: ast.AST, class_name: str, method_name: str) -> ast.Functi
     raise AssertionError(f'{class_name}.{method_name} not found in {TEST_BEAT_WATCH}')
 
 
-def _extract_continued_beats_params(tree: ast.AST) -> tuple[float, float, float | None]:
+def _extract_continued_beats_params(tree: ast.AST) -> tuple[float, float, float | None, list[float]]:
     defaults = _extract_fixture_policy_defaults(tree)
     stale_seconds = defaults['stale_seconds']
     corroboration_seconds = defaults['corroboration_seconds']
     run_budget: float | None = None
+    clock_steps: list[float] = []  # the database clock's steps, one entry for each time round a loop
     method = _find_method(tree, 'BeatWatchProcesses', 'test_continued_real_beats_do_not_open_stale_episode')
+    for stmt in method.body:
+        times = 1
+        if isinstance(stmt, ast.For) and isinstance(stmt.iter, ast.Call) and ast.unparse(stmt.iter.func) == 'range':
+            times = int(_const_number(stmt.iter.args[-1]) or 0)
+        steps = [_const_number(sub.args[0]) for sub in ast.walk(stmt)
+                 if isinstance(sub, ast.Call) and ast.unparse(sub.func) == 'db_util.step_clock']
+        clock_steps += [float(step) for step in steps] * times
     for sub in ast.walk(method):
         if isinstance(sub, ast.Assign) and len(sub.targets) == 1:
             target = sub.targets[0]
@@ -93,7 +102,7 @@ def _extract_continued_beats_params(tree: ast.AST) -> tuple[float, float, float 
                     val = _const_number(sub.args[idx + 1])
                     if val is not None:
                         run_budget = float(val)
-    return stale_seconds, corroboration_seconds, run_budget
+    return stale_seconds, corroboration_seconds, run_budget, clock_steps
 
 
 def _extract_receiver_and_cleanup_timeouts(tree: ast.AST) -> tuple[float, float | None, bool]:
@@ -133,10 +142,11 @@ class PR3790AttackWitness(unittest.TestCase):
         observe past stale_seconds + corroboration_seconds so that a stopped worker or
         broken stale-reset check actually opens a stale episode instead of passing vacuously."""
         tree = ast.parse(TEST_BEAT_WATCH.read_text(encoding='utf-8'), filename=str(TEST_BEAT_WATCH))
-        stale_seconds, corroboration_seconds, run_budget = _extract_continued_beats_params(tree)
+        stale_seconds, corroboration_seconds, run_budget, clock_steps = _extract_continued_beats_params(tree)
 
         if run_budget is None:
             return  # State-driven teardown without a tight fixed budget is not truncated.
+        observed = sum(clock_steps) or run_budget
 
         if HAS_PSYCOPG:
             from packages.spine.operations import beat_watch as bw
@@ -147,20 +157,24 @@ class PR3790AttackWitness(unittest.TestCase):
                 raw = tbw.fixture_config(td, '/fictional/r.sock')
                 raw['policy']['stale_seconds'] = stale_seconds
                 raw['policy']['corroboration_seconds'] = corroboration_seconds
-                raw['policy']['poll_seconds'] = 0.05
+                raw['policy']['poll_seconds'] = 0.001
                 cfg_path = td / 'config.json'
                 cfg_path.write_text(json.dumps(raw), encoding='utf-8')
                 cfg = bw.load_config(cfg_path)
                 bw.initialize(cfg)
 
-                t0 = time.monotonic()
+                # A hundred looks on a counted clock: over the run budget, or a
+                # tenth of a second apart with the test's own clock steps between.
+                looks, seconds = [], 0.1 if clock_steps else run_budget / 100
                 base_epoch = 1767225600.0
 
                 def stopped_after_first_advance(_config, _dsn):
-                    now_m = time.monotonic()
-                    dt = now_m - t0
-                    # One single beat advance at dt=0.3s (sets progress=True), then beats STOP.
-                    mark_dt = 0.0 if dt < 0.3 else 0.3
+                    looks.append(1)
+                    now_m = 1000.0 + len(looks) * seconds
+                    # One single beat advance at the third look (sets progress=True), then beats
+                    # STOP, and the database's clock makes its steps, one before each further look.
+                    dt = len(looks) * seconds + sum(clock_steps[:max(0, len(looks) - 3)])
+                    mark_dt = 0.0 if len(looks) < 3 else 3 * seconds
                     now_iso = datetime.fromtimestamp(base_epoch + dt, timezone.utc).isoformat()
                     mark_iso = datetime.fromtimestamp(base_epoch + mark_dt, timezone.utc).isoformat()
                     return dict(
@@ -183,7 +197,7 @@ class PR3790AttackWitness(unittest.TestCase):
                     mock.patch.object(bw, 'alarm', lambda *_a, **_kw: None),
                     mock.patch.object(bw, 'end_mark', lambda *_a, **_kw: None),
                 ):
-                    bw.run(cfg, budget=run_budget, dsn=tbw.UNAVAILABLE_LOCAL_DSN)
+                    bw.run(cfg, samples=100, dsn=tbw.UNAVAILABLE_LOCAL_DSN)
 
                 journal = bw.Journal(cfg, readonly=True)
                 try:
@@ -197,17 +211,17 @@ class PR3790AttackWitness(unittest.TestCase):
                     len(artifact['episodes']),
                     1,
                     f'test_continued_real_beats_do_not_open_stale_episode weakened: '
-                    f'run_budget={run_budget}s < stale_seconds={stale_seconds}s '
+                    f'observed={observed}s < stale_seconds={stale_seconds}s '
                     f'(corroboration={corroboration_seconds}s) produced 0 episodes '
                     f'over {len(artifact["observations"])} observations even though '
                     f'beats stopped after beat 1',
                 )
 
         self.assertGreater(
-            run_budget,
+            observed,
             stale_seconds + corroboration_seconds,
             f'test_continued_real_beats_do_not_open_stale_episode weakened: '
-            f'--run-budget ({run_budget}s) <= stale_seconds ({stale_seconds}s) + '
+            f'its clock steps or --run-budget ({observed}s) <= stale_seconds ({stale_seconds}s) + '
             f'corroboration_seconds ({corroboration_seconds}s), so the watcher exits '
             f'before staleness can ever be reached',
         )
@@ -310,7 +324,7 @@ class PR3790AttackWitness(unittest.TestCase):
                     res = subprocess.run(
                         [sys.executable, '-B', '-W', 'error::DeprecationWarning',
                          '-W', 'error::ResourceWarning', '-c', code],
-                        cwd=str(td), capture_output=True, text=True, timeout=15,
+                        cwd=str(td), capture_output=True, text=True, timeout=120,
                     )
                     sock_orphaned = (td / sock_rel).exists()
                     (td / sock_rel).unlink(missing_ok=True)

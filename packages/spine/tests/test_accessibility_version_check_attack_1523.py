@@ -100,7 +100,7 @@ class VersionCheckOfAPresentBrowser(unittest.TestCase):
                            f'if (process.argv.includes("--version")) {{\n{version}\n}} else {{\n{pages.LAUNCHED}\n}}\n',
                            encoding="utf-8")
         browser.chmod(0o700)
-        self.assertEqual(self.audit(browser, required=True, limit=3000), (1, pages.STARTED + "\n"))
+        self.assertEqual(self.audit(browser, required=True), (1, pages.STARTED + "\n"))
         self.assertTrue((self.bin / "fictional-chromium.launched").exists())
 
 

@@ -1,7 +1,7 @@
 """The stopped-beat alarm's shared fixture: the constants, helpers and fixture classes its test
 modules share, moved here byte for byte from test_stopped_beat_alarm. It holds no test.
 """
-from datetime import datetime
+from datetime import timedelta
 import json
 import os
 import pathlib
@@ -126,6 +126,7 @@ class AlarmFixture(ProcessFixture):
         conn = _connect()
         conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant or self.tenant,))
         self.addCleanup(conn.close)
+        self.open_sessions = [*getattr(self, "open_sessions", ()), conn]
         return conn
 
     def rows(self, sql, *args):
@@ -146,8 +147,58 @@ class AlarmFixture(ProcessFixture):
         return [r[0] for r in self.rows("SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
                                         "AND literal = %s", self.tenant, literal)]
 
+    def observer_looked(self):
+        return self.rows("SELECT observer_looked_at FROM spine.tenants WHERE tenant_id = %s")[0][0]
+
     def last_beat(self):
         return self.rows("SELECT last_beat_at FROM spine.tenants WHERE tenant_id = %s")[0][0]
+
+    def stopped_long_ago(self):
+        """The beats stopped an hour ago: the last mark, moved back. For a worker that has ended, while no observer
+        runs (a mark that moves back under one is a regression to it, not a stop). Returns the mark as it now is."""
+        [(mark,)] = self.rows("UPDATE spine.tenants SET last_beat_at = last_beat_at - interval '1 hour' "
+                              "WHERE tenant_id = %s RETURNING last_beat_at")
+        self.assertIsNotNone(mark, "there is no beat to stop")
+        return mark
+
+    def time_passes(self, seconds):
+        """The database's clock moves on and no row is touched. A session that was open before the first step keeps the
+        real clock unless it is named, and a worker beating on one writes marks from the past: so every session this
+        test opened is named."""
+        if not getattr(self, "_stepped", False):
+            self._stepped = True
+            self.addCleanup(db_util.reset_clock, self.conn)
+        db_util.step_clock(seconds, self.conn, *(c for c in getattr(self, "open_sessions", ()) if not c.closed))
+
+    def sessions(self):
+        """The server processes of this database's client sessions, but for this fixture's own."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT pid FROM pg_stat_activity WHERE datname = current_database() "
+                        "AND backend_type = 'client backend' AND pid <> pg_backend_pid()")
+            return {r[0] for r in cur.fetchall()}
+
+    def silence_passes_its_deadline(self, others):
+        """An observer process has just ended without clearing its deadline (`others`: the sessions there were before it
+        started). The deadline it left is the policy's own sum after its last look; then it is moved to now, as if that
+        long had passed. That a deadline also passes by itself is test_stopped_beat_alarm_attack_1240's B2, which waits."""
+        self.assertTrue(self.wait(lambda: self.sessions() <= others, 60),
+                        "the ended observer's session still runs, and a last mark of it could still commit")
+        [(looked, again, now)] = self.rows("SELECT observer_looked_at, observer_look_again_by, clock_timestamp() "
+                                           "FROM spine.tenants WHERE tenant_id = %s")
+        self.assertIsNotNone(again, "the observer left no deadline")
+        policy, rounding = self.config["policy"], timedelta(milliseconds=1)
+        bound = timedelta(seconds=sum(policy[k] for k in (
+            "stale_seconds", "poll_seconds", "connect_timeout_seconds", "statement_timeout_seconds", "io_timeout_seconds")))
+        self.assertLessEqual(looked, again - bound + rounding, "the deadline is nearer than the policy's own waits")
+        self.assertLessEqual(again - bound, now + rounding, "the deadline is further than the policy's own waits")
+        self.assertGreater(again, now, "the deadline has passed already, so moving it shows nothing")
+        self.conn.execute("UPDATE spine.tenants SET observer_look_again_by = clock_timestamp() WHERE tenant_id = %s",
+                          (self.tenant,))
+
+    def look(self, samples=8):
+        """The observer's own CLI for a count of looks and no wall bound, so a slow runner gives it more time and never
+        fewer looks. Eight looks hold seven polls of 0.15 s: past the corroboration (0.4 s) by the fourth."""
+        return self.observer("run", "--samples", samples)
 
     def frames(self):
         if not (self.directory / "receiver.sqlite").exists():
@@ -182,6 +233,19 @@ class AlarmFixture(ProcessFixture):
         self.assertEqual(status, 200, f"the console has no alarm read: {said}")
         return said
 
+    def acknowledge_on_the_console(self, page_id):
+        """The on-call seat answers the page through the console's own route."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        from packages.spine.api.session import WitnessedOperator, require_operator
+        app.dependency_overrides[require_operator] = lambda: WitnessedOperator(
+            tenant_id=self.tenant, **{**FIXTURE_OPERATOR, "handle": ONCALL, "display_name": "R. Okafor"})
+        self.addCleanup(app.dependency_overrides.pop, require_operator, None)
+        with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": ALARM_DSN, "SPINE_TENANT_ID": self.tenant,
+                                          "SPINE_SESSION_SECRET": "test-session-secret"}):
+            r = TestClient(app).post(f"/api/console/pages/{page_id}/acknowledge", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+
     def beat_in_process(self, conn, wire=None, **kw):
         from packages.spine import worker
         return worker.beat(conn, tenant_id=self.tenant, adapter=wire, window_at=AFTER_HOURS, **kw)
@@ -196,7 +260,7 @@ class AlarmFixture(ProcessFixture):
         return self.spawn(ENTRY, "run", "--config", self.config_path, "--run-budget", budget)
 
     def finish(self, proc):
-        proc.wait(timeout=45)
+        proc.wait(timeout=120)
         self.assertEqual(proc.returncode, 0)
 
     def stopped_beat_pages_now(self):
@@ -248,18 +312,16 @@ class StoppedBeatAlarmFixture(AlarmFixture):
         self.campus(tenant_id(n))
         self.observer("init")
         self.worker_once()
-        stamp = self.last_beat()
+        stamp = self.stopped_long_ago()
         conn = self.session()
         set_freeze(conn, actor_ref=SEAT, reason="alarm witness", frozen=True,
                    tenant_id=self.tenant if scope == "campus" else None)
         if scope == "platform":
             self.addCleanup(lambda: set_freeze(self.session(), actor_ref=SEAT, reason="alarm witness lifts",
                                                frozen=False) if self._platform_frozen() else None)
-        self.receiver(seconds=30)
-        watcher = self.watch(6)
-        held = self.wait(lambda: [a for a in self.alarms()
-                                  if (a.get("delivery") or {}).get("frozen") == scope], 20)
-        self.finish(watcher)
+        self.receiver()
+        self.look()
+        held = [a for a in self.alarms() if (a.get("delivery") or {}).get("frozen") == scope]
         self.assertEqual(len(self.pages()), 1, "no stopped_beat page row was written under the freeze")
         self.assertTrue(held, "the observer's journal never recorded the hold")
         self.assertGreaterEqual(held[-1]["delivery"]["held"], 1)
@@ -287,9 +349,6 @@ class StoppedBeatAlarmFixture(AlarmFixture):
         endpoint and named by the console's read; a restart inside stop 2 pages
         nothing new; beats resume and stop again: a third page, the same way. At
         every read the pages equal the stops, one each."""
-        from fastapi.testclient import TestClient
-        from packages.spine.api.app import app
-        from packages.spine.api.session import WitnessedOperator, require_operator
         receiver = "packages.spine.tests.beat_watch_receiver"
         self.campus(tenant_id(n))
         self.config["policy"]["stale_seconds"] = 10.0  # each stop one stop: a slow host's gap must not open another
@@ -309,14 +368,11 @@ class StoppedBeatAlarmFixture(AlarmFixture):
                                                     seconds_to_exit=round(time.monotonic() - sent, 3))
                 self.save_evidence(f"alarm-change-{n:x}-{label}-worker", processes=processes)
 
-        def phase(k):  # the receiver serves 60 s at most and needs fresh state: one per observer run
-            sock, state = self.directory / f"r{k}.sock", self.directory / f"receiver{k}.sqlite"
-            self.config["socket_path"] = str(sock)
+        def phase(k):  # a receiver needs fresh state: one per observer run
+            self.config["socket_path"] = str(self.directory / f"r{k}.sock")
             self.save_config()
-            self.spawn(receiver, "serve", "--state", state, "--socket", sock, "--receiver-id",
-                       self.config["receiver_id"], "--budget", 60, "--refuse-first", 0)
-            self.assertTrue(self.wait(lambda: sock.exists(), 20), "the fictional receiver never served")
-            states.append(state)
+            self.receiver(state=f"receiver{k}.sqlite", socket=f"r{k}.sock")
+            states.append(self.directory / f"receiver{k}.sqlite")
 
         def frames():
             return [m for s in states if s.exists()
@@ -354,7 +410,7 @@ class StoppedBeatAlarmFixture(AlarmFixture):
 
         def restart_inside_the_stop(k, label):
             phase(k)
-            self.observer("run", "--run-budget", 6)
+            self.look(40)  # by count: six seconds of looks at least, whatever the host does
             art = self.exported()
             seen = [a["page"] for a in art["alarms"] if a["run_id"] == art["runs"][-1]["run_id"]]
             _facts, why = holds(label)
@@ -370,15 +426,14 @@ class StoppedBeatAlarmFixture(AlarmFixture):
             runs = len(self.exported()["runs"])
             watcher = self.watch(45)
 
-            def progressed():
-                art = self.exported()
-                return len(art["runs"]) > runs and any(
-                    o["run_id"] == art["runs"][-1]["run_id"] and o["decision"]["progress"] for o in art["observations"])
-            self.assertTrue(self.wait(progressed, 20), "the observer never read the beats resume")
+            self.until(lambda art: len(art["runs"]) > runs and any(
+                o["run_id"] == art["runs"][-1]["run_id"] and o["decision"]["progress"] for o in art["observations"]),
+                "the observer reading the beats resume")
             time.sleep(self.config["policy"]["stale_seconds"] + 1)  # beats go on past the bound
             term(worker, label)
             stops += 1
             self.wait(lambda: len(self.pages()) >= stops and len(accepted()) >= stops, 30)
+            self.finish(watcher)  # the export below reads the journal once nobody writes it
             facts, why = holds(label)
             newest = facts["pages"][-1][0]
             self.assertEqual([tuple(a[1:4]) for a in facts["attempts"] if a[0] == newest], [(1, "accepted", WIRE)], why)
@@ -386,7 +441,6 @@ class StoppedBeatAlarmFixture(AlarmFixture):
             self.assertEqual(frame["payload"]["endpoint"], EP)
             self.assertEqual({k: facts["console"][k] for k in ("page_id", "delivery", "seat_ref", "acknowledged_by")},
                              dict(page_id=newest, delivery="handed_to_wire", seat_ref=ONCALL, acknowledged_by=None))
-            self.finish(watcher)
 
         phase(1)
         worker = self.spawn(WORKER, "--interval", 1)
@@ -406,13 +460,7 @@ class StoppedBeatAlarmFixture(AlarmFixture):
         facts, why = holds("stop-1")
         first = facts["pages"][0][0]
         if acknowledged:
-            app.dependency_overrides[require_operator] = lambda: WitnessedOperator(
-                tenant_id=self.tenant, **{**FIXTURE_OPERATOR, "handle": ONCALL, "display_name": "R. Okafor"})
-            self.addCleanup(app.dependency_overrides.pop, require_operator, None)
-            with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": ALARM_DSN, "SPINE_TENANT_ID": self.tenant,
-                                              "SPINE_SESSION_SECRET": "test-session-secret"}):
-                r = TestClient(app).post(f"/api/console/pages/{first}/acknowledge", json={})
-            self.assertEqual(r.status_code, 200, r.text)
+            self.acknowledge_on_the_console(first)
         if change == "generation":
             self.config["configured_generation"] = "fictional-generation-2"
         elif change == "policy":

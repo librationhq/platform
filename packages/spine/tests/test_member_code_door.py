@@ -29,7 +29,9 @@ import re
 import secrets
 import sys
 import threading
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -37,9 +39,10 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify.budget import SendBudget  # noqa: E402
-from packages.spine.notify.twilio_shape import TwilioShapedSms  # noqa: E402
+from packages.spine.notify.twilio_shape import DEADLINE_CEILING, TwilioShapedSms  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import wired_campus as wc  # noqa: E402
+from packages.spine.tests.own_work import noted_sleeps  # noqa: E402
 from packages.spine.tests.sms_provider_fake import FakeProvider  # noqa: E402
 
 T1 = db_util.TENANT
@@ -50,8 +53,9 @@ SEATED_ROW_10 = ("Your sign-in code is {code}. It expires in {minutes} minutes. 
                  "did not ask for it, ignore this message.")
 _ROW_10 = re.split(r"(?<=\.) ", SEATED_ROW_10)
 ROW_10_REORDERED = " ".join(_ROW_10[i] for i in (2, 3, 0, 1))
-#: Short deadlines for the product's adapter: a stall costs a second, not twenty.
-FAST = {"connect_seconds": 0.5, "total_seconds": 1.5}
+#: The most the product's adapter takes. Every fake here answers and a held port refuses at once, so these seconds only
+#: end a hang; the deadlines themselves are `test_sms_adapter`'s.
+PATIENT = {"connect_seconds": DEADLINE_CEILING, "total_seconds": DEADLINE_CEILING}
 GUARD = "a_member_sign_in_is_kept"
 #: Area codes the register admits and the wired campus does not use, so a number here is never a resident's there.
 _AREAS = ("212", "213", "303", "312", "512")
@@ -259,7 +263,7 @@ class _Door(unittest.TestCase):
         return fake
 
     def adapter(self, port):
-        return TwilioShapedSms(port=port, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER, **FAST)
+        return TwilioShapedSms(port=port, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER, **PATIENT)
 
     def held_port(self):
         """A port bound and never listening: nothing answers on it, and no byte is written."""
@@ -269,8 +273,17 @@ class _Door(unittest.TestCase):
         self.addCleanup(probe.close)
         return probe.getsockname()[1]
 
+    @staticmethod
+    def budget():
+        """The lane's own budget on a clock that stands still: only a test about the budget moves it."""
+        from packages.spine import member_sign_in as ms
+        return SendBudget(ms.MEMBER_CODE_BUDGET_SECONDS, clock=VirtualClock())
+
     def beat(self, adapter, **kw):
-        out = worker.beat(self.conn, tenant_id=T1, adapter=adapter, now=wc.NOW, **kw)
+        kw.setdefault("member_code_budget", self.budget())
+        with noted_sleeps() as slept:
+            out = worker.beat(self.conn, tenant_id=T1, adapter=adapter, now=wc.NOW, **kw)
+        self.assertEqual(slept, [], "the beat slept inside a budget that stands still here")
         self.assertNotIn("member_code", out["errors"], out["errors"])
         return out
 
@@ -786,13 +799,26 @@ class TheLaneHolds(_Door):
 
         def during(endpoint):
             if endpoint == ep and not fired:
-                fired.append(worker.beat(other, tenant_id=T1, now=wc.NOW,
+                fired.append(worker.beat(other, tenant_id=T1, now=wc.NOW, member_code_budget=self.budget(),
                                          adapter=Seam(self.adapter(fake.port), after_send=_crash))["member_code"])
         out = self.beat(Seam(self.adapter(fake.port), before_open=during))
         self.assertEqual(len(fired), 1, "the second lane never ran while the wire opened")
         self.assertEqual(len(self.texts(fake, ep)), 1, "her one request was texted twice")
         self.assertEqual(out["member_code"].get("contended"), 1, out["member_code"])
         self.assertEqual([r[:2] for r in self.rows(ep)], [("done", "ambiguous")])
+
+    def test_a_beat_given_no_budget_builds_the_lanes_own_five_seconds_that_hear_a_stop(self):
+        """Every other beat here is handed a budget on a clock that stands still, so what the worker builds by itself
+        is asserted once."""
+        from packages.spine import member_sign_in as ms
+        built, stop = [], []
+        with mock.patch.object(worker, "_stop_requested", lambda: bool(stop)), \
+                mock.patch.object(ms, "lane", lambda *a, budget, **kw: built.append(budget) or {}):
+            worker.beat(self.conn, tenant_id=T1, adapter=self.adapter(9), now=wc.NOW)
+        [budget] = built
+        self.assertEqual((budget.clock, budget._seconds, budget.stopped()), (time.monotonic, 5.0, False))
+        stop.append(1)
+        self.assertTrue(budget.stopped(), "the lane's own budget does not hear the worker's stop")
 
     def test_H5_TWO_LANES_at_once_on_one_number_keep_its_cap(self):
         """F5. Two sent, two more asked, two lanes at once, each holding one of the two with its wire open. Both
@@ -844,11 +870,13 @@ class TheLaneHolds(_Door):
                 for lane in lanes.values():
                     lane["go"].set()
                 pids = [lane["conn"].info.backend_pid for lane in lanes.values()]
-                for _ in range(20000):  # bounded: both lanes waiting on a lock, a named database condition
+                hung = time.monotonic() + 60
+                while time.monotonic() < hung:  # both lanes waiting on a lock, a named database condition
                     [(waiting,)] = self._q("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted "
                                            "AND pid = ANY(%s)", pids)
                     if waiting == 2:
                         break
+                    time.sleep(0.01)
                 else:
                     self.fail("the two lanes never both waited on a lock")
         finally:

@@ -845,18 +845,7 @@ class GovernedHandoffCutBStore(unittest.TestCase):
             'lookup_observations || %s::jsonb WHERE tenant_id=%s AND attempt_id=%s',
             (json.dumps([observation]),db_util.TENANT,attempt))
 
-    def _wait_old_lease(self, attempt):
-        # Future owned runtime uses the genuine DB clock; no timestamp mutation.
-        # At most the fixed 10-second lease plus scheduling margin, not a mock clock.
-        deadline=time.monotonic()+15
-        while time.monotonic()<deadline:
-            expired=self.conn.execute('SELECT lease_expires_at<=clock_timestamp() '
-                'FROM spine.emergency_handoff_outbox WHERE tenant_id=%s AND attempt_id=%s',
-                (db_util.TENANT,attempt)).fetchone()[0]
-            if expired:
-                return
-            time.sleep(0.05)
-        self.fail('The actual fixed lease did not expire within the fixture bound')
+    _wait_old_lease = CutBHelpers._wait_old_lease
 
     def _settle(self, episode, card, attempt):
         self._wait_old_lease(attempt)

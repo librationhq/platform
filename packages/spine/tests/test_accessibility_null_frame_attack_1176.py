@@ -24,7 +24,7 @@ def _browser_script(frame_json: str) -> str:
         "const fs = require('node:fs')\n"
         "if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }\n"
         "fs.writeFileSync(__filename + '.pid', String(process.pid))\n"
-        "setTimeout(() => process.exit(97), 20000)\n"
+        "setTimeout(() => process.exit(97), 90000)\n"
         "let answered = false\n"
         "fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('error', () => {}).on('data', () => {\n"
         f"  if (!answered) {{ answered = true; fs.writeSync(4, {frame_json!r} + '\\0') }}\n"
@@ -64,7 +64,8 @@ class NullFrame(unittest.TestCase):
         self.assertIsNotNone(pid, "the fictional browser never started")
         self.assertEqual(run.stderr, "", "the driver ended on an uncaught error")
         self.assertEqual(run.returncode, 1)
-        self.assertTrue(json.loads(run.stdout)["browserErrors"])
+        # The exact words: a driver that ignored the frame would end at its command limit, with other words.
+        self.assertEqual(json.loads(run.stdout)["browserErrors"], ["Chromium returned an unreadable DevTools message."])
         self.assertEqual(profiles, [], "the driver left its profile")
         self.assertFalse(still_running, "the driver left the browser running")
 

@@ -6,7 +6,6 @@ import json
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import uuid
 from collections import Counter
@@ -483,16 +482,28 @@ class PrivateTwinGrade(unittest.TestCase):
             "positive": [make_case(i, False) for i in range(k)],
             "near_miss": [make_case(i, True) for i in range(k)],
         }
-        real_reconcile = pipeline_observation.reconcile_observation
-        with patch.object(pipeline_observation, "reconcile_observation", wraps=real_reconcile) as spy:
-            # process_time() measures CPU work without wall-clock scheduler jitter.
-            started = time.process_time()
+        # The work is counted, never timed: the same work costs a busy runner
+        # more CPU, so a limit in milliseconds went red with nothing wrong.
+        with patch.object(pipeline_observation, "reconcile_observation",
+                          wraps=pipeline_observation.reconcile_observation) as reconciled, \
+                patch.object(grade_private_twin, "observation_grade",
+                             wraps=grade_private_twin.observation_grade) as graded, \
+                patch.object(grade_private_twin, "ascertain",
+                             wraps=grade_private_twin.ascertain) as ascertained, \
+                patch.object(grade_private_twin, "_canonical_key",
+                             wraps=grade_private_twin._canonical_key) as keyed:
             paired = grade_private_twin.recorded_pair(non_distinguishing, corpus_harness, grade_case_model)
-            elapsed_ms = (time.process_time() - started) * 1000.0
         self.assertFalse(paired)
         # Memoization keeps reconciliation strictly O(K) instead of O(K^2 * trials).
-        self.assertLessEqual(spy.call_count, 2 * k)
-        self.assertLess(elapsed_ms, 100.0)
+        self.assertLessEqual(reconciled.call_count, 2 * k)
+        # Equal cases and equal trials collapse, so each distinct observation is
+        # graded once against the other side, not once per case of that side.
+        self.assertGreater(graded.call_count, 0, "the count no longer sees the grading")
+        self.assertLessEqual(graded.call_count, 2 * k)
+        # Per case: its rules once; one key for its expectation, one for its
+        # rules and one for each of its three trials.
+        self.assertLessEqual(ascertained.call_count, 2 * k)
+        self.assertLessEqual(keyed.call_count, 5 * 2 * k)
 
         distinguishing = copy.deepcopy(non_distinguishing)
         distinguishing["positive"][-1]["observations"][0]["claims"]["u1"]["emergency_like"] = True

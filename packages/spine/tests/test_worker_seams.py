@@ -26,18 +26,18 @@ touched — which one is trusted is his configuration
 (`proof/TSA_CHARTER.md`), never a test's.
 
 And the STANDING process (G-J4-d: maker 4547's finding, door 4553's (1)):
-a real `python3 -m packages.spine.worker --interval 1` whose connection is
-terminated under it, and then whose server is restarted under it,
-reconnects after `BACKOFF_SECONDS` and its mark moves again. Before the
+the real `worker.main` in its own process (`standing_command`, its backoff
+set to a second), whose connection is terminated under it, and then whose
+server is restarted under it, reconnects after `BACKOFF_SECONDS` and its
+mark moves again. Before the
 cure every organ caught the dead connection, so `run_forever`'s `WORLD`
 reconnect never fired and the mark stood still for good. Beside it, the
 half that must not move: an operational error on a LIVE connection (a
 statement timeout) stays one organ's error, and the beat goes on.
 And a SIGTERM while its server is STOPPED (door 4564 A1) is honoured in
-the backoff, not once the database answers: the process exits 0 within a
-third of `BACKOFF_SECONDS` and says why. A SIGTERM in the sleep BETWEEN
-beats (door 4588 A1) exits 0 within a quarter of the interval, with no
-further beat: its mark stays the last completed beat's. A negative
+the backoff, not once the database answers: the process exits 0 out of a
+backoff of an hour and says why. A SIGTERM in the sleep BETWEEN beats (door
+4588 A1) exits 0 out of an interval of an hour, with no further beat: its mark stays the last completed beat's. A negative
 `--interval` is refused at the command line (door 4603 A4).
 """
 import base64
@@ -527,6 +527,68 @@ class ProcessEntryAnchors(unittest.TestCase):
         self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
 
 
+#: The standing worker as a child process, by the production `main`, with
+#: its one knob set: a backoff that ends soon where a reconnect is awaited,
+#: or that no test could outlast where a stop must cut it short. The shipped
+#: value is pinned by `test_a_WORLD_failure_backs_off_the_SHIPPED_30_SECONDS`.
+#: Each sleep is named on stderr as it begins, so a test can wait for it.
+def standing_command(interval, backoff):
+    return [sys.executable, "-c", f"""
+import sys
+from packages.spine import worker
+worker.BACKOFF_SECONDS = {int(backoff)}
+real = worker._sleep_unless_stopped
+def told(seconds):
+    print("asleep for", seconds, file=sys.stderr, flush=True)
+    return real(seconds)
+worker._sleep_unless_stopped = told
+raise SystemExit(worker.main(["--interval", "{int(interval)}"]))
+"""]
+
+
+#: How long any one awaited step may take: it only ends a hang.
+HANG = 120
+
+
+class TheWorkersSleep(unittest.TestCase):
+    """What the standing tests below take as given, with no database."""
+
+    def test_the_SLEEP_lasts_its_WHOLE_SPAN_and_ends_one_SLICE_after_a_STOP(self):
+        """F6 and F8 on a clock of the test's own: no stop, and the whole
+        span is slept, in slices of a second at most; a stop, and the sleep
+        ends with the slice it came in."""
+        for stop_at, slept in ((None, 30), (0, 0), (12, 12)):
+            now, naps = [1000.0], []
+
+            def nap(seconds):
+                naps.append(seconds)
+                now[0] += seconds
+                if stop_at is not None and now[0] >= 1000.0 + stop_at:
+                    worker._STOPPING = True
+            with self.subTest(stop_at=stop_at), \
+                    mock.patch.object(worker, "_STOPPING", stop_at == 0), \
+                    mock.patch.object(worker.time, "monotonic",
+                                      lambda: now[0]), \
+                    mock.patch.object(worker.time, "sleep", nap):
+                stopped = worker._sleep_unless_stopped(30)
+            self.assertEqual((stopped, sum(naps)), (stop_at is not None, slept))
+            self.assertLessEqual(max(naps, default=0), 1)
+
+    def test_a_WORLD_failure_backs_off_the_SHIPPED_30_SECONDS(self):
+        """The knob the standing tests set, at the value that ships."""
+        asked = []
+
+        def stopped(seconds):
+            asked.append(seconds)
+            return True
+        with mock.patch.object(worker, "_connect",
+                               side_effect=psycopg.OperationalError("down")), \
+                mock.patch.object(worker, "_sleep_unless_stopped", stopped):
+            self.assertEqual(worker.run_forever(
+                "unused", tenant_id="00000000-0000-4000-8000-000000000000"), {})
+        self.assertEqual(asked, [30])
+
+
 class StandingWorkerReconnects(unittest.TestCase):
     """G-J4-d. The failure modes, written before the cure:
 
@@ -592,7 +654,7 @@ class StandingWorkerReconnects(unittest.TestCase):
         err = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
         self.addCleanup(err.close)
         standing = subprocess.Popen(
-            [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
+            standing_command(1, backoff=1),
             cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
             env={"PATH": os.environ["PATH"],
                  "SPINE_DATABASE_URL": db_util.DSN,
@@ -603,11 +665,15 @@ class StandingWorkerReconnects(unittest.TestCase):
                 standing.kill()
                 standing.wait()
         self.addCleanup(reap)
-        # One backoff, then a beat, with room for a slow runner.
-        bound = worker.BACKOFF_SECONDS + 30
-        first = self._moved(None, 60)
+        def reconnects():
+            fd = err.fileno()  # pread: a seek would move the child's offset
+            return os.pread(fd, os.fstat(fd).st_size, 0).decode(
+                errors="replace").count(
+                "the world failed (OperationalError) — reconnecting")
+        bound = HANG
+        first = self._moved(None, HANG)
         self.assertIsNotNone(first, "the standing worker never beat")
-        self.assertIsNotNone(self._moved(first, 30),
+        self.assertIsNotNone(self._moved(first, HANG),
                              "the standing worker never beat twice")
 
         # F1. Its backend terminated and WAITED for, so nothing it had in
@@ -623,6 +689,8 @@ class StandingWorkerReconnects(unittest.TestCase):
             self._moved(dead, bound),
             f"its connection terminated, the worker never reconnected: the "
             f"mark stood at {dead} for {bound} s")
+        before_restart = reconnects()
+        self.assertGreaterEqual(before_restart, 1)
 
         # F2. Its server restarted under it.
         restarted = subprocess.run(["docker", "restart", db_util.CONTAINER],
@@ -642,9 +710,7 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertEqual(standing.wait(timeout=120), 0)
         err.seek(0)
         said = err.read()
-        self.assertGreaterEqual(
-            said.count("the world failed (OperationalError) — reconnecting"),
-            2, said[-3000:])
+        self.assertGreater(reconnects(), before_restart, said[-3000:])
 
     def test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS(self):
         err = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
@@ -654,11 +720,10 @@ class StandingWorkerReconnects(unittest.TestCase):
             fd = err.fileno()
             return os.pread(fd, os.fstat(fd).st_size, 0).decode(
                 errors="replace")
-        interval = 20  # long, so that waiting it out cannot hide in the bound
+        interval = 3600  # no test outlasts it: a sleep blind to the flag hangs
         before = self._mark()  # an earlier test's mark is not this process's
         standing = subprocess.Popen(
-            [sys.executable, "-m", "packages.spine.worker",
-             "--interval", str(interval)],
+            standing_command(interval, worker.BACKOFF_SECONDS),
             cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
             env={"PATH": os.environ["PATH"],
                  "SPINE_DATABASE_URL": db_util.DSN,
@@ -669,38 +734,27 @@ class StandingWorkerReconnects(unittest.TestCase):
                 standing.kill()
                 standing.wait()
         self.addCleanup(reap)
-        first = self._moved(before, 60)
+        first = self._moved(before, HANG)
         self.assertIsNotNone(first, "the standing worker never beat")
-        # The mark is the beat's last statement, so a second after it is
-        # read the worker is inside its sleep, and (F8) still there.
-        time.sleep(1)
+        # Inside its sleep, by its own word: the SIGTERM lands there and
+        # never in the beat's last steps. (F8, over the whole span and by
+        # the slice: `TheWorkersSleep`.)
+        self._until_asleep(said, standing, interval)
         self.assertEqual(self._mark(), first,
                          f"it beat again inside its {interval} s interval")
 
-        # F6. Two bounds, and neither rests on how fast THIS process runs.
-        # Prompt: the cure's exit is one 1 s slice, a connection close and
-        # an interpreter exit (0.80 s and 0.84 s measured), so a quarter of
-        # the interval from the SIGTERM leaves a loaded runner four seconds.
-        # Before the next beat was due, by the database's clock read once
-        # the process is gone (door 4603 A5): a sleep blind to the flag
-        # cannot end before `first + interval` however late the SIGTERM
-        # left, so a slow test can delay this witness but never pass it.
-        bound = interval / 4
+        # F6. A sleep blind to the flag would last the hour, so the bound
+        # only ends that hang; the slice's length is `TheWorkersSleep`'s to hold.
         standing.send_signal(signal.SIGTERM)
         asked = time.monotonic()
         try:
-            code = standing.wait(timeout=bound)
+            code = standing.wait(timeout=HANG)
         except subprocess.TimeoutExpired:
             code = None
         self.assertEqual(
             code, 0,
             f"SIGTERM between beats: exit {code} (None: still alive) "
             f"{time.monotonic() - asked:.1f} s later\n{said()[-2000:]}")
-        with psycopg.connect(db_util.DSN, autocommit=True) as c:
-            gone = c.execute("SELECT clock_timestamp()").fetchone()[0]
-        self.assertLess((gone - first).total_seconds(), interval,
-                        f"it exited only once the next beat was due"
-                        f"\n{said()[-2000:]}")
         # F7. No further beat, read only once the process is gone, never
         # on a clock: the mark read again by SQL is the first beat's, and
         # no beat line lists organs a stop skipped (every beat that starts
@@ -709,6 +763,14 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertNotIn("stopped_before", said(), said()[-2000:])
         self.assertIn("beat: stop requested between beats — exiting",
                       said())
+
+    def _until_asleep(self, said, standing, seconds):
+        deadline = time.monotonic() + HANG
+        while f"asleep for {seconds}\n" not in said():
+            self.assertIsNone(standing.poll(), said()[-2000:])
+            self.assertLess(time.monotonic(), deadline,
+                            f"it never slept {seconds} s: {said()[-2000:]}")
+            time.sleep(0.05)
 
     def test_a_STOP_during_the_BACKOFF_EXITS_0_with_the_server_DOWN(self):
         def start():  # whatever happens below, the class's server is back
@@ -724,7 +786,7 @@ class StandingWorkerReconnects(unittest.TestCase):
             return os.pread(fd, os.fstat(fd).st_size, 0).decode(
                 errors="replace")
         standing = subprocess.Popen(
-            [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
+            standing_command(1, backoff=3600),
             cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
             env={"PATH": os.environ["PATH"],
                  "SPINE_DATABASE_URL": db_util.DSN,
@@ -735,9 +797,9 @@ class StandingWorkerReconnects(unittest.TestCase):
                 standing.kill()
                 standing.wait()
         self.addCleanup(reap)
-        first = self._moved(None, 60)
+        first = self._moved(None, HANG)
         self.assertIsNotNone(first, "the standing worker never beat")
-        self.assertIsNotNone(self._moved(first, 30),
+        self.assertIsNotNone(self._moved(first, HANG),
                              "the standing worker never beat twice")
 
         # F5. Its server STOPPED (its own container, as F2 restarts it), and
@@ -746,16 +808,12 @@ class StandingWorkerReconnects(unittest.TestCase):
         stopped = subprocess.run(["docker", "stop", db_util.CONTAINER],
                                  capture_output=True, text=True, timeout=120)
         self.assertEqual(stopped.returncode, 0, stopped.stderr)
-        deadline = time.monotonic() + 30
-        while "reconnecting in" not in said():
-            self.assertLess(time.monotonic(), deadline,
-                            f"the worker never noticed: {said()[-2000:]}")
-            time.sleep(0.2)
-        bound = worker.BACKOFF_SECONDS / 3  # well under one backoff
+        self._until_asleep(said, standing, 3600)
+        self.assertIn("reconnecting in 3600s", said())
         standing.send_signal(signal.SIGTERM)
         asked = time.monotonic()
         try:
-            code = standing.wait(timeout=bound)
+            code = standing.wait(timeout=HANG)
         except subprocess.TimeoutExpired:
             code = None
         self.assertEqual(

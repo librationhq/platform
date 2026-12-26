@@ -46,6 +46,9 @@ import type { CardHolds } from './Holds'
 import type { Quarantined } from './Quarantine'
 import { Drafts, SeatMemoryScope, useDraft, useInFlight, useSeatMemory } from './session'
 import { router } from '../router'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const DEAN = {
   operator_id: '00000000-0000-4000-8000-0000000000aa',
@@ -263,7 +266,8 @@ async function holdUntilSent(control: HTMLButtonElement, w: World, route: string
   const before = w.posts.length
   expect(control.disabled, 'the act is not armed').toBe(false)
   fireEvent.pointerDown(control)
-  await waitFor(() => expect(w.posts.length).toBe(before + 1), { timeout: HOLD_MS * 3 })
+  await fullHold(HOLD_MS)
+  await waitFor(() => expect(w.posts.length).toBe(before + 1))
   expect(w.posts[before]).toBe(route)
 }
 
@@ -274,7 +278,7 @@ async function tryAgain(control: HTMLButtonElement) {
   fireEvent.click(control)
   fireEvent.keyDown(control, { key: ' ' })
   fireEvent.pointerDown(control)
-  await act(async () => { await new Promise((r) => setTimeout(r, 2 * HOLD_MS)) })
+  await pass(2 * HOLD_MS)
   fireEvent.pointerUp(control)
   fireEvent.keyUp(control, { key: ' ' })
 }
@@ -547,8 +551,8 @@ describe('issue 941 slice 0, attack round two: a lift reason belongs to one free
     // her throw is accepted: its answer is the rail's own read, her own freeze
     w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(HERS) : null)
     fireEvent.pointerDown(freezeHold(c))
-    await waitFor(() => expect(coverSays(c)).toBe('Lift the cover to thaw'),
-      { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(coverSays(c)).toBe('Lift the cover to thaw'))
     uncover(c)
     expect(freezeBox(c).value === LIFT_ONE,
       'her reason for lifting freeze one stands beside the lift of her own freeze two').toBe(false)
@@ -609,8 +613,8 @@ describe('issue 941 slice 0, attack round three: a lift reason under the platfor
     // her campus throw is accepted; the answer is the read, which still names the platform
     w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(PLATFORM_AND_HERS) : null)
     fireEvent.pointerDown(freezeHold(c))
-    await waitFor(() => expect(coverSays(c)).toBe('Lift the cover to thaw'),
-      { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(coverSays(c)).toBe('Lift the cover to thaw'))
     uncover(c)
     expect(freezeBox(c).value === LIFT_ONE,
       'her reason for lifting an earlier campus freeze stands beside the lift of her own').toBe(false)
@@ -690,8 +694,8 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: FREEZE_TWO.reason! } })
     fireEvent.pointerDown(freezeHold(c))
-    await waitFor(() => expect(w.posts).toEqual(['/api/console/send-posture/freeze']),
-      { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual(['/api/console/send-posture/freeze']))
     // her session ends while her throw is out; the server has recorded it
     w.posture = HERS
     await endAndSignIn(c, w)
@@ -702,7 +706,7 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
     // her throw's answer arrives: accepted
     await act(async () => { w.held[0](json(HERS)) })
     // long enough for the answer's emptying to land, measured off the drawn clock
-    await act(async () => { await new Promise((r) => setTimeout(r, HOLD_MS)) })
+    await pass(HOLD_MS)
     expect(freezeBox(c).value === LIFT_MINE,
       'the lift reason she typed after her throw was sent is gone').toBe(true)
     expect(freezeHold(c).disabled, 'the lift of her own freeze is no longer armed').toBe(false)
@@ -719,8 +723,8 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: LIFT_ONE } })
     fireEvent.pointerDown(freezeHold(c))
-    await waitFor(() => expect(w.posts).toEqual(['/api/console/send-posture/freeze/lift']),
-      { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(w.posts).toEqual(['/api/console/send-posture/freeze/lift']))
     // her session ends while her lift is out; the server has recorded it
     w.posture = OPEN_AFTER_HER_LIFT
     await endAndSignIn(c, w)
@@ -731,7 +735,7 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
     // her lift's answer arrives: accepted
     await act(async () => { w.held[0](json(OPEN_AFTER_HER_LIFT)) })
     // long enough for the answer's emptying to land, measured off the drawn clock
-    await act(async () => { await new Promise((r) => setTimeout(r, HOLD_MS)) })
+    await pass(HOLD_MS)
     expect(freezeBox(c).value === THROW_NEW,
       'the throw reason she typed after her lift was sent is gone').toBe(true)
     expect(freezeHold(c).disabled, 'the throw is no longer armed').toBe(false)
@@ -793,9 +797,9 @@ describe('issue 1180 (founder ruling 2026-12-01): one mount, the throw\'s side â
       return null
     }
     fireEvent.pointerDown(freezeHold(c))
+    await fullHold(FREEZE_HOLD_MS)
     await waitFor(() => expect(w.posts.filter((u) => u.endsWith('/send-posture/freeze')).length,
-      'a stale stop must NEVER be refused: it must freeze at once').toBe(1),
-      { timeout: FREEZE_HOLD_MS * 3 })
+      'a stale stop must NEVER be refused: it must freeze at once').toBe(1))
     expect(bodies.find((b) => b.url.endsWith('/send-posture/freeze'))?.body).toEqual({
       reason: THROW_NEW,
       seen_episode: OPEN.campus_episode,

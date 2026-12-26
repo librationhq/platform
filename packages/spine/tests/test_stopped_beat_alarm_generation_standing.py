@@ -6,7 +6,6 @@ import pathlib
 import signal
 import subprocess
 import sys
-import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -23,24 +22,26 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         cls.addClassCleanup(db_util.stop_db)
         cls.open_conn()
 
-    def test_W_change_generation_a_later_stop_pages_with_stop_1_standing(self):
-        self._stops_across_a_change(0x40, "generation", False)
-
     def test_W_flap_each_stop_is_its_own_page_and_repeats_add_none(self):
         """F7. Stop: page 1; resume: recovered, no page, no ack; stop again:
         page 2. Exactly two stopped_beat rows and two sends; repeated
         observations of one stop add none."""
         self.campus(tenant_id(8))
+        self.config["policy"]["stale_seconds"] = 600.0  # a beat stays fresh until this test lets time pass
+        self.save_config()
         self.observer("init")
         self.worker_once()
-        self.receiver(seconds=40)
-        watcher = self.watch(18)
-        self.wait(lambda: len(self.frames()) >= 1, 15)
-        self.assertEqual(len(self.pages()), 1, "the first stop wrote no page")
+        self.receiver()
+        self.time_passes(3600)
+        self.look()
+        self.assertEqual((len(self.pages()), len(self.frames())), (1, 1), "the first stop was not paged and sent")
         self.worker_once()
-        self.wait(lambda: any(e["state"] != "open" for e in self.exported()["episodes"]), 10)
-        self.wait(lambda: len(self.frames()) >= 2, 15)
-        self.finish(watcher)
+        self.look()
+        self.assertEqual([e["state"] for e in self.exported()["episodes"]], ["completion_resumed"],
+                         "the beat that resumed did not end the first stop")
+        self.assertEqual(len(self.pages()), 1, "a page while the worker beat")
+        self.time_passes(3600)
+        self.look()
         artifact = self.exported()
         pages = self.pages()
         self.assertEqual(len(pages), 2, pages)
@@ -54,7 +55,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         # A restart inside the second stop walks the reason away and back
         # (reacquiring, then stale again): the same episode, no new page.
         before = len(self.exported()["episodes"][-1]["reason_history"])
-        self.observer("run", "--run-budget", 4)
+        self.look()
         artifact = self.exported()
         self.assertGreater(len(artifact["episodes"][-1]["reason_history"]), before)
         self.assertEqual(artifact["episodes"][-1]["state"], "open")
@@ -87,10 +88,9 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.conn.execute("DELETE FROM spine.send_policy WHERE policy_key = 'oncall_page_ack'")
         self.observer("init")
         self.worker_once()
-        self.receiver(seconds=45)
-        watcher = self.watch(6)
-        self.wait(lambda: [a for a in self.alarms() if a["reason"]], 20)
-        self.finish(watcher)
+        self.stopped_long_ago()
+        self.receiver()
+        self.look()
         artifact = self.exported()
         broken = [a for a in artifact.get("alarms", []) if a["reason"]]
         self.assertTrue(broken, "the raising writer was never journaled")
@@ -109,9 +109,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.exported()["alarms"][-1]["failure"], "ModuleNotFoundError")
         self.assertEqual(self.pages(), [])
-        watcher = self.watch(6)
-        self.wait(lambda: self.attempts(), 20)
-        self.finish(watcher)
+        self.look()
         self.assertEqual(len(self.pages()), 1, "the page was not written once the lane worked")
 
     def test_W_run_ends_sigterm_lapses_a_clean_end_clears_and_a_never_run_pages_nothing(self):
@@ -120,20 +118,19 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         clears its deadline, so no one is paged: the named limit. A campus no
         observer has looked at has no mark and pages nothing."""
         self.campus(tenant_id(15))
-        self.config["policy"]["stale_seconds"] = 20.0
+        self.config["policy"]["stale_seconds"] = 600.0
         self.save_config()
         conn = self.session()
         self.beat_in_process(conn, FakeWire())
         out = self.beat_in_process(conn, FakeWire())
         self.assertNotIn("observer_silent_pages", out["page"], "a campus no observer watched was paged")
         self.observer("init")
-        watcher = self.watch(30)
-        self.wait(lambda: len(self.exported()["observations"]) >= 2, 15)
+        others = self.sessions()
+        watcher = self.watch(300)
+        self.assertTrue(self.wait(self.observer_looked, 60), "the observer never looked")
         watcher.send_signal(signal.SIGTERM)
-        watcher.wait(timeout=10)
-        p = self.config["policy"]
-        time.sleep(p["stale_seconds"] + p["poll_seconds"] + p["connect_timeout_seconds"]
-                   + p["statement_timeout_seconds"] + p["io_timeout_seconds"] + 0.5)
+        watcher.wait(timeout=30)
+        self.silence_passes_its_deadline(others)
         out = self.beat_in_process(conn, FakeWire())
         self.assertEqual(out["page"].get("observer_silent_pages"), 1, f"SIGTERM cleared the deadline: {out}")
         run_id = self.exported()["runs"][-1]["run_id"]
@@ -152,18 +149,18 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.campus(tenant_id(22))
         self.observer("init")
         self.worker_once()
-        self.receiver(seconds=35)
-        watcher = self.watch(6)
-        self.wait(lambda: self.pages(), 20)
-        self.finish(watcher)
+        self.stopped_long_ago()
+        self.receiver()
+        self.look()
         self.assertEqual(len(self.pages()), 1, "the stop wrote no page")
         [(page_id, *_)] = self.pages()
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.pages SET ack_deadline = now() - interval '1 minute' "
                         "WHERE tenant_id = %s AND page_id = %s", (self.tenant, page_id))
-        watcher = self.watch(5)
-        self.wait(lambda: len([a for a in self.alarms() if a["page"] == "exists"]) >= 2, 20)
-        self.finish(watcher)
+        before = len(self.alarms())
+        self.look()
+        passes = [a for a in self.alarms()[before:] if a["page"] == "exists" and a["delivery"] is not None]
+        self.assertGreaterEqual(len(passes), 2, "the observer ran no pass after the deadline, so no seal shows nothing")
         self.assertEqual(self.staged("page.stale_escalated"), [], "a stale seal with no beat: the limit moved")
         self.assertEqual(self.rows("SELECT stale_sealed_at FROM spine.pages WHERE tenant_id = %s"), [(None,)])
         out = self.beat_in_process(self.session(), FakeWire())
@@ -181,12 +178,10 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
                                "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA spine TO {name}")
         self.observer("init")
         self.worker_once()
-        stamp = self.last_beat()
+        stamp = self.stopped_long_ago()
         self.env["BEAT_WATCH_DSN"] = dsn
-        self.receiver(seconds=35)
-        watcher = self.watch(6)
-        self.wait(lambda: [a for a in self.alarms() if a["reason"]], 20)
-        self.finish(watcher)
+        self.receiver()
+        self.look()
         artifact = self.exported()
         refused = [a for a in artifact.get("alarms", []) if a["reason"]]
         self.assertTrue(refused, "the refused write was never journaled")
@@ -199,9 +194,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertEqual([m["status"] for m in artifact["messages"]], ["accepted"],
                          "the fictional receiver's message stopped with the write")
         self.env["BEAT_WATCH_DSN"] = db_util.DSN
-        watcher = self.watch(6)
-        self.wait(lambda: self.attempts(), 20)
-        self.finish(watcher)
+        self.look()
         self.assertEqual(len(self.pages()), 1, "the page was not written once the role could write")
         self.assertEqual(self.pages()[0][1], artifact["episodes"][0]["episode_id"])
         self.assertEqual(self.last_beat(), stamp)

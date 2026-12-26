@@ -48,7 +48,6 @@ from datetime import datetime, timedelta, timezone, tzinfo
 import hashlib
 import pathlib
 import sys
-import threading
 import time
 import unittest
 
@@ -62,6 +61,7 @@ from packages.spine import roles as roles_mod  # noqa: E402
 from packages.spine.notify import freeze as freeze_mod  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T_SYN = "00005301-0000-4000-8000-000000005301"
 T_RIVAL = "00005302-0000-4000-8000-000000005302"
@@ -266,6 +266,8 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
         conn_setup = self._app_conn(T_SYN)
         conn_holder = self._app_conn(T_SYN)
         conn_consumer = self._app_conn(T_SYN)
+        step = lock_waits.clock_for_a_lock_wait(
+            self, conn_setup, conn_holder, conn_consumer)
 
         # Seed tenant freeze = true so lifting (frozen=False) is a real state change
         freeze_mod.set_freeze(
@@ -285,7 +287,7 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
             frozen=False,
             first_actor_ref="b53u-dean",
             reason="Short-TTL tenant freeze lift",
-            ttl_seconds=1,
+            ttl_seconds=60,
             now=t0,
         )
         dc.countersign_dual_control(
@@ -297,45 +299,28 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
             reason="Co-sign short-TTL lift",
             now=t0,
         )
-        locked = threading.Event()
-        release = threading.Event()
-        consumer_exc: list[BaseException] = []
-
-        def hold_roles_lock():
-            with conn_holder.transaction():
-                with conn_holder.cursor() as cur:
-                    cur.execute("LOCK TABLE spine.operator_roles IN EXCLUSIVE MODE")
-                locked.set()
-                release.wait(timeout=5.0)
-
-        def run_consumer():
-            try:
-                freeze_mod.set_freeze(
-                    conn_consumer,
-                    actor_ref="b53u-dean",
-                    reason="Lift after lock wait",
-                    frozen=False,
-                    tenant_id=T_SYN,
-                    dual_control_request_id=req.request_id,
-                    dual_control_tenant_id=T_SYN,
-                    dual_control_now=None,
-                )
-            except BaseException as exc:  # noqa: BLE001
-                consumer_exc.append(exc)
-
-        t_hold = threading.Thread(target=hold_roles_lock)
-        t_hold.start()
-        self.assertTrue(locked.wait(timeout=3.0))
-        t_cons = threading.Thread(target=run_consumer)
-        t_cons.start()
-        # Hold the lock past the 1s TTL so consumer unblocks after expires_at
-        time.sleep(1.3)
-        release.set()
-        t_hold.join(timeout=5.0)
-        t_cons.join(timeout=5.0)
-
-        self.assertEqual(len(consumer_exc), 1)
-        self.assertIsInstance(consumer_exc[0], PermissionError)
+        # The request is good when the consumer starts, and ends while the
+        # consumer is seen waiting for the roles lock.
+        conn_holder.execute("BEGIN")
+        conn_holder.execute("LOCK TABLE spine.operator_roles IN EXCLUSIVE MODE")
+        consumed = lock_waits.behind(
+            self,
+            conn_holder,
+            lambda: freeze_mod.set_freeze(
+                conn_consumer,
+                actor_ref="b53u-dean",
+                reason="Lift after lock wait",
+                frozen=False,
+                tenant_id=T_SYN,
+                dual_control_request_id=req.request_id,
+                dual_control_tenant_id=T_SYN,
+                dual_control_now=None,
+            ),
+            "set_freeze while the roles table is locked",
+            waiter=conn_consumer,
+            meanwhile=lambda: step(61),
+        )
+        self.assertIsInstance(consumed, PermissionError, repr(consumed))
         with conn_setup.cursor() as cur:
             cur.execute(
                 "SELECT state FROM spine.dual_control_requests "
@@ -721,6 +706,8 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
         conn_holder = self._app_conn(T_SYN)
         conn_a = self._app_conn(T_SYN)
         conn_b = self._app_conn(T_SYN)
+        step = lock_waits.clock_for_a_lock_wait(
+            self, conn_setup, conn_holder, conn_a, conn_b)
 
         t0 = self._db_clock(conn_setup)
         req = dc.initiate_over_cap_send(
@@ -731,7 +718,7 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
             artifact_hash=HASH_A,
             first_actor_ref="b53u-dean",
             reason="PG18 R1 P1-2/P1-3 lock-wait expiry",
-            ttl_seconds=1,
+            ttl_seconds=60,
             now=t0,
         )
         dc.countersign_dual_control(
@@ -768,66 +755,46 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
             )
         self.assertEqual(non_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
 
-        locked = threading.Event()
-        release = threading.Event()
-        exc_a: list[BaseException] = []
-        exc_b: list[BaseException] = []
-
-        def hold_roles():
-            with conn_holder.transaction():
-                with conn_holder.cursor() as cur:
-                    cur.execute("LOCK TABLE spine.operator_roles IN EXCLUSIVE MODE")
-                locked.set()
-                release.wait(timeout=5.0)
-
-        def run_require_in_tx():
-            try:
-                with conn_a.transaction():
-                    dc._require_dual_control_in_tx(
-                        conn_a,
-                        tenant_id=T_SYN,
-                        request_id=req.request_id,
-                        power_kind=dc.POWER_OVER_CAP_SEND,
-                        target_ref=target_ref,
-                        action_payload=payload,
-                        now=None,
-                    )
-            except BaseException as exc:  # noqa: BLE001
-                exc_a.append(exc)
-
-        def run_authorize_over_cap():
-            try:
-                dc.authorize_over_cap_send(
-                    conn_b,
+        def require_in_tx():
+            with conn_a.transaction():
+                dc._require_dual_control_in_tx(
+                    conn_a,
                     tenant_id=T_SYN,
                     request_id=req.request_id,
-                    notice_id=NOTICE_3,
-                    recipient_count=200,
-                    artifact_hash=HASH_A,
-                    executed_by_ref="dispatch-fence",
+                    power_kind=dc.POWER_OVER_CAP_SEND,
+                    target_ref=target_ref,
+                    action_payload=payload,
                     now=None,
-                    consume=False,
                 )
-            except BaseException as exc:  # noqa: BLE001
-                exc_b.append(exc)
 
-        t_hold = threading.Thread(target=hold_roles)
-        t_hold.start()
-        self.assertTrue(locked.wait(timeout=3.0))
-        ta = threading.Thread(target=run_require_in_tx)
-        tb = threading.Thread(target=run_authorize_over_cap)
-        ta.start()
-        tb.start()
-        time.sleep(1.3)
-        release.set()
-        t_hold.join(timeout=5.0)
-        ta.join(timeout=5.0)
-        tb.join(timeout=5.0)
+        def authorize_over_cap():
+            dc.authorize_over_cap_send(
+                conn_b,
+                tenant_id=T_SYN,
+                request_id=req.request_id,
+                notice_id=NOTICE_3,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                executed_by_ref="dispatch-fence",
+                now=None,
+                consume=False,
+            )
 
-        self.assertEqual(len(exc_a), 1)
-        self.assertIsInstance(exc_a[0], PermissionError)
-        self.assertEqual(len(exc_b), 1)
-        self.assertIsInstance(exc_b[0], PermissionError)
+        # Both start while the request is good. It ends once BOTH are seen
+        # waiting for the roles lock, and only then is that lock let go.
+        conn_holder.execute("BEGIN")
+        conn_holder.execute("LOCK TABLE spine.operator_roles IN EXCLUSIVE MODE")
+        out_b: list = []
+        out_a = lock_waits.behind(
+            self, conn_holder, require_in_tx, "_require_dual_control_in_tx",
+            waiter=conn_a,
+            meanwhile=lambda: out_b.append(lock_waits.behind(
+                self, conn_holder, authorize_over_cap, "authorize_over_cap_send",
+                waiter=conn_b, meanwhile=lambda: step(61),
+            )),
+        )
+        self.assertIsInstance(out_a, PermissionError, repr(out_a))
+        self.assertIsInstance(out_b[0], PermissionError, repr(out_b))
 
     def test_r1_p2_1_non_bool_consume_and_require_human_executor_refused_live_pg(self):
         conn = self._app_conn(T_SYN)

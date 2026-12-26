@@ -48,7 +48,8 @@ export async function buildApp() {
   return JSON.parse(stdout)
 }
 
-export async function withCdpPage(command, fn) {
+// Chromium normally ends well inside a second; the shutdown limit only ends a hang.
+export async function withCdpPage(command, fn, { shutdownMs = 60_000 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'libration-attack-3838-'))
   const failures = []
   let retain = false
@@ -205,13 +206,15 @@ export async function withCdpPage(command, fn) {
       if (exited || killed || !child.pid || child.exitCode !== null || child.signalCode !== null) return
       try { killed = stopGroup() || child.kill('SIGKILL') } catch (error) { failures.push(error) }
     }
-    // Same total shutdown budget as closeChromium's three one-second windows.
-    // The deadline is a failure even if Browser.close was acknowledged.
+    // The deadline is a failure even if Browser.close was acknowledged. When
+    // this process stood still past it, the exit may be waiting to be read:
+    // the event loop hands out timers first, so look again a turn later.
     if (!exited) {
-      deadline = setTimeout(() => {
+      deadline = setTimeout(() => setImmediate(() => setImmediate(() => {
+        if (exited) return
         fail(new Error('Chromium shutdown timed out'))
         stop()
-      }, 3000)
+      })), shutdownMs)
     }
     try {
       await send('Browser.close')

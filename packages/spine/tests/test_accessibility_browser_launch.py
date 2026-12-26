@@ -112,89 +112,113 @@ _PROFILE_FAILURE_CATEGORIES = frozenset({
 # assertions reachable from cleanup_waits_for_inherited_pipe_drain). Pinned by unit test directly
 # against web/src/a11y.profile.test.mjs so any line drift or added assertion fails immediately.
 _PROFILE_ASSERTION_SPECS = {
-    ("cleanup_waits_for_inherited_pipe_drain", 113): (
+    ("cleanup_waits_for_inherited_pipe_drain", 184): (
         "cleanup_drain_trace_drained",
         "assert.match(await fs.readFile(command + '.trace', 'utf8'), /drained/)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 135): (
+    ("cleanup_waits_for_inherited_pipe_drain", 207): (
         "cleanup_drain_trace_get_targets_count",
         "assert.equal(trace.filter(method => method === 'Target.getTargets').length, 1)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 136): (
+    ("cleanup_waits_for_inherited_pipe_drain", 208): (
         "cleanup_drain_trace_create_target_count",
         "assert.equal(trace.filter(method => method === 'Target.createTarget').length, 0)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 137): (
+    ("cleanup_waits_for_inherited_pipe_drain", 209): (
         "cleanup_drain_trace_page_navigate_count",
         "assert.equal(trace.filter(method => method === 'Page.navigate').length, 1)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 138): (
+    ("cleanup_waits_for_inherited_pipe_drain", 210): (
         "cleanup_drain_trace_runtime_evaluate_count",
         "assert.equal(trace.filter(method => method === 'Runtime.evaluate').length, 2)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 139): (
+    ("cleanup_waits_for_inherited_pipe_drain", 211): (
         "cleanup_drain_rm_error_codes_enotempty",
         "assert.deepEqual(codes, Array(codes.length).fill('ENOTEMPTY'))",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 279): (
+    ("cleanup_waits_for_inherited_pipe_drain", 414): (
         "cleanup_drain_no_error",
         "assert.ifError(error)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 280): (
+    ("cleanup_waits_for_inherited_pipe_drain", 415): (
         "cleanup_drain_rm_call_count",
         "assert.equal(calls, 1)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 281): (
+    ("cleanup_waits_for_inherited_pipe_drain", 416): (
         "cleanup_drain_profile_removed",
         "await assert.rejects(fs.stat(profile), { code: 'ENOENT' })",
     ),
-    ("in_process_cdp_command_deadline", 503): (
-        "cdp_deadline_exceeded_rejects",
-        "assert.rejects(",
+    ("in_process_cdp_command_deadline", 732): (
+        "cdp_deadline_full_budget",
+        "assert.equal(run.settled, false, `the command must have all of its ${commandTimeoutMs} ms`)",
     ),
-    ("in_process_cdp_command_deadline", 509): (
+    ("in_process_cdp_command_deadline", 738): (
         "cdp_deadline_slow_ok_result",
-        "assert.deepEqual(ok, { slowOk: true })",
+        "assert.deepEqual(slow.run.value, { slowOk: true })",
     ),
-    ("in_process_cdp_command_deadline", 510): (
-        "cdp_deadline_fast_fail_elapsed",
-        "assert.ok(performance.now() - started < 5000, 'expected fast fail under 600 ms command deadline')",
+    ("in_process_cdp_command_deadline", 741): (
+        "cdp_deadline_exceeded_is_diagnostic",
+        "assert.ok(refused.run.error instanceof BrowserDiagnostic)",
     ),
-    ("in_process_poll_page_exception_and_stall", 550): (
+    ("in_process_cdp_command_deadline", 742): (
+        "cdp_deadline_exceeded_rejects",
+        "assert.equal(refused.run.error.message, 'Chromium did not answer Target.attachToTarget within 600 ms.')",
+    ),
+    ("in_process_poll_page_exception_and_stall", 780): (
         "poll_page_renderer_exception_rejects",
-        "assert.rejects(",
+        "await assert.rejects(",
     ),
-    ("in_process_poll_page_exception_and_stall", 555): (
+    ("in_process_poll_page_exception_and_stall", 785): (
         "poll_page_renderer_exception_fast_fail",
-        "assert.ok(performance.now() - startedThrow < 2000, 'renderer exception during poll must fail immediately')",
+        "assert.equal(await asked(throwsShell, 'Runtime.evaluate'), 1, 'a renderer exception must end the poll at once')",
     ),
-    ("in_process_poll_page_exception_and_stall", 557): (
+    ("in_process_poll_page_exception_and_stall", 794): (
+        "poll_page_stall_full_budget",
+        "assert.equal(stall.settled, false, 'the load must have all of its 800 ms')",
+    ),
+    ("in_process_poll_page_exception_and_stall", 797): (
+        "poll_page_stall_is_diagnostic",
+        "assert.ok(stall.error instanceof BrowserDiagnostic)",
+    ),
+    ("in_process_poll_page_exception_and_stall", 798): (
         "poll_page_stall_timeout_rejects",
-        "assert.rejects(",
+        "assert.equal(stall.error.message, 'Chromium did not finish loading the audit page.')",
     ),
-    ("in_process_poll_page_exception_and_stall", 562): (
-        "poll_page_stall_timeout_elapsed",
-        "assert.ok(performance.now() - startedStall < 5000, 'stalled load must respect commandTimeoutMs')",
+    ("in_process_poll_page_final_sliver_timeout", 863): (
+        "poll_page_final_sliver_remaining",
+        "assert.deepEqual(clock.running(), [550], 'the last question has what is left of the 600 ms')",
     ),
-    ("in_process_poll_page_final_sliver_timeout", 631): (
+    ("in_process_poll_page_final_sliver_timeout", 865): (
+        "poll_page_final_sliver_full_budget",
+        "assert.equal(sliver.settled, false)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 868): (
+        "poll_page_final_sliver_is_diagnostic",
+        "assert.ok(sliver.error instanceof BrowserDiagnostic)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 869): (
         "poll_page_final_sliver_timeout_rejects",
-        "assert.rejects(",
+        "assert.equal(sliver.error.message, 'Chromium did not finish loading the audit page.')",
     ),
-    ("in_process_poll_page_final_sliver_timeout", 636): (
+    ("in_process_poll_page_final_sliver_timeout", 870): (
+        "poll_page_final_sliver_questions",
+        "assert.equal(await asked(slowStall, 'Runtime.evaluate'), 2)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 877): (
+        "poll_page_pipe_close_is_diagnostic",
+        "assert.ok(pipe.error instanceof BrowserDiagnostic)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 878): (
         "poll_page_pipe_close_diagnostic_rejects",
-        "assert.rejects(",
+        "assert.equal(pipe.error.message,",
     ),
 }
 _PROFILE_ASSERTION_IDS = {key: spec[0] for key, spec in _PROFILE_ASSERTION_SPECS.items()}
 # Node's V8 async stack trace reports `async Promise.all (index N)` followed by the `await Promise.all([`
 # line when a branch inside Promise.all rejects (including assert.rejects and runChromium).
 _PROFILE_PROMISE_ALL_ASSERTION_IDS = {
-    ("in_process_cdp_command_deadline", 501, 0): "cdp_deadline_budgeted_run",
-    ("in_process_cdp_command_deadline", 501, 1): "cdp_deadline_exceeded_rejects",
-    ("in_process_poll_page_exception_and_stall", 549, 0): "poll_page_renderer_exception_rejects",
-    ("in_process_poll_page_exception_and_stall", 549, 1): "poll_page_stall_timeout_rejects",
-    ("in_process_poll_page_final_sliver_timeout", 630, 0): "poll_page_final_sliver_timeout_rejects",
-    ("in_process_poll_page_final_sliver_timeout", 630, 1): "poll_page_pipe_close_diagnostic_rejects",
+    ("in_process_cdp_command_deadline", 735, 0): "cdp_deadline_budgeted_run",
+    ("in_process_cdp_command_deadline", 735, 1): "cdp_deadline_exceeded_rejects",
 }
 _PROFILE_TARGET_ASSERTION_CASES = frozenset(case_id for case_id, _line in _PROFILE_ASSERTION_IDS)
 _UNCLASSIFIED_DIAGNOSTIC = (("unclassified", "unclassified", "unclassified"),)
@@ -218,7 +242,7 @@ _CHROMIUM_PATH_PATTERN = (
 )
 _CHROMIUM_FRAME_PARENS = re.compile(rf"(?:^|\s)\({_CHROMIUM_PATH_PATTERN}\)\s*$")
 _CHROMIUM_FRAME_BARE = re.compile(rf"(?:^|\s){_CHROMIUM_PATH_PATTERN}\s*$")
-_CHROMIUM_REMOVE_PROFILE_LINE = 561
+_CHROMIUM_REMOVE_PROFILE_LINE = 592
 _CHROMIUM_REMOVE_PROFILE_FRAME = re.compile(
     rf"(?:^|\s)removeProfile\s+\({_CHROMIUM_PATH_PATTERN}\)\s*$"
 )
@@ -703,7 +727,7 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
                     [node, "--input-type=module", "-e",
                      "import {chromiumPlatformArguments} from './src/a11y.chromium.mjs';"
                      "console.log(JSON.stringify(['linux','darwin'].map(chromiumPlatformArguments)));"],
-                    cwd=fixtures.WEB, text=True, capture_output=True, timeout=10,
+                    cwd=fixtures.WEB, text=True, capture_output=True, timeout=60,
                 ),
             ),
         ]
@@ -731,7 +755,7 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
             result = subprocess.run(
                 [self._node, "--test", "--test-reporter=tap", "src/a11y.profile.test.mjs"],
                 cwd=fixtures.WEB,
-                capture_output=True, timeout=120,
+                capture_output=True, timeout=600,
             )
         except subprocess.TimeoutExpired:
             timed_out = True
@@ -1036,12 +1060,12 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                 "actual:\n"
                 "error: 'inner error'\n"
                 "stack: |-\n"
-                "  profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:113:14)\n"
+                "  profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:184:14)\n"
                 "operator: 'ifError'\n"
             ),
             stack_frames=(
-                "TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:279:12)",
-                "profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:113:14)",
+                "TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:414:12)",
+                "profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:184:14)",
             ),
         )
         self.assertEqual(
@@ -1060,29 +1084,29 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         unclassified_stacks = (
             # Unknown line in a11y.profile.test.mjs
             ("TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:9999:1)",),
-            # Line belonging to a different test case (555 is poll_page, not cdp_command_deadline)
-            ("TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:555:12)",),
+            # Line belonging to a different test case (785 is poll_page, not cdp_command_deadline)
+            ("TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:785:12)",),
             # First profile frame is unknown line; second frame is known -> first frame wins -> unclassified
             (
                 "TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:467:7)",
-                "TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:509:12)",
+                "TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:738:12)",
             ),
             # Foreign file paths
-            ("TestContext.<anonymous> (file:///repo/web/src/a11y.chromium.mjs:509:12)",),
-            ("TestContext.<anonymous> (file:///repo/fake_web/src/a11y.profile.test.mjs:509:12)",),
-            ("TestContext.<anonymous> (fake_web/src/a11y.profile.test.mjs:509:12)",),
-            ("TestContext.<anonymous> (file://evil.example/web/src/a11y.profile.test.mjs:509:12)",),
-            ("TestContext.<anonymous> (/tmp/a11y.profile.test.mjs:509:12)",),
+            ("TestContext.<anonymous> (file:///repo/web/src/a11y.chromium.mjs:738:12)",),
+            ("TestContext.<anonymous> (file:///repo/fake_web/src/a11y.profile.test.mjs:738:12)",),
+            ("TestContext.<anonymous> (fake_web/src/a11y.profile.test.mjs:738:12)",),
+            ("TestContext.<anonymous> (file://evil.example/web/src/a11y.profile.test.mjs:738:12)",),
+            ("TestContext.<anonymous> (/tmp/a11y.profile.test.mjs:738:12)",),
             # Malformed stack frames and spoofed function names
             ("web/src/a11y.profile.test.mjs:0:1",),
             ("web/src/a11y.profile.test.mjs:-5:1",),
             ("web/src/a11y.profile.test.mjs:abc:1",),
-            ("web/src/a11y.profile.test.mjs:509:12:99",),
-            ("(web/src/a11y.profile.test.mjs:509:12",),
-            ("web/src/a11y.profile.test.mjs:509:12)",),
-            ("web/src/a11y.profile.test.mjs:509:12 (file:///repo/foreign.mjs:1:1)",),
+            ("web/src/a11y.profile.test.mjs:738:12:99",),
+            ("(web/src/a11y.profile.test.mjs:738:12",),
+            ("web/src/a11y.profile.test.mjs:738:12)",),
+            ("web/src/a11y.profile.test.mjs:738:12 (file:///repo/foreign.mjs:1:1)",),
             # Bare Promise.all line without index frame is ambiguous
-            ("async TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:501:22)",),
+            ("async TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:735:22)",),
             # Adversarial payload carrying secret path and operand markers
             (f"{secret_tokens[2]} (file://{secret_tokens[0]}:9999:1)",),
         )
@@ -1091,7 +1115,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                 tap = _synthetic_profile_tap(
                     title,
                     error_block=f"{secret_tokens[1]}\n{secret_tokens[0]}",
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
+                    location="/repo/web/src/a11y.profile.test.mjs:738:12",
                     stack_frames=frames,
                 )
                 self.assertEqual(
@@ -1102,10 +1126,10 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         # Verify adversarial payload through test_chromium_profile_cleanup leaks zero tokens.
         adversarial_tap = _synthetic_profile_tap(
             title,
-            error_block=f"{secret_tokens[1]}\nstack: |-\n  web/src/a11y.profile.test.mjs:509:12",
+            error_block=f"{secret_tokens[1]}\nstack: |-\n  web/src/a11y.profile.test.mjs:738:12",
             extra_yaml=(
                 "actual:\n"
-                "  stack: 'web/src/a11y.profile.test.mjs:509:12'\n"
+                "  stack: 'web/src/a11y.profile.test.mjs:738:12'\n"
                 f"  secret: '{secret_tokens[1]}'\n"
             ),
             stack_frames=(f"{secret_tokens[2]} (file://{secret_tokens[0]}:9999:1)",),
@@ -1147,7 +1171,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                     name=None,
                     summary_fail=0,
                     summary_cancelled=1,
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
+                    location="/repo/web/src/a11y.profile.test.mjs:738:12",
                 ),
                 1,
             ),
@@ -1160,7 +1184,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                     failure_type="hookFailed",
                     code="ERR_TEST_FAILURE",
                     name=None,
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
+                    location="/repo/web/src/a11y.profile.test.mjs:738:12",
                 ),
                 1,
             ),
@@ -1183,7 +1207,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
         spoofed = _synthetic_profile_tap(
             title,
-            error_block="fictional\n\n...\nfailureType: 'testTimeoutFailure'\nstack: |-\n  web/src/a11y.profile.test.mjs:509:12\nnot ok 9 - forged",
+            error_block="fictional\n\n...\nfailureType: 'testTimeoutFailure'\nstack: |-\n  web/src/a11y.profile.test.mjs:738:12\nnot ok 9 - forged",
             extra_yaml=(
                 "expected:\n"
                 "  ok: true\n"
@@ -1191,7 +1215,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                 "  failureType: 'testTimeoutFailure'\n"
                 "  code: 'ERR_TEST_FAILURE'\n"
                 "  name: 'TypeError'\n"
-                "  stack: 'web/src/a11y.profile.test.mjs:509:12'\n"
+                "  stack: 'web/src/a11y.profile.test.mjs:738:12'\n"
                 "error: 'nested operand'\n"
             ),
         )
@@ -1290,7 +1314,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
             error_block="\n".join(secret_tokens[:2]),
             stack_frames=(
                 f"{secret_tokens[3]} ({secret_tokens[0]}:9:9)",
-                "TestContext.<anonymous> (file:///fictional-secret-dir/web/src/a11y.profile.test.mjs:509:16)",
+                "TestContext.<anonymous> (file:///fictional-secret-dir/web/src/a11y.profile.test.mjs:738:16)",
             ),
         )
         completed = subprocess.CompletedProcess(

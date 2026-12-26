@@ -450,11 +450,17 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
         # O(N) scaling check on adversarial repeated-group chain ending in hex.
         chunk = _asm("-", "123", "-", "456", "-", "7890")
         chain = (_asm("212-", "555-", "0142") + chunk * 1600 + "a").encode("ascii")
-        t0 = time.perf_counter()
-        hits = pii.PHONE.findall(chain)
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        self.assertGreater(len(hits), 0)
-        self.assertLess(elapsed_ms, 50.0, f"PHONE scan took {elapsed_ms:.1f}ms (expected < 50ms)")
+        # One hit takes the whole chain, so the scan never starts again inside it. (With a hex lookahead after the
+        # groups the scan starts again 800 times, and took 44 ms: a limit of 50 ms on a clock let it pass.)
+        self.assertEqual(pii.PHONE.findall(chain), [chain[:-1]])
+        # Backtracking inside the one hit shows only in time. This is the thread's CPU time (one regex call: no wait,
+        # no other thread or process); a linear scan of 8 times the chain takes about 1 ms, a quadratic one seconds.
+        long_chain = (_asm("212-", "555-", "0142") + chunk * 12_800 + "a").encode("ascii")
+        t0 = time.thread_time()
+        hits = pii.PHONE.findall(long_chain)
+        elapsed = time.thread_time() - t0
+        self.assertEqual(hits, [long_chain[:-1]])
+        self.assertLess(elapsed, 0.5, f"PHONE scan took {elapsed:.3f}s of CPU (expected < 0.5s)")
         self.assertEqual(pii.non_fictional_pii(chain.decode("ascii")), ["phone"])
 
     def test_space_separated_prefixes_and_extensions_are_not_exempted(self):

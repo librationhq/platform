@@ -1656,6 +1656,7 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
                 subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True)
 
             _git(repo, "init", "-q")
+            _git(repo, "config", "maintenance.auto", "false")
             _git(repo, "add", ".")
             _git(repo, "commit", "-q", "-m", "init", ts="2026-09-01T12:00:00Z")
             (repo / "tools" / "bump.txt").write_text("1\n", encoding="utf-8")

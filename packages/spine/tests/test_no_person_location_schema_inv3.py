@@ -44,11 +44,11 @@ import hashlib
 import pathlib
 import re
 import sys
-import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.tests import work_count  # noqa: E402
 from packages.spine.tests.sql_migration_lexer import (  # noqa: E402
     MigrationLexError,
     Token,
@@ -1288,15 +1288,17 @@ class NoPersonLocationSchemaInv3Tests(unittest.TestCase):
     def test_all_landed_migrations_pass_within_budget(self) -> None:
         sql_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
         self.assertGreaterEqual(len(sql_files), 159)
-        t0 = time.process_time()
-        failures = [
-            f"{p.name}: {vs[:3]}"
-            for p in sql_files
-            if (vs := audit_inv3_sql(p.name, p.read_text(encoding="utf-8")))
-        ]
-        elapsed = time.process_time() - t0
+        migrations = [(p.name, p.read_text(encoding="utf-8")) for p in sql_files]
+        # The alarm ends a regex that explodes, which the count of lines below cannot see (the whole corpus costs 0.4 s).
+        with work_count.cpu_alarm(30):
+            failures = [f"{name}: {vs[:3]}" for name, sql in migrations if (vs := audit_inv3_sql(name, sql))]
         self.assertEqual(failures, [], "Landed migration false positives:\n" + "\n".join(failures))
-        self.assertLess(elapsed, 2.0, f"Inv3 guard took {elapsed:.3f}s CPU (must be < 2.0s)")
+        # What the guard costs: lines of Python for each character of the longest migration (measured: about 21). A
+        # clock turned red on a slow machine and with each migration added; a guard whose cost grows with the square
+        # of the text passes this limit many times over.
+        name, sql = max(migrations, key=lambda migration: len(migration[1]))
+        with work_count.lines(100 * len(sql)):
+            audit_inv3_sql(name, sql)
 
     def test_all_pinned_migrations_exist_and_match_sha256(self) -> None:
         for fn, (expected, _) in PINNED_MIGRATIONS.items():

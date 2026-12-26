@@ -55,7 +55,6 @@ import pathlib
 import signal
 import subprocess
 import sys
-import time
 import unittest
 from unittest import mock
 
@@ -91,7 +90,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.campus(tenant_id(6))
         self.observer("init")
         self.worker_once()
-        stamp = self.last_beat()
+        stamp = self.stopped_long_ago()
         self.env["BEAT_WATCH_DSN"] = UNAVAILABLE_LOCAL_DSN
         self.observer("run", "--samples", 3)
         down = self.exported()
@@ -101,15 +100,9 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         status, health = self.console_get("/api/console/health", dsn=UNAVAILABLE_LOCAL_DSN)
         self.assertEqual(status, 503, health)
         self.assertNotIn("db_reachable", health, health)
-        stale = self.config["policy"]["stale_seconds"]
-        self.assertTrue(self.wait(lambda: self.rows(
-            "SELECT now() - last_beat_at > make_interval(secs => %s) FROM spine.tenants WHERE tenant_id = %s",
-            stale, self.tenant)[0][0], stale + 30), "the database's clock never carried the mark past the stale bound")
         self.env["BEAT_WATCH_DSN"] = db_util.DSN
-        self.receiver(seconds=stale + 25)
-        watcher = self.watch(stale + 10)
-        self.wait(lambda: self.pages(), stale + 30)
-        self.finish(watcher)
+        self.receiver()
+        self.look()
         episodes = self.exported()["episodes"]
         self.assertEqual(len(self.pages()), 1, f"the page was not written when the database returned: {episodes}")
         self.assertEqual(self.pages()[0][1], down["episodes"][0]["episode_id"], episodes)
@@ -118,23 +111,24 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertTrue(STOPPED_OVER_A_MARK & set(episodes[0]["reason_history"]), episodes)
 
     def test_W_observer_dies_the_next_worker_beat_pages_observer_silent(self):
-        """F4. An observer killed mid-run; past its own deadline the next
-        worker beat writes one observer_silent page and delivers it in the
+        """F4. An observer killed mid-run: a beat before its deadline pages
+        no one, and past it (moved, not waited for) the next worker beat writes one observer_silent page and delivers it in the
         same beat (in process, with a seam: W-cli-silent is the CLI); a
         restarted observer adds no page for the dead run."""
         self.campus(tenant_id(5))
-        self.config["policy"]["stale_seconds"] = 20.0  # no stop in this witness, on a slow host too
+        self.config["policy"]["stale_seconds"] = 600.0  # no stop in this witness, on a slow host too
         self.save_config()
         conn = self.session()
         self.beat_in_process(conn, FakeWire())
         self.observer("init")
-        watcher = self.watch(30)
-        self.wait(lambda: len(self.exported()["observations"]) >= 2, 15)
+        others = self.sessions()
+        watcher = self.watch(300)
+        self.assertTrue(self.wait(self.observer_looked, 60), "the observer never looked")
         watcher.send_signal(signal.SIGKILL)
-        watcher.wait(timeout=10)
-        p = self.config["policy"]
-        time.sleep(p["stale_seconds"] + p["poll_seconds"] + p["connect_timeout_seconds"]
-                   + p["statement_timeout_seconds"] + p["io_timeout_seconds"] + 0.5)
+        watcher.wait(timeout=30)
+        self.assertNotIn("observer_silent_pages", self.beat_in_process(conn, FakeWire())["page"],
+                         "a page before the dead observer's deadline")
+        self.silence_passes_its_deadline(others)
         wire = FakeWire()
         out = self.beat_in_process(conn, wire)
         self.assertEqual(out["page"].get("observer_silent_pages"), 1,
@@ -174,16 +168,14 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
                 + _diagnose_hung_worker(worker, self.conn, timeout_seconds=30)
             ) from exc
         self.assertIsNotNone(worker.poll(), "the worker is still alive")
-        receiver = self.receiver(seconds=25)
-        watcher = self.watch(10)
-        self.wait(lambda: self.attempts() and self.attempts()[0][2] == "accepted", 20)
+        stamp = self.stopped_long_ago()
+        receiver = self.receiver()
+        self.look()
         self.assertEqual(len(self.pages()), 1, "no stopped_beat page row was written while the beat was stopped")
         self.assertIsNotNone(worker.poll(), "a worker process was alive when the page left")
-        stamp = self.last_beat()
         [(page_id, subject, acked_at, _by)] = self.pages()
         [(a_page, try_no, state, wire, client_ref)] = self.attempts()
         self.assertEqual((a_page, try_no, state, wire), (page_id, 1, "accepted", WIRE))
-        self.finish(watcher)
         artifact = self.exported()
         self.assertEqual(self.last_beat(), stamp, "a beat moved while the page left")
         self.assertEqual(subject, artifact["episodes"][0]["episode_id"])

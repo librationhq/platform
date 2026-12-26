@@ -18,7 +18,6 @@ import json
 import pathlib
 import sys
 import threading
-import time
 import unittest
 import uuid
 
@@ -34,8 +33,10 @@ from packages.spine.store.envelope import (  # noqa: E402
     content_commitment,
     ensure_envelope,
     shred_envelope,
+    _lock_slice,
 )
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import prompts as P  # noqa: E402
 from packages.spine.understand.pipeline import ProviderHealth  # noqa: E402
@@ -413,17 +414,10 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
             autocommit=True,
         )
         self.addCleanup(conn_step.close)
-        conn_obs = psycopg.connect(
-            make_conninfo(db_util.DSN, options="-c role=spine_app"),
-            autocommit=True,
-        )
-        self.addCleanup(conn_obs.close)
-
-        for c in (conn_shred, conn_step, conn_obs):
+        for c in (conn_shred, conn_step):
             with c.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
-        step_pid = conn_step.info.backend_pid
         claim = C.U1Relevance(
             rationale="paraphrase racing concurrent shred_envelope commit",
             confidence=0.90,
@@ -483,27 +477,14 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
 
                 thread_b.start()
 
-                deadline = time.monotonic() + 5.0
-                while time.monotonic() < deadline:
-                    if done_evt.is_set():
-                        finished_while_held = True
-                        break
-                    with conn_obs.cursor() as cur:
-                        cur.execute(
-                            "SELECT EXISTS ("
-                            "  SELECT 1 FROM pg_locks "
-                            "  WHERE pid = %s AND NOT granted"
-                            ")",
-                            (step_pid,),
-                        )
-                        if cur.fetchone()[0]:
-                            blocked_on_lock = True
-                            break
-                    done_evt.wait(0.02)
+                blocked_on_lock = lock_waits.seen_waiting(
+                    conn_shred, done_evt, waiter=conn_step,
+                    query="FROM spine.dek_registry")
+                finished_while_held = not blocked_on_lock
                 # Exiting this block commits conn_shred, releasing FOR UPDATE.
         finally:
             if thread_b.is_alive():
-                thread_b.join(timeout=10.0)
+                thread_b.join(lock_waits.HANG)
 
         self.assertFalse(
             thread_b.is_alive(),
@@ -575,6 +556,8 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
             autocommit=True,
         )
         self.addCleanup(conn_step.close)
+        conn_slice = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn_slice.close)
         for c in (conn_shred, conn_step):
             with c.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -614,19 +597,16 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
                 response=u1_claim,
             )
 
-            barrier = threading.Barrier(2)
             errors: list[BaseException] = []
 
             def do_shred():
                 try:
-                    barrier.wait(timeout=5.0)
                     shred_envelope(conn_shred, tenant_id=T1, dek_id=report_dek)
                 except BaseException as exc:  # noqa: BLE001
                     errors.append(exc)
 
             def do_u4_step():
                 try:
-                    barrier.wait(timeout=5.0)
                     record_step(
                         conn_step,
                         tenant_id=T1,
@@ -644,13 +624,24 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
 
             t_shred = threading.Thread(target=do_shred, daemon=True)
             t_step = threading.Thread(target=do_u4_step, daemon=True)
-            t_shred.start()
-            t_step.start()
-            t_shred.join(timeout=10.0)
-            t_step.join(timeout=10.0)
-
-            self.assertFalse(t_shred.is_alive(), "shred_envelope thread hung")
-            self.assertFalse(t_step.is_alive(), "record_step thread hung")
+            # A third session holds the slice lock until both sides are seen
+            # waiting for it, so the two overlap on every run, in each order of
+            # arrival. A side that locks a dek_registry row before this lock
+            # deadlocks here when the other side is ahead of it.
+            conn_slice.execute("BEGIN")
+            with conn_slice.cursor() as cur:
+                _lock_slice(cur, tenant_id=T1, person_ref=PERSON_A, card_id=card_id)
+            sides = [(t_step, conn_step), (t_shred, conn_shred)]
+            waits = []
+            try:
+                for thread, conn in sides if idx % 2 == 0 else sides[::-1]:
+                    thread.start()
+                    waits.append(lock_waits.seen_waiting(
+                        conn_slice, thread, waiter=conn, locktype="advisory"))
+            finally:
+                conn_slice.commit()
+            lock_waits.finish(self, t_shred, t_step)
+            self.assertEqual(waits, [True, True], f"a side took no slice lock: {errors!r}")
             self.assertEqual(
                 errors,
                 [],
@@ -719,10 +710,6 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
         for c in (conn_step, conn_shred):
             with c.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-
-        with conn_shred.cursor() as cur:
-            cur.execute("SELECT pg_backend_pid()")
-            shred_pid = cur.fetchone()[0]
 
         shred_err: list[BaseException] = []
         shred_done = threading.Event()
@@ -798,27 +785,14 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
                 # Launch concurrent real shred_envelope while conn_step is still uncommitted!
                 thread_shred.start()
 
-                deadline = time.monotonic() + 5.0
-                while time.monotonic() < deadline:
-                    if shred_done.is_set():
-                        finished_while_held = True
-                        break
-                    row = self._q(
-                        "SELECT EXISTS ("
-                        "  SELECT 1 FROM pg_locks "
-                        "  WHERE pid = %s AND locktype = 'advisory' AND NOT granted"
-                        ")",
-                        shred_pid,
-                    )[0][0]
-                    if row:
-                        blocked_on_advisory = True
-                        break
-                    shred_done.wait(0.02)
+                blocked_on_advisory = lock_waits.seen_waiting(
+                    conn_step, shred_done, waiter=conn_shred, locktype="advisory")
+                finished_while_held = not blocked_on_advisory
                 # Exiting this block commits conn_step (publishing ai_prose DEK +
                 # plaintext spine.ai_prose and releasing the slice advisory lock).
         finally:
             if thread_shred.is_alive():
-                thread_shred.join(timeout=10.0)
+                thread_shred.join(lock_waits.HANG)
 
         self.assertFalse(thread_shred.is_alive(), "shred_envelope thread hung")
         self.assertEqual(shred_err, [], f"shred_envelope raised: {shred_err!r}")
@@ -1121,10 +1095,6 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
             with c.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
-        with conn_shred.cursor() as cur:
-            cur.execute("SELECT pg_backend_pid()")
-            shred_pid = cur.fetchone()[0]
-
         shred_err: list[BaseException] = []
         shred_done = threading.Event()
 
@@ -1197,25 +1167,12 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
 
                 thread_shred.start()
 
-                deadline = time.monotonic() + 5.0
-                while time.monotonic() < deadline:
-                    if shred_done.is_set():
-                        finished_while_held = True
-                        break
-                    row = self._q(
-                        "SELECT EXISTS ("
-                        "  SELECT 1 FROM pg_locks "
-                        "  WHERE pid = %s AND locktype = 'advisory' AND NOT granted"
-                        ")",
-                        shred_pid,
-                    )[0][0]
-                    if row:
-                        blocked_on_advisory = True
-                        break
-                    shred_done.wait(0.02)
+                blocked_on_advisory = lock_waits.seen_waiting(
+                    conn_step, shred_done, waiter=conn_shred, locktype="advisory")
+                finished_while_held = not blocked_on_advisory
         finally:
             if thread_shred.is_alive():
-                thread_shred.join(timeout=10.0)
+                thread_shred.join(lock_waits.HANG)
 
         self.assertFalse(thread_shred.is_alive(), "shred_envelope thread hung")
         self.assertEqual(shred_err, [], f"shred_envelope raised: {shred_err!r}")

@@ -24,6 +24,9 @@ import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
 import { SessionEnds } from './session'
 import { router } from '../router'
+import { fullHold, testClock } from '../testClock.fixture'
+
+testClock()
 
 const DEAN = {
   operator_id: '00000000-0000-4000-8000-0000000000aa',
@@ -126,7 +129,8 @@ describe('issue 534 attack r3 — an act whose answer is lost after the server w
     await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
     fireEvent.change(attemptBox(view.container)!, { target: { value: ATTEMPT } })
     fireEvent.pointerDown(attemptButton(view.container)!)
-    await waitFor(() => expect(posts).toHaveLength(1), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(posts).toHaveLength(1))
 
     // Later, the room is read again (here: the session ends and the same seat
     // signs in, which remounts every panel from the server's read).
@@ -172,7 +176,8 @@ describe('issue 534 attack r3 — an act whose answer is lost after the server w
     await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
     fireEvent.change(attemptBox(view.container)!, { target: { value: ATTEMPT } })
     fireEvent.pointerDown(attemptButton(view.container)!)
-    await waitFor(() => expect(posts).toHaveLength(1), { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(posts).toHaveLength(1))
     await waitFor(() => expect(view.container.textContent).toContain('Failed to fetch'))
 
     // She leaves via the standing safety line to /emergency-help and returns Back.
@@ -231,8 +236,8 @@ describe('issue 534 attack r3 — the assignment acknowledgment asks the seam', 
     const ack = [...container.querySelectorAll('.signhold')]
       .find((el) => el.textContent!.includes('acknowledge the assignment'))!
     fireEvent.pointerDown(ack)
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
-                  { timeout: DISPATCH_HOLD_MS * 3 })
+    await fullHold(DISPATCH_HOLD_MS)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
     expect(posts).toEqual([`/api/console/assignments/${assignment}/acknowledge`])
   })
 })

@@ -222,16 +222,16 @@ class TestTwilioShapeStrictJson3120(unittest.TestCase):
 
         def serve() -> None:
             try:
-                peer_sock.settimeout(2.0)
                 peer_sock.recv(65536)
                 peer_sock.sendall(raw_reply)
             finally:
                 peer_sock.shutdown(socket.SHUT_WR)
 
+        # A thread, because the largest replies need a reader at the other end.
         peer = threading.Thread(target=serve, daemon=True)
         peer.start()
         try:
-            conn = wt.Connection(client_sock, time.monotonic() + 5.0)
+            conn = wt.Connection(client_sock, time.monotonic() + 60.0)
             adapter = _SocketPairSms(conn)
             open_send = adapter.open_send(endpoint=TO, body=BODY_TEXT, client_ref="ref-3120")
             return open_send.send()

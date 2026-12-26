@@ -41,7 +41,11 @@ def _frame(obj: dict) -> bytes:
     return _chunk(b"data: " + json.dumps(obj).encode() + b"\n\n")
 
 
+#: No test here is about a deadline: these seconds only end a hang.
+PATIENT = {"first_progress_seconds": 60.0, "hard_timeout_seconds": 60.0}
 #: A well-formed U1 claim — what the model is prompted to return.
+#: No test here is about a deadline: these seconds only end a hang.
+PATIENT = {"first_progress_seconds": 60.0, "hard_timeout_seconds": 60.0}
 _CLAIM = {"rationale": "clear", "confidence": 0.9, "campus_relevant": True,
           "emergency_like": False, "person_implicating": False}
 
@@ -252,7 +256,7 @@ class ProviderAssemblyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             provider.make_anthropic_call(
                 model="claude-haiku-4-5", api_key="",
-                first_progress_seconds=2.0, hard_timeout_seconds=5.0,
+                **PATIENT,
                 max_tokens=1024)
 
     def test_the_factory_calls_the_fake_and_returns_a_CallResult(self):
@@ -260,7 +264,7 @@ class ProviderAssemblyTest(unittest.TestCase):
                                 input_tokens=11, output_tokens=7)
         call = provider.make_anthropic_call(
             model="claude-haiku-4-5", api_key="test-key",
-            first_progress_seconds=2.0, hard_timeout_seconds=5.0,
+            **PATIENT,
             max_tokens=1024, host="127.0.0.1", port=server.port, tls=False)
         result = call("u1", "is this campus-relevant?", lambda: None)
         self.assertIsInstance(result, CallResult)
@@ -290,7 +294,7 @@ class ProviderAssemblyTest(unittest.TestCase):
         server = _FakeAnthropic(text=json.dumps(_CLAIM))
         call = provider.make_anthropic_call(
             model="claude-haiku-4-5", api_key="test-key",
-            first_progress_seconds=2.0, hard_timeout_seconds=5.0,
+            **PATIENT,
             max_tokens=1024, host="127.0.0.1", port=server.port, tls=False)
         call("u1", Prompt(_STANDING, _HOSTILE_REPORT), lambda: None)
 
@@ -317,7 +321,7 @@ class ProviderAssemblyTest(unittest.TestCase):
         server = _FakeAnthropic(text=json.dumps(_CLAIM))
         call = provider.make_anthropic_call(
             model="claude-haiku-4-5", api_key="test-key",
-            first_progress_seconds=2.0, hard_timeout_seconds=5.0,
+            **PATIENT,
             max_tokens=1024, host="127.0.0.1", port=server.port, tls=False)
         call("u1", "is this campus-relevant?", lambda: None)
         body = json.loads(server.request_body)
@@ -345,7 +349,7 @@ class ProviderAssemblyTest(unittest.TestCase):
         try:
             call = provider.make_openai_compat_call(
                 model="kimi-k2", api_key="test-key",
-                first_progress_seconds=2.0, hard_timeout_seconds=5.0,
+                **PATIENT,
                 max_completion_tokens=1024, host="127.0.0.1", tls=False)
             call("u1", Prompt(_STANDING, _HOSTILE_REPORT), lambda: None)
         finally:
@@ -361,7 +365,7 @@ class ProviderAssemblyTest(unittest.TestCase):
         server = _FakeAnthropic(text="not json at all")
         call = provider.make_anthropic_call(
             model="claude-haiku-4-5", api_key="test-key",
-            first_progress_seconds=2.0, hard_timeout_seconds=5.0,
+            **PATIENT,
             max_tokens=1024, host="127.0.0.1", port=server.port, tls=False)
         result = call("u1", "prompt", lambda: None)
         # the raw string rides back; parse_response turns it into an honest

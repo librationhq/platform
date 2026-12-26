@@ -991,9 +991,10 @@ class AttackerRound1HardeningRegressionTest(unittest.TestCase):
         for _ in range(30):
             node = [node, node]
         dag_payload = {"cap": 150, "dag": node}
-        t0 = time.perf_counter()
+        # This thread's CPU time: the call only computes, and a busy machine does not spend it.
+        t0 = time.thread_time()
         self.assertEqual(agg.parse_cap_policy(dag_payload), (150, agg.DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS))
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        elapsed_ms = (time.thread_time() - t0) * 1000.0
         self.assertLess(elapsed_ms, 50.0, f"shared DAG took {elapsed_ms:.1f}ms (expected <50ms)")
 
         # Non-finite floats (NaN / +Inf / -Inf) must be rejected everywhere.

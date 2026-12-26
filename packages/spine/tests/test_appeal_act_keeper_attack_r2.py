@@ -65,6 +65,12 @@ class _Unread(keeper._Keeper):
             (T1, card, json.dumps({"notice_id": str(uuid.uuid4()),
                                    "_actor": {"type": "human", "ref": seat}})))
 
+    def _answer_while_held(self, aid):
+        """The seat's answer while the test's own open transaction holds her
+        card's fence until after it: refused at any bound, so at a short one."""
+        with keeper.base.settles_in(0.1):
+            return self._answer(OPS, aid)
+
     def _seen_as(self, pid):
         """What the wait can read of a session: its state, whether its
         transaction's start is recorded, whether it holds a transaction."""
@@ -107,7 +113,7 @@ class _Unread(keeper._Keeper):
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid)[:2], ("routed", OPS))
         before = self._written()
-        r = self._answer(OPS, aid)
+        r = self._answer_while_held(aid)
         self.assertEqual((r.status_code, r.json()["detail"]["code"]),
                          (503, "card_busy"), r.text)
         self.assertEqual(self._written(), before, "a busy refusal wrote")
@@ -132,7 +138,7 @@ class ARestoredServerLeavesAStartUnread(_Unread):
         self._server("RESET track_activities", "on")
         act_a.execute("SELECT 1")
         aid_a = self._contest(mine_a)["appeal_id"]
-        r_a = self._answer(OPS, aid_a)
+        r_a = self._answer_while_held(aid_a)
         self.assertEqual((r_a.status_code, r_a.json()["detail"]["code"]),
                          (503, "card_busy"), r_a.text)
         act_a.commit()
@@ -186,7 +192,7 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
         self._act_on_her_card(act_a, mine_a["card_id"], OPS)
         act_a.execute("SET track_activities = off")
         aid_a = self._contest(mine_a)["appeal_id"]
-        r_a = self._answer(OPS, aid_a)
+        r_a = self._answer_while_held(aid_a)
         self.assertEqual((r_a.status_code, r_a.json()["detail"]["code"]),
                          (503, "card_busy"), r_a.text)
         act_a.commit()
@@ -223,7 +229,7 @@ class ASessionThatTracksAgainOrSwitchesBetweenReads(_Unread):
             "'%s'::jsonb);" % (T1, mine_a["card_id"], payload_a)).encode())
         self.assertEqual(ins_a.status, psycopg.pq.ExecStatus.COMMAND_OK)
         aid_a = self._contest(mine_a)["appeal_id"]
-        r_a = self._answer(OPS, aid_a)
+        r_a = self._answer_while_held(aid_a)
         self.assertEqual((r_a.status_code, r_a.json()["detail"]["code"]),
                          (503, "card_busy"), r_a.text)
         done_a = sql_a(b"COMMIT;")

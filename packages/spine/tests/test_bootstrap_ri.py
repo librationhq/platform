@@ -134,6 +134,13 @@ def _clients_on(watch, datname):
         "AND pid <> pg_catalog.pg_backend_pid()", (datname,)).fetchall()}
 
 
+def _end_backends(pids):
+    """End these backends from another database: a hold ends when the test says so."""
+    with db_util._admin() as ender:
+        for pid in pids:
+            ender.execute('SELECT pg_catalog.pg_terminate_backend(%s)', (pid,))
+
+
 def _await_sole_client(pids, what, executor=None):
     """#902: wait until no client backend is connected to the test's
     database, the state the bridge's exclusive-client rule needs before its
@@ -526,18 +533,20 @@ class BootstrapBoundary(unittest.TestCase):
         self.assertEqual(receipt['targets'], len(pending))
         self.assertEqual(receipt['database'], 'postgres')
 
-    #: #902: how long a held session's backend is kept busy by the server.
-    #: Far beyond the few milliseconds between a close and the next bridge
-    #: on any runner, and far inside BACKEND_EXIT_BOUND_S.
-    HOLD_S = 5
+    #: #902: how long a held session's backend would be kept busy by the
+    #: server if nothing ended it: far beyond any test. The witness ends it,
+    #: once the wait under test has read that backend present.
+    HOLD_S = 3600
 
     def _lost_ack_with_held(self, which, sent_query=None):
         """Run the lost-ack test with one closed session's backend HELD BY
         THE SERVER: just before that session's end (the first `self.conn`'s
         close, or the relay's shutdown of its upstream socket), a `SELECT
         pg_sleep(HOLD_S)` is put on its own wire, so PostgreSQL keeps the
-        backend busy for HOLD_S whatever the client does, and the backend
-        leaves only after it.
+        backend busy whatever the client does. The backend leaves only when
+        this witness ends it from another database, right after the first
+        read by the wait that shows it present: a wait that never reads the
+        server never gets that release.
 
         #991: the witness's precondition is held by construction, never by a
         polling loop landing inside a window. Right before the test's wait
@@ -548,8 +557,8 @@ class BootstrapBoundary(unittest.TestCase):
         `_clients_on`; a later wait's reads do not): one of them must have
         seen the backend present, and the last of them, the read the wait
         returned on, must have seen it gone. A wait that does not read the
-        server and only sleeps past the hold fails, and so does a wait that
-        reads it present once and then sleeps past the hold. For the relay,
+        server and only sleeps meets the held backend and fails, and so does
+        a wait that reads it present once and then only sleeps. For the relay,
         the hold's write must have run under HOLD_WRITE_BOUND_S.
         `sent_query` replaces the hold's text on the wire, only for the
         self-check's own witness. Returns the confirmation."""
@@ -613,6 +622,8 @@ class BootstrapBoundary(unittest.TestCase):
             clients = real_read(*args, **kwargs)
             if waiting:  # a read by the wait for the confirmed backend
                 present.append(bool(set(confirmed) & set(clients)))
+                if present == [True]:  # the first: now the hold may end
+                    _end_backends(confirmed)
             return clients
 
         def confirmed_wait(pids, what, executor=None):
@@ -656,12 +667,10 @@ class BootstrapBoundary(unittest.TestCase):
         its wait for `pids` to leave, from the server's own record: which of
         `pids` is active running the hold `query`. A poll for a state to
         BECOME true (the hold's bytes may still be on their way), never for a
-        moment to be caught: once running, the hold keeps that backend for
-        HOLD_S. Returns the pids running it, or [] when every one of `pids`
-        left first. A backend that ran the hold cannot leave before
-        `sent_at` + HOLD_S, so leaving sooner means the server never ran it
-        (the caller's self-check fails: proved nothing); a first look later
-        than that names the runner."""
+        moment to be caught: once running, the hold keeps that backend until
+        the witness ends it. Returns the pids running it, or [] when every
+        one of `pids` left first: the server never ran the hold, and the
+        caller's self-check fails (it proved nothing)."""
         datname = db_util.DSN.rsplit('/', 1)[1]
         deadline = sent_at + BACKEND_EXIT_BOUND_S
         with db_util._admin() as watch:
@@ -676,12 +685,6 @@ class BootstrapBoundary(unittest.TestCase):
                 if running:
                     return running
                 if not rows:
-                    if looked - sent_at >= self.HOLD_S:
-                        raise RunnerTooSlow(
-                            f'RunnerTooSlow: the test found the held {which} backend '
-                            f'{sorted(pids)} gone by a look {looked - sent_at:.1f}s after the '
-                            f'hold was sent, after the {self.HOLD_S}s hold could have ended; '
-                            'this runner did not reach the confirmation in time')
                     return []
                 if looked >= deadline:
                     raise RunnerTooSlow(
@@ -691,19 +694,19 @@ class BootstrapBoundary(unittest.TestCase):
 
     def test_the_retry_waits_for_the_relay_backend_the_server_holds(self):
         """#902, the retry's wait (the relay's session, line ~420). The
-        server keeps the relay's backend for HOLD_S seconds whatever the
-        client does. A retry that comes before that backend has left meets
-        it, and the bridge refuses; a wait that does not read the server and
-        only sleeps past the hold never reads it present, and the witness
-        fails (#991). Either way speed does not pass it."""
+        server keeps the relay's backend, whatever the client does, until
+        the wait has read it present. A retry that comes before that backend
+        has left meets it, and the bridge refuses; so does one whose wait
+        does not read the server and only sleeps, and the witness fails
+        (#991). Either way speed does not pass it."""
         self._lost_ack_with_held('relay')
 
     def test_the_relay_bridge_waits_for_the_first_session_the_server_holds(self):
         """#902, the first wait (the test's own first session, before the
-        relay's bridge). The same two ways: the server keeps that backend for
-        HOLD_S seconds, so a relay bridge that comes before it has left meets
-        it and is refused, and a wait that only sleeps past the hold never
-        reads it present, and the witness fails (#991)."""
+        relay's bridge). The same: the server keeps that backend until the
+        wait has read it present, so a relay bridge that comes before it has
+        left, after a wait that only sleeps included, meets it and is
+        refused, and the witness fails (#991)."""
         self._lost_ack_with_held('first')
 
     def test_a_hold_the_server_never_ran_proves_nothing(self):
@@ -776,22 +779,24 @@ def _until_gone(pids, what):
 
 
 def _a_wait_the_witness_does_not_see(real_wait):
-    """Waits for `pids` to leave through `_until_gone`, then returns through
-    the real wait, whose reads see them gone."""
+    """Ends the hold itself, waits for `pids` to leave through `_until_gone`,
+    then returns through the real wait, whose reads see them gone."""
     def wait(pids, what, executor=None):
+        _end_backends(pids)
         _until_gone(pids, what)
         return real_wait(pids, what, executor)
     return wait
 
 
 def _a_wait_that_saw_another_client(real_wait, saw):
-    """Lets `pids` leave unseen, then reads through `_clients_on` while a
+    """Ends `pids` and lets them leave unseen, then reads through `_clients_on` while a
     client of its own is connected (recording in `saw` whether the read
     showed it), lets that client leave unseen, and returns through the real
     wait."""
     datname = db_util.DSN.rsplit('/', 1)[1]
 
     def wait(pids, what, executor=None):
+        _end_backends(pids)
         _until_gone(pids, what)
         other = psycopg.connect(db_util.DSN, autocommit=True)
         try:
@@ -836,7 +841,7 @@ class TheRelayWitnessFails(unittest.TestCase):
         reads the wait made through `_clients_on` saw the held backend
         present. Weakening that assertion to "the wait made a read" would
         pass this wait. Its unseen read ends on the server's own record,
-        never on a sleep, so it ends when the backend has left, at any speed
+        never on a sleep, so it ends when the backend it ended has left, at any speed
         of the runner inside BACKEND_EXIT_BOUND_S."""
         wait = _a_wait_the_witness_does_not_see(sys.modules[__name__]._await_sole_client)
         self.assertIn('the wait never read the held relay backend',

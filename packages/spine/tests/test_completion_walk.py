@@ -67,7 +67,9 @@ Until #482 lands the API, the worker and the standing intake worker share
 it. Migrations and seeding:
 the owner (`db_util.DSN`), on one connection the fixture closes before the
 first step; the class cleanup opens one more after the last step only to
-undo the two logins it made. The walk's own reads of the database:
+undo the two logins it made, and steps 6, 5.2a, 0z.1 and 0z (and 8b, in the
+attack modules) open short ones only to move a clock a row carries
+(`move_clock`), so that a minute is not waited. The walk's own reads of the database:
 `spine_walk_reader`, a read-only login; each one says where it stands in for
 a screen the walk does not drive.
 
@@ -115,7 +117,7 @@ from psycopg.conninfo import conninfo_to_dict
 
 from packages.spine import worker
 from packages.spine.api import receipt_door as door
-from packages.spine.tests import db_util
+from packages.spine.tests import db_util, own_work
 from packages.spine.tests import test_living_loop as living
 from packages.spine.tests import walk_case as case
 from packages.spine.tests.test_third_party_verifier import VERIFIER
@@ -220,14 +222,25 @@ print("WALK-SURVIVED", flush=True)
 #: The standing intake worker, as its deployment runs it
 #: (`intake/worker.py`'s `run_forever` on SPINE_DATABASE_URL), in a process
 #: the walk starts and stops; every connection it opens is asked who it is.
+#: Two differences, so the walk counts its passes and not seconds: it rests
+#: 1 s between two passes (`run_forever`'s own `interval`; the cap is per
+#: window, never per pass), and it writes a line to the file it is handed
+#: after each `drain_tick` that returned.
 _STANDING_INTAKE_WORKER = """
-import os
+import os, sys
 from packages.spine.tests import walk_case as case
 case.Logins(echo=True).install()
 case.child_break()
 from packages.spine.intake import worker
+drain_tick = worker.drain_tick
+def counted(conn, **kwargs):
+    out = drain_tick(conn, **kwargs)
+    with open(sys.argv[1], "a", encoding="utf-8") as f:
+        f.write("pass\\n")
+    return out
+worker.drain_tick = counted
 worker.run_forever(os.environ["SPINE_DATABASE_URL"],
-                   tenant_id=os.environ["SPINE_TENANT_ID"])
+                   tenant_id=os.environ["SPINE_TENANT_ID"], interval=1)
 """
 
 
@@ -548,8 +561,9 @@ STEPS = {
         "is #635's, step 4c)"),
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": (
         "5.2a", "notice: the approver corrects D's approval, the dispatcher "
-        "confesses with a 20 s expiry; the stand-in carrier holds the "
-        "apology's text to her phone in flight until the expiry has passed, "
+        "confesses with a 12 s expiry; the stand-in carrier holds the "
+        "apology's text to her phone in flight until the expiry has passed "
+        "(the notice's own clock, moved by the walk), "
         "and at that moment the approver's read shows a row still in flight "
         "(queued or sending); "
         "the next beat ends the notice: expired"),
@@ -798,6 +812,7 @@ class CompletionWalk(unittest.TestCase):
         cls.addClassCleanup(shutil.rmtree, lists, True)
         cls.carrier_list = os.path.join(lists, "carrier.jsonl")
         cls.mail_list = os.path.join(lists, "mail.jsonl")
+        cls.passes_list = os.path.join(lists, "intake-passes")
         cls.carrier = case.Carrier(cls.carrier_list,
                                    refuse={case.PHONE[case.REFUSED]})
         cls.mail = case.Mail(cls.mail_list)
@@ -838,10 +853,26 @@ class CompletionWalk(unittest.TestCase):
     def own(cls, dsn, why, **kwargs):
         """THE WALK'S ONE HELPER FOR ITS OWN CONNECTIONS: every connection
         the walk opens for itself (the owner's seeding, its reader, the
-        cutter of step 8, the undoing after the last step) is opened here
+        cutter of step 8, the clocks it moves, the undoing after the last
+        step) is opened here
         and recorded, by its server process, as the walk's own. Nothing
         else is."""
         return cls.logins.mine(psycopg.connect(dsn, **kwargs), why)
+
+    def move_clock(self, why, sql, *params):
+        """Move the clock ONE ROW carries, as the owner, instead of waiting
+        for it: the row's deadline or stamp moves, and the product then reads
+        it against the database's own clock, as it does for any row. On a
+        connection of the walk's own (`own`), closed at once, so the count of
+        logins (`test_99`) still holds. Each caller says which product code
+        reads the row."""
+        with self.own(db_util.DSN, f"the owner, moving a clock: {why}",
+                      autocommit=True) as owner:
+            owner.execute("SELECT set_config('app.tenant_id',%s,false)",
+                          (T1,))
+            moved = owner.execute(sql, params).rowcount
+        self.assertGreater(moved, 0, f"no row's clock was moved: {why}")
+        return moved
 
     @classmethod
     def _seed(cls, owner):
@@ -970,8 +1001,10 @@ class CompletionWalk(unittest.TestCase):
             "the proof. A NOT BUILT step's mark owns only its promise: a "
             "precondition that fails inside one is reported FAILED. Each "
             "NOT BUILT step's whole traceback is in the run's log.")
+        stand_ins = case.STAND_INS + (
+            (case.MOVED_SEND_UNKNOWN,) if cls.send_unknown == "moved" else ())
         text, head = case.render(rows, screens, drafts, arrangement,
-                                 cls.logins.wrong(), case.STAND_INS,
+                                 cls.logins.wrong(), stand_ins,
                                  floor_state, cls.unseen, cls.uncounted)
         cls.result_text = text
         case.write(text, head)
@@ -1239,6 +1272,15 @@ class CompletionWalk(unittest.TestCase):
     #: How step 8c takes the database down: a clean restart of the walk's
     #: own container ("restart"); only the attack module asks for a crash.
     restart = "restart"
+
+    #: How step 8b passes the 60 s after which a worker may call a send
+    #: unknown. "waited", the default: the real minute passes and the worker
+    #: reads its own wall clock. This walk run as itself is the only
+    #: end-to-end proof that the bound holds on a real clock, so it must stay
+    #: "waited" here. "moved": the recovery beat's send clock is 62 s ahead
+    #: and the dead worker's lease 62 s older; only the attack modules ask for it, by name
+    #: (`walk_attack_case.walk_under`). Any other word waits.
+    send_unknown = "waited"
 
     #: Extra environment for the processes the walk starts: empty in the
     #: walk; only the attack module sets it (`walk_case.child_break`).
@@ -1874,15 +1916,27 @@ class CompletionWalk(unittest.TestCase):
             "assignment_id = %s", T1, first)
         self.assertTrue(0 < left <= 61, f"the assignment's one-minute clock "
                         f"runs out in {left} s")
-        # nobody answers; the walk waits on the database's own clock
-        deadline = time.monotonic() + 150
-        while True:
-            [(past,)] = self.read(
-                "SELECT now() > ack_deadline FROM spine.assignment_states "
-                "WHERE tenant_id = %s AND assignment_id = %s", T1, first)
-            if past or time.monotonic() > deadline:
-                break
-            time.sleep(2)
+        # nobody answers. The minute is not waited: the row's own deadline is
+        # moved, and the product reads it on the database's clock, twice
+        # (escalation.py `sweep_stale`: `a.ack_deadline < now()`; and again
+        # under its lock, `_lock_and_verify_overdue_assignment`:
+        # `ack_deadline < clock_timestamp()`). First ahead, so that however
+        # slow this machine is the deadline has not passed: a beat hands
+        # nothing on.
+        clock = ("UPDATE spine.assignment_states SET ack_deadline = "
+                 "clock_timestamp() + make_interval(secs => %s) WHERE "
+                 "tenant_id = %s AND assignment_id = %s")
+        self.move_clock("the assignment's deadline is ahead (step 6)",
+                        clock, 300, T1, first)
+        out = self.beat()
+        self.assertEqual(out["stale"]["ack_tasks"], 0, "the work was handed "
+                         f"on before its deadline passed: {out['stale']}")
+        # then one second past
+        self.move_clock("the assignment's deadline has passed (step 6)",
+                        clock, -1, T1, first)
+        [(past,)] = self.read(
+            "SELECT now() > ack_deadline FROM spine.assignment_states "
+            "WHERE tenant_id = %s AND assignment_id = %s", T1, first)
         self.assertTrue(past, "the assignment's clock never ran out")
         held = len(self.carrier.phone(case.PAGER))
         out = self.beat()
@@ -2012,14 +2066,71 @@ class CompletionWalk(unittest.TestCase):
         [read] = [n for n in self.notices(card) if n["notice_id"] == notice]
         self.assertEqual(read["state"], "dispatching", read)
         self.assertEqual(self.ladder(read).get("sending"), 2, read)
+        # Both workers are gone (their exit was read above), so what they
+        # wrote is all there is: the moment each send was handed over, and
+        # the lease the second still holds on the notice (`thaw_at` on its
+        # outbox row). Every clock below is counted from these stamps.
+        lease = ("SELECT max((payload_ref->>'thaw_at')::timestamptz) FROM "
+                 "spine.outbox WHERE tenant_id = %s AND "
+                 "payload_ref->>'notice_id' = %s")
+        [(handed, last)] = self.read(
+            "SELECT min(updated_at), max(updated_at) FROM "
+            "spine.delivery_projections WHERE tenant_id = %s AND "
+            "notice_id = %s AND state = 'sending'", T1, notice)
+        [(leased,)] = self.read(lease, T1, notice)
+
+        def clocks(beat, send_clock):
+            [(database,)] = self.read("SELECT clock_timestamp()")
+            [(held,)] = self.read(lease, T1, notice)
+            print(f"\n--- step 8b: {beat}: the sends were handed over at "
+                  f"{handed} and {last}; the lease stands at {held}; the "
+                  f"database's clock is {database}; the beat's send clock is "
+                  f"{send_clock or 'its own wall clock'}", file=sys.stderr)
+            return send_clock
+
         # PS-5's provisional 60 s (send.SEND_UNKNOWN_SECONDS) must pass
-        # before a worker may call the send unknown: real time, waited
-        while time.monotonic() < killed + 62:
-            time.sleep(1)
+        # before a worker may call the send unknown. NOT BEFORE: a beat whose
+        # send clock stands 55 s after the first of the two was handed over
+        # calls neither unknown and asks the carrier's list nothing
+        early = self.beat(send_clock=clocks(
+            "before the minute", handed + timedelta(seconds=55)))["dispatch"]
+        self.assertEqual(
+            (early.get("swept") or 0, self.carrier.lookups[asked:]), (0, []),
+            f"a send was called unknown before its 60 s had passed: {early}")
+        # THEN. Two minutes run side by side: the send's, on the beat's send
+        # clock, and the lease's, on the database's clock (aggregate_cap.py
+        # `stamp_notice_thaw` refuses another worker until THAW_LEASE_SECONDS
+        # = 60 have passed since `thaw_at`). In the sound walk both pass in
+        # real time, waited, and the worker reads its own wall clock. In the
+        # attack modules only (`send_unknown`), each is stepped by 62 s from
+        # the stamp the product wrote: the send clock stands 62 s after the
+        # second hand-over, and the lease's stamp is 62 s older
+        if type(self) is CompletionWalk:
+            self.assertEqual(self.send_unknown, "waited", "the sound walk "
+                             "must wait step 8b's real minute")
+        after_the_minute = None
+        if self.send_unknown == "moved":
+            self.assertIsNotNone(leased, "the worker that died left no lease "
+                                 "on the notice")
+            after_the_minute = last + timedelta(seconds=62)
+            # (a lease that lapsed while this machine stalled may be cleared
+            # by now: the row is there, and an absent stamp stays absent)
+            self.move_clock(
+                "the dead worker's lease on the notice has passed (step 8b)",
+                "UPDATE spine.outbox SET payload_ref = payload_ref || "
+                "jsonb_build_object('thaw_at', to_char(((payload_ref->>"
+                "'thaw_at')::timestamptz - interval '62 seconds') AT TIME "
+                "ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"+00:00\"')) "
+                "WHERE tenant_id = %s AND payload_ref->>'notice_id' = %s",
+                T1, notice)
+        else:
+            while time.monotonic() < killed + 62:
+                time.sleep(1)
         # the next worker calls both sends unknown and asks the carrier's
         # list about each: the one it took is found and accepted, never
         # sent again; the one it lost is not found, and waits
-        first = self.beat()["dispatch"]
+        first = self.beat(send_clock=clocks(
+            "past the minute", after_the_minute))["dispatch"]
         print(f"\n--- step 8b: the first recovery beat reported {first}",
               file=sys.stderr)
         told = self.carrier.lookups[asked:]
@@ -2046,8 +2157,9 @@ class CompletionWalk(unittest.TestCase):
         # a stand-in) the lost send is made once more, and only it
         resent = []
         for minutes in (16, 32):
-            out = self.beat(send_clock=datetime.now(timezone.utc)
-                            + timedelta(minutes=minutes))["dispatch"]
+            out = self.beat(send_clock=clocks(
+                f"{minutes} minutes on", (after_the_minute or datetime.now(
+                    timezone.utc)) + timedelta(minutes=minutes)))["dispatch"]
             resent.append((out.get("reconcile") or {}).get("resent", 0))
             [read] = [n for n in self.notices(card)
                       if n["notice_id"] == notice]
@@ -2680,19 +2792,42 @@ class CompletionWalk(unittest.TestCase):
         [sealed] = [e["event_id"] for e in desk.get(
             f"/api/console/cards/{card}/ledger").json()["entries"]
             if e["literal"] == "correction.issued"]
-        expiry = datetime.now(timezone.utc) + timedelta(seconds=20)
+        expiry = datetime.now(timezone.utc) + timedelta(seconds=12)
         r = self.seat(case.DISPATCHER).post(
             f"/api/console/cards/{card}/confessions",
             json={"correction_event_id": sealed,
                   "expiry": expiry.isoformat()})
         self.assertEqual(r.status_code, 200, r.text)
+        # the expiry she chose is the one the notice carries (the walk's own
+        # read)
+        [(apology, kept)] = self.read(
+            "SELECT notice_id::text, expiry FROM spine.notices WHERE "
+            "tenant_id = %s AND card_id = %s AND harm_correction", T1, card)
+        self.assertEqual(kept, expiry, "the notice does not carry the expiry "
+                         "the dispatcher chose")
+        # The 12 s are not waited, and no beat races them: the notice's own
+        # expiry is moved, and the product reads it on the database's clock:
+        # before the send (dispatch.py, `n.expiry <= now()` at the claim and
+        # `<= clock_timestamp()` at the wire), at the activation
+        # (`dispatch.NOTICE_UNEXPIRED`) and at the end of the notice
+        # (lifecycle.py `expire_due_notices`, `expiry <= clock_timestamp()`).
+        # Ahead while the beat works up to the send…
+        clock = ("UPDATE spine.notices SET expiry = clock_timestamp() + "
+                 "make_interval(secs => %s) WHERE tenant_id = %s AND "
+                 "notice_id = %s")
+        self.move_clock("the apology's expiry is ahead (step 5.2a)",
+                        clock, 300, T1, apology)
         at_expiry = {}
+        # The moved expiry cannot feel a slow dispatcher, so what the product
+        # sleeps itself on the way to this send is held instead: nothing.
+        before_the_send = []
 
         def in_flight():
-            # the carrier holds her text until the expiry has passed, then
-            # the approver reads the notices at that moment
-            while datetime.now(timezone.utc) <= expiry + timedelta(seconds=1):
-                time.sleep(0.5)
+            before_the_send.append(list(slept))
+            # …and passed while the carrier holds her text; then the
+            # approver reads the notices at that moment
+            self.move_clock("the apology's expiry passes in flight (step "
+                            "5.2a)", clock, 0, T1, apology)
             for n in self.notices(card):
                 if n["harm_correction"]:
                     at_expiry[n["notice_id"]] = (n["state"],
@@ -2700,9 +2835,12 @@ class CompletionWalk(unittest.TestCase):
                                                  self.ladder(n, "email"))
 
         self.carrier.hold[case.PHONE[case.HARMED]] = in_flight
-        out = self.beat(errors_ok=True)
+        with own_work.noted_sleeps() as slept:
+            out = self.beat(errors_ok=True)
         self.assertNotIn(case.PHONE[case.HARMED], self.carrier.hold,
                          f"the apology was not sent on this beat: {out}")
+        self.assertEqual(before_the_send, [[]], "the product slept (seconds) "
+                         "in this beat before it sent the apology")
         print(f"\n--- step 5.2a: at the expiry, her read: {at_expiry}; "
               f"the beat's errors: {out['errors']}", file=sys.stderr)
         [(confession, (state, sms, email))] = at_expiry.items()
@@ -2759,8 +2897,19 @@ class CompletionWalk(unittest.TestCase):
                       f"the expired apology's follow-ups: {reasons}")
 
     # ── 0 · STEP ZERO, LAST: THE BURST ────────────────────────────────────
+    #: Move the stamps the intake's one-minute window counts.
+    RECEIVED = ("UPDATE spine.reports SET received_at = received_at + "
+                "make_interval(secs => %s) WHERE tenant_id = %s AND "
+                "source_channel = 'member_web'")
+
     def test_93_a_burst_queues_a_report(self):
         words = "A queued report: the Aspen west door opener beeps and stops."
+        # The walk's earlier web reports leave the one-minute window first
+        # (it counts reports by `received_at`: damper.py
+        # `_ADMISSION_COUNT_SQL`), as they do when the walk is slow: what
+        # fills the window is the burst, on any machine (step 0z needs it).
+        self.move_clock("the earlier web reports are out of the burst's "
+                        "window (step 0z.1)", self.RECEIVED, -61, T1)
         for n in range(40):
             r = self.member.post("/api/reports", json={
                 "reporter_ref": f"walk-crowd-{n}@example.edu",
@@ -2801,21 +2950,59 @@ class CompletionWalk(unittest.TestCase):
         overflow = rows[0][0]
         landed = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
                   "AND content_text = %s")
+        # The window's minute is not waited: the stamps of the reports that
+        # fill it are moved, and the product counts them on the database's
+        # clock (damper.py `_ADMISSION_COUNT_SQL`, `received_at > now() -
+        # make_interval(secs => 60)`, asked by `headroom` before each row the
+        # worker lands). First ahead, so that however slow this machine is
+        # the window stays full: every web report of the walk, more than the
+        # twenty it admits, because each contest that counts beside them is
+        # about a report filed before the burst.
+        self.move_clock("the window stays full (step 0z)",
+                        self.RECEIVED, 600, T1)
+
+        def passes():
+            try:
+                with open(self.passes_list, encoding="utf-8") as f:
+                    return len(f.readlines())
+            except FileNotFoundError:
+                return 0
+
+        def until(done, what):
+            # 150 s only ends a hang
+            deadline = time.monotonic() + 150
+            while not done():
+                self.assertIsNone(standing.poll(), "the standing intake "
+                                  f"worker ended before {what}")
+                if time.monotonic() > deadline:
+                    return False
+                time.sleep(0.1)
+            return True
+
         # the standing intake worker, started as its deployment starts it
         # (`python -m packages.spine.intake.worker`'s loop), on the
         # application's login; the walk stops it once her report landed
-        standing = self.start(_STANDING_INTAKE_WORKER,
+        standing = self.start(_STANDING_INTAKE_WORKER, self.passes_list,
                               label="the intake worker")
         try:
-            deadline = time.monotonic() + 150
-            while time.monotonic() < deadline:
-                if self.read(landed, T1, queued)[0][0]:
-                    break
-                self.assertIsNone(standing.poll(), "the standing intake "
-                                  "worker ended before her report landed")
-                time.sleep(2)
-            # one more of its ticks (5 s), so a second landing would show
-            time.sleep(6)
+            self.assertTrue(until(lambda: passes() >= 1, "its first pass"),
+                            "the standing intake worker made no pass")
+            self.assertEqual(self.read(landed, T1, queued)[0][0], 0,
+                             "her queued report landed while the window was "
+                             "still full")
+            # then the whole window is a minute old
+            self.move_clock("the window has passed (step 0z)",
+                            self.RECEIVED, -661, T1)
+            until(lambda: self.read(landed, T1, queued)[0][0],
+                  "her report landed")
+            # two more of its passes: the first may be the one that landed
+            # her report, the second began after it, so a second landing
+            # would show
+            after = passes() + 2
+            self.assertTrue(until(lambda: passes() >= after, "it had passed "
+                                  "over the queue again"),
+                            "the standing intake worker made no pass after "
+                            "her report landed")
             self.assertIsNone(standing.poll(), "the standing intake worker "
                               "ended")
         finally:

@@ -419,6 +419,14 @@ const ts = require(process.argv[2])
 
 const MAX_DEPTH = 120
 const MAX_FIXED_POINT_ROUNDS = 24
+// The analysis of one screen, measured for the tests that bound its growth: names signed by envSig, function bodies
+// walked past the depth at which a signature is cut (ensurePosSummary), and this process's own CPU time. A request may
+// say the most it allows; the analysis stops there, so a broken one ends at once.
+const work = { signed: 0, bodies: 0, cpu_seconds: 0 }
+let most = {}
+function spend(what) {
+  if (++work[what] > most[what]) throw new Error('more than ' + most[what] + ' ' + what)
+}
 const REACT_WRAPPER_NAMES = new Set(['memo', 'forwardRef', 'useCallback', 'useMemo'])
 
 function screenCalls(text) {
@@ -619,6 +627,7 @@ function screenCallsInner(text) {
         for (const name of namesIter) {
           if (seenNames.has(name)) continue
           seenNames.add(name)
+          spend('signed')
           const vs = s.bindings.get(name)
           const sig = valSetSig(vs, seenScopes, depth, myHits, slot, myTrunc)
           if (sig === '' && (!s.parent || s.parent.lookup(name) === null)) {
@@ -1657,6 +1666,7 @@ function screenCallsInner(text) {
       }
       prevCycleHit = truncCycleHit
       truncCycleHit = false
+      spend('bodies')
     }
     const startEpoch = mutEpoch
     pushUndoFrame()
@@ -4479,8 +4489,13 @@ rl.on('line', line => {
   if (!line.trim()) return
   try {
     const req = JSON.parse(line)
+    work.signed = work.bodies = 0
+    most = req.most || {}
+    const before = process.cpuUsage()
     const calls = screenCalls(req.text)
-    process.stdout.write(JSON.stringify({ calls }) + '\n')
+    const used = process.cpuUsage(before)
+    work.cpu_seconds = (used.user + used.system) / 1e6
+    process.stdout.write(JSON.stringify({ calls, work }) + '\n')
   } catch (err) {
     process.stdout.write(JSON.stringify({ error: String(err && err.stack || err) }) + '\n')
   }
@@ -4590,8 +4605,14 @@ class _TsWorker:
             if ready:
                 return proc.stdout.readline()
 
-    def analyze(self, text, *, timeout=15.0):
-        payload = json.dumps({"text": text}) + "\n"
+    #: `timeout` only ends a hang: how fast Node answers proves nothing, and a
+    #: loaded machine took more than 15 s for one file.
+    def analyze(self, text, *, timeout=120.0):
+        return self.measure(text, {}, timeout=timeout)[0]
+
+    def measure(self, text, most, *, timeout=120.0):
+        """`(calls, work)` of a screen."""
+        payload = json.dumps({"text": text, "most": most}) + "\n"
         with self._lock:
             reused = self._proc is not None and self._proc.poll() is None
             line = None
@@ -4631,7 +4652,7 @@ class _TsWorker:
             raise RuntimeError(f"Malformed response from TypeScript worker: {line!r}") from exc
         if "error" in answer:
             raise RuntimeError(f"TypeScript screen_calls error: {answer['error']}")
-        return [(method, template) for method, template in answer["calls"]]
+        return [(method, template) for method, template in answer["calls"]], answer["work"]
 
 
 _TS_WORKER = _TsWorker()
@@ -4657,6 +4678,14 @@ def screen_calls(text):
     return _TS_WORKER.analyze(text)
 
 
+def screen_calls_work(text, **most):
+    """`screen_calls(text)` and the work the analysis took: `{"signed": names signed, "bodies": function bodies
+    walked, "cpu_seconds": CPU time of the worker}`. The analysis fails as soon as it passes a count given in `most`
+    (`signed=` or `bodies=`). The counts are the same on every machine. The CPU time is not, but the analysis only
+    computes, and the time either process waits for a CPU is not in it."""
+    return _TS_WORKER.measure(text, most)
+
+
 def route_of(method, template, app):
     """Whether the running app itself routes `method template`: the call is
     put to the app's own route table (`Route.matches`, the matching the app
@@ -4678,6 +4707,13 @@ def route_of(method, template, app):
     return seen
 
 
+#: Said beside `STAND_INS` only by a walk that moved step 8b's clock
+#: (`CompletionWalk.send_unknown`): the attack modules', never the sound one.
+MOVED_SEND_UNKNOWN = (
+    "a send clock 62 s ahead for the first recovery beat of step 8b, and the "
+    "dead worker's lease on the notice made 62 s older, in place of the real "
+    "minute the sound walk waits")
+
 #: What stood in for the real thing, each said where it changes what a row
 #: may claim.
 STAND_INS = (
@@ -4695,7 +4731,14 @@ STAND_INS = (
     "text, never taken, while the worker sending it dies)",
     "an advanced send clock for one beat of step 8b (the wall clock plus "
     "16 minutes, through worker.beat's own send_clock), so the 15-minute "
-    "reconciliation window elapses for the lost send without waiting it",
+    "reconciliation window elapses for the lost send without waiting it; "
+    "and one beat of that step 55 s after the first hand-over, which must "
+    "call no send unknown",
+    "clocks moved instead of waited, each on the row that carries it, by the "
+    "owner, and read by the product on the database's own clock: the "
+    "assignment's one-minute deadline (step 6), the apology's 12 s expiry "
+    "(step 5.2a), and the moments the web reports were received, which the "
+    "intake's one-minute window counts (steps 0z.1 and 0z)",
     "the stand-in carrier's inbound leg: the walk posts the texter's words "
     "as JSON to the unauthenticated fake-Twilio webhook "
     "(/webhooks/sms/inbound) and hands the reply in the response to her "

@@ -75,27 +75,20 @@ def _replace_unique(lines, old, new):
 
 class PR3825AttackWitness(unittest.TestCase):
     def test_cdp_command_deadline_budgeted_run_timeout_classifies_as_cdp_deadline_budgeted_run(self):
-        # In web/src/a11y.profile.test.mjs, in_process_cdp_command_deadline runs Branch 0
-        # (runChromium with commandTimeoutMs: 2500) alongside Branch 1 (assert.rejects).
-        # When Branch 0 deterministically times out on Target.attachToTarget, chromiumPipe
-        # rejects via setTimeout (Timeout._onTimeout in web/src/a11y.chromium.mjs), so V8
+        # In web/src/a11y.profile.test.mjs, in_process_cdp_command_deadline starts Branch 0
+        # (runChromium with commandTimeoutMs: 2500) alongside Branch 1 (600). Both run on a
+        # stepped clock there; here Branch 0 is the bare runChromium on the real clock, with a
+        # limit it is sure to pass, since its shell answers Target.attachToTarget only once the
+        # test releases it. chromiumPipe then rejects via setTimeout (Timeout._onTimeout in
+        # web/src/a11y.chromium.mjs), so V8
         # omits any async Promise.all / a11y.profile.test.mjs frame. The diagnostic must still
         # pinpoint assertion='cdp_deadline_budgeted_run' rather than degrading to unclassified.
         def mutate(lines):
             _replace_unique(
                 lines,
-                "setTimeout(() => reply({ sessionId: 'fictional-session' }), 900)",
-                "/* deterministic hang for witness: never reply to Target.attachToTarget */",
-            )
-            _replace_unique(
-                lines,
-                "runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: 2500 }),",
-                "runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: 120 }),",
-            )
-            _replace_unique(
-                lines,
-                "runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: 600 }),",
-                "Promise.reject(new BrowserDiagnostic('Chromium did not answer Target.attachToTarget within 600 ms.')),",
+                "Promise.all([start(command, 2500), start(refusedShell, 600)])",
+                "Promise.all([runChromium(command, '<title>Fictional slow</title>', 320, false, "
+                "{ commandTimeoutMs: 120 }), new Promise(() => {})])",
             )
 
         result, output = _run_cleanup_against_temp_web(
@@ -112,9 +105,9 @@ class PR3825AttackWitness(unittest.TestCase):
 
     def test_cleanup_drain_line113_real_failure_classifies_as_cleanup_drain_trace_drained(self):
         # When the inherited Chromium pipe fails to write 'drained' before fs.rm runs,
-        # web/src/a11y.profile.test.mjs:113 throws AssertionError inside the fs.rm mock.
+        # web/src/a11y.profile.test.mjs:184 throws AssertionError inside the fs.rm mock.
         # Real removeProfile wraps it in BrowserDiagnostic('Chromium profile removal failed (unknown error).')
-        # and profileCase catches it for line 279 assert.ifError(error). The diagnostic must
+        # and profileCase catches it for line 414 assert.ifError(error). The diagnostic must
         # report cleanup_drain_trace_drained rather than misattributing to cleanup_drain_no_error.
         def mutate(lines):
             _replace_unique(
@@ -144,14 +137,14 @@ class PR3825AttackWitness(unittest.TestCase):
             (
                 "actual_error_operand",
                 "const inner = new Error('fictional'); "
-                "inner.stack = 'Error: fictional\\n    at fake (file:///repo/web/src/a11y.profile.test.mjs:509:1)'; "
+                "inner.stack = 'Error: fictional\\n    at fake (file:///repo/web/src/a11y.profile.test.mjs:738:1)'; "
                 "const prev = Error.stackTraceLimit; Error.stackTraceLimit = 0; "
                 "try { assert.equal(inner, null) } finally { Error.stackTraceLimit = prev }",
             ),
             (
                 "expected_error_operand",
                 "const expectedErr = new Error('fictional'); "
-                "expectedErr.stack = 'Error: fictional\\n    at fake (file:///repo/web/src/a11y.profile.test.mjs:509:1)'; "
+                "expectedErr.stack = 'Error: fictional\\n    at fake (file:///repo/web/src/a11y.profile.test.mjs:738:1)'; "
                 "const prev = Error.stackTraceLimit; Error.stackTraceLimit = 0; "
                 "try { assert.deepEqual(null, expectedErr) } finally { Error.stackTraceLimit = prev }",
             ),

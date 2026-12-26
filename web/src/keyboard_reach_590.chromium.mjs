@@ -11,6 +11,7 @@ import { promisify } from 'node:util'
 import {
   BrowserDiagnostic,
   chromiumPlatformArguments,
+  closeChromium,
   commandDeadlineVariable,
   findChromium,
   versionDeadlineVariable,
@@ -494,27 +495,6 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
     else if (pipeClosed && method !== 'Browser.close') schedulePipeClosureFailure()
     child.stdio[3].write(`${JSON.stringify({ id, method, params, sessionId })}\0`)
   })
-}
-
-async function closeChromium(child, closed, send) {
-  const running = () => child.pid && child.exitCode === null && child.signalCode === null
-  const waitForClose = () => Promise.race([closed, delay(1000, false, { ref: false })])
-  if (running()) void send('Browser.close').catch(() => {})
-  for (const signal of ['SIGTERM', 'SIGKILL']) {
-    if (await waitForClose()) {
-      killProcessGroup(child, 'SIGKILL')
-      return
-    }
-    if (child.pid) killProcessGroup(child, signal)
-  }
-  if (await waitForClose()) {
-    killProcessGroup(child, 'SIGKILL')
-    return
-  }
-  killProcessGroup(child, 'SIGKILL')
-  for (const stream of child.stdio) stream?.destroy()
-  child.unref()
-  throw new BrowserDiagnostic('Chromium did not close before the shutdown deadline. Its profile was retained.')
 }
 
 async function removeProfile(directory) {

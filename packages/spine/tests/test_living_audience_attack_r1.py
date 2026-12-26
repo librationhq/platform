@@ -25,11 +25,6 @@ W4 = "test_b_TWO_WORKERS_record_one_delta_ONCE"
 W5 = "test_c_a_NAMED_HUMANS_ANSWER_is_not_REFUSED_the_MACHINE_YIELDS"
 
 
-class TooSlowToDemonstrate(Exception):
-    """This runner did not bring about the state the demonstration needs,
-    so this run proves nothing either way. An ERROR, never a pass."""
-
-
 def _verdict(name):
     """Run one witness of `LivingAudienceEdges` as unittest runs it; return
     `("ok", "")`, `("fail", traceback)` or `("error", traceback)`."""
@@ -121,11 +116,6 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
                 mock.patch.object(living_audience, "_observe",
                                   _next_beat_skips_a_yielded_notice()):
             kind, text = _verdict(W5)
-        if ("500 != 200" in text or "'human': (500" in text
-                or (kind == "fail" and "DeadlockDetected" in text)):
-            raise TooSlowToDemonstrate(
-                f"a deadlock check decided this run, so this runner added "
-                f"more than the product's 450 ms of slack: {kind} {text}")
         self.assertEqual(
             kind, "fail",
             "a next beat that never records a yielded delta was not W5's "
@@ -225,7 +215,9 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
         Those two tests then fail on a correct tree. Here the human's own
         check is made the later one (the console's sessions carry a 3 s
         `deadlock_timeout`), so the organ is always the victim: both tests
-        must still pass, because W5 still names the product."""
+        must still pass, because W5 still names the product. (W5 now lets no
+        deadlock check run at all and compares the two timers: 5 s is not
+        below 3 s either, so there is one FAIL and one text for it.)"""
         from packages.spine.tests import test_speed_proof_attack_r2 as r2
         from packages.spine.tests import test_speed_proof_attack_r3 as r3
         cases = [

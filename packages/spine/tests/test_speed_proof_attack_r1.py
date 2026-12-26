@@ -83,8 +83,8 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
         yield (its record step's lock timeout raised to 5 s) must still be
         W5's FAIL. Then the product as it is, with the runner stalled inside
         the organ's record step so that its park write is issued 0.78 s after
-        the human began waiting: W5 may pass, or say `CannotJudge`; it must
-        not FAIL at "a named person's answer did not get 200"."""
+        the human began waiting: W5 must pass. It once FAILed that at "a named
+        person's answer did not get 200", then called it `CannotJudge`."""
         with mock.patch.object(living_audience, "RECORD_LOCK_TIMEOUT", "5s"):
             kind, text = _verdict(W5)
         if kind == "error" and "CannotJudge" in text:
@@ -99,11 +99,13 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
             if not _off_main() or "entered" in seen:
                 return real(cur, **kwargs)
             seen["entered"] = True
-            cur.execute(
+            # A plain cursor: a stall is not the product's work, and W5 counts what the organ's own cursors send.
+            aside = psycopg.Cursor(cur.connection)
+            aside.execute(
                 "SELECT clock_timestamp(), min(l.waitstart) FROM pg_locks l "
                 "WHERE NOT l.granted AND %s = ANY(pg_blocking_pids(l.pid))",
                 (cur.connection.info.backend_pid,))
-            now, waitstart = cur.fetchone()
+            now, waitstart = aside.fetchone()
             if waitstart is None:
                 seen["nobody_waiting"] = True     # no such race to stall
                 return real(cur, **kwargs)
@@ -113,29 +115,16 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
                 return real(cur, **kwargs)
             while now < target:                   # the injected wait
                 time.sleep((target - now).total_seconds())
-                [now] = cur.execute("SELECT clock_timestamp()").fetchone()
+                [now] = aside.execute("SELECT clock_timestamp()").fetchone()
             seen["issued_after"] = (now - waitstart).total_seconds()
-            began = time.monotonic()
-            try:
-                return real(cur, **kwargs)
-            except psycopg.errors.LockNotAvailable:
-                # It yielded: its wait began at most YIELD before now.
-                seen["yield_began_by"] = (seen["issued_after"] + time.monotonic()
-                                          - began - YIELD)
-                raise
+            return real(cur, **kwargs)
 
         with mock.patch.object(living_audience, "open_task", stalled):
             kind, text = _verdict(W5)
-        if "late" in seen:
-            raise TooSlowToDemonstrate(
-                f"W5 itself released the organ {seen['late']:.3f} s after the "
-                f"human began waiting, past the stall's target: {kind} {text}")
-        if kind == "ok" and seen.get("yield_began_by", 0) > DEADLOCK_CHECK:
-            raise TooSlowToDemonstrate(
-                "the organ's park write began to wait after the human's "
-                f"deadlock check had run: {seen}")
-        self.assertNotEqual(
-            kind, "fail",
+        # `late`: this machine was itself past the stall's target; the stall
+        # has then happened without us.
+        self.assertEqual(
+            kind, "ok",
             "a CORRECT product, and the runner stalled inside the organ's "
             f"record step ({seen}): W5 reported it as the product's failure, "
             f"which a reader cannot tell from a real one:\n{text}")

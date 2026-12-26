@@ -25,6 +25,8 @@ if str(ROOT) not in sys.path:
 from infra import fictional_role  # noqa: E402
 from infra import release_bundle  # noqa: E402
 
+#: Seconds: only ends a hang. A blocking open of a FIFO nobody writes never returns.
+HANG = 60
 MIGRATE_PATH = ROOT / 'infra' / 'migrate.py'
 FICTIONAL_ROLE_PATH = ROOT / 'infra' / 'fictional_role.py'
 RELEASE_BUNDLE_PATH = ROOT / 'infra' / 'release_bundle.py'
@@ -215,9 +217,15 @@ class TestIssue3082NonBlockingCaptureAndBundle(unittest.TestCase):
         mig_dir.mkdir()
         os.mkfifo(mig_dir / '0001_hang.sql')
 
-        # Run in a child process with a short timeout so an unpatched blocking open() fails fast.
+        # In a child, which stops itself before any open of the FIFO that would
+        # block; the timeout only ends a hang.
         code = (
-            'import importlib.util, pathlib, sys\n'
+            'import importlib.util, os, pathlib, sys\n'
+            'def hook(event, args):\n'
+            '    if event == "open" and str(args[0]).endswith("0001_hang.sql") and not args[2] & os.O_NONBLOCK:\n'
+            '        print("BLOCKING_OPEN", flush=True)\n'
+            '        os._exit(3)\n'
+            'sys.addaudithook(hook)\n'
             f'spec = importlib.util.spec_from_file_location("m", {str(MIGRATE_PATH)!r})\n'
             'mod = importlib.util.module_from_spec(spec); sys.modules[spec.name] = mod\n'
             'spec.loader.exec_module(mod)\n'
@@ -233,7 +241,7 @@ class TestIssue3082NonBlockingCaptureAndBundle(unittest.TestCase):
                 [sys.executable, '-I', '-B', '-c', code],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=HANG,
             )
         except subprocess.TimeoutExpired:
             self.fail('migrate.capture() blocked on FIFO 0001_hang.sql')
@@ -255,7 +263,7 @@ class TestIssue3082NonBlockingCaptureAndBundle(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=HANG,
             )
         except subprocess.TimeoutExpired:
             self.fail('release_bundle.py build blocked on FIFO 0001_hang.sql')
@@ -284,7 +292,7 @@ class TestIssue3082NonBlockingCaptureAndBundle(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=HANG,
             )
         except subprocess.TimeoutExpired:
             self.fail('release_bundle.py build blocked on FIFO source file db/bootstrap.py')

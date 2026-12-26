@@ -14,27 +14,38 @@ Fault: packages/spine/tests/test_bootstrap_ri.py, `_lost_ack_with_held`
 (`observed_read` and the presence assertion).
 The held state is the server's own: a `pg_sleep(HOLD_S)` the test puts on the
 backend's wire. The broken wait makes its one read through the module's
-`_clients_on` (the read the witness observes) and then sleeps HOLD_S + 3 s, so
-the hold has ended before it returns, at any speed of the client.
+`_clients_on` (the read the witness observes; the witness then ends the hold)
+and returns when the backend is gone by a read the witness does not observe,
+in place of a sleep past the hold: the hold has ended before it returns, at any
+speed of the client.
 """
-import time
 import unittest
 from unittest import mock
 
 from packages.spine.tests import test_bootstrap_ri as ri
-
-MARGIN_S = 3
 
 
 def _a_wait_that_reads_once_and_ignores_it(pids, what, executor=None):
     datname = ri.db_util.DSN.rsplit('/', 1)[1]
     with ri.db_util._admin() as watch:
         ri._clients_on(watch, datname)  # read once; the answer is ignored
-    time.sleep(ri.BootstrapBoundary.HOLD_S + MARGIN_S)
+    ri._until_gone(pids, what)  # the sleep past the hold
     return 1
 
 
 class TheHeldWitnessesNeedTheWaitToReturnOnTheBackendGone(unittest.TestCase):
+    def _fails_for_its_own_reason(self, result, which):
+        """The inner run ran its one test, had no error and failed on the
+        witness's own assertion. A run that never reached its database is not
+        successful either, and proves nothing."""
+        ended = '\n'.join(line for _, text in result.errors + result.failures
+                          for line in text.strip().splitlines()[-6:])
+        self.assertEqual(
+            (result.testsRun, len(result.errors), len(result.failures)), (1, 0, 1),
+            f'the inner run did not end on its one assertion; its last lines:\n{ended}')
+        self.assertIn(f'the wait returned on a read that still showed the held {which} backend', result.failures[0][1],
+                      f'the inner run failed for another reason; its last lines:\n{ended}')
+
     def _run_held_witness(self, name):
         result = unittest.TestResult()
         with mock.patch.object(ri, '_await_sole_client', _a_wait_that_reads_once_and_ignores_it):
@@ -49,6 +60,7 @@ class TheHeldWitnessesNeedTheWaitToReturnOnTheBackendGone(unittest.TestCase):
         self.assertFalse(result.wasSuccessful(),
                          'the relay witness passed with a wait that read the held backend present '
                          'once, ignored it and slept past the hold')
+        self._fails_for_its_own_reason(result, 'relay')
 
     def test_OPEN_the_first_session_witness_fails_when_the_wait_reads_once_and_sleeps_past_the_hold(self):
         """OPEN (attack on #1000, confirm round): there before the change, on
@@ -60,3 +72,4 @@ class TheHeldWitnessesNeedTheWaitToReturnOnTheBackendGone(unittest.TestCase):
         self.assertFalse(result.wasSuccessful(),
                          'the first-session witness passed with a wait that read the held backend '
                          'present once, ignored it and slept past the hold')
+        self._fails_for_its_own_reason(result, 'first')

@@ -9,8 +9,9 @@ stale_escalated`) never runs out there. Here it does. A report is routed
 to Loop Hall's desk; a named dispatcher hands it to a seat on the smallest
 clock the assign route takes (`ack_minutes: 1`), and the row's ack clock
 is asserted to be exactly that minute; nobody acknowledges; the module
-waits on the database's own clock until its `now()` passes the row's
-deadline; the worker's beat opens the `assignment_ack` task and the page
+moves the test database's clock to one microsecond before the row's
+deadline, where a beat opens nothing, and then to one microsecond past it;
+the worker's beat opens the `assignment_ack` task and the page
 lane records a page to the on-call contact; the dispatcher redirects the
 hand-off with a reason, and the named human who takes it acknowledges.
 Then the night desk answers the ack clock: a seat that is not the card's
@@ -31,11 +32,12 @@ member's report, and the login route, which mints the cookie; every
 machine act is `worker.beat` with the campus's REAL window. This
 module's own SQL only READS; journey 2's borrowed `setUpClass` seeds the
 campus by SQL. No assignment, task, page or seal is written by hand, no
-deadline is moved, and no clock is mocked.
+deadline is moved. The database's clock is held and moved for ③ alone
+(`held_clock`): the product's own statements read it, and nothing waits.
 
 **THE CLOCK IS MIXED, ON PURPOSE (said once):** the beats run at journey
 2's story time (after hours by the real window, so the page lane's
-window gate is open), while the assignment's clock is real wall time: the
+window gate is open), while the assignment's clock is wall time: the
 assign route sets `ack_deadline` from its own wall clock plus the minute,
 and the ack sweep compares it with the database's `now()`. Routing seals
 the routed clock's deadline from the beat's story time `NOW`; the story
@@ -52,14 +54,14 @@ this process.
 | leg | property | refusal |
 |---|---|---|
 | ① the routed card | one beat routes the report, `(active, owner_assigned)`; of that beat and the next, which runs one microsecond past the deadline routing sealed, exactly one opens the routed clock's task (`card_waiting_owner_assigned`) and pages it, once: that task's own page row, read whole, is an unanswered, unsealed `escalation_task` page of the task and the card to the on-call contact on `seam`, sent inside the beat that opened the task by the database's `now()`, its own ack clock 30 minutes; its staged page seal exactly, as written, the routed clock's kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; the row, the seal and the task's id held as the privacy paragraph below states | the ack legs read tasks by kind (`assignment_ack`) and the breach's page row and seal by subject (the ack task), and arm 1 never pages a task twice, so this task satisfies none of them; ④ answers it by its own id |
-| ② the one-minute hand-off | the dispatcher assigns to the seat that never answers with `ack_minutes: 1` (200, `assigned_by` the dispatcher); the row's `ack_deadline - assigned_at` is exactly one minute and its `assigned_at` lies between this process's clock read just before the assign request and just after it returns, both read before anything else reads the row; the database's `now()` is before the row's `ack_deadline` | CONTROLS: a beat at once opens no ack task (`ack_tasks == 0`) and the open clocks list none for the card; one more beat, at the first poll reading within `MARGIN` (10 s) before the deadline, opens no ack task and sends no page, and the open clocks list none: the ack clock does not fire more than 10 s before its deadline |
-| ③ the real minute | polled by the database's `now()` until `now() > ack_deadline` (bounded at 90 s from the assign), that deadline being the one minute ② asserted; then ONE beat opens ONE `assignment_ack` task (`ack_tasks == 1`) and records ONE page (`pages_sent == 1`); `stale_pending` is set; `assign.stale_escalated` is staged once, its payload exactly, as written, the first assignment, the absent seat, the kind, the task, the product's own rendering of the row's `ack_deadline` and `escalation.sweep`, and after the next beat it is folded, exactly once, its payload the staged one less `_actor`, as written, which the fold moves to the actor columns; the ack task's own page row, read whole and asserted as ①'s is, sent inside the breach beat; its staged page seal exactly, as written, the kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; after the next beat the card holds exactly two sealed `page.sent` words, ①'s and this one, each its own staged seal less `_actor`, as written, sealed under `paging.sweep`; each page row and payload this leg reads is held as the privacy paragraph below states, and nothing is claimed of the other reads it names | ONCE: the next beat opens no second task and sends no second page, and exactly one `assignment_ack` task stays open |
+| ② the one-minute hand-off | the dispatcher assigns to the seat that never answers with `ack_minutes: 1` (200, `assigned_by` the dispatcher); the row's `ack_deadline - assigned_at` is exactly one minute and its `assigned_at` lies between this process's clock read just before the assign request and just after it returns, both read before anything else reads the row; the database's `now()` is before the row's `ack_deadline` | CONTROLS: a beat at once opens no ack task (`ack_tasks == 0`) and the open clocks list none for the card; one more beat, with the database's clock one microsecond before the deadline, opens no ack task and sends no page, and the open clocks list none: the ack clock does not fire before its deadline |
+| ③ the minute passes | the database's clock is placed one microsecond past the `ack_deadline`, that deadline being the one minute ② asserted; then ONE beat opens ONE `assignment_ack` task (`ack_tasks == 1`) and records ONE page (`pages_sent == 1`); `stale_pending` is set; `assign.stale_escalated` is staged once, its payload exactly, as written, the first assignment, the absent seat, the kind, the task, the product's own rendering of the row's `ack_deadline` and `escalation.sweep`, and after the next beat it is folded, exactly once, its payload the staged one less `_actor`, as written, which the fold moves to the actor columns; the ack task's own page row, read whole and asserted as ①'s is, sent inside the breach beat; its staged page seal exactly, as written, the kind, the row's `page_id`, the product's own rendering of the row's `ack_deadline`, `escalation_task`, the task, the on-call contact, `seam` and `paging.sweep`; after the next beat the card holds exactly two sealed `page.sent` words, ①'s and this one, each its own staged seal less `_actor`, as written, sealed under `paging.sweep`; each page row and payload this leg reads is held as the privacy paragraph below states, and nothing is claimed of the other reads it names | ONCE: the next beat opens no second task and sends no second page, and exactly one `assignment_ack` task stays open |
 | ④ the redirect and the answers | the dispatcher redirects with a typed reason (`reassigned_by` the dispatcher; rows `[(absent, reassigned), (assignee, assigned)]`); the redirect leaves the ack clock open, as built, and the routed clock open; the night desk signs in, then the assignee signs in and acknowledges (200); the night desk answers the ack clock under its own earlier session (200), and the dispatcher answers the routed clock under the desk's (200), so neither answer is given under the latest sign-in, and one comes from the night desk, which none of the card's staged words (the redirect's among them) and none of its assignment, task or page rows names before its own answer; each task's `resolved_by` is the handle of the session that answered it, the night desk's and the dispatcher's | a second answer, the assignee's under her own session, is 409 and leaves `resolved_by` as it was; one more beat opens no ack task on the redirected-away row, whose deadline has passed, and no routed task on the card the assignee acknowledged |
 
 **LEGS NOT WALKED — left out, each with its reason; none is stubbed:**
   * **The page's own ack clock** (`page.stale_escalated`): ①'s and ③'s
-    page rows carry it at 30 minutes, and the walk never waits for it: its
-    one wait is the assignment's minute, bounded by `BOUND` from the assign.
+    page rows carry it at 30 minutes, and the walk never moves the clock
+    that far.
   * **Page delivery:** the page is recorded on `channel = 'seam'` (the
     on-call contact's channel, which 0120's CHECK on
     `spine.oncall_contacts.channel` holds to `seam`; the page copies it),
@@ -75,35 +77,18 @@ this process.
 **WHAT THIS CANNOT DO.** The model is a stub (the living loop's
 `_confident`); the SMS wire is the living loop's fake.
 The row's ack clock is exactly the minute the route was given (② asserts
-it), and the poll waits on the database's own clock until `now()` passes
-it; what that wait costs in wall time is measured per run, never asserted
-here. The route computes the deadline on the host's clock and the sweep
+it). The route computes the deadline on the host's clock and the sweep
 judges it on the database's: if the database's clock runs ahead of the
-host's by the minute or more, ② fails at its first clock reading, and if
-it runs behind by more than about 30 s, ③'s `BOUND` fails; either clock
-case is an environment fault, not a product verdict. (②'s length
-assertion and its bound on `assigned_at` both run before its first clock
-reading, so a route that sealed the clock short fails at the length, and
-a route whose clock was set back to before the request began, which a
-deadline sealed already past would need, fails at the bound. What can
-still reach that reading is the clock case just named, or a write that
-moved the row between ②'s read and that reading: nothing in this module
-acts in between, and no beat organ writes the assignment row's
-`ack_deadline` at this unit's base.)
-The late control refuses, in every run, every ack arm that fires more than
-`MARGIN` early on the walked one-minute clock. An arm early by less than
-about `MARGIN`, less one poll step (about 1 s) and the late beat's wall,
-passes in every run; between the two, the verdict depends on where the poll
-reading falls. If the late beat and its clock read end past the deadline, or
-no poll reading falls within the margin, the module fails with a TIMING
-FAULT, never a pass; a product write that moved `ack_deadline` earlier would
-land there too (no beat organ writes the assignment row's `ack_deadline` at
-the base), so the label names the likely cause, not a proven one.
-That residual is set by the walked one-minute clock: an arm whose
-earliness is a share of the clock passes, for example one that fires at
-88 % of it, 7.2 s early here and 3.6 minutes early on a 30-minute clock.
-Only a database-clock seam in the assign route, a product change, closes
-it. Beside it, an arm keyed on a borrowed constant equal to the walked
+host's by the minute or more, ② fails at its first clock reading, an
+environment fault, not a product verdict. (②'s length assertion and its
+bound on `assigned_at` both run before that reading, so a route that sealed
+the clock short, or already past, fails at one of them; what can still
+reach the reading is that clock case, or a write that moved the row, and
+nothing in this module or in a beat organ makes one.)
+The late control refuses every ack arm that fires early by a microsecond
+or more, a share of the clock (88 % of it, say) included, and the breach
+beat every arm that fires a microsecond late or more.
+An arm keyed on a borrowed constant equal to the walked
 length (one minute after the hand-off, say, whatever the row's own
 clock) is not refused either: a walk with one clock length cannot tell
 it from the row's own deadline, and only a second hand-off on a longer
@@ -188,7 +173,7 @@ files restored; all thirty-six RED, each at the assertion it targets:**
   * S4, the ack breach never paged (`paging.py` arm 1 gains
     `AND t.kind <> 'assignment_ack'`): RED at ③'s page assertion;
   * P1, P1g and P1h, the ack arm early by 30 s, by `MARGIN` + 5 s and by
-    `MARGIN` + 1 s (`a.ack_deadline < now() + interval '30 seconds'`,
+    `MARGIN` + 1 s, `MARGIN` being the 10 s an earlier form allowed (`a.ack_deadline < now() + interval '30 seconds'`,
     then `'15 seconds'`, then `'11 seconds'`): each RED at ③'s late
     control;
   * P2, the ack arm 20 s late (`- interval '20 seconds'`): RED at ③'s
@@ -278,7 +263,6 @@ import json
 import pathlib
 import re
 import sys
-import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -288,6 +272,7 @@ from packages.spine.api.session import SESSION_COOKIE  # noqa: E402
 # The register's own telephone patterns; `SEPARATORS` is matched by hand.
 from packages.spine.pii import FICTIONAL_LOCAL_PHONE, PHONE  # noqa: E402
 # Modules, not classes: a TestCase imported here would be run here too.
+from packages.spine.tests import held_clock  # noqa: E402
 from packages.spine.tests import test_journey_2_operator_accepts as j2  # noqa: E402,E501
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
 from packages.spine.window import assemble_window  # noqa: E402
@@ -312,18 +297,8 @@ PAGE_COLUMNS = {"page_id", "tenant_id", "subject_kind", "subject_id",
 #: The database's `now()`, read through a tenant-bound row of the card.
 DB_NOW = ("SELECT now() FROM spine.cards WHERE tenant_id = %s AND "
           "card_id = %s")
-#: The bound on the real minute, in seconds from the assign.
-BOUND = 90
-#: The late control's margin, in seconds of the database's clock: one more
-#: beat is taken at the first poll reading that puts `now()` within MARGIN
-#: of the deadline, so an ack arm early by more than MARGIN is refused.
-#: The beat and the clock read after it must both land before the deadline.
-#: On the macOS host this was written on, the six beats of one run took
-#: 0.047-0.328 s each and the poll reads about once a second; on a heavily
-#: loaded host the late control's TIMING FAULT has fired. ponytail: a fixed
-#: margin; the residual (an arm early by up to about MARGIN) closes only
-#: with a database-clock seam in the assign route.
-MARGIN = 10
+#: The least step of the database's clock either side of the deadline.
+INSTANT = timedelta(microseconds=1)
 #: Every member identifier this campus's fixtures name: each resident's
 #: ref, SMS number and address, and the reporter's address. `_screen` adds
 #: every ref and endpoint `spine.member_contacts` holds, so a seed this
@@ -566,13 +541,15 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(self._open(card, ACK), [])
 
         # ── ② THE HAND-OFF, ON THE SMALLEST CLOCK THE ROUTE TAKES.
+        # The database's clock stands still from here until the breach has
+        # been judged, so no stall of the runner can pass the deadline.
+        held_clock.hold(self, self.conn)
         # The host's clock on either side of the request: the client runs
         # the app in this process, so the route's own clock is this one.
         asked = datetime.now(timezone.utc)
         handed = self._post_as(desk, f"/api/console/cards/{card}/assign",
                                {"assignee_ref": ABSENT, "ack_minutes": 1})
         answered = datetime.now(timezone.utc)
-        assigned_at = time.monotonic()
         self.assertEqual(handed.status_code, 200, handed.text)
         self.assertEqual(handed.json()["assigned_by"], DISPATCHER)
         first = handed.json()["assignment_id"]
@@ -613,45 +590,24 @@ class UnavailableStaff(unittest.TestCase):
         self.assertEqual(self._open(card, ACK), [],
                          "an assignment_ack task is open before the minute")
 
-        # ── ③ THE REAL MINUTE, on the database's own clock.
-        # ponytail: a real wait, about 60 s of this module's wall; the
-        # upgrade is a database-clock seam in the assign route (a product
-        # change, not this module's), after which no test need sleep.
-        late = None
-        while not past:
-            if time.monotonic() - assigned_at > BOUND:
-                self.fail(f"the database's now() {db_now} did not pass the "
-                          f"ack_deadline {deadline} within {BOUND} s of the "
-                          f"assign")
-            if late is None and deadline - db_now <= timedelta(
-                    seconds=MARGIN):
-                # THE LATE CONTROL: one beat inside the last MARGIN s. It
-                # proves something only if it ended before the deadline.
-                late = self._beat(now=later)
-                db_now, deadline, past = self._clock(first)
-                if past:
-                    self.fail(f"TIMING FAULT, not a verdict: the late "
-                              f"control beat ended at the database's now() "
-                              f"{db_now}, past the ack_deadline {deadline}: "
-                              f"a beat outlasted the {MARGIN} s margin, or "
-                              f"a write moved ack_deadline earlier, so the "
-                              f"control proves nothing")
-                self.assertEqual(
-                    (late["stale"]["ack_tasks"], late["page"]["pages_sent"]),
-                    (0, 0), f"the ack clock fired at the late beat, inside "
-                            f"the last {MARGIN} s before its deadline: "
-                            f"{late['stale']} {late['page']}")
-                self.assertEqual(self._open(card, ACK), [],
-                                 "an assignment_ack task is open after the "
-                                 "late beat, before its deadline")
-            time.sleep(1)
-            db_now, deadline, past = self._clock(first)
-        if late is None:
-            self.fail(f"TIMING FAULT, not a verdict: no clock reading fell "
-                      f"within {MARGIN} s before the ack_deadline "
-                      f"{deadline}, so the late control never ran")
+        # ── ③ THE MINUTE PASSES, on the clock the sweep reads.
+        # THE LATE CONTROL: one beat on the last instant before the deadline.
+        held_clock.move_to(deadline - INSTANT, self.conn)
+        late = self._beat(now=later)
+        self.assertEqual(
+            (late["stale"]["ack_tasks"], late["page"]["pages_sent"]), (0, 0),
+            f"the ack clock fired before its deadline: {late['stale']} "
+            f"{late['page']}")
+        self.assertEqual(self._open(card, ACK), [],
+                         "an assignment_ack task is open before its deadline")
+        held_clock.move_to(deadline + INSTANT, self.conn)
+        db_now, unmoved, past = self._clock(first)
+        self.assertEqual((unmoved, past), (deadline, True),
+                         f"at the database's now() {db_now} the row's "
+                         f"ack_deadline is not the one ② read, just past")
         breach = self._beat(now=later)
         breached_by = self._clock(first)[0]
+        held_clock.run(self.conn)  # the night goes on from here
         self.assertEqual(breach["stale"]["ack_tasks"], 1,
                          f"the minute passed and the ack arm opened no task: "
                          f"{breach['stale']}")
@@ -674,8 +630,8 @@ class UnavailableStaff(unittest.TestCase):
              "_actor": {"type": "system_job", "ref": "escalation.sweep"}},
             "the ack seal is not exactly the breach, as written")
         self._screen(seal, "the staged ack seal")
-        # The breach's page: read from the poll's last reading, which saw
-        # the deadline pass, to the reading right after the breach beat.
+        # The breach's page: from the reading that saw the deadline just
+        # past to the reading right after the breach beat, one instant.
         page = self._page_row("③'s ack page", task, card, db_now, breached_by)
         # As ①'s: every value as written, the deadline the product's own
         # rendering of the row's instant.

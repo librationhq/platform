@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import time
 import unittest
 import uuid
 from collections import Counter, deque
@@ -13,6 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from importlib import import_module
 from threading import Event, Lock, Thread
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -271,7 +273,7 @@ class CollectorRoutes(unittest.TestCase):
                     thread = Thread(target=silence)
                     thread.start()
                     self.addCleanup(thread.join, 1)
-                    self.assertTrue(call.started.wait(1))
+                    self.assertTrue(call.started.wait(60))
                     advance = health.admit() if probe else (True, False)
                     self.assertEqual(advance, (not probe, False))
                     health.record(False)
@@ -1418,6 +1420,38 @@ class CollectorSqlContracts(unittest.TestCase):
                 self.assertIsNone(pattern.search(invalid))
 
 
+@contextmanager
+def ticking_clock():
+    """The collector's clock, a microsecond on at every reading: arrivals and landings keep their order, and how slow
+    this machine is never enters a measured time. A landing looked for in vain for 60 real seconds is given up."""
+    lock = Lock()
+    state = {"ns": 10**12, "sought_since": time.monotonic(), "slept": False}
+
+    def monotonic_ns():
+        with lock:
+            state["ns"] += 1000
+            if not state["slept"]:
+                state["sought_since"] = time.monotonic()
+            state["slept"] = False
+            return state["ns"]
+
+    def monotonic():
+        with lock:
+            state["ns"] += 1000
+            if time.monotonic() - state["sought_since"] > 60:
+                state["ns"] += 60 * 10**9
+            return state["ns"] / 10**9
+
+    def sleep(seconds):
+        time.sleep(seconds)
+        with lock:
+            state["slept"] = True
+
+    with patch.object(ac5_collector, "time", SimpleNamespace(
+            monotonic=monotonic, monotonic_ns=monotonic_ns, sleep=sleep)):
+        yield
+
+
 _BASELINE_CAMPAIGN_PAIR = None
 
 
@@ -1431,9 +1465,10 @@ def shared_baseline_runs():
             site.completed_window = 10
             try:
                 site.setUp()
-                runs.append(ac5_collector.collect_run(
-                    site.client, name, site.drive, poll_seconds=0.001,
-                ))
+                with ticking_clock():
+                    runs.append(ac5_collector.collect_run(
+                        site.client, name, site.drive, poll_seconds=0.001,
+                    ))
             finally:
                 site.doCleanups()
         _BASELINE_CAMPAIGN_PAIR = tuple(runs)

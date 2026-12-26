@@ -49,7 +49,6 @@ import hashlib
 import json
 import pathlib
 import sys
-import time
 import unicodedata
 import unittest
 import uuid
@@ -61,6 +60,7 @@ from packages.spine import dual_control as dc  # noqa: E402
 from packages.spine import roles as roles_mod  # noqa: E402
 from packages.spine.notify import dispatch as dispatch_mod  # noqa: E402
 from packages.spine.notify import freeze as freeze_mod  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000000001"
 T2 = "00000000-0000-4000-8000-000000000002"
@@ -1280,21 +1280,20 @@ class Issue3217SubclassesToctouDagAndCasefoldNfkcTest(unittest.TestCase):
             )
 
     def test_dag_dos_and_cycles_rejected_fast(self):
-        # First check depth 15 binary DAG (2^15 = 32,768 > 10,000 nodes) so fail-first
-        # runs fail fast without hanging, then verify depth 32 (2^32 nodes) also fails fast!
-        for depth in (15, 32):
+        # A binary DAG of depth 15 (2^15 = 32,768 > 10,000 nodes) is refused by the node budget as the walk spends it,
+        # and one of depth 32 (2^32 nodes) by the depth limit on the way down its first branch.
+        for depth, refusal, most_nodes in (
+            (15, "maximum node count", dc.MAX_PAYLOAD_NODES + 1),
+            (32, "nesting depth", dc.MAX_PAYLOAD_DEPTH + 2),
+        ):
             node: list = ["leaf"]
             for _ in range(depth):
                 node = [node, node]
-            t0 = time.monotonic()
-            with self.assertRaises(ValueError):
-                dc.canonical_payload_json({"dag": node})
-            elapsed = time.monotonic() - t0
-            self.assertLess(
-                elapsed,
-                1.0,
-                f"DAG (depth={depth}) validation took too long: {elapsed:.2f}s",
-            )
+            with self.subTest(depth=depth):
+                with work_count.calls_of(dc, "_validate_json_value", most_nodes) as walked:
+                    with self.assertRaisesRegex(ValueError, refusal):
+                        dc.canonical_payload_json({"dag": node})
+                self.assertGreater(walked.count, 0)
 
         # Cyclic list and cyclic dict rejected immediately
         cyc_list: list = []

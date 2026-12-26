@@ -59,10 +59,9 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
-import threading
-import time
 import unittest
 import uuid
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -73,6 +72,7 @@ from psycopg.conninfo import make_conninfo  # noqa: E402
 from packages.spine import appeal, ride_back  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T1 = db_util.TENANT
 GRAPH_RELEASE = "meridian-ridge-graph/v0"
@@ -449,57 +449,26 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
             aid = opened["appeal_id"]
             self.assertEqual(opened["held_by"], "ops-lead")
 
-        # Hold an UPDATE lock on spine.reports in session 1 (simulating retro-elevation)
-        elev_locked = threading.Event()
-        elev_release = threading.Event()
-        elev_err: list[Exception] = []
-
-        def retro_elevate():
-            try:
-                with _su_conn(T1, autocommit=False) as c1:
-                    with c1.cursor() as cur:
-                        cur.execute(
-                            "UPDATE spine.reports SET shield_level = 'elevated' "
-                            "WHERE tenant_id = %s AND report_id = %s",
-                            (T1, rep_id),
-                        )
-                    elev_locked.set()
-                    elev_release.wait(timeout=5.0)
-                    c1.commit()
-            except Exception as exc:  # noqa: BLE001
-                elev_err.append(exc)
-                elev_locked.set()
-
-        t_elev = threading.Thread(target=retro_elevate)
-        t_elev.start()
-        self.assertTrue(elev_locked.wait(timeout=5.0))
-
-        # Wait briefly so answer_appeal enters _hold_cards and blocks on reports FOR SHARE
-        ans_outcome: list[object] = []
-
-        def try_answer():
-            try:
-                with _su_conn(T1) as c2:
-                    ans_outcome.append(
-                        appeal.answer_appeal(
-                            c2, tenant_id=T1, appeal_id=aid, by="ops-lead",
-                            outcome="covered", reason="Fictional racing answer.",
-                        )
-                    )
-            except Exception as exc:  # noqa: BLE001
-                ans_outcome.append(exc)
-
-        # Ensure _settle doesn't stall on t_elev's older transaction (t_elev started AFTER appeal opened!)
-        t_ans = threading.Thread(target=try_answer)
-        t_ans.start()
-        time.sleep(0.25)
-        elev_release.set()
-        t_elev.join(timeout=5.0)
-        t_ans.join(timeout=5.0)
-
-        self.assertEqual(elev_err, [])
-        self.assertEqual(len(ans_outcome), 1)
-        self.assertIsInstance(ans_outcome[0], LookupError)
+        # Session 1 holds only the report's row, elevated and not committed.
+        # answer_appeal must be seen waiting for it. Its own give-up time is a
+        # different promise: raised here, so that a stalled test process cannot
+        # turn the refusal into CardBusy.
+        with _su_conn(T1, autocommit=False) as c1, _su_conn(T1) as c2, \
+                mock.patch.object(appeal, "SETTLE_SECONDS", int(lock_waits.HANG)):
+            c1.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND report_id = %s",
+                (T1, rep_id),
+            )
+            ans_outcome = lock_waits.behind(
+                self, c1,
+                lambda: appeal.answer_appeal(
+                    c2, tenant_id=T1, appeal_id=aid, by="ops-lead",
+                    outcome="covered", reason="Fictional racing answer.",
+                ),
+                "answer_appeal during a retro-elevation", waiter=c2,
+            )
+        self.assertIsInstance(ans_outcome, LookupError)
 
         # Verify appeal remained unanswered, zero appeal.answered was staged,
         # and [P2-2] retro-elevated non-shield routed_to reads as UNHELD/None
@@ -657,6 +626,15 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
     # [P1] #3192 — Post-lock clock_timestamp() & staged_at under lock wait
     # ═════════════════════════════════════════════════════════════════════
 
+    @staticmethod
+    def _hold_card(conn, card_id: str) -> None:
+        """Lock the card in a transaction that stays open until `conn.commit()`."""
+        conn.execute("BEGIN")
+        conn.execute(
+            "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
+            (T1, card_id),
+        )
+
     def test_3192_answer_and_escalation_task_use_post_lock_clock_timestamp(self):
         with _app_conn(T1) as conn:
             card_id, _rep_id = self._seed_ride_back_card(conn, phone=PHONE_1)
@@ -672,48 +650,20 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                 )
             ask2_id, tok2 = self._approve_and_send(conn, card_id)
 
-        # Hold spine.cards FOR UPDATE in blocker session while 2nd No answer() waits
-        card_locked = threading.Event()
-        release_card = threading.Event()
+        # Hold spine.cards FOR UPDATE while the second No waits, and read the
+        # database's clock only once that wait is seen: every stamp of the
+        # answer must be later than a moment at which it was already waiting.
         release_ts: list[datetime] = []
-
-        def hold_card():
-            with _app_conn(T1) as c_hold:
-                with c_hold.transaction(), c_hold.cursor() as cur:
-                    cur.execute(
-                        "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
-                        "AND card_id = %s FOR UPDATE",
-                        (T1, card_id),
-                    )
-                    card_locked.set()
-                    release_card.wait(timeout=5.0)
-                    cur.execute("SELECT clock_timestamp()")
-                    release_ts.append(cur.fetchone()[0])
-
-        t_hold = threading.Thread(target=hold_card)
-        t_hold.start()
-        self.assertTrue(card_locked.wait(timeout=5.0))
-
-        ans_result: list[object] = []
-
-        def run_second_no():
-            try:
-                with _app_conn(T1) as c_ans:
-                    ans_result.append(
-                        ride_back.answer(c_ans, tenant_id=T1, token=tok2, word="no")
-                    )
-            except Exception as exc:  # noqa: BLE001
-                ans_result.append(exc)
-
-        t_ans = threading.Thread(target=run_second_no)
-        t_ans.start()
-        time.sleep(0.30)
-        release_card.set()
-        t_hold.join(timeout=5.0)
-        t_ans.join(timeout=5.0)
-
-        self.assertEqual(ans_result, [True])
-        self.assertEqual(len(release_ts), 1)
+        with _app_conn(T1) as c_hold, _app_conn(T1) as c_ans:
+            self._hold_card(c_hold, card_id)
+            answered = lock_waits.behind(
+                self, c_hold,
+                lambda: ride_back.answer(c_ans, tenant_id=T1, token=tok2, word="no"),
+                "the second No while its card is locked", waiter=c_ans,
+                meanwhile=lambda: release_ts.append(
+                    c_hold.execute("SELECT clock_timestamp()").fetchone()[0]),
+            )
+        self.assertIs(answered, True, repr(answered))
         released_at = release_ts[0]
 
         with _app_conn(T1) as conn, conn.cursor() as cur:
@@ -745,11 +695,12 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
         self.assertEqual(opened_at, staged_at)
 
     def test_3192_window_expiring_during_lock_wait_refuses_answer_and_lapses(self):
+        step = lock_waits.clock_for_a_lock_wait(self)
         with _app_conn(T1) as conn:
             card_id, _rep_id = self._seed_ride_back_card(conn, phone=PHONE_2)
             # Approve the ask (window_ends_at IS NULL), then move approved ->
             # sending -> sent setting window_ends_at ONCE on the sending -> sent
-            # transition so spine.ride_back_ask_moves() allows the short window.
+            # transition, as spine.ride_back_ask_moves() requires.
             approved = ride_back.approve(
                 conn,
                 tenant_id=T1,
@@ -770,60 +721,25 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                     "UPDATE spine.ride_back_asks "
                     "SET state = 'sent', wire = 'fictional_sms_53n', "
                     "provider_ref = 'SM-53n-short-window', "
-                    "window_ends_at = clock_timestamp() + interval '0.50 seconds' "
+                    "window_ends_at = clock_timestamp() + interval '1 hour' "
                     "WHERE tenant_id = %s AND ask_id = %s "
-                    "RETURNING page_token::text, window_ends_at",
+                    "RETURNING page_token::text",
                     (T1, ask_id),
                 )
-                tok, window_ends_at = cur.fetchone()
+                tok = cur.fetchone()[0]
 
-        # Hold card lock across the 500ms expiry boundary while answer() starts before expiry
-        card_locked = threading.Event()
-        release_card = threading.Event()
-
-        def hold_card():
-            with _app_conn(T1) as c_hold:
-                with c_hold.transaction(), c_hold.cursor() as cur:
-                    cur.execute(
-                        "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
-                        "AND card_id = %s FOR UPDATE",
-                        (T1, card_id),
-                    )
-                    card_locked.set()
-                    release_card.wait(timeout=5.0)
-
-        t_hold = threading.Thread(target=hold_card)
-        t_hold.start()
-        self.assertTrue(card_locked.wait(timeout=5.0))
-
-        ans_res: list[object] = []
-
-        def run_yes():
-            with _app_conn(T1) as c_ans:
-                ans_res.append(
-                    ride_back.answer(c_ans, tenant_id=T1, token=tok, word="yes")
-                )
-
-        t_ans = threading.Thread(target=run_yes)
-        t_ans.start()
-        # Wait until the database clock has definitively passed window_ends_at
-        # while answer() is blocked inside _lock().
-        with _app_conn(T1) as c_wait, c_wait.cursor() as cur:
-            deadline = time.monotonic() + 5.0
-            while time.monotonic() < deadline:
-                cur.execute(
-                    "SELECT clock_timestamp() > %s + interval '0.05 seconds'",
-                    (window_ends_at,),
-                )
-                if cur.fetchone()[0]:
-                    break
-                time.sleep(0.05)
-        release_card.set()
-        t_hold.join(timeout=5.0)
-        t_ans.join(timeout=5.0)
-
+        # answer() starts an hour before the window ends and is seen waiting for
+        # the card; the clock then passes the end while it still waits.
+        with _app_conn(T1) as c_hold, _app_conn(T1) as c_ans:
+            self._hold_card(c_hold, card_id)
+            answered = lock_waits.behind(
+                self, c_hold,
+                lambda: ride_back.answer(c_ans, tenant_id=T1, token=tok, word="yes"),
+                "a Yes whose window ends while its card is locked", waiter=c_ans,
+                meanwhile=lambda: step(3601),
+            )
         # Must be refused because post-lock clock_timestamp() >= window_ends_at!
-        self.assertEqual(ans_res, [False])
+        self.assertIs(answered, False, repr(answered))
 
         with _app_conn(T1) as conn:
             hk = ride_back.housekeep(conn, tenant_id=T1)
@@ -844,51 +760,31 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
         # (a) approve() racing retro-elevation
         with _app_conn(T1) as conn:
             card_a, rep_a = self._seed_ride_back_card(conn, phone=PHONE_3)
-        elev_locked = threading.Event()
-        elev_release = threading.Event()
 
-        def elevate(report_id: str, ev_locked: threading.Event, ev_rel: threading.Event):
-            with _su_conn(T1, autocommit=False) as c_el:
-                with c_el.cursor() as cur:
-                    cur.execute(
-                        "UPDATE spine.reports SET shield_level = 'elevated' "
-                        "WHERE tenant_id = %s AND report_id = %s",
-                        (T1, report_id),
-                    )
-                ev_locked.set()
-                ev_rel.wait(timeout=5.0)
-                c_el.commit()
+        def beside_an_elevation(report_id: str, act, what: str):
+            """`act(conn)` while the report's elevation is written and not
+            committed. That session holds only the report's row, so a wait
+            behind it is `spine.reports FOR SHARE`."""
+            with _su_conn(T1, autocommit=False) as c_el, _app_conn(T1) as c_act:
+                c_el.execute(
+                    "UPDATE spine.reports SET shield_level = 'elevated' "
+                    "WHERE tenant_id = %s AND report_id = %s",
+                    (T1, report_id),
+                )
+                return lock_waits.behind(
+                    self, c_el, lambda: act(c_act), what, waiter=c_act)
 
-        t_el = threading.Thread(target=elevate, args=(rep_a, elev_locked, elev_release))
-        t_el.start()
-        self.assertTrue(elev_locked.wait(timeout=5.0))
-
-        approve_out: list[object] = []
-
-        def run_approve():
-            try:
-                with _app_conn(T1) as c_ap:
-                    approve_out.append(
-                        ride_back.approve(
-                            c_ap, tenant_id=T1, card_id=card_a,
-                            approver_ref="dean-rivera",
-                            reason="Fictional racing approval.",
-                        )
-                    )
-            except Exception as exc:  # noqa: BLE001
-                approve_out.append(exc)
-
-        t_ap = threading.Thread(target=run_approve)
-        t_ap.start()
-        time.sleep(0.25)
-        elev_release.set()
-        t_el.join(timeout=5.0)
-        t_ap.join(timeout=5.0)
-
-        self.assertEqual(len(approve_out), 1)
+        approve_out = beside_an_elevation(
+            rep_a,
+            lambda conn: ride_back.approve(
+                conn, tenant_id=T1, card_id=card_a, approver_ref="dean-rivera",
+                reason="Fictional racing approval.",
+            ),
+            "approve()",
+        )
         # Pre-routing elevated card (implicated_refs IS NULL) fails closed with
         # LookupError (flat 404, no 409 elevated oracle).
-        self.assertIsInstance(approve_out[0], LookupError)
+        self.assertIsInstance(approve_out, LookupError)
 
         # (a2) approve() racing retro-elevation on a routed card with disjoint
         # implicated_refs -> blocks on reports FOR SHARE, then askable() refuses "elevated".
@@ -900,35 +796,16 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                     "WHERE tenant_id = %s AND card_id = %s",
                     (["other-operator"], T1, card_a2),
                 )
-        ev_a2_locked, ev_a2_rel = threading.Event(), threading.Event()
-        t_el_a2 = threading.Thread(target=elevate, args=(rep_a2, ev_a2_locked, ev_a2_rel))
-        t_el_a2.start()
-        self.assertTrue(ev_a2_locked.wait(timeout=5.0))
-        approve_a2_out: list[object] = []
-
-        def run_approve_a2():
-            try:
-                with _app_conn(T1) as c_ap2:
-                    approve_a2_out.append(
-                        ride_back.approve(
-                            c_ap2, tenant_id=T1, card_id=card_a2,
-                            approver_ref="dean-rivera",
-                            reason="Fictional racing approval (routed).",
-                        )
-                    )
-            except Exception as exc:  # noqa: BLE001
-                approve_a2_out.append(exc)
-
-        t_ap2 = threading.Thread(target=run_approve_a2)
-        t_ap2.start()
-        time.sleep(0.25)
-        ev_a2_rel.set()
-        t_el_a2.join(timeout=5.0)
-        t_ap2.join(timeout=5.0)
-
-        self.assertEqual(len(approve_a2_out), 1)
-        self.assertIsInstance(approve_a2_out[0], ValueError)
-        self.assertIn("elevated", str(approve_a2_out[0]))
+        approve_a2_out = beside_an_elevation(
+            rep_a2,
+            lambda conn: ride_back.approve(
+                conn, tenant_id=T1, card_id=card_a2, approver_ref="dean-rivera",
+                reason="Fictional racing approval (routed).",
+            ),
+            "approve() of a routed card",
+        )
+        self.assertIsInstance(approve_a2_out, ValueError)
+        self.assertIn("elevated", str(approve_a2_out))
 
         # (b) _send_one() racing retro-elevation -> withdrawn, 0 SMS sent
         with _app_conn(T1) as conn:
@@ -937,61 +814,26 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                 conn, tenant_id=T1, card_id=card_b,
                 approver_ref="dean-rivera", reason="Fictional before elevation.",
             )["ask_id"]
-        ev_b_locked, ev_b_rel = threading.Event(), threading.Event()
-        t_el_b = threading.Thread(target=elevate, args=(rep_b, ev_b_locked, ev_b_rel))
-        t_el_b.start()
-        self.assertTrue(ev_b_locked.wait(timeout=5.0))
-
         adapter_b = _CapturingSmsAdapter()
-        send_out: list[object] = []
-
-        def run_send():
-            try:
-                with _app_conn(T1) as c_s:
-                    send_out.append(
-                        ride_back._send_one(c_s, T1, ask_b, adapter_b, "fictional-worker")
-                    )
-            except Exception as exc:  # noqa: BLE001
-                send_out.append(exc)
-
-        t_s = threading.Thread(target=run_send)
-        t_s.start()
-        time.sleep(0.25)
-        ev_b_rel.set()
-        t_el_b.join(timeout=5.0)
-        t_s.join(timeout=5.0)
-
-        self.assertEqual(send_out, ["withdrawn"])
+        send_out = beside_an_elevation(
+            rep_b,
+            lambda conn: ride_back._send_one(
+                conn, T1, ask_b, adapter_b, "fictional-worker"),
+            "_send_one()",
+        )
+        self.assertEqual(send_out, "withdrawn")
         self.assertEqual(adapter_b.sent, [])
 
         # (c) answer() racing retro-elevation -> False, card stays work_done
         with _app_conn(T1) as conn:
             card_c, rep_c = self._seed_ride_back_card(conn, phone=PHONE_5)
             _ask_c, tok_c = self._approve_and_send(conn, card_c)
-        ev_c_locked, ev_c_rel = threading.Event(), threading.Event()
-        t_el_c = threading.Thread(target=elevate, args=(rep_c, ev_c_locked, ev_c_rel))
-        t_el_c.start()
-        self.assertTrue(ev_c_locked.wait(timeout=5.0))
-
-        ans_c_out: list[object] = []
-
-        def run_answer():
-            try:
-                with _app_conn(T1) as c_a:
-                    ans_c_out.append(
-                        ride_back.answer(c_a, tenant_id=T1, token=tok_c, word="yes")
-                    )
-            except Exception as exc:  # noqa: BLE001
-                ans_c_out.append(exc)
-
-        t_a = threading.Thread(target=run_answer)
-        t_a.start()
-        time.sleep(0.25)
-        ev_c_rel.set()
-        t_el_c.join(timeout=5.0)
-        t_a.join(timeout=5.0)
-
-        self.assertEqual(ans_c_out, [False])
+        ans_c_out = beside_an_elevation(
+            rep_c,
+            lambda conn: ride_back.answer(conn, tenant_id=T1, token=tok_c, word="yes"),
+            "answer()",
+        )
+        self.assertIs(ans_c_out, False, repr(ans_c_out))
         with _app_conn(T1) as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT resolve FROM spine.cards WHERE tenant_id = %s AND card_id = %s",

@@ -1,13 +1,13 @@
 """Governed handoff Cut C bounded ladder test (part 3 of 3).
 
-Split from `test_governed_handoff.py` so `test_C_W2` (two real 60-second
-database cadences, ~125s) runs in its own shard. Shared helpers live in
+Split from `test_governed_handoff.py` so `test_C_W2` (two 60-second
+database cadences, stepped over) runs in its own shard. Shared helpers live in
 `governed_handoff_common.py`.
 """
 import importlib
 import unittest
 
-from packages.spine.tests import db_util
+from packages.spine.tests import db_util, held_clock
 from packages.spine.tests.governed_handoff_common import (
     CUTC_CONFIRM,
     CUTC_DESK,
@@ -22,6 +22,7 @@ from packages.spine.tests.governed_handoff_common import (
     cutc_fake,
     cutc_governed,
     cutc_on,
+    cutc_patient,
     cutc_post,
     cutc_ratify,
     cutc_store,
@@ -47,6 +48,7 @@ class GovernedHandoffCutCDiscoveryAndLadder(unittest.TestCase):
 
     def setUp(self):
         handoff_isolated_store_fixture(self)
+        cutc_patient(self.conn)  # uncontended: a stalled statement is not contention
 
     _second_tenant = CutBHelpers._second_tenant
 
@@ -60,7 +62,7 @@ class GovernedHandoffCutCDiscoveryAndLadder(unittest.TestCase):
         σ (one hunk of the future performer): skip the advance branch, so an
         awaiting_human episode is exhausted after contact 0 → asserts on
         STATE (calls, the contact_advanced fact, the second attempt).
-        Role: owner DSN, as C-W1. Real waits: two 60-s cadences (~125 s).
+        Role: owner DSN, as C-W1. Stepped over: two 60-s cadences.
         First RED on B: `calls accepted == 1` after beat 1 (B makes 0).
         Folded, with NO σ of its own (door 4659 A8, as plan §8.4 does for
         F2/F3/R14): C-W23(e) — a second campus confirmed while awaiting_human
@@ -95,6 +97,14 @@ class GovernedHandoffCutCDiscoveryAndLadder(unittest.TestCase):
             response = cutc_post(self, '/cards/' + other_card + '/handoff-confirmed', CUTC_CONFIRM)
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(cutc_episode(self, other_card)['phase'], 'human_confirmed')
+        # One microsecond before contact 0's entry_at + 60 s the ladder stands.
+        held_clock.hold(self, self.conn)
+        held_clock.move_to(self.conn.execute(
+            "SELECT entry_at+interval '60 seconds'-interval '1 microsecond' FROM spine.emergency_handoff_attempts "
+            'WHERE tenant_id=%s AND attempt_id=%s', (db_util.TENANT, attempts[0]['attempt_id'])).fetchone()[0], self.conn)
+        early = cutc_beat(self, fake, 'fictional-cutc-w2')
+        self.assertEqual((cutc_episode(self, card)['contact_index'], cutc_store(path, db_util.TENANT)[1]),
+                         (0, {'accepted': 1}), early)
         cutc_after_entry(self, attempts[0]['attempt_id'])
         second = cutc_beat(self, fake, 'fictional-cutc-w2')
         self.assertEqual(cutc_store(path, db_util.TENANT)[1], {'accepted': 2}, second)

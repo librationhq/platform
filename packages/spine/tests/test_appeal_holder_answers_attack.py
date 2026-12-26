@@ -667,7 +667,8 @@ class RoundThree(base._Campus):
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
         before = self._written(solo)
-        r = self._answer(base.LONE, aid)
+        with base.settles_in(0.1):     # refused while the test holds the lock
+            r = self._answer(base.LONE, aid)
         self.assertEqual((r.status_code, r.json()["detail"]["code"]),
                          (503, "card_busy"), r.text)
         self.assertEqual(self._written(solo), before, "a busy refusal wrote")
@@ -695,7 +696,8 @@ class RoundThree(base._Campus):
         aid2 = self._contest(mine2)["appeal_id"]
         self.assertEqual(self._row(aid2, solo)[:2], ("routed", base.LONE))
         before2 = self._written(solo)
-        r2 = self._answer(base.LONE, aid2)
+        with base.settles_in(0.1):     # refused while the test holds the lock
+            r2 = self._answer(base.LONE, aid2)
         self.assertEqual((r2.status_code, r2.json()["detail"]["code"]),
                          (503, "card_busy"), r2.text)
         self.assertEqual(self._written(solo), before2, "a busy refusal wrote")
@@ -792,7 +794,8 @@ class RoundThree(base._Campus):
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
         before = self._written(solo)
-        r = self._answer(base.LONE, aid)
+        with base.settles_in(0.1):     # refused while the test holds the lock
+            r = self._answer(base.LONE, aid)
         self.assertEqual((r.status_code, r.json()["detail"]["code"]),
                          (503, "card_busy"), r.text)
         self.assertEqual(self._written(solo), before, "a busy refusal wrote")
@@ -820,7 +823,8 @@ class RoundThree(base._Campus):
         aid2 = self._contest(mine2)["appeal_id"]
         self.assertEqual(self._row(aid2, solo)[:2], ("routed", base.LONE))
         before2 = self._written(solo)
-        r2 = self._answer(base.LONE, aid2)
+        with base.settles_in(0.1):     # refused while the test holds the lock
+            r2 = self._answer(base.LONE, aid2)
         self.assertEqual((r2.status_code, r2.json()["detail"]["code"]),
                          (503, "card_busy"), r2.text)
         self.assertEqual(self._written(solo), before2, "a busy refusal wrote")
@@ -903,7 +907,7 @@ class RoundThree(base._Campus):
     # the clock passes the 0143-dragged moment)
     def test_K13_a_staged_moment_ahead_that_the_clock_then_passes_frees_the_seat_that_answered_her_first_contest(self):  # noqa: E501
         """Cured under Founder Ruling B4 (`#813`). One row of her first contest
-        is staged twenty seconds ahead. dean-rivera takes that contest over and
+        is staged ten minutes ahead. dean-rivera takes that contest over and
         answers it; both acts are dragged to that moment
         (`_stage_under_the_lock`, the keeper of 0143), and staged before her
         second contest; the worker's fold seals only what is due (#482, slice
@@ -921,7 +925,7 @@ class RoundThree(base._Campus):
         self._q("INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload, created_at) VALUES (%s, %s, "
                 "'report.stale_escalated', %s, now() + interval "
-                "'20 seconds')", T1, card, json.dumps({
+                "'10 minutes')", T1, card, json.dumps({
                     "kind": "appeal_unanswered", "appeal_id": first,
                     "clock_minutes": 60, "clock_version": "fictional",
                     "routed_to": OPS,
@@ -946,11 +950,14 @@ class RoundThree(base._Campus):
                                       "before her second contest opened")
         self.assertEqual(self._row(again)[:2], ("opened", None),
                          "fixture: routing did not skip dean-rivera")
-        deadline = base.time.monotonic() + 60
-        while not self._q("SELECT clock_timestamp() > %s", ahead)[0][0]:
-            self.assertLess(base.time.monotonic(), deadline,
-                            "fixture: the clock never passed the moment")
-            base.time.sleep(0.2)
+        # The clock passes the moment: stepped, and only now, because 0143's
+        # and 0169's triggers are pinned to `pg_catalog`'s clock and date the
+        # acts staged above; the fold and the seat's check read this one.
+        [(left,)] = self._q("SELECT extract(epoch FROM %s - clock_timestamp())", ahead)
+        self.addCleanup(base.db_util.reset_clock, self.conn)
+        base.db_util.step_clock(float(left) + 1, self.conn)
+        self.assertEqual(self._q("SELECT clock_timestamp() > %s, now() > %s", ahead, ahead),
+                         [(True, True)], "fixture: the clock did not pass the moment")
         self._fold()
         [(sealed_after,)] = self._q(
             "SELECT x.seq > o.seq FROM spine.events x, spine.events o "
@@ -963,8 +970,12 @@ class RoundThree(base._Campus):
                                       "second contest, in its moment's order")
         took = self._take(DEAN, again)
         answered = self._answer(DEAN, again)
-        self.assertFalse(
-            took.status_code == 200 or answered.status_code == 200,
+        # The code, not only "no 200": on this stepped clock a product that
+        # forgot him is refused too, but as `record_unkept` (0143's and
+        # 0169's triggers date his take-over by the real clock).
+        self.assertEqual(
+            [(x.status_code, x.json()["detail"]["code"]) for x in (took, answered)],
+            [(403, "contested")] * 2,
             "the seat that answered her first contest took over "
             f"({took.status_code}) and answered ({answered.status_code}) her "
             "second, once the clock passed the moment its acts were dated")

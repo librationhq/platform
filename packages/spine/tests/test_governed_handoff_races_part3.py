@@ -49,7 +49,7 @@ class GovernedHandoffCutCPerformerCureCadence(unittest.TestCase):
         `awaiting_human` at an index with no attempt.
         Construction: E-W6's — a two-contact authority whose first contact
         the fake refuses, an on-call row; a beat on the first store →
-        refused at 0; after entry_at + 60 s (real time), a beat with no seam
+        refused at 0; after entry_at + 60 s (stepped), a beat with no seam
         → advanced, then manual `adapter_missing` at 1, one page. That half
         holds before the amendment too: the ladder is stopped and a human is
         paged. Then a probe asking `awaiting_human`, a SECOND store with a
@@ -121,7 +121,7 @@ class GovernedHandoffCutCPerformerCureCadence(unittest.TestCase):
         refuses; one beat with the fake's class `accept` wrapped, as P-W3
         wraps it: the real accept commits a refused receipt, then the
         wrapper returns `Lookup('unavailable')` (TC U4) → `backend_unavailable`
-        with recovery owed; after the real lease, one beat with the real
+        with recovery owed; after the stepped lease, one beat with the real
         fake: arm 2 looks up the refusal and closes the recovery, arm 3
         restores.
         Apparatus, not observation: the wrapper forces TC U4's "committed,
@@ -286,7 +286,7 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         nothing records that an entry was possible — or it escapes the organ,
         or generation 1 is accepted again. Construction: a ready episode; the
         fake's `accept` raises RuntimeError for the first beat only (patched
-        on its class, counted); after the real 10-s lease, one beat with the
+        on its class, counted); after the stepped lease, one beat with the
         real fake, whose D looks up not_seen and whose B re-claims at
         generation 2.
         Surface: the organ's `failures` (R7: "and one per `callback_error`")
@@ -334,7 +334,7 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         for good), or it is closed in a separate commit, or it is found by a
         replayed accept instead of a lookup. Construction: a ready episode;
         the fake's real `accept` runs, then the callback raises (first beat
-        only); after the real lease, one beat with the real fake.
+        only); after the stepped lease, one beat with the real fake.
         Surface: the attempt; the episode's recovery_pending; the staged
         progress operations and their transaction timestamps; the fake's
         calls; the organ's `failures`.
@@ -441,7 +441,7 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         guard-derived from the same immutable artifact), so the construction
         is test-side, as `cutc_barrier`'s: `handoff.load_authority` patched to
         return the real authority with a different contact. One beat with the
-        fake; then, after the real lease and with the real `load_authority`,
+        fake; then, after the stepped lease and with the real `load_authority`,
         one more (D looks up not_seen; B re-claims at generation 2).
         Surface: the fake's instance calls; the organ's `failures` (R7: "one
         per row move that raised any other refusal"); the attempt's outbox row

@@ -66,7 +66,8 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
         although the write began milliseconds after the human's wait. (The
         same with the write's lock timeout at 1 s, equal to the deadlock
         check.) Read at the write, the lock timeout is not below
-        `deadlock_timeout`, and by round two's own rule no timing is blamed."""
+        `deadlock_timeout`, and by round two's own rule no timing is blamed.
+        W5 now reads it there, and says so without waiting for the check."""
         with mock.patch.object(
                 living_audience, "open_task",
                 _park_write_under("SET LOCAL lock_timeout = '5s'")):
@@ -75,13 +76,7 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
             kind, "fail",
             "a machine that does not yield to a named human was not W5's "
             f"product FAIL:\n{text}")
-        self.assertTrue(
-            "a named person's answer did not get 200" in text
-            or ("'error': 'LockNotAvailable'} not found in" in text
-                and "'error': 'DeadlockDetected'}" in text),
-            "W5 did not FAIL a machine that does not yield at either of its "
-            "product FAILs (the human refused; the organ refused by the "
-            f"deadlock check instead of yielding by its lock timeout):\n{text}")
+        self.assertIn("the machine does not yield to a named person in time", text)
 
     def test_b_a_PRODUCT_STATEMENT_TIMEOUT_is_not_the_witnesses_HANG_GUARD(
             self):

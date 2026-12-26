@@ -39,12 +39,13 @@ reviewer's own modules, `..._attack_r1.py` to `..._attack_r3.py` and
       guard (her lead read from the guard's stamp of her discovery) by no
       other test: with that read removed, every other module stays green.
 
-The slow product is built here in-process (the handoff module's own
-nomination wrapped; no product file is touched). Every identity, campus and
-seat is fictional (`example.edu`, `555-01xx`).
+The slow product and the held run are made here in-process (the handoff
+module's own nomination and write, and the worker's beat, wrapped; no product
+file is touched): the database's clock, which D6 and D7 hold still, is moved
+on by the delay, so nothing waits. Every identity, campus and seat is
+fictional (`example.edu`, `555-01xx`).
 """
 import importlib
-import time
 import unittest
 from unittest import mock
 
@@ -52,7 +53,7 @@ from packages.spine import worker
 # imported by name, not only loaded by a string, so the road's fast checks
 # see that this module reaches the database (through the witnesses' own
 # `db_util`) and leave it to the suite
-from packages.spine.tests import test_fold_seals_what_is_due  # noqa: E402,F401
+from packages.spine.tests import db_util, test_fold_seals_what_is_due  # noqa: E402,F401
 
 _D6 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
        "test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual")
@@ -106,7 +107,7 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
             if sql == H._UNDISCOVERED:
                 seen["discoveries"] += 1
                 if seen["discoveries"] == 2:
-                    time.sleep(SLOW)
+                    db_util.step_clock(SLOW)
             return real(conn, t, sql, params)
         with mock.patch.object(H, "_nominate", slow_in_beat_2):
             suite = unittest.defaultTestLoader.loadTestsFromName(_D7)
@@ -134,14 +135,14 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
 
     def _held_before_beat_1(self, test_id, seconds):
         """`test_id` run whole, by the product as it is, on a run held
-        `seconds` before its first beat (the worker's beat wrapped: its
-        first call waits, then runs as it is)."""
+        `seconds` before its first beat (the worker's beat wrapped: at its
+        first call the database's clock moves on, then it runs as it is)."""
         real, calls = worker.beat, {"n": 0}
 
         def beat(*a, **k):
             calls["n"] += 1
             if calls["n"] == 1:
-                time.sleep(seconds)
+                db_util.step_clock(seconds, a[0])
             return real(*a, **k)
         with mock.patch.object(worker, "beat", beat):
             suite = unittest.defaultTestLoader.loadTestsFromName(test_id)
@@ -210,7 +211,7 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
 
         def slow_write(cur, t, ep, reason, out):
             if reason == "clock_uncertain":
-                time.sleep(SLOW)
+                db_util.step_clock(SLOW)
             return real(cur, t, ep, reason, out)
         with mock.patch.object(H, "_manual", slow_write):
             suite = unittest.defaultTestLoader.loadTestsFromName(_D7)

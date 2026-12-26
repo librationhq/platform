@@ -3180,19 +3180,15 @@ class Escalation(unittest.TestCase):
                 "UPDATE spine.page_deliveries d SET "
                 "escalated_at = t.due - d.ack_minutes * interval '1 minute', "
                 "backup_deadline = t.due "
-                "FROM (SELECT clock_timestamp() + interval '10 seconds' "
-                "AS due) t WHERE d.tenant_id = %s AND d.page_id = %s "
-                "RETURNING backup_deadline", (A, page))
-            [(deadline,)] = cur.fetchall()
+                "FROM (SELECT clock_timestamp() + interval '1 hour' "
+                "AS due) t WHERE d.tenant_id = %s AND d.page_id = %s",
+                (A, page))
         holder = psycopg.connect(db_util.DSN)
         self.addCleanup(holder.close)
         holder.execute("SELECT set_config('app.tenant_id', %s, false)", (A,))
         holder.commit()
         holder.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
                        "AND page_id = %s FOR UPDATE", (A, page))
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT clock_timestamp()")
-            self.assertLess(cur.fetchone()[0], deadline)
         got = {}
 
         def post():
@@ -3206,8 +3202,9 @@ class Escalation(unittest.TestCase):
         thread.start()
         waited_at = transaction_started = None
         try:
-            give_up = time.monotonic() + 15
-            while waited_at is None and time.monotonic() < give_up:
+            give_up = time.monotonic() + 60  # it only ends a hang
+            while waited_at is None and thread.is_alive() \
+                    and time.monotonic() < give_up:
                 with self.conn.cursor() as cur:
                     cur.execute(
                         "SELECT xact_start, clock_timestamp() FROM "
@@ -3220,23 +3217,27 @@ class Escalation(unittest.TestCase):
                 if row is not None:
                     transaction_started, waited_at = row
             self.assertIsNotNone(waited_at, "POST never waited on page lock")
+            # The deadline passes while the POST stands at the page lock: it
+            # is moved to this instant, after the POST's transaction began.
+            # (Never `db_util.step_clock` here: it moves the waiting
+            # transaction's `now()` too, and the difference between `now()`
+            # and the clock after the lock is what this test is for.)
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.page_deliveries d SET "
+                    "escalated_at = t.due - d.ack_minutes * interval "
+                    "'1 minute', backup_deadline = t.due "
+                    "FROM (SELECT clock_timestamp() AS due) t "
+                    "WHERE d.tenant_id = %s AND d.page_id = %s "
+                    "RETURNING backup_deadline", (A, page))
+                [(deadline,)] = cur.fetchall()
             self.assertLess(transaction_started, deadline,
                             "POST did not start before the deadline")
             self.assertLess(waited_at, deadline,
                             "POST was not blocked before the deadline")
-            give_up = time.monotonic() + 15
-            while time.monotonic() < give_up:
-                with self.conn.cursor() as cur:
-                    cur.execute("SELECT clock_timestamp()")
-                    released_at = cur.fetchone()[0]
-                if released_at >= deadline:
-                    break
-                time.sleep(0.01)
-            self.assertGreaterEqual(released_at, deadline,
-                                    "database deadline did not pass")
         finally:
             holder.commit()
-            thread.join(15)
+            thread.join(60)
         self.assertFalse(thread.is_alive())
         self.assertNotIn("error", got)
         self.assertEqual(got["response"].status_code, 200,

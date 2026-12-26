@@ -13,11 +13,13 @@ import time
 
 from packages.spine.notify.provider import SendAmbiguous
 from packages.spine.tests.sms_provider_fake_attack_r1 import AttackFakeProvider
-from packages.spine.tests.test_sms_adapter import ACCOUNT, FAST, SECRET, SENDER, SLACK, TO, WORDS, _Case
+from packages.spine.tests.test_sms_adapter import ACCOUNT, SECRET, SENDER, TO, WORDS, _Case
 
 #: How long a send is waited for before the test gives up on it entirely (a cap on the suite, not the bound under
-#: test: the bound under test is the adapter's own total deadline plus the candidate's own `SLACK`).
+#: test, which is `CPU_LIMIT`).
 GIVE_UP = 120.0
+#: The most CPU one send may cost: 1.5 s, the total deadline this was found against, and 0.75 s of slack.
+CPU_LIMIT = 2.25
 
 
 class _AttackCase(_Case):
@@ -27,18 +29,19 @@ class _AttackCase(_Case):
         return fake
 
     def timed_send(self, adapter, endpoint=TO, body=WORDS):
-        """`(returned id or None, raised exception or None, seconds taken)`, waiting for the send to END (up to
-        `GIVE_UP`) so that the failure can say how long it really took."""
+        """`(returned id or None, raised exception or None, CPU seconds the send's own thread used)`, waiting for
+        the send to END (up to `GIVE_UP`) so that the failure can say how much it really took. The parse runs on
+        that thread and holds it; the waits for the fake's process, which are not under test, cost it nothing."""
         box = {}
 
         def run():
-            started = time.monotonic()
+            started = time.thread_time()
             try:
                 box["ref"] = adapter.send(endpoint=endpoint, body=body,
                                           client_ref="00000000-0000-4000-8000-000000000142")
             except Exception as exc:  # noqa: BLE001 — the witness inspects whatever was raised
                 box["exc"] = exc
-            box["took"] = time.monotonic() - started
+            box["took"] = time.thread_time() - started
 
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
@@ -71,9 +74,9 @@ class TheDeadlineHoldsWhileTheAnswerIsParsed(_AttackCase):
         else:
             self.assertIs(type(exc), SendAmbiguous, f"raised {type(exc).__name__}: {exc}")
         self.assertLess(
-            took, FAST["total_seconds"] + SLACK,
-            f"one complete answer held the send {took:.1f} s against a total deadline of "
-            f"{FAST['total_seconds']} s: the head's field parse is quadratic and outside the deadline")
+            took, CPU_LIMIT,
+            f"one complete answer held the send's thread {took:.1f} s: the head's field parse is quadratic and "
+            "outside the deadline")
 
 
 if __name__ == "__main__":

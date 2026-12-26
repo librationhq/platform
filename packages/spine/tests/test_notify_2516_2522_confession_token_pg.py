@@ -14,8 +14,8 @@ Proves against real PostgreSQL 18:
 """
 from __future__ import annotations
 
-import threading
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 import psycopg
@@ -113,44 +113,48 @@ class Notify2516And2522PG(unittest.TestCase):
                     ):
                         with self.subTest(entrypoint=fn_name, session=label):
                             outcome: list[tuple[str, object]] = []
+                            # In place of the process-global mutex: reaching
+                            # for it at all, before the session's tenant is
+                            # asserted, is the defect. No thread, no wait.
+                            touched: list[str] = []
 
-                            def invoke():
-                                with psycopg.connect(self.app_dsn, autocommit=True) as conn:
-                                    conn.execute(
-                                        "SELECT set_config('app.tenant_id', %s, false)",
-                                        (guc_value,),
+                            class NotYet:
+                                def __enter__(self):
+                                    touched.append("mutex")
+                                    raise AssertionError("mutex before tenant")
+
+                                acquire = __enter__
+
+                                def __exit__(self, *exc):
+                                    return False
+
+                            with psycopg.connect(
+                                self.app_dsn, autocommit=True
+                            ) as conn, mock.patch.object(
+                                confession_mod, "_ONE_CONFESSION_AT_A_TIME", NotYet()
+                            ):
+                                conn.execute(
+                                    "SELECT set_config('app.tenant_id', %s, false)",
+                                    (guc_value,),
+                                )
+                                conn.execute("SET lock_timeout = '100ms'")
+                                try:
+                                    fn(
+                                        conn,
+                                        tenant_id=T1,
+                                        card_id=CARD_ID,
+                                        correction_event_id=CORR_ID,
+                                        expiry=expiry,
+                                        authorizer=SELECTOR,
                                     )
-                                    conn.execute("SET lock_timeout = '100ms'")
-                                    try:
-                                        fn(
-                                            conn,
-                                            tenant_id=T1,
-                                            card_id=CARD_ID,
-                                            correction_event_id=CORR_ID,
-                                            expiry=expiry,
-                                            authorizer=SELECTOR,
-                                        )
-                                        outcome.append(("ok", None))
-                                    except Exception as exc:
-                                        outcome.append(
-                                            ("err", (exc, conn.info.transaction_status))
-                                        )
-
-                            # Hold the process-global mutex in this thread while
-                            # the worker attempts the unauthorized call. If the
-                            # worker tries to acquire _ONE_CONFESSION_AT_A_TIME
-                            # before assert_session_tenant, join() times out.
-                            with confession_mod._ONE_CONFESSION_AT_A_TIME:
-                                worker = threading.Thread(target=invoke, daemon=True)
-                                worker.start()
-                                worker.join(timeout=3.0)
-                                alive_while_locked = worker.is_alive()
-
-                            if alive_while_locked:
-                                worker.join(timeout=3.0)
-                            self.assertFalse(
-                                alive_while_locked,
-                                f"{fn_name} ({label}) blocked on _ONE_CONFESSION_AT_A_TIME "
+                                    outcome.append(("ok", None))
+                                except Exception as exc:
+                                    outcome.append(
+                                        ("err", (exc, conn.info.transaction_status))
+                                    )
+                            self.assertEqual(
+                                touched, [],
+                                f"{fn_name} ({label}) reached _ONE_CONFESSION_AT_A_TIME "
                                 "before enforcing assert_session_tenant",
                             )
                             self.assertEqual(len(outcome), 1)

@@ -5,6 +5,7 @@ from threading import Event, Thread
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from packages.spine.tests.test_ac5_collector import ticking_clock
 from packages.spine.tests.test_ac5_provider_silence import fictional_site
 from packages.spine.understand import pipeline
 from packages.spine.understand.client import CallResult
@@ -41,11 +42,11 @@ class ProviderActivityCases(unittest.TestCase):
 
             fault._respond = provider
             worker = Thread(target=pipeline._run_step, args=(delayed_consumer, "u1", "", slot))
-            self.addCleanup(worker.join, 2)
+            self.addCleanup(worker.join, 60)
             with patch.object(pipeline, "time", SimpleNamespace(monotonic=lambda: now[0])):
                 worker.start()
                 try:
-                    self.assertTrue(observed.wait(2))
+                    self.assertTrue(observed.wait(60))
                     self.assertEqual(slot.progress_at is not None, behavior in {"progress_only", "model_refusal"})
                     now[0] += pipeline.BUDGETS["first_progress_seconds"] + 0.01
                     resolved, pending = pipeline._collect_round(
@@ -59,8 +60,9 @@ class ProviderActivityCases(unittest.TestCase):
             site.rows[receipt.card_id]["base"] = "triage_review"
             return {"causes": {cause}}
 
-        [row] = collector.collect_run(site.client, "fictional-bounded-activity", drive,
-                                      roster=[fixture], poll_seconds=0.001).observations
+        with ticking_clock():
+            [row] = collector.collect_run(site.client, "fictional-bounded-activity", drive,
+                                          roster=[fixture], poll_seconds=0.001).observations
         return row
 
     def test_each_assigned_condition_records_its_own_provider_activity(self):
@@ -72,7 +74,7 @@ class ProviderActivityCases(unittest.TestCase):
             "failed_probe": ((1, 0, 0, 0), "first_progress"),
         }
         roster = [next(f for f in grader.fixtures() if f.group == group) for group in expected]
-        with fictional_site() as site:
+        with fictional_site() as site, ticking_clock():
             run = collector.collect_run(site.client, "fictional-five-conditions", site.drive, roster=roster)
         for fixture, row in zip(roster, run.observations, strict=True):
             counts, cause = expected[fixture.group]

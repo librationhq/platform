@@ -154,12 +154,12 @@ class ProcessExport(unittest.TestCase):
                                  str(listener.fileno()), "--no-access-log"],
                           pass_fds=(listener.fileno(),))
         client = self.enterContext(httpx.Client(
-            base_url=f"http://127.0.0.1:{port}", timeout=3, trust_env=False))
-        deadline = time.monotonic() + 30
+            base_url=f"http://127.0.0.1:{port}", timeout=60, trust_env=False))
+        deadline = time.monotonic() + 120
         while True:
             self.assertIsNone(api.poll(), self._said("api"))
             try:
-                ready = client.get("/healthz")
+                ready = client.get("/healthz", timeout=3)
                 if ready.status_code == 200 and ready.json() == {"status": "up"}:
                     break
             except httpx.TransportError:

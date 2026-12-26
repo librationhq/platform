@@ -12,13 +12,14 @@ import threading
 import time
 import unittest
 from contextlib import closing
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg
 
-from packages.spine.tests import db_util
+from packages.spine.tests import db_util, held_clock
 from packages.spine.tests import governed_handoff_common as gh
 from packages.spine.tests.governed_handoff_races_common import (
     FAKE_LOG,
@@ -42,7 +43,7 @@ class GovernedHandoffCutCProcessDeathRecovery(unittest.TestCase):
     A worker process dies, or loses an acknowledgment, at each named kill
     point of plan v2 §5 (A, B, C1, C2, C3, D). The child is a real
     `worker.beat` in a `python -c` process on the owner DSN; the parent reads
-    the database and the fake's SQLite store, waits out the real 10-s lease
+    the database and the fake's SQLite store, steps past the 10-s lease
     on the database clock, and beats once itself. Fresh fictional campus per
     method; more campuses from B's `_second_tenant` recipe.
     """
@@ -77,7 +78,7 @@ class GovernedHandoffCutCProcessDeathRecovery(unittest.TestCase):
         apparatus. Expected after the lease: the
         receipt recorded from the lookup, calls 1 accepted and 0 replay.
         σ: on an outcome-write error, call `accept` again → asserts on STATE
-        (a `replay` row). Role: owner DSN. Real wait: one 10-s lease.
+        (a `replay` row). Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "receipts = 1" (0).
         """
         x = self._campus(db_util.TENANT, 'lock_staging_then_accept')
@@ -118,7 +119,7 @@ class GovernedHandoffCutCProcessDeathRecovery(unittest.TestCase):
         σ: remove both identity checks (`_connect` steps 4 and 6,
         handoff_fake.py) → a second contact in the substitute; either one
         alone still refuses a file swapped before the beat.
-        Role: owner DSN. Real wait: one 10-s lease on the database clock,
+        Role: owner DSN. Stepped over: one 10-s lease on the database clock,
         and another before a beat after the swap back if one was taken.
         First RED on main 113f404f: the substitute's calls and
         receipts were ({'accepted': 1}, 1): a second contact.
@@ -195,7 +196,7 @@ class GovernedHandoffCutCProcessDeathRecovery(unittest.TestCase):
         σ: let a regular -wal through (`_connect`, handoff_fake.py) → a
         `not_seen` and a second accept; keep the store in WAL mode → the
         child's receipt is left in a -wal.
-        Role: owner DSN. Real wait: one 10-s lease on the database clock,
+        Role: owner DSN. Stepped over: one 10-s lease on the database clock,
         and another before each beat after the -wal is taken away.
         """
         import shutil
@@ -492,7 +493,7 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         `manual_required` then `recovery_completed` (not asserted here).
         σ: settle `pending` regardless of `eh_invalid_reason` (the outbox
         guard refuses) → asserts on FAILURES and STATE.
-        Role: owner DSN. Real wait: one 10-s lease, shared by all four.
+        Role: owner DSN. Stepped over: one 10-s lease, shared by all four.
         First RED on B: "B's claimed row is `reconcile` after the beat" (none), revocation case.
         """
         side = self.side
@@ -523,7 +524,7 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
                 self.assertTrue(episode['recovery_pending'], out)
                 self.assertEqual(gh.cutc_store(x.path, x.tenant), ([], {}))
             campuses.append(x)
-        gh.cutc_leases_expired(self, [x.tenant for x in campuses])
+        gh.cutc_leases_expired(self, [x.tenant for x in campuses], self.side)
         for x in campuses:
             with gh.cutc_on(self, x.tenant), self.subTest(reason=x.reason, campus=x.tenant):
                 out = gh.cutc_beat(self, x.fake, 'fictional-cutc-w16')
@@ -549,7 +550,7 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         after the lease (the global freeze lifted first, so it is not held).
         σ: skip `eh_validate_entry` — the freeze campus calls, because
         `load_authority` reads no freeze → asserts on STATE.
-        Role: owner DSN. Real wait: one 10-s lease, shared by all three.
+        Role: owner DSN. Stepped over: one 10-s lease, shared by all three.
         First RED on B: "a claimed row exists after B" (none), campus-freeze case.
         """
         side = self.side
@@ -571,7 +572,7 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
                 out = gh.cutc_beat(self, x.fake, 'fictional-cutc-w16')
                 self.assertEqual(self._states(x.card), [('claimed', 1)], out)
                 self.assertEqual(gh.cutc_store(x.path, x.tenant), ([], {}))
-        gh.cutc_leases_expired(self, [campus.tenant, cap.tenant, whole.tenant])
+        gh.cutc_leases_expired(self, [campus.tenant, cap.tenant, whole.tenant], self.side)
         for x in (campus, whole):
             with gh.cutc_on(self, x.tenant), self.subTest(held=x.tenant):
                 out = gh.cutc_beat(self, x.fake, 'fictional-cutc-w16')
@@ -622,8 +623,8 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
             seen['thread'] = threading.Thread(target=self._freeze, args=(
                 x.tenant, 'Fictional first campus freeze during a live fence.'))
             seen['thread'].start()
-            deadline = time.monotonic() + 10
-            while not seen.get('waited') and time.monotonic() < deadline:
+            deadline = time.monotonic() + 60  # it only ends a hang
+            while not seen.get('waited') and seen['thread'].is_alive() and time.monotonic() < deadline:
                 seen['waited'] = watch.execute('SELECT EXISTS(SELECT 1 FROM pg_locks WHERE pid=%s AND NOT granted)',
                                                (pid,)).fetchone()[0]
                 time.sleep(0.02)
@@ -631,7 +632,7 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         x.fake.accept = accept
         out = gh.cutc_beat(self, x.fake, 'fictional-cutc-w16c')
         if 'thread' in seen:
-            seen['thread'].join(30)
+            seen['thread'].join(120)
         receipts, calls = gh.cutc_store(x.path, x.tenant)
         self.assertEqual(len(receipts), 1, out)
         self.assertEqual((seen.get('waited'), seen['thread'].is_alive(), self._campus_frozen(x.tenant)), (True, False, True))
@@ -657,7 +658,7 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         artifact_missing; the guard refuses) → asserts on FAILURES and STATE.
         v1's σ (skip the pass-2a arm) is masked by §3.4's fallback
         manualization after a refused B, so it is not used.
-        Role: owner DSN. Real wait: one 10-s lease.
+        Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "a claimed row exists after B" (none).
         """
         x = self._ready(db_util.TENANT)
@@ -665,7 +666,7 @@ class GovernedHandoffCutCAuthorityChange(unittest.TestCase):
         with cutc_barrier(lambda: self._freeze(x.tenant, 'Fictional campus freeze holding a pending intent.')):
             first = gh.cutc_beat(self, x.fake, 'fictional-cutc-w27')
         self.assertEqual(self._states(x.card), [('claimed', 1)], first)
-        gh.cutc_leases_expired(self)
+        gh.cutc_leases_expired(self, None, self.side)
         held = gh.cutc_beat(self, x.fake, 'fictional-cutc-w27')
         self.assertEqual(self._states(x.card), [('pending', 1)], held)
         self.assertGreaterEqual(gh.cutc_organ(held).get('held', {}).get('drift', 0), 1)
@@ -783,6 +784,7 @@ class GovernedHandoffCutCCap(unittest.TestCase):
         for name in ('left', 'right'):
             conn = _connect(db_util.DSN, db_util.TENANT)
             self.addCleanup(conn.close)
+            gh.cutc_patient(conn)  # each waits for the other's locks to the end: a stalled worker is no contention
 
             def run(name=name, conn=conn):
                 try:
@@ -798,6 +800,37 @@ class GovernedHandoffCutCCap(unittest.TestCase):
         self.assertFalse(any(t.is_alive() for t in threads), 'bound reached: a worker thread did not finish in 60 s')
         self.assertEqual((len(gh.cutc_store(path, db_util.TENANT)[0]), self._permits()), (10, 10), results)
         self.assertEqual((len(self._started(more)), self._unpermitted_claims()), (1, 0), results)
+
+    def test_C_W22_the_seventy_second_horizon_on_a_held_clock(self):
+        """C-W22's facts at the horizon's edge, in the suite: the database's
+        clock is held (`held_clock`), and placed. Eleven episodes, ten start.
+        One microsecond before the earliest reservation is 70 s old a beat
+        still holds the eleventh, records its missed first deadline and pages
+        it; at 70 s exactly it starts, and its governed contact says
+        `first_deadline_met` false. The acceptance below is the same over
+        real time.
+        σ: `interval '70 seconds'` → `'60 seconds'` in `eh_budget`, or `>`
+        → `>=` there → RED on STATE."""
+        self.conn.execute('INSERT INTO spine.oncall_contacts(tenant_id,contact_ref) VALUES(%s,%s)',
+                          (db_util.TENANT, 'fictional-handoff-oncall'))
+        gh.cutc_ratify(self)
+        cards = self._cards(11)
+        path, fake = gh.cutc_fake(self)
+        held_clock.hold(self, self.conn)
+        first = gh.cutc_beat(self, fake, 'fictional-cutc-w22')
+        self.assertEqual(len(gh.cutc_store(path, db_util.TENANT)[0]), 10, first)
+        held = cards[-1]
+        horizon = self.conn.execute("SELECT min(reserved_at)+interval '70 seconds' FROM "
+                                    'spine.emergency_handoff_permits WHERE tenant_id=%s', (db_util.TENANT,)).fetchone()[0]
+        held_clock.move_to(horizon - timedelta(microseconds=1), self.conn)
+        probe = gh.cutc_beat(self, fake, 'fictional-cutc-w22')
+        episode = gh.cutc_episode(self, held)
+        self.assertEqual((gh.cutc_attempts(self, held), episode['phase']), ([], 'queued'), probe)
+        self.assertIsNotNone(episode['first_deadline_missed_at'])
+        self.assertIn(episode['episode_id'], [p['subject_id'] for p in gh.cutc_pages(self)])
+        held_clock.move_to(horizon, self.conn)
+        late = gh.cutc_beat(self, fake, 'fictional-cutc-w22')
+        self.assertEqual([g['first_deadline_met'] for g in gh.cutc_governed(self, held)], [False], late)
 
     def acceptance_C_W22_the_seventy_second_horizon_retains_a_cap_missed_deadline(self):
         """C-W22 — explicit acceptance (PR-97): R13 over real time; Contract §8
@@ -905,8 +938,8 @@ class GovernedHandoffCutCConfirmation(unittest.TestCase):
         def accept(request, *, entry):
             seen['thread'] = threading.Thread(target=confirm)
             seen['thread'].start()
-            deadline = time.monotonic() + 10
-            while not seen.get('waited') and time.monotonic() < deadline:
+            deadline = time.monotonic() + 60  # it only ends a hang
+            while not seen.get('waited') and seen['thread'].is_alive() and time.monotonic() < deadline:
                 seen['waited'] = watch.execute(
                     "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE %s)",
                     ("%spine.cards SET overlay = 'handoff_confirmed'%",)).fetchone()[0]
@@ -915,7 +948,7 @@ class GovernedHandoffCutCConfirmation(unittest.TestCase):
         fake.accept = accept
         out = gh.cutc_beat(self, fake, 'fictional-cutc-w23a')
         if 'thread' in seen:
-            seen['thread'].join(30)
+            seen['thread'].join(120)
         receipts, calls = gh.cutc_store(path, db_util.TENANT)
         self.assertEqual(len(receipts), 1, out)
         self.assertEqual((seen.get('waited'), seen['thread'].is_alive(), seen['response'].status_code), (True, False, 200))
@@ -942,7 +975,7 @@ class GovernedHandoffCutCConfirmation(unittest.TestCase):
         never closes). (b) is a schedule over B's mirror; its σ (remove the
         mirror's `claimed → reconcile` arm in 0127) needs the performer to
         reach this point, so its RED is owed, not measured here.
-        Role: owner DSN. Real wait: one 10-s lease.
+        Role: owner DSN. Stepped over: one 10-s lease.
         First RED on B: "outbox `reconcile`" (no row).
         """
         gh.cutc_ratify(self)

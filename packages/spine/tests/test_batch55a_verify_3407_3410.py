@@ -45,7 +45,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -70,6 +69,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     tenant_root,
 )
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 from packages.spine.tests.local_tsa import (  # noqa: E402
     WIDE,
     _generate_local_tsa,
@@ -839,14 +839,14 @@ class TestIssue3410StandaloneVerifierParity(_Batch55ABase):
                 with self.assertRaises(ValueError):
                     standalone.canonical(bad_val)
 
-        # 4. 40-level diamond DAG rejected fast (< 50 ms) in canonical()
+        # 4. 40-level diamond DAG refused in canonical() by the node cap, after a walk of its 41 distinct containers
+        # (about 120 checks) and not of its 2^40 paths (over a million checks before the same refusal).
         dag: object = {"leaf": "clean"}
         for _ in range(40):
             dag = [dag, dag]
-        t0 = time.monotonic()
-        with self.assertRaises(ValueError):
-            standalone.canonical({"dag": dag})
-        self.assertLess((time.monotonic() - t0) * 1000.0, 50.0)
+        with work_count.calls_of(standalone, "_is_exact_container", 1_000):
+            with self.assertRaisesRegex(ValueError, f"expands to more than {standalone.MAX_NODES} values"):
+                standalone.canonical({"dag": dag})
 
         # 5. JSON file carrying NaN / Infinity rejected as UNUSABLE in verify_export()
         bundle, _ = self._honest_bundle_path()

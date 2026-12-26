@@ -31,6 +31,9 @@ import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
 import type { Quarantined } from './Quarantine'
 import { router } from '../router'
+import { fullHold, testClock } from '../testClock.fixture'
+
+testClock()
 
 const DEAN = {
   operator_id: '00000000-0000-4000-8000-0000000000aa',
@@ -420,7 +423,8 @@ function button(c: HTMLElement, f: Form) {
 async function press(c: HTMLElement, f: Form, w: ReturnType<typeof world>) {
   const before = w.posts.length
   fireEvent.pointerDown(button(c, f))
-  await waitFor(() => expect(w.posts.length).toBe(before + 1), { timeout: f.ms * 3 })
+  await fullHold(f.ms)
+  await waitFor(() => expect(w.posts.length).toBe(before + 1))
   expect(w.posts[before].url).toBe(f.route)
 }
 /** What each of the form's boxes holds now (absent: null). */
@@ -512,7 +516,8 @@ describe('issue 534 r3 — a draft never survives the act it was typed for (mode
       const c = view.container
       fill(c, f)
       fireEvent.pointerDown(button(c, f))
-      await screen.findByRole('alert', {}, { timeout: f.ms * 3 })
+      await fullHold(f.ms)
+      await screen.findByRole('alert')
       signIn(DEAN.handle)
       await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
       await panelsStand(c)
@@ -571,7 +576,8 @@ describe('issue 534 r3 — keys, partial answers and items that go (modes 28 to 
     const c = view.container
     fill(c, FORMS[0])
     fireEvent.pointerDown(button(c, FORMS[0]))
-    await screen.findByRole('alert', {}, { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await screen.findByRole('alert')
     w.reads.posture = FROZEN_POSTURE
     signIn(DEAN.handle)
     await waitFor(() => expect(c.querySelector('.freezebox .freezecover')?.textContent)
@@ -648,7 +654,8 @@ describe('issue 534 r3 — the reviewer\'s round-two guards, adopted (modes 32, 
     w.answer = () => [{ detail: SEAM }, 401]
     fill(c, FORMS[0])
     fireEvent.pointerDown(button(c, FORMS[0]))
-    await waitFor(() => expect(seam).toHaveLength(1), { timeout: FREEZE_HOLD_MS * 3 })
+    await fullHold(FREEZE_HOLD_MS)
+    await waitFor(() => expect(seam).toHaveLength(1))
     await waitFor(() => expect(c.querySelector('.freezebox .refused')?.textContent).toContain(SEAM))
     expect(c.querySelector('.rail .kv .v')?.textContent).toBe('open')
     expect(c.textContent).not.toContain('Thrown by')

@@ -6,8 +6,9 @@ against something that stalls, refuses, answers late, answers twice and dies,
 across a real process boundary and a real loopback socket.
 
 **THE LEDGER IS THE RECEIVING SIDE'S TRUTH.** Every request the fake reads is
-written to its own SQLite file (WAL, `synchronous=FULL`) and committed BEFORE it
-decides; its decision is committed BEFORE it answers. A test reads the ledger
+written to its own SQLite file (WAL) and committed BEFORE it decides; its decision is committed BEFORE it
+answers. A commit outlives the process, which is all a killed fake needs; it is
+not forced to the disk, whose speed would then be part of every answer. A test reads the ledger
 after the fake has died, so "received and accepted, then died" and "never
 received" can be told apart. The ledger keeps whether the credential matched,
 never a header: no credential is stored.
@@ -29,13 +30,9 @@ that, in founder-authorized staging).
 The fate of an accepted-for-processing request is scripted per `To`:
 `accept`, `refuse`, `refuse_string_code`, `throttle`, `server_error`,
 `interim` (a 1xx, then the answer), `redirect` (302, 303, 307, 308), `stall`,
-`slow_accept` (the answer one byte at a time), `close_mid_body`,
-`cut_close_delimited`, `close_delimited`, `chunked`, `hold_open`, `twice`,
-`wrong_shape`, `garbage`, `trickle` (an answer whose body never ends, one byte
-at a time, faster than any read times out), `die`, `accept_then_die`. One fate cannot be keyed
-by `To`, because the fake never reads far enough to learn it: `never_read`
-(configured for the whole fake) accepts every connection and never reads a
-byte, so a large request fills the socket buffers and the writer blocks.
+`close_mid_body`, `close_delimited`, `chunked`, `twice`, `wrong_shape`,
+`garbage`, `die`, `accept_then_die`. A provider that is slow, silent mid-answer
+or never reads is a matter of time, and is played on `timed_wire.TimedWire`.
 
 Run: `python -m packages.spine.tests.sms_provider_fake --fd N --ledger PATH
 --config PATH`. The listener is the test's, handed over by file descriptor; the
@@ -113,7 +110,7 @@ class Ledger:
         self._db = sqlite3.connect(path, check_same_thread=False,
                                    isolation_level=None)
         self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.execute("PRAGMA synchronous=OFF")
         self._db.executescript(SCHEMA)
 
     def _now(self):
@@ -196,7 +193,7 @@ def _new_sid():
 
 def _read_request(conn):
     """The request's head and body, or None if the client closed early."""
-    conn.settimeout(10)
+    conn.settimeout(25)  # ends a hang; under the 30 s an adapter may wait
     data = b""
     while b"\r\n\r\n" not in data:
         chunk = conn.recv(65536)
@@ -243,15 +240,6 @@ def _hold(conn, seconds=60.0):
                 return
 
 
-def _unread(conn, seconds=60.0):
-    """Keep an accepted connection open without reading from it."""
-    time.sleep(seconds)
-    try:
-        conn.close()
-    except OSError:
-        pass
-
-
 class Fake:
     def __init__(self, listener, ledger, config):
         self.listener = listener
@@ -261,7 +249,6 @@ class Fake:
         self.sender = config["sender"]
         self.fates = config.get("fates", {})
         self.default = config.get("default", {"fate": "accept"})
-        self.never_read = bool(config.get("never_read", False))
         self.path = f"/2010-04-01/Accounts/{self.account}/Messages.json"
         token = base64.b64encode(
             f"{self.account}:{self.secret}".encode("ascii")).decode("ascii")
@@ -271,10 +258,6 @@ class Fake:
         while True:
             conn, _ = self.listener.accept()
             self.ledger.connection()
-            if self.never_read:
-                # Hold the connection, read nothing, answer nothing.
-                threading.Thread(target=_unread, args=(conn,), daemon=True).start()
-                continue
             threading.Thread(target=self._one, args=(conn,), daemon=True).start()
 
     def _one(self, conn):
@@ -432,15 +415,6 @@ class Fake:
             conn.sendall(data)
             ledger.answered(seq)
             _hold(conn, float(fate.get("seconds", 60)))
-        elif name == "chunked_open_trailer":
-            # The last chunk, then a trailer section that never ends.
-            sid = accept()
-            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
-            conn.sendall(_head(201, [("Content-Type", "application/json"),
-                                     ("Transfer-Encoding", "chunked")])
-                         + f"{len(body):x}\r\n".encode() + body
-                         + b"\r\n0\r\nX-Trailer: 1\r\n")
-            _hold(conn, float(fate.get("seconds", 60)))
         elif name == "reset_after_close_delimited":
             # A close-delimited body that LOOKS complete, then a reset where its
             # close should be: a reset is never the end of the body.
@@ -491,29 +465,11 @@ class Fake:
         elif name == "stall":
             ledger.decided(seq, "stalled", None)
             _hold(conn, float(fate.get("seconds", 60)))
-        elif name == "slow_accept":
-            sid = accept()
-            data = _json_reply(201, _accepted_body(sid, to, sender, text))
-            gap = float(fate.get("gap", 0.05))
-            for i in range(len(data)):
-                conn.sendall(data[i:i + 1])
-                time.sleep(gap)
-            ledger.answered(seq)
         elif name == "close_mid_body":
             sid = accept()
             data = _json_reply(201, _accepted_body(sid, to, sender, text))
             conn.sendall(data[: len(data) - 20])
             # then the connection closes, short of its Content-Length
-        elif name == "cut_close_delimited":
-            # A close-delimited answer whose body LOOKS complete, but whose
-            # close never comes: only the far end's close proves it is all
-            # there, and a deadline reached first must never stand in for it
-            # (the attacker's P4).
-            sid = accept()
-            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
-            conn.sendall(_head(201, [("Content-Type", "application/json"),
-                                     ("Connection", "close")]) + body)
-            _hold(conn, float(fate.get("seconds", 60)))
         elif name == "close_delimited":
             sid = accept()
             body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
@@ -529,12 +485,6 @@ class Fake:
                                ("Transfer-Encoding", "chunked"),
                                ("Connection", "close")])
                    + chunks + b"0\r\n\r\n")
-        elif name == "hold_open":
-            sid = accept()
-            body = json.dumps(_accepted_body(sid, to, sender, text)).encode()
-            answer(_head(201, [("Content-Type", "application/json"),
-                               ("Content-Length", str(len(body)))]) + body)
-            _hold(conn, float(fate.get("seconds", 60)))
         elif name == "twice":
             sid = accept()
             other = _new_sid()
@@ -553,18 +503,6 @@ class Fake:
         elif name == "garbage":
             accept()
             answer(b"HTTP/9 what\r\n\r\nnonsense")
-        elif name == "trickle":
-            # Accepted, then a close-delimited body that never ends: one byte
-            # every `gap` seconds, until the client goes away. No read ever
-            # times out; only the deadline can end the call.
-            accept()
-            conn.sendall(_head(201, [("Content-Type", "application/json"),
-                                     ("Connection", "close")]))
-            gap = float(fate.get("gap", 0.0001))
-            end = time.monotonic() + float(fate.get("seconds", 60))
-            while time.monotonic() < end:
-                conn.sendall(b" ")
-                time.sleep(gap)
         elif name == "die":
             # Received and recorded, never decided, never answered.
             os._exit(3)
@@ -594,8 +532,7 @@ class FakeProvider:
     """Start the fake as its own process on a loopback listener this harness
     reserves; read its ledger; kill it. Use as a context manager."""
 
-    def __init__(self, *, account, secret, sender, fates=None, default=None,
-                 never_read=False):
+    def __init__(self, *, account, secret, sender, fates=None, default=None):
         self._dir = tempfile.TemporaryDirectory(prefix="sms-provider-fake-")
         here = Path(self._dir.name)
         self.ledger_path = here / "ledger.sqlite"
@@ -604,8 +541,7 @@ class FakeProvider:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({"account": account, "secret": secret, "sender": sender,
                        "fates": fates or {},
-                       "default": default or {"fate": "accept"},
-                       "never_read": never_read}, f)
+                       "default": default or {"fate": "accept"}}, f)
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
         listener.listen(64)
@@ -624,7 +560,7 @@ class FakeProvider:
             # The parent's copy goes NOW: the child holds its own, and a
             # parent that kept one would answer TCP handshakes for a dead fake.
             listener.close()
-        ready, _, _ = select.select([self.process.stdout], [], [], 15)
+        ready, _, _ = select.select([self.process.stdout], [], [], 60)
         line = self.process.stdout.readline() if ready else b""
         if line.strip() != b"ready":
             self.stop()
@@ -645,7 +581,7 @@ class FakeProvider:
                 stream.close()
         self._dir.cleanup()
 
-    def wait_dead(self, timeout=10.0) -> int:
+    def wait_dead(self, timeout=60.0) -> int:
         return self.process.wait(timeout=timeout)
 
     def rows(self) -> list[dict]:
