@@ -690,6 +690,10 @@ from packages.spine.api.ask_door import (  # noqa: E402
     router as ask_router,
 )
 app.include_router(ask_router)
+# The built scripts and styles under /assets go out compressed. No other answer is
+# touched. Innermost: the two below see every request.
+from packages.spine.api.asset_delivery import AssetDelivery  # noqa: E402
+app.add_middleware(AssetDelivery)
 # Issue #2579: streaming request-body byte caps on every HTTP door BEFORE
 # body buffering (256 KiB general cap; 16 KiB on the 3 emergency-handoff
 # routes). Registered before `DoorPolicy` so `DoorPolicy` stays outermost and
