@@ -83,6 +83,11 @@ resource "aws_apprunner_service" "api" {
       is_publicly_accessible = true
     }
   }
+
+  # As in infra/fargate.tf: the deploy workflow moves the image, not this text.
+  lifecycle {
+    ignore_changes = [source_configuration[0].image_repository[0].image_identifier]
+  }
 }
 
 # ── Q6: the ruled names, both fronting the ONE service (D-008) ───────────────

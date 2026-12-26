@@ -30,7 +30,6 @@
 # sufficient" shape the accessibility floor and the fictional register
 # both carry.
 import ast
-import functools
 import inspect
 import pathlib
 import unittest
@@ -302,7 +301,9 @@ class SuiteIntegrityTest(unittest.TestCase):
         """
         offenders = []
         for path in sorted(TESTS.glob(_SUITE_GLOB)):
-            for node in ast.walk(_tree(path)):
+            tree = ast.parse(path.read_text(encoding="utf-8"),
+                             filename=str(path))
+            for node in ast.walk(tree):
                 if not isinstance(node, ast.ClassDef):
                     continue
                 reads_db = builds_db = False
@@ -435,13 +436,6 @@ def _init_runnables(tree):
 #      leak, so it fails toward MORE scrutiny (the safe direction).
 
 
-@functools.lru_cache(maxsize=1)
-def _tree(path):
-    """The file's syntax tree. Only the last one is kept: together the trees of the suite fill a gigabyte."""
-    return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-
-
-@functools.cache
 def _scan(path):
     """Every `test_*` def in the file, as `(class_path, name, reachable)`.
 
@@ -468,11 +462,10 @@ def _scan(path):
             else:
                 walk(child, cls_path, in_func)
 
-    walk(_tree(path), (), False)
+    walk(ast.parse(path.read_text()), (), False)
     return found
 
 
-@functools.cache
 def _async_tests(path):
     """`test_*` defs spelled `async def`. Separated from `_scan` so the
     reachability question and the runnability question stay distinct —
@@ -486,7 +479,7 @@ def _async_tests(path):
                 names.add(child.name)
             walk(child)
 
-    walk(_tree(path))
+    walk(ast.parse(path.read_text()))
     return names
 
 

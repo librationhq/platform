@@ -304,8 +304,11 @@ class DoorPolicy:
                     pass
                 if scope.get("method") == "HEAD":
                     body = b""
+                # The server closes the connection after the `raise` below, so
+                # the answer says so (`browser_server_error` does the same).
                 await send({"type": "http.response.start", "status": 500,
-                            "headers": [(b"content-type", content_type)]
+                            "headers": [(b"content-type", content_type),
+                                        (b"connection", b"close")]
                             + policy})
                 await send({"type": "http.response.body",
                             "body": body})
