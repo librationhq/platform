@@ -1486,7 +1486,9 @@ def _evaluate_single_case(
         if (gated or pipeline._needs_an_operator(claims, leaves))
         else "continue"
     )
-    clarify_responder_only = pipeline._no_question_when_they_may_be_in_danger(claims)
+    clarify_responder_only = pipeline._no_question_when_they_may_be_in_danger(
+        claims, tripwire_engaged
+    )
     reconciled_pi = contracts.person_implicating(claims.get("u1"), claims.get("u4"))
 
     u1_claim = claims.get("u1")

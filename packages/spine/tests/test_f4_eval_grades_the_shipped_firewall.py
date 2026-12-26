@@ -54,6 +54,21 @@ class F4EvalGradesTheShippedFirewall(unittest.TestCase):
                      getattr(claim, "failure_kind", None)),
                     "the eval's verdict (first) is not the shipped pipeline's (second)")
 
+    def test_a_question_drafted_on_a_tripwire_report_is_for_the_responder_only(self):
+        """The model saw no danger; intake's tripwire did, and the shipped seal reads both."""
+        for report, question, responder_only in (
+            ("There is smoke in the Aspen Hall stairwell.", "Which floor?", True),
+            ("There is smoke in the Aspen Hall stairwell.", None, False),
+            ("The Aspen Hall elevator is stopped.", "Which floor?", False),
+        ):
+            with self.subTest(report=report, question=question):
+                case = _routine_case("f4.shipped.responder_only", report=report)
+                case["oracle"]["u4"].update(urgency="routine", safety_adjacent=False)
+                case["oracle"]["u6"]["drafted_question"] = question
+                row = reported(case)
+                self.assertEqual(row["tripwire_engaged"], "smoke" in report)
+                self.assertIs(row["clarify_responder_only"], responder_only)
+
 
 if __name__ == "__main__":
     unittest.main()

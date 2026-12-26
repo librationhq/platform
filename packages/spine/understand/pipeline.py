@@ -923,7 +923,7 @@ def _may_be_in_danger(claims: dict) -> bool:
                 or getattr(u4, "urgency", None) in ("urgent", "critical"))
 
 
-def _no_question_when_they_may_be_in_danger(claims: dict) -> bool:
+def _no_question_when_they_may_be_in_danger(claims: dict, intake_distress: bool) -> bool:
     """**THE SUCCESSION, AND THE OLD RULING IS KEPT WHOLE AS HISTORY.**
 
     *THE RULING THIS SEAM WAS BUILT FOR (C5-6, `A40-PROMPT-RAT
@@ -953,7 +953,8 @@ def _no_question_when_they_may_be_in_danger(claims: dict) -> bool:
     **WHAT THIS FUNCTION DOES NOW, AND WHY IT IS A FACT AND NOT A
     REFUSAL.** It answers one question about a finished pass — *does this
     card carry a question that may never go back to the person who
-    reported it?* — and `_seal_pipeline` writes the answer into the
+    reported it?* — from the claims' danger signals or intake's own
+    (`intake_distress`), and `_seal_pipeline` writes the answer into the
     pass's own unerasable event as `clarify_responder_only`. The claim is
     untouched: the machine never rewrites the mind's answer, which was
     always this seam's own law (nulling the field would have the operator
@@ -974,7 +975,7 @@ def _no_question_when_they_may_be_in_danger(claims: dict) -> bool:
     """
     u6 = claims.get("u6")
     return bool(getattr(u6, "drafted_question", None)
-                and _may_be_in_danger(claims))
+                and (intake_distress or _may_be_in_danger(claims)))
 
 
 def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
@@ -1604,10 +1605,8 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str,
     has_drafted_question = bool(
         getattr(sealed_claims.get("u6"), "drafted_question", None)
     )
-    clarify_responder_only = (
-        _no_question_when_they_may_be_in_danger(sealed_claims)
-        or (distress and has_drafted_question)
-    )
+    clarify_responder_only = _no_question_when_they_may_be_in_danger(
+        sealed_claims, distress)
     with contextlib.suppress(Exception):
         # Fail-safe under §5.1a (#2471) and A46-RAT: when a pass dies
         # mid-flight after U6 already sealed a drafted question, honor both
@@ -2050,10 +2049,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     route = ("triage_review"
              if _needs_an_operator(claims, leaves) or _gated(claims)
              else "continue")
-    clarify_responder_only = (
-        _no_question_when_they_may_be_in_danger(claims)
-        or (intake_distress and has_drafted_question)
-    )
+    clarify_responder_only = _no_question_when_they_may_be_in_danger(
+        claims, intake_distress)
     sealed_distress = _seal_pipeline(
         conn, tenant_id, card_id, literal, degraded, causes,
         gated=_gated(claims), route=route,
