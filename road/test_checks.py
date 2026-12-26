@@ -6704,9 +6704,13 @@ class Workflows(Tmp):
         self.assertIn("          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}", deal)
         # more options may follow, but nothing that would hide the exit code
         self.assertRegex(run_of(deal), r'^python3 road/suite\.py run --tree \. --job "\$GROUP"[ \w=./-]*$')
-        self.assertRegex(run_of(step["Did every needed job pass?"]),
-                         r"^python3 road/decide\.py verdict --jobs fast,suite,fixed(?: --[ \w=./-]*)?$")
+        result = step["Did every needed job pass?"]
+        self.assertRegex(run_of(result), r"^python3 road/decide\.py verdict --jobs fast,suite,fixed(?: --[ \w=./-]*)?$")
         self.assertEqual(job_key(jobs["checks"], "needs"), "[tier, fast, suite, fixed]")
+        self.assertEqual(job_key(jobs["checks"], "if"), "always()")  # skipped after a red job, it would hold nothing back
+        for one in (deal, result):
+            self.assertFalse([line for line in one if line.startswith("        if:")], one)  # a skipped step is a green job
+            self.assertEqual(run_of(one).count("--job"), 1)  # of two, the last one counts
         self.assertNotIn("continue-on-error", text)  # GitHub calls such a job a success
 
     def test_runner_guest_admission_and_fixture_provisioning(self):
