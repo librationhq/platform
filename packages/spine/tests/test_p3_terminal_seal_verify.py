@@ -447,8 +447,16 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         sig = inspect.signature(proof_export.verify_export_for_terminal_seal)
         self.assertEqual(
             list(sig.parameters.keys()),
-            ["conn", "tenant_id", "card_id", "trusted_ca_pem"],
+            ["conn", "tenant_id", "card_id", "trusted_ca_pem", "token_memory"],
         )
+        # the one object it accepts gets hashes and times, never the bundle:
+        # anything but the exact class is refused by the real `verify_export`
+        self.assertIsNone(sig.parameters["token_memory"].default)
+        refused, _, _ = proof_export.verify_export_for_terminal_seal(
+            conn, tenant_id=TENANT, card_id=CARD, trusted_ca_pem=b"fictional-ca",
+            token_memory=lambda *bundle: True)
+        self.assertEqual(refused.failed_layer, "unusable")
+        self.assertIn("exact TokenMemory", refused.detail)
 
         with (
             mock.patch.object(proof_export, "write_export", side_effect=_spy_write),

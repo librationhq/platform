@@ -156,6 +156,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -928,8 +929,113 @@ def _materialize_exact(value, *, allow_bytes: bool = True):
     return memo[id(value)], None
 
 
-def _token_refusal(token_der: bytes, digest: bytes,
-                   ca_pem: bytes) -> str | None:
+#: The longest a remembered token check may stand, and the most answers one
+#: memory holds (two to a token).
+TOKEN_MEMORY_SECONDS = 24 * 60 * 60
+TOKEN_MEMORY_ENTRIES = 8192
+
+
+class TokenMemory:
+    """Token checks that PASSED, kept by ONE long-running caller so its next
+    self-check does not ask openssl again over the same bytes. The worker's
+    loop makes one for its terminal organ, whose bundle carries every token
+    the campus ever earned. Nobody else passes one: an export a person
+    takes and the CLI ask openssl every time.
+
+    **ONLY OPENSSL'S ANSWER IS KEPT.** The caller still recomputes every
+    hash, leaf, root and range, and asks with what it recomputed.
+      * THE KEY is a sha256 over every byte openssl is given (the token, the
+        digest, the pinned CA), each behind its own length. Any other byte
+        is another key, and is asked.
+      * ONLY A PASS. A refusal, a timeout or an exception is never kept.
+      * THE CLOCK is openssl's other input, through the dates certificates
+        begin and end. So a pass is kept only when no date in the token or
+        in the pin's certificates lies inside the entry's life
+        (`_no_date_inside`): openssl's answer is then the same at every
+        instant of it, and it is asked for the first and the last by name
+        (`-attime`), so a step of the machine's clock during a call cannot
+        place an entry where openssl was not asked. A certificate that ends
+        sooner, or two of one authority with a gap between them, is asked
+        about on every call, as without a memory.
+      * THE AGE is spread by the key over the second half of
+        TOKEN_MEMORY_SECONDS: tokens first read together (a restart) do not
+        all come due together. A day, and not the certificate's whole life,
+        bounds what the key does not hold: the openssl installed here.
+      * BOUNDED: at TOKEN_MEMORY_ENTRIES what has aged out is dropped, and
+        if nothing has, the newest answer is not kept (dropping the oldest
+        would miss every token of a campus one larger than the bound).
+    It holds hashes and times, never a row or a token."""
+
+    def __init__(self):
+        self._kept: dict[bytes, tuple] = {}  # key -> (from, until, answer)
+
+    @staticmethod
+    def key(kind: bytes, *parts: bytes) -> bytes:
+        h = hashlib.sha256()
+        for part in (kind, *parts):
+            h.update(len(part).to_bytes(8, "big") + part)
+        return h.digest()
+
+    @staticmethod
+    def until(key: bytes, since: int) -> int:
+        spread = 1 + int.from_bytes(key[:4], "big") / 2**32
+        return int(since + TOKEN_MEMORY_SECONDS / 2 * spread)
+
+    def recall(self, key: bytes):
+        since, until, answer = self._kept.get(key, (0, -1, None))
+        return answer if since <= time.time() <= until else None
+
+    def keep(self, key: bytes, since: int, until: int, answer) -> bool:
+        """Whether it is kept: a full memory takes no new key."""
+        if key not in self._kept and len(self._kept) >= TOKEN_MEMORY_ENTRIES:
+            now = time.time()
+            self._kept = {k: v for k, v in self._kept.items()
+                          if v[0] <= now <= v[1]}
+            if len(self._kept) >= TOKEN_MEMORY_ENTRIES:
+                return False
+        self._kept[key] = (since, until, answer)
+        return True
+
+
+#: A certificate's date as DER writes it (RFC 5280 4.1.2.5), at every offset.
+_DATE_RE = re.compile(rb"(?=((?:[0-9]{2})?[0-9]{12})Z)")
+#: What stands between the parts of a date split into parts: a short length.
+_PART_RE = re.compile(rb"[^0-9Z]{0,20}[\0-\x0f]")
+
+
+def _no_date_inside(token_der: bytes, ca_pem: bytes,
+                    since: int, until: int) -> bool:
+    """True when nothing in the token or in the pin's certificates that
+    reads as a date lies in `since`..`until`, both included. It searches the
+    BYTES and knows no structure, so no certificate is missed for where it
+    lies; a date that is no certificate's (the token's own genTime) only
+    costs one more question. False too for a pin that is not all
+    certificates, and for digits that are no real date. A date split into
+    parts, which openssl reads and RFC 5280 (DER) forbids, is found too,
+    unless a part is itself in parts: that tag, 0x37, reads as a digit."""
+    pinned = re.findall(rb"-----BEGIN CERTIFICATE-----([^-]*)"
+                        rb"-----END CERTIFICATE-----", ca_pem)
+    if len(pinned) != ca_pem.count(b"-----BEGIN"):
+        return False
+    try:
+        for der in (token_der, *(base64.b64decode(
+                b"".join(p.split()), validate=True) for p in pinned)):
+            for text in (_DATE_RE.findall(der)
+                         + _DATE_RE.findall(_PART_RE.sub(b"", der))):
+                if len(text) == 12:
+                    text = (b"19" if text >= b"50" else b"20") + text
+                at = datetime(int(text[:4]), *(
+                    int(text[i:i + 2]) for i in range(4, 14, 2)),
+                    tzinfo=timezone.utc).timestamp()
+                if since <= at <= until:
+                    return False
+    except ValueError:
+        return False
+    return True
+
+
+def _token_refusal(token_der: bytes, digest: bytes, ca_pem: bytes,
+                   memory: TokenMemory | None = None) -> str | None:
     """Why the token does NOT verify over `digest` against the pinned CA —
     `ts-verify failed`, or `imprint algorithm not sha256` — or None when it
     does. `-digest` compares the imprint's bytes, never its algorithm, so
@@ -941,6 +1047,10 @@ def _token_refusal(token_der: bytes, digest: bytes,
         return "ts-verify failed"
     if type(ca_pem) is not bytes or not ca_pem:
         return "ts-verify failed"
+    if memory is not None:
+        key = memory.key(b"verified", token_der, digest, ca_pem)
+        if memory.recall(key):
+            return None
     with tempfile.TemporaryDirectory() as d:
         tp = os.path.join(d, "token.tsr")
         cp = os.path.join(d, "ca.crt")
@@ -948,23 +1058,49 @@ def _token_refusal(token_der: bytes, digest: bytes,
             f.write(token_der)
         with open(cp, "wb") as f:
             f.write(ca_pem)
-        r = subprocess.run(
-            ["openssl", "ts", "-verify", "-digest", digest.hex(),
-             "-in", tp, "-CAfile", cp],
-            capture_output=True, timeout=_TIMEOUT)
-        if (r.returncode != 0
-                or b"Verification: OK" not in r.stdout + r.stderr):
+        verify = ["openssl", "ts", "-verify", "-digest", digest.hex(),
+                  "-in", tp, "-CAfile", cp]
+        # with a memory openssl is told the instant, and the entry begins
+        # at that one; without, openssl reads the clock itself
+        since = int(time.time())
+        as_of = [] if memory is None else ["-attime", str(since)]
+        if not _says_ok(subprocess.run(
+                [*verify, *as_of], capture_output=True, timeout=_TIMEOUT)):
             return "ts-verify failed"
         text = subprocess.run(
             ["openssl", "ts", "-reply", "-in", tp, "-token_out", "-text"],
             capture_output=True, text=True, timeout=_TIMEOUT).stdout
-    if not text.partition("\nMessage data:\n")[0].endswith(
-            "\nHash Algorithm: sha256"):
-        return "imprint algorithm not sha256"
+        if not text.partition("\nMessage data:\n")[0].endswith(
+                "\nHash Algorithm: sha256"):
+            return "imprint algorithm not sha256"
+        if memory is not None:
+            until = memory.until(key, since)
+            # the genTime, from the text just read (`_gen_time` reads the
+            # same command's): it is in the token's bytes, so no clock moves it
+            at = _time_in(text)
+            # the look-ahead takes the place of `_gen_time`'s own read, so
+            # it is asked only when that one is spared: a token a full
+            # memory has no room for costs what it costs without a memory
+            kept = at is not None and memory.keep(
+                memory.key(b"genTime", token_der), since, until, at)
+            try:
+                if kept and _no_date_inside(
+                        token_der, ca_pem, since, until) and _says_ok(
+                        subprocess.run([*verify, "-attime", str(until)],
+                                       capture_output=True,
+                                       timeout=_TIMEOUT)):
+                    memory.keep(key, since, until, True)
+            except (OSError, subprocess.SubprocessError):
+                pass  # it verifies now, and is not remembered
     return None
 
 
-def _gen_time(token_der: bytes) -> datetime | None:
+def _says_ok(r) -> bool:
+    return r.returncode == 0 and b"Verification: OK" in r.stdout + r.stderr
+
+
+def _gen_time(token_der: bytes,
+              memory: TokenMemory | None = None) -> datetime | None:
     """The token's genTime — the instant the authority signed — in UTC; None
     if none renders. Read ONLY from the SIGNED TimeStampToken inside the
     reply: `ts -reply -token_out -text` prints that token's TSTInfo and
@@ -976,6 +1112,10 @@ def _gen_time(token_der: bytes) -> datetime | None:
     first version reported it for a genuine token."""
     if type(token_der) is not bytes or not token_der:
         return None
+    if memory is not None:
+        at = memory.recall(memory.key(b"genTime", token_der))
+        if at is not None:
+            return at
     with tempfile.TemporaryDirectory() as d:
         tp = os.path.join(d, "token.tsr")
         with open(tp, "wb") as f:
@@ -983,8 +1123,11 @@ def _gen_time(token_der: bytes) -> datetime | None:
         r = subprocess.run(["openssl", "ts", "-reply", "-in", tp,
                             "-token_out", "-text"],
                            capture_output=True, timeout=_TIMEOUT)
-    m = re.search(r"^Time stamp: (.+) GMT$",
-                  r.stdout.decode("ascii", "replace"), re.M)
+    return _time_in(r.stdout.decode("ascii", "replace"))
+
+
+def _time_in(text: str) -> datetime | None:
+    m = re.search(r"^Time stamp: (.+) GMT$", text, re.M)
     if m is None:
         return None
     t = m.group(1)  # "Sep 24 08:23:01 2026", or "…:01.863 2026" if the TSA
@@ -1106,7 +1249,8 @@ def _verify_leaf_sources(events):
 
 
 def verify_export(export: dict, *, trusted_ca_pem: bytes,
-                  expected_head: dict | None = None) -> VerifyResult:
+                  expected_head: dict | None = None,
+                  token_memory: TokenMemory | None = None) -> VerifyResult:
     """Verify an export end to end against a PINNED, caller-supplied CA.
     No DB, no trust in our producers, no trust in the export's own CA.
 
@@ -1117,10 +1261,17 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     cannot be told from the complete record by inspection alone (D-141 /
     the reckoning's BLOCKER). Pinning the head closes that gap; WITHOUT a
     pin the verdict still passes but its `detail` says the head is
-    unpinned, because a self-contained bundle cannot prove its own head."""
+    unpinned, because a self-contained bundle cannot prove its own head.
+
+    `token_memory` is for ONE caller, the worker's own repeated self-check
+    (`TokenMemory` says what it may answer). Left out, as every other caller
+    leaves it, openssl is asked about every token on every call."""
     if type(trusted_ca_pem) is not bytes:
         return _fail("unusable", "the bundle cannot be read "
                      "(TypeError: trusted_ca_pem must be exact bytes)")
+    if token_memory is not None and type(token_memory) is not TokenMemory:
+        return _fail("unusable", "the bundle cannot be read "
+                     "(TypeError: token_memory must be an exact TokenMemory)")
     if expected_head is not None:
         if type(expected_head) is not dict:
             return _fail("unusable", "the bundle cannot be read "
@@ -1451,8 +1602,9 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 continue
             token = base64.b64decode(cp["tsa1_ref"])
             digest = _checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
-            if _token_refusal(token, digest, trusted_ca_pem) is None:
-                anchored.append((_gen_time(token), name))
+            if _token_refusal(token, digest, trusted_ca_pem,
+                              token_memory) is None:
+                anchored.append((_gen_time(token, token_memory), name))
             else:
                 failed.append((name, "timestamp"))
         if anchored:
@@ -1498,9 +1650,9 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 continue  # not a tenant checkpoint over this bundle's chain
             token = base64.b64decode(cp["tsa1_ref"])
             if _token_refusal(token, _checkpoint_digest(roots[to], first, to),
-                              trusted_ca_pem) is None:
+                              trusted_ca_pem, token_memory) is None:
                 if tenant_to is None:
-                    at = _gen_time(token)
+                    at = _gen_time(token, token_memory)
                     when = (at.isoformat().replace("+00:00", "Z") if at
                             else "an unreadable genTime")
                     lines.append(f"anchored: tenant chain seq {first}..{to} at "

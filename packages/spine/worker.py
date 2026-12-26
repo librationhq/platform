@@ -306,7 +306,7 @@ from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
                                         record_unsendable, release_deferred,
                                         resume_send, run_send, wall_clock)
 from packages.spine.proof.export import verify_export_for_terminal_seal
-from packages.spine.proof.verify import VerifyResult
+from packages.spine.proof.verify import TokenMemory, VerifyResult
 from packages.spine.reasons import (
     has_visible_character,
     require_canonical_uuid,
@@ -2866,7 +2866,8 @@ def _close_unverified_belt(conn, tenant_id: str, card_id: str, ask: str,
     return _active_correction_belt(conn, tenant_id, card_id, card)
 
 
-def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
+def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes,
+              token_memory: TokenMemory | None = None) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
     authority → `card.proof_finalized` → `resolved`. Anything less HOLDS at
@@ -2966,10 +2967,11 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     this beat seals — a garbage or tampered row over its root — is
     reported under `unverified`, a key present only when there is one.
     """
-    # ponytail: every attempt exports and verifies the WHOLE tenant (one
-    # openssl per card) and the gate has no per-beat bound (a bound would
-    # let ten guard-blocked cards starve every younger one — organ 9's
-    # lesson); ~~a per-tenant head checkpoint (export.py's named residual) and
+    # ponytail: every attempt exports and verifies the WHOLE tenant (~~one
+    # openssl per card~~ 2026-12-25: every row and hash, but openssl only for
+    # a token `token_memory` does not hold) and the gate has no per-beat
+    # bound (one would let ten guard-blocked cards starve every younger one
+    # — organ 9's lesson); ~~a per-tenant head checkpoint (export.py's named residual) and
     # a skip while the chain head has not moved are the upgrades.~~ —
     # NARROWED 2026-10-31 (proof-tenant-checkpoint round 2): the per-tenant
     # head checkpoint exists (`anchor.checkpoint_tenant`, signed by `_seal`)
@@ -3056,6 +3058,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 card_id=(pending or list(returning) or reentering
                          or list(closing))[0],
                 trusted_ca_pem=trusted_ca_pem,
+                **({"token_memory": token_memory}
+                   if token_memory is not None else {}),
             )
         )
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
@@ -3235,7 +3239,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          now: datetime | None = None, claimant: str | None = None,
          trusted_ca_pem: bytes | None = None,
          send_clock: datetime | None = None, send_budget=None,
-         member_code_budget=None) -> dict:
+         member_code_budget=None,
+         token_memory: TokenMemory | None = None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
@@ -3258,6 +3263,11 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     runs; a test may inject one, and it must carry a UTC offset. It is
     never derived from `now`, so a fixture date never decides a person's
     quiet hours.
+
+    **`token_memory` IS THE LOOP'S, NOT THE BEAT'S.** `run_forever` makes
+    one and hands it to every beat, for the terminal organ's self-check
+    alone (`proof/verify.py::TokenMemory`). Left out, every token is asked
+    of openssl on this beat, and nothing outlives it.
     """
     if send_clock is not None and send_clock.utcoffset() is None:
         raise ValueError(
@@ -3444,7 +3454,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # verify, so either missing moves nothing.
     organ("terminal",
           lambda: _terminal(conn, tenant_id=tenant_id, sign=sign,
-                            trusted_ca_pem=trusted_ca_pem),
+                            trusted_ca_pem=trusted_ca_pem,
+                            token_memory=token_memory),
           trusted_ca_pem if sign is not None else None,
           "sign + trusted_ca_pem (the anchor, and the authority the "
           "export is verified against)")
@@ -4140,6 +4151,8 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
     the process — a supervisor restarting a dead worker is recoverable.
     """
     tenant_id = _require_canonical_tenant_id(tenant_id)
+    # one per loop, so it outlives a reconnect and dies with the process
+    seams.setdefault("token_memory", TokenMemory())
     conn = None
     try:
         while True:
