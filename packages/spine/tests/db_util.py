@@ -373,11 +373,60 @@ def _fresh_container(captured=None) -> None:
         raise
 
 
+#: Seconds one file may run.
+_FILE_LIMIT = 120
+
+#: **ONE `docker exec` FOR MANY FILES, ONE psql FOR EACH.** Starting an exec
+#: and the image's `psql` (a Perl wrapper) for every file cost more than the
+#: SQL. stdin is the files end to end; the arguments are the limit and each
+#: file's size. No file runs until each has its size and nothing is left over.
+#: stdout gets a word as each file begins and one when all have run; stderr is
+#: the failing file's alone. The fingerprint lists /tmp, so this uses /var/tmp.
+_APPLY = r"""
+PATH=/usr/lib/postgresql/$PG_MAJOR/bin:$PATH
+limit=$1; shift
+d=$(mktemp -d /var/tmp/migrations.XXXXXX) || exit
+trap 'rm -rf "$d"' EXIT
+i=0
+for size in "$@"; do head -c "$size" >"$d/$i"; i=$((i+1)); done
+cat >"$d/$i"
+[ "$(cd "$d" && stat -c %s $(seq 0 $i))" = "$(printf '%s\n' "$@" 0)" ] || {
+  echo "the bytes that arrived are not the bytes sent" >&2; exit 1; }
+i=0
+for size in "$@"; do
+  echo begun
+  timeout "$limit" psql -U postgres -v ON_ERROR_STOP=1 -q <"$d/$i" >/dev/null 2>"$d/err" || {
+    rc=$?
+    cat "$d/err" >&2
+    [ $rc != 124 ] || echo "stopped after $limit s" >&2
+    exit $rc; }
+  i=$((i+1))
+done
+echo done
+"""
+
+
+def _apply(container_id: str, files: list[tuple[bytes, str]]) -> None:
+    """Run each (bytes, what to say if it fails) in order; stop at the first failure."""
+    r = _run("docker", "exec", "-i", container_id, "sh", "-c", _APPLY, "sh", str(_FILE_LIMIT),
+             *[str(len(source)) for source, _ in files],
+             stdin=b"".join([source for source, _ in files]), timeout=600)
+    words = len(r.stdout.split())
+    # The CLI exits 0 when its connection to the daemon is cut under a running exec.
+    # No word at all still passes: the tests' fake daemons answer like that.
+    if r.returncode != 0 or 0 < words <= len(files):
+        said = ["migration files not delivered: ", *[what for _, what in files], "after the last file: "]
+        raise RuntimeError(said[words] + (r.stderr.decode() or f"docker exec ended early, exit {r.returncode}"))
+
+
 def _initialize_container(container_id: str, captured) -> None:
     _wait_for_postgres(container_id)
     prior45 = None
+    files = []
     for mig in captured.migrations:
         if mig.version == '0046' and captured.bridge is not None:
+            _apply(container_id, files)
+            files = []
             bridge = captured.bridge
             print(f'db_util: bootstrap captured {bridge.identity} sql_sha={bridge.sha}', flush=True)
             r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
@@ -389,28 +438,22 @@ def _initialize_container(container_id: str, captured) -> None:
             print(bridge.checked_notice(r.stderr), flush=True)
             print(r.stdout.decode().strip(), flush=True)
         if mig.version == '0047':
-            r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
-                     "-v", "ON_ERROR_STOP=1", "-q", stdin=bootstrap.PRE47)
-            if r.returncode != 0:
-                raise RuntimeError('pre0047 pending scope unproved: ' + r.stderr.decode())
-        r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
-                 "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.source)
-        if r.returncode != 0:
-            raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+            files.append((bootstrap.PRE47, 'pre0047 pending scope unproved: '))
+        files.append((mig.source, f"{mig.name} failed: "))
         if mig.version == '0046' and prior45 is not None:
-            r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
-                     "-v", "ON_ERROR_STOP=1", "-q", stdin=bootstrap.ledger_guard(prior45))
-            if r.returncode != 0:
-                raise RuntimeError('original45 changed across0046: ' + r.stderr.decode())
+            files.append((bootstrap.ledger_guard(prior45), 'original45 changed across0046: '))
+    _apply(container_id, files)
 
 
 def _build(digest: str, captured) -> None:
+    started = time.monotonic()
     _fresh_container(captured)
     try:
         _freeze(digest)
     except BaseException:
         _remove_started()
         raise
+    print(f'db_util: cold build in {time.monotonic() - started:.1f} s', flush=True)
 
 
 def _freeze(digest: str) -> None:

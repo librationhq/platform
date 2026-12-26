@@ -2,7 +2,7 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, time, tomllib, types, unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -237,6 +237,63 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.cmd_run, tree, "4/4", 1)          # four groups, three modules: nothing to run
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
+
+    # /proc/stat's first line: user nice system idle iowait irq softirq steal, then two guest counts that user and nice
+    # already hold. From one reading to the next: 500 ticks, 180 of them work, 240 idle and 80 idle with a disk wait open.
+    TICKS = ("cpu  1000 10 500 9000 200 5 15 7 40 3\ncpu0 1 1 1 1 1 1 1 1 1 1\n",
+             "cpu  1100 30 540 9240 280 10 20 17 90 9\ncpu0 2 2 2 2 2 2 2 2 2 2\n")
+
+    def test_a_run_prints_the_cpus_it_used_on_one_line_and_that_line_moves_no_verdict(self):
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", "test_a\t2.0\ntest_b\t1.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        stat = os.path.join(self.dir, "stat")
+        rest = {}
+        for red in (False, True):
+            for end in (self.TICKS[1], "cpu  1100 30\n", None):  # a good second reading, a short one, none
+                put(self.dir, "stat", self.TICKS[0])
+                turn = f"os.remove({stat!r})" if end is None else f"pathlib.Path({stat!r}).write_text({end!r})"
+                tree = self.make(  # the counts turn inside a test: only a reading on each side of the processes sees both
+                    test_a="import os, pathlib, time, unittest\nclass A(unittest.TestCase):\n"
+                           f"    def test_it(self): time.sleep(0.5); {turn}\n",
+                    test_b=f"import unittest\nclass B(unittest.TestCase):\n    def test_it(self): self.assertFalse({red})\n")
+                with (self.subTest(red=red, end=end), contextlib.redirect_stdout(io.StringIO()) as out,
+                      patch.object(suite, "STAT", stat), patch.object(os, "cpu_count", return_value=4)):
+                    began = time.monotonic()
+                    self.assertEqual(suite.cmd_run(tree, "1/1", workers=2), int(red))
+                    took = time.monotonic() - began
+                    said = out.getvalue().splitlines()
+                    use = [line for line in said if "ROAD-CPU" in line]
+                    self.assertEqual(len(use), int(end == self.TICKS[1]), use)
+                    if use:
+                        self.assertRegex(use[0], r"^ROAD-CPU job=1/1 processes=2 cpus=4 busy=\d\.\d\d iowait=\d+\.\d\d counted=\d+\.\d\d seconds=\d+$")
+                        # 500 ticks of 4 CPUs over the time the processes took: more than the sleep, less than the whole call
+                        counted = float(re.search(r"counted=(\S+)", use[0]).group(1))
+                        self.assertTrue(1.25 / took - 0.01 <= counted <= 1.25 / 0.5 + 0.01, (took, use[0]))
+                        self.assertEqual(said.index(use[0]), len(said) - 2)  # the verdict's line stays the last
+                    # every other line the road prints about the run is what it was without this one
+                    kept = [re.sub(r"\d+\.\d|seconds=\d+", "N", line) for line in said if line.startswith(("ROAD-SE", "ROAD-SU"))]
+                    self.assertEqual(len(kept), 3)
+                    self.assertEqual(kept, rest.setdefault(red, kept))
+
+    def test_a_count_of_the_cpus_that_cannot_be_read_or_runs_backward_is_no_measurement(self):
+        def read(text):
+            with patch.object(suite, "STAT", put(self.dir, "stat", text)):
+                return suite.cpu_ticks()
+        first, second = map(read, self.TICKS)
+        with patch.object(os, "sysconf", side_effect={"SC_CLK_TCK": 250}.__getitem__):  # 500 ticks of 4 CPUs are 0.5 s
+            self.assertEqual(suite.cpu_use(first, second, 4, 0.5), "cpus=4 busy=1.44 iowait=0.64 counted=1.00")
+            # the same counts over 2 s: 320 idle ticks are 0.64 of a CPU, and the host kept what is missing from the work
+            self.assertEqual(suite.cpu_use(first, second, 4, 2), "cpus=4 busy=3.36 iowait=0.16 counted=0.25")
+            self.assertEqual(suite.cpu_use(first, second, 1, 0.5), "cpus=1 busy=0.00 iowait=0.64 counted=4.00")  # a wrong count of CPUs
+        for text in ("", "\n", "cpu\n", "cpu 1 2 3 4 5 6 7\n", "cpu 1 2 3 4 5 6 7 x\n", "cpu 1 2 3 4 5 6 7 \u00e9\n",
+                     "cpu0 1 2 3 4 5 6 7 8\n", "intr 1 2 3 4 5 6 7 8\n"):
+            self.assertIsNone(read(text), text)
+        for nowhere in (self.dir, os.path.join(self.dir, "none")):  # a folder, and no file
+            with patch.object(suite, "STAT", nowhere):
+                self.assertIsNone(suite.cpu_ticks())
+        for case in ((None, second, 4, 1), (first, None, 4, 1), (None, None, 4, 1), (first, first, 4, 1),
+                     (second, first, 4, 1), (first, second, None, 1), (first, second, 4, 0)):
+            self.assertIsNone(suite.cpu_use(*case), case)
 
     def test_noisy_setup_and_teardown_are_attributed_to_their_own_module_and_weights(self):
         # Reproduces the db_util startup-before-first-test-line bleed (#564 on #1186), plus
@@ -6969,7 +7026,9 @@ class Workflows(Tmp):
         self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
         self.assertIn("Two processes in each job", "\n".join(suite_lines))
 
-    def test_soak_full_ci_workflow_is_main_only_dispatch_walled_and_pinned(self):
+    def test_soak_full_ci_workflow_is_a_dispatch_on_a_branch_walled_and_pinned(self):
+        """Started by hand alone, on main or any other branch, never on a tag; it may read the repository and nothing more,
+        names no secret, and makes no result a rule of main reads."""
         text = workflow("soak-full-ci.yml")
         parsed = load_workflow(text)
         self.assertEqual(list(parsed["on"]), ["workflow_dispatch"])
@@ -6980,13 +7039,19 @@ class Workflows(Tmp):
         self.assertNotIn("actions/cache", text)
         found = jobs_of(text)
         self.assertEqual(list(found), ["fast", "suite", "fixed", "soak"])
-        guard = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+        # read from the parsed file: a job whose id is in quotes counts too, and no name can be one that main requires
+        self.assertEqual({job_id: job.get("name") for job_id, job in parsed["jobs"].items()},
+                         {"fast": "fast", "suite": "suite ${{ matrix.group }} of ${{ strategy.job-total }}", "fixed": "fixed", "soak": "soak"})
+        # every other checkout takes the commit the soak was started on, so a branch's numbers are the branch's
+        self.assertEqual([(job_id, step.get("name"), key.lower(), value) for job_id, job in parsed["jobs"].items()
+                          for step in job["steps"] for key, value in (step.get("with") or {}).items()
+                          if key.lower() in ("ref", "repository", "token")],
+                         [("fast", "The base's test source", "ref", "${{ steps.fast_base.outputs.sha }}")])
+        guard = "github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')"
         for job_id, lines in found.items():
             self.assertEqual(job_block(lines, "permissions"), ["contents: read"], job_id)
             expected_if = f"always() && {guard}" if job_id == "soak" else guard
             self.assertEqual(job_key(lines, "if"), expected_if, job_id)
-        self.assertIn("    name: suite ${{ matrix.group }} of 16", found["suite"])
-        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", found["suite"])
         self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed]")
         used = [line.split("uses:", 1)[1].strip() for line in text.split("\n") if re.match(r"\s*(- )?uses:", line)]
         self.assertTrue(used)
@@ -7005,6 +7070,35 @@ class Workflows(Tmp):
                 self.assertIn(exclusion, patterns, (step[0], exclusion))
         runs = [run_of(step) for step in steps(text)]
         self.assertEqual([r for r in runs if "${{" in r], [])
+
+    def test_a_soak_deals_the_whole_suite_in_the_shape_it_is_asked_for_and_in_the_gates_own_when_it_is_not_asked(self):
+        """The shape comes from two fixed lists and never from free text. For every number of jobs on offer the jobs are
+        1 to that number, so no part of the suite is left out, and the shape nobody chose is checks.yml's."""
+        parsed, gate = (load_workflow(workflow(name))["jobs"]["suite"] for name in ("soak-full-ci.yml", "checks.yml"))
+        inputs = load_workflow(workflow("soak-full-ci.yml"))["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual({name: (given["type"], given.get("options")) for name, given in inputs.items()},
+                         {"soak_label": ("string", None), "jobs": ("choice", ["8", "12", "16", "20", "32"]),
+                          "processes": ("choice", ["2", "3", "4"])})
+        table = re.fullmatch(r"\$\{\{ fromJSON\('([^']*)'\)\[inputs\.jobs\] \}\}", parsed["strategy"]["matrix"]["group"])
+        self.assertTrue(table, parsed["strategy"])
+        self.assertEqual(json.loads(table.group(1)), {n: list(range(1, int(n) + 1)) for n in inputs["jobs"]["options"]})
+        self.assertEqual(list(parsed["strategy"]["matrix"]), ["group"])
+        ran, at_the_gate = ({step.get("name"): step for step in job["steps"]}["One job of the suite"] for job in (parsed, gate))
+        self.assertEqual(ran["env"], {"GROUP": "${{ matrix.group }}/${{ strategy.job-total }}", "PROCESSES": "${{ inputs.processes }}"})
+        self.assertEqual(ran["run"], 'python3 road/suite.py run --tree . --job "$GROUP" --workers "$PROCESSES"')
+        self.assertEqual((str(len(gate["strategy"]["matrix"]["group"])), at_the_gate["run"]),
+                         (inputs["jobs"]["default"], ran["run"].replace('"$PROCESSES"', inputs["processes"]["default"])))
+        # Beyond the shape the two jobs are one job: a step that is skipped, a second list of jobs or a failure let
+        # through would leave tests out and stay green, in the gate as in the soak.
+        shape = ("name", "if", "needs", "strategy", "steps")
+        self.assertEqual({k: v for k, v in parsed.items() if k not in shape}, {k: v for k, v in gate.items() if k not in shape})
+        self.assertEqual({**parsed["strategy"], "matrix": gate["strategy"]["matrix"]}, gate["strategy"])
+        self.assertEqual(list(gate["strategy"]["matrix"]), ["group"])
+        self.assertEqual(parsed["steps"][:-1], gate["steps"][:-1])
+        self.assertEqual({**ran, "env": {"GROUP": ran["env"]["GROUP"]}, "run": at_the_gate["run"]}, at_the_gate)
+        whole = load_workflow(workflow("soak-full-ci.yml"))
+        self.assertEqual(list(whole), ["name", "on", "permissions", "jobs"])
+        self.assertIn('"verdict", "--jobs", "fast,suite,fixed"]', whole["jobs"]["soak"]["steps"][-1]["run"])
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
