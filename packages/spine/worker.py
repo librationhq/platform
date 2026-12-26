@@ -3551,6 +3551,10 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # sends after (`_SEND_CUT`), until a send pass comes back.
     # ponytail: a process fact. A fault that ends the whole process in every
     # early pass is met again after each start.
+    # ponytail: inside the life-safety tier the first approved goes first. An
+    # `urgent` notice sent early can use up the day's cap of people before a
+    # `critical` one approved while the next report is read, as it does today
+    # when no report waits.
     spent, sending = [0.0], [0.0]
     met: set[str] = set()
     refusals_told: dict[str, str] = {}

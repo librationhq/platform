@@ -49,8 +49,8 @@ import time
 SEND_BUDGET_SECONDS = 30.0
 
 #: PROVISIONAL (ruling 72; not yet registered, as above): how much of it the send passes among a beat's reports may
-#: use. The rest is for the pass after the last report, so a long fan-out begun early cannot leave nothing for an
-#: urgent notice approved while the reports were read.
+#: use. The rest is for the pass after the last report, in the dispatch organ's own order: what is still queued of a
+#: life-safety notice goes first, then a life-safety notice approved while the reports were read.
 EARLY_SEND_SECONDS = 20.0
 
 

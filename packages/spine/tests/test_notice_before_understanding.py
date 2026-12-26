@@ -7,7 +7,8 @@ corrections and life-safety notices alone. The ways that can fail, each a witnes
   (1) the notice still waits: approved before the beat, or while a report is read;
   (2) a later pass keeps the first pass's send clock or budget, and a second worker steals its live calls;
   (3) several passes together send for longer than one did, and the pages and the reports behind them wait;
-  (4) a long fan-out begun early leaves nothing for an urgent notice approved while the reports were read;
+  (4) a fan-out begun early takes the whole beat's seconds, and the last pass has none (what is left goes in the dispatch
+      organ's own order: a life-safety notice already begun before one approved later);
   (5) an early pass FAILS rows past the not-attempted bound which this same beat still has seconds, or a wire, to send;
   (6) an early pass takes a notice whose own clock has run out, or the expiry's work stands before the reading;
   (7) a freeze is sealed once per pass, or its lifting is not met on the same beat;
@@ -199,21 +200,34 @@ class ReadingAndSending(unittest.TestCase):
         self.assertEqual(self.states(first) + self.states(later), ["dispatched"] * 2)
 
     # ── (3), (4) the budget over every pass ────────────────────────────
-    def test_every_pass_together_sends_no_longer_than_ONE_did_and_an_urgent_notice_keeps_its_share(self):
-        big, _ = self.approved(130)
-        urgent, phones = self.drafted(3, urgency="critical")
+    def test_what_the_early_share_leaves_reaches_a_critical_notice_approved_WHILE_the_reports_were_read(self):
+        big, _ = self.approved(100)
+        critical, phones = self.drafted(3, urgency="critical")
         self.reports(3)
-        self.on_call[CARD_CALLS + 1] = lambda: wc.approve(self.client, urgent)
+        self.on_call[CARD_CALLS + 1] = lambda: wc.approve(self.client, critical)
+        self.beat()
+        early = [to for to, _, calls in self.sent if calls < 3 * CARD_CALLS]
+        self.assertEqual(len(early), EARLY_SEND_SECONDS / self.send_s)
+        self.assertEqual({to for to, _, _ in self.sent[-3:]}, set(phones.values()))
+        self.assertEqual(self.states(big) + self.states(critical), ["dispatched"] * 103)
+
+    def test_every_pass_together_sends_no_longer_than_ONE_did(self):
+        """130 people are more than a beat can text: their rest goes before a critical notice approved later."""
+        big, _ = self.approved(130)
+        critical, phones = self.drafted(3, urgency="critical")
+        self.reports(3)
+        self.on_call[CARD_CALLS + 1] = lambda: wc.approve(self.client, critical)
         out = self.beat()
         self.assertEqual(out["understanding"]["understood"], 3)
         self.assertEqual(len(self.sent), SEND_BUDGET_SECONDS / self.send_s,
                          "a beat with reports to read sends for longer, or shorter, than one without")
         early = [to for to, _, calls in self.sent if calls < 3 * CARD_CALLS]
         self.assertEqual(len(early), EARLY_SEND_SECONDS / self.send_s)
-        # the urgent one first in what was kept, ahead of the rest of the long one
-        self.assertEqual({to for to, _, _ in self.sent[len(early):len(early) + 3]}, set(phones.values()))
-        self.assertEqual(out["dispatch"]["released"][-1]["over_budget"], 13)
-        self.assertEqual(self.states(big).count("queued"), 13)
+        self.assertEqual(out["dispatch"]["released"][-1]["over_budget"], 10)
+        self.assertEqual((self.states(big).count("queued"), self.states(critical)), (10, []))
+        self.beat()
+        self.assertEqual({to for to, _, _ in self.sent[-3:]}, set(phones.values()))
+        self.assertEqual(self.states(big) + self.states(critical), ["dispatched"] * 133)
 
     # ── (11) the other way round ───────────────────────────────────────
     def test_sends_that_never_stop_coming_hold_a_report_back_by_the_early_share_and_no_more(self):
