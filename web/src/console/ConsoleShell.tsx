@@ -869,6 +869,7 @@ function FreezeSwitch(
   const [replacing, setReplacing] = useState(() => Boolean(replacement))
   const reviewNoticeRef = useRef<HTMLParagraphElement | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const signer = useRef<HTMLButtonElement | null>(null)
 
   const campusThrower = posture.campus_thrown_by !== undefined
     ? posture.campus_thrown_by
@@ -936,9 +937,24 @@ function FreezeSwitch(
     timer.current = null
     setHolding(false)
   }, [])
-  // A hold signs the words it started with: it ends when they change, or when
-  // the act is no longer ready.
-  useEffect(() => stop, [stop, reason, ready])
+  useEffect(() => stop, [stop])
+  // A re-read of the posture can disable the button under her hold, or take it
+  // away. A disabled button hears no Space let go, and a button that is gone
+  // hears nothing, so the window listens too. While the button is there, only
+  // its own pointer counts: another finger must not end her stop.
+  useEffect(() => {
+    if (!holding) return
+    const key = (e: KeyboardEvent) => { if (e.key === ' ') stop() }
+    const lifted = () => { if (!signer.current) stop() }
+    window.addEventListener('keyup', key)
+    window.addEventListener('pointerup', lifted)
+    window.addEventListener('pointercancel', lifted)
+    return () => {
+      window.removeEventListener('keyup', key)
+      window.removeEventListener('pointerup', lifted)
+      window.removeEventListener('pointercancel', lifted)
+    }
+  }, [holding, stop])
 
   async function commit() {
     stop()
@@ -1175,11 +1191,14 @@ function FreezeSwitch(
             className="reasonin"
             value={reason}
             disabled={sending}
-            onChange={(e) => { setRefused(null); setReason(e.target.value) }}
+            // Her own edit ends a hold; a re-read that empties the box does
+            // not, because a stop is never refused.
+            onChange={(e) => { stop(); setRefused(null); setReason(e.target.value) }}
           />
           <div className="actrow">
             <button
               type="button"
+              ref={signer}
               className={`fill signhold${throwing ? ' freezethrow' : ''}`
                 + `${holding ? ' holding' : ''}`}
               disabled={!ready}
@@ -1195,7 +1214,6 @@ function FreezeSwitch(
                 if (e.key === 'Enter') e.preventDefault()
                 if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
               }}
-              onKeyUp={(e) => { if (e.key === ' ') stop() }}
               onBlur={stop}
             >
               {/* A43 hold:freeze · A43-RAT 2026-08-15 */}

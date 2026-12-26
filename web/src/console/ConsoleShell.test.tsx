@@ -676,7 +676,7 @@ async function withFreeze({
   posture?: Record<string, unknown>
   session?: Record<string, unknown> | null
   answer?: [unknown, number]
-  onFreeze?: (init?: RequestInit) => [unknown, number]
+  onFreeze?: (init?: RequestInit) => [unknown, number] | Promise<[unknown, number]>
 } = {}) {
   const calls: Call[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
@@ -712,8 +712,8 @@ async function withFreeze({
       return Promise.resolve(jsonResponse(CALM_SERIOUS_EVENT))
     }
     if (url.includes('/send-posture/freeze')) {
-      const reply = onFreeze ? onFreeze(init) : answer
-      return Promise.resolve(jsonResponse(reply[0], reply[1]))
+      return Promise.resolve(onFreeze ? onFreeze(init) : answer)
+        .then((reply) => jsonResponse(reply[0], reply[1]))
     }
     return Promise.resolve(jsonResponse(posture))
   })
@@ -809,6 +809,94 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
       expect(throws(calls).map((c) => JSON.parse(String(c.init!.body)).reason))
         .toEqual([retyped])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // The rail reads again while she holds, because the answer to an act she sent
+  // from a mount she left arrives now, and the campus's switch has gone there
+  // and back meanwhile: the same position, a new episode, an empty box.
+  const pointer = (btn: Element) => fireEvent.pointerDown(btn, { pointerType: 'touch' })
+  const space = (btn: Element) => fireEvent.keyDown(btn, { key: ' ' })
+  it.each([
+    ['stop', 'held to the end, is sent once with the words she held on', pointer, null, 1],
+    ['stop', 'by Space, held to the end, is sent once with the words she held on', space, null, 1],
+    ['stop', 'let go early, is not sent', pointer, (btn: Element) => fireEvent.pointerUp(btn), 0],
+    // the browser sends a key's release to the body once the button is disabled
+    ['stop', 'by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0],
+    ['lift', 'let go early, is not sent', pointer, (btn: Element) => fireEvent.pointerUp(btn), 0],
+    ['lift', 'by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0],
+    ['stop', 'its button gone, let go early, is not sent', pointer, () => fireEvent.pointerUp(document.body), 0, 'frozen meanwhile'],
+    ['stop', 'its button gone, by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0, 'frozen meanwhile'],
+  ] as const)('a re-read that empties the box mid-hold: a %s, %s',
+     async (kind, _name, press, letGo, sent, gone?: string) => {
+    const [was, now] = kind === 'stop'
+      ? [FROZEN_POSTURE, OPEN_POSTURE] : [OPEN_POSTURE, FROZEN_POSTURE]
+    const episode = (n: number) => `11111111-0000-4000-8000-00000000000${n}`
+    const posture: Record<string, unknown> = { ...was, campus_episode: episode(2) }
+    let answer!: (reply: [unknown, number]) => void
+    const answered = new Promise<[unknown, number]>((r) => { answer = r })
+    const { container, calls } = await withFreeze({ posture, onFreeze: () => answered })
+    const armed = (words: string) => {
+      const btn = uncover(container)
+      fireEvent.change(container.querySelector('.reasonin')!, { target: { value: words } })
+      return btn
+    }
+    const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    try {
+      const earlier = armed('her earlier act')
+      vi.useFakeTimers()
+      pointer(earlier)
+      await pass(FREEZE_HOLD_MS)
+      expect(throws(calls)).toHaveLength(1)
+      vi.useRealTimers()
+      Object.assign(posture, now, { campus_episode: episode(3) })
+      await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+      await waitFor(() => expect(container.querySelector('.freezebox')).toBeNull())
+      await act(async () => { router.history.back() })
+      await waitFor(() => expect(container.querySelector('.freezecover')).toBeTruthy())
+
+      const btn = armed('the words she holds on')
+      vi.useFakeTimers()
+      press(btn)
+      await pass(1000)
+      const reply = { ...posture }
+      Object.assign(posture, gone ? FROZEN_POSTURE : {}, { campus_episode: episode(5) })
+      await act(async () => { answer([reply, 200]) })
+      await pass(500)
+      if (gone) {
+        expect(btn.isConnected).toBe(false)
+      } else {
+        expect((container.querySelector('.reasonin') as HTMLInputElement).value).toBe('')
+        expect(btn.disabled).toBe(true)
+        expect(btn.classList.contains('holding')).toBe(true)
+      }
+      if (letGo) letGo(btn)
+      if (letGo && !gone) expect(btn.classList.contains('holding')).toBe(false)
+      await pass(FREEZE_HOLD_MS)
+      expect(throws(calls).slice(1).map((c) => JSON.parse(String(c.init!.body)).reason))
+        .toEqual(Array(sent).fill('the words she holds on'))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['key', (btn: Element) => fireEvent.keyDown(btn, { key: ' ' }),
+      (btn: Element) => fireEvent.keyUp(btn, { key: 'Shift' })],
+    ['finger', (btn: Element) => fireEvent.pointerDown(btn, { pointerType: 'touch' }),
+      () => fireEvent.pointerUp(document.body, { pointerType: 'touch' })],
+  ] as const)('another %s let go mid-hold does not end the stop', async (_name, press, other) => {
+    const { container, calls } = await withFreeze()
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!, { target: { value: 'a burst main' } })
+    vi.useFakeTimers()
+    try {
+      press(btn)
+      other(btn)
+      await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS) })
+      expect(throws(calls)).toHaveLength(1)
     } finally {
       vi.useRealTimers()
     }
