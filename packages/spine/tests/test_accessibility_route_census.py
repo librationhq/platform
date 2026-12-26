@@ -306,6 +306,7 @@ from starlette.routing import (
 from packages.spine.api import app as api
 from packages.spine.api.ask_door import DoorPolicy
 from packages.spine.api.body_limit import RequestBodyLimitMiddleware
+from packages.spine.api.connect_bound import ConnectWait
 
 # Exact enrolled HTML-capable routes on `packages.spine.api.app.app`:
 # 10 server-rendered member routes plus `POST /api/reports` (which returns
@@ -344,6 +345,8 @@ _ALLOWED_STOCK_CONVERTOR_TYPES: tuple[type, ...] = (
     FloatConvertor,
     UUIDConvertor,
 )
+# It only sets how long the request waits for the database, and answers nothing itself.
+ALLOWED_MIDDLEWARE_CLASSES += (ConnectWait,)
 _ALLOWED_SAFE_THIRD_PARTY_DECORATORS: tuple[object, ...] = tuple(
     obj for obj in (getattr(_pydantic_dataclasses, "dataclass", None),) if obj is not None
 )

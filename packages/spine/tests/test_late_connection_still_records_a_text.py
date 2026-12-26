@@ -1,13 +1,13 @@
-"""A text whose database connection opens later than any door's bound is recorded.
+"""A text whose database connection opens later than a page waits is recorded.
 
 Nobody watches a screen for an inbound text, and nothing in this repository shows
 that a carrier sends it again. So on a slow but live database a safety report or
-a STOP must be written late, never dropped: no bound belongs on the webhooks.
+a STOP must be written late, never dropped.
 
-"Later than the bound" is an order of events, not a clock: the text's connection
-is held at a switch, unanswered, until a member door's own connection to the same
-switch, opened AFTER it, has run out of its wait. Then the switch lets it through
-to a real database.
+"Later than a page waits" is an order of events, not a clock: the text's connection
+is held at a switch, unanswered, until a page's own connection to the same switch,
+opened AFTER it, has run out of its wait. Then the switch lets it through to a real
+database.
 """
 import importlib
 import os
@@ -21,7 +21,6 @@ import psycopg
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
 
-from packages.spine.api.connect_bound import SEND_SECONDS, connect_wait
 from packages.spine.tests import db_util
 
 BOUND = 110             # a failure bound, under psycopg's 130 s
@@ -59,7 +58,7 @@ class LateConnectionStillRecordsAText(unittest.TestCase):
             conn.execute("SELECT set_config('app.tenant_id',%s,false)", (db_util.TENANT,))
             return conn.execute("SELECT count(*) FROM spine." + sql, args).fetchone()[0]
 
-    def test_a_report_and_a_stop_that_connect_after_every_bound_has_run_out_are_recorded(self):
+    def test_a_report_and_a_stop_that_connect_after_a_page_has_given_up_are_recorded(self):
         listener = socket.create_server(("127.0.0.1", 0))
         self.addCleanup(listener.close)
         env = patch.dict(os.environ, SPINE_TENANT_ID=db_util.TENANT, SPINE_SESSION_SECRET="fictional-secret",
@@ -84,9 +83,8 @@ class LateConnectionStillRecordsAText(unittest.TestCase):
         sent = {name: pool.submit(client.post, "/webhooks/sms/inbound", json=text)
                 for name, text in texts.items()}
         held = [listener.accept()[0] for _ in texts]        # every text's connection, unanswered
-        with self.assertRaises(psycopg.errors.ConnectionTimeout), connect_wait(SEND_SECONDS):
-            with self.api._conn():                          # opened after them, and out of its wait
-                self.fail("the switch answered")
+        # Opened after them, and out of its wait: it fails toward the emergency line.
+        self.assertEqual(client.get("/api/intake/safety-posture").json(), {"elevate_safety_line": True})
         self.assertEqual((self._count(reports), self._count(stops, STOPPER)), before)
         for near in held:
             _pass_through(near)
