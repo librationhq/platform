@@ -37,7 +37,8 @@ from packages.spine.tests import wired_campus as wc  # noqa: E402
 from packages.spine.tests.sms_provider_fake import FakeProvider  # noqa: E402
 
 T1 = wc.T1
-#: Short deadlines: a stall or a black-holed connect costs half a second, not twenty.
+#: For a port nothing answers on, only: a black-holed connect costs half a second, not twenty.
+#: A call to the live fake runs under the product's own deadlines, which no stall here comes near.
 FAST = {"connect_seconds": 0.5, "total_seconds": 1.5}
 NOT_REACHED = "not attempted: the provider could not be reached"
 
@@ -93,8 +94,8 @@ class _Wired(unittest.TestCase):
         self.addCleanup(fake.stop)
         return fake
 
-    def adapter(self, port):
-        return TwilioShapedSms(port=port, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER, **FAST)
+    def adapter(self, port, **deadlines):
+        return TwilioShapedSms(port=port, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER, **deadlines)
 
     def held_port(self):
         """A port bound and held for the whole test, never listening: nothing answers on it, and no other process
@@ -160,7 +161,7 @@ class TheBlip(_Wired):
         page = wc.breach_page(self.conn)
         notice, phone = self.approved({self.letters("dov"): {}, self.letters("eve"): {}})
         clock = wc.db_now(self.conn)
-        out = self.beat(self.adapter(self.held_port()), send_clock=clock)
+        out = self.beat(self.adapter(self.held_port(), **FAST), send_clock=clock)
         self.assertEqual(wc.attempts(self.conn, page), [], "the blip wrote an attempt for a page never sent")
         self.assertGreaterEqual(out["page_delivery"].get("not_attempted", 0), 1, out["page_delivery"])
         self.assertEqual({who: r[:2] for who, r in wc.rows(self.conn, notice).items()},
@@ -184,7 +185,7 @@ class TheBlip(_Wired):
         fay = self.letters("fay")
         notice, phone = self.approved({fay: {}})
         clock = wc.db_now(self.conn)
-        dead = self.adapter(self.held_port())
+        dead = self.adapter(self.held_port(), **FAST)
         self.beat(dead, send_clock=clock)
         self.assertEqual(wc.rows(self.conn, notice)[fay][:2], ("queued", NOT_REACHED))
         bound = send_mod.NOT_ATTEMPTED_BOUND

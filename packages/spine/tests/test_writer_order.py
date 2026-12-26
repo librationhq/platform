@@ -27,6 +27,11 @@ NOW, T1 = lifecycle_fixture.NOW, lifecycle_fixture.T1
 from packages.spine.triage.ratify import dispose_not_campus
 
 
+#: Seconds, and only against a hang, the outer above the inner: what one side
+#: may take to be seen, what the other may be held for, what one statement may run.
+SEEN_BOUND, HELD_BOUND, SQL_BOUND = 60, 120, 180
+
+
 class ObservedCursor(psycopg.Cursor):
     def execute(self, query, params=None, **kwargs):
         if self.connection.before_sql:
@@ -81,7 +86,7 @@ class WriterOrder(unittest.TestCase):
                                        cursor_factory=ObservedCursor)
         self.connections.append(c)
         c.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
-        c.execute("SET statement_timeout = '12s'")
+        c.execute(f"SET statement_timeout = '{SQL_BOUND}s'")
         if role == "spine_app":
             c.execute("SET ROLE spine_app")
         self.assertEqual(c.execute("SELECT current_user").fetchone()[0], role)
@@ -111,28 +116,31 @@ class WriterOrder(unittest.TestCase):
             if query.startswith(prefix):
                 setattr(conn, when, None)
                 reached.set()
-                if not release.wait(10):
+                if not release.wait(HELD_BOUND):
                     raise AssertionError("SQL progress barrier timed out")
 
         setattr(conn, when, hook)
         return reached, release
 
     def _wait_or_done(self, waiter, blocker, out):
-        deadline = time.monotonic() + 8
+        deadline = time.monotonic() + SEEN_BOUND
         pace = threading.Event()
-        while time.monotonic() < deadline:
+        while True:
+            late = time.monotonic() >= deadline     # read before the last look
             if out.get("done"):
                 return "finished"
             row = self.conn.execute("SELECT pg_blocking_pids(%s)",
                                     (waiter.info.backend_pid,)).fetchone()
             if blocker.info.backend_pid in row[0]:
                 return "blocked_by_first"
+            if late:
+                break
             pace.wait(.01)
         self.fail("neither completed nor observed waiting for the first writer")
 
     def _join(self, *threads):
         for t in threads:
-            t.join(15)
+            t.join(HELD_BOUND)
             self.assertFalse(t.is_alive(), "writer did not finish in its bound")
 
     def _readback(self, card):
@@ -211,7 +219,7 @@ class WriterOrder(unittest.TestCase):
         first, seat = self._conn(), self._conn()
         reached, release = self._pause(first, "UPDATE spine.cards SET base =")
         a, oa = self._start(lambda: self._end_card(first, card, completion))
-        self.assertTrue(reached.wait(8), "engine never reached its guarded write")
+        self.assertTrue(reached.wait(SEEN_BOUND), "engine never reached its guarded write")
         b, ob = self._start(lambda: self._draft(seat, card))
         progress = self._wait_or_done(seat, first, ob)
         release.set()
@@ -267,7 +275,7 @@ class WriterOrder(unittest.TestCase):
                 self.assertFalse(complete_protect(cur, tenant_id=T1,
                                                   card_id=card))
                 ready.set()
-                self.assertTrue(go.wait(10))
+                self.assertTrue(go.wait(HELD_BOUND))
                 return (approve(first) if waiting_act == "end" else
                         withdraw(first) if waiting_act == "reassess" else
                         reject(first))
@@ -279,7 +287,7 @@ class WriterOrder(unittest.TestCase):
                      entities=["space-d6-res"], now=NOW,
                      criteria_version="criteria/writer-order")}
         a, oa = self._start(parent_first)
-        self.assertTrue(ready.wait(8))
+        self.assertTrue(ready.wait(SEEN_BOUND))
         b, ob = self._start(calls[waiting_act])
         progress = self._wait_or_done(second, first, ob)
         go.set()
@@ -320,7 +328,7 @@ class WriterOrder(unittest.TestCase):
                 reached, release = self._pause(
                     seat, "INSERT INTO spine.audiences", when="after_sql")
                 a, oa = self._start(lambda: self._draft(seat, card))
-                self.assertTrue(reached.wait(8))
+                self.assertTrue(reached.wait(SEEN_BOUND))
                 b, ob = self._start(lambda: self._end_card(ending, card, completion))
                 progress = self._wait_or_done(ending, seat, ob)
                 release.set()
@@ -367,7 +375,7 @@ class WriterOrder(unittest.TestCase):
                         return complete_protect(cur, tenant_id=T1, card_id=card)
 
                 a, oa = self._start(write)
-                self.assertTrue(reached.wait(8))
+                self.assertTrue(reached.wait(SEEN_BOUND))
                 b, ob = self._start(evaluate)
                 progress = self._wait_or_done(evaluator, writer, ob)
                 release.set()
@@ -413,7 +421,7 @@ class WriterOrder(unittest.TestCase):
                                          actor_ref="ops-lead", reason="wrong draft")
 
                 a, oa = self._start(write)
-                self.assertTrue(reached.wait(8))
+                self.assertTrue(reached.wait(SEEN_BOUND))
                 # Reassessment has now committed its independent assessment.
                 old_before, new_before = self._readback(old_card), self._readback(new_card)
                 # Ordinary existing privilege/constraints, no disabled trigger:
@@ -483,7 +491,7 @@ class WriterOrder(unittest.TestCase):
         a, oa = self._start(lambda: reassess_notice(
             writer, tenant_id=T1, card_id=card, notice_id=notice,
             entities=["space-d6-res"], now=NOW, criteria_version="criteria/first-relook"))
-        self.assertTrue(reached.wait(8))
+        self.assertTrue(reached.wait(SEEN_BOUND))
         reassess_notice(self.conn, tenant_id=T1, card_id=card, notice_id=notice,
                         entities=["space-d6-res"], now=NOW,
                         criteria_version="criteria/newer-relook")
