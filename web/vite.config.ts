@@ -5,6 +5,9 @@ import react from '@vitejs/plugin-react'
 // runtime). In dev, /api proxies to the local FastAPI (uvicorn :8000).
 export default defineConfig({
   plugins: [react()],
+  // No preload links: when a preloaded script has failed, WebKit (Safari) does not ask for it again, not even after a
+  // reload, and `Refresh` could not bring the console back.
+  build: { modulePreload: false },
   server: {
     proxy: { '/api': 'http://127.0.0.1:8000' },
   },

@@ -23,15 +23,15 @@ export async function builtFiles() {
   return new Map(JSON.parse(stdout))
 }
 
-/** Opens `path`. For each request `lost(name)` says what goes wrong: `true` is a 404, as after a deploy; `'cut'` ends
- *  the connection without an answer; `'silent'` never answers. */
+/** Opens `path`. For each request `lost(name, url)` says what goes wrong: `true` is a 404, as after a deploy; `'cut'` ends
+ *  the connection without an answer; `'silent'` never answers. A promise holds the answer back. */
 export async function withPage(command, files, path, lost, use) {
   const asked = []
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     asked.push(request.url)
     const page = !request.url.startsWith('/api/') && !request.url.startsWith('/assets/')
     const name = page ? '/index.html' : request.url
-    const wrong = lost(name)
+    const wrong = await lost(name, request.url)
     if (wrong === 'cut') return void request.socket.destroy()
     if (wrong === 'silent') return
     const found = files.has(name) && !wrong

@@ -142,6 +142,26 @@ function RouteEffects() {
   return null
 }
 
+// The reload an operator asks for, once the page can be had: with the server away the browser would put its own error
+// page where the 911 line and the button stand. One question at a time, and it has an end: after 10 s, or with a click
+// on anything else, above all on 911 or the emergency link, which a late answer must not undo.
+let asking = false
+function askAgain({ currentTarget: button }: { currentTarget: HTMLButtonElement }) {
+  if (asking) return
+  asking = true
+  const question = new AbortController()
+  const limit = setTimeout(() => { question.abort() }, 10_000)
+  const leave = (event: Event) => { if (event.target !== button) question.abort() }
+  window.addEventListener('click', leave, true)
+  fetch(window.location.href, { cache: 'no-store', signal: question.signal })
+    .then((page) => { if (page.ok) window.location.reload() }, () => {})
+    .finally(() => {
+      asking = false
+      clearTimeout(limit)
+      window.removeEventListener('click', leave, true)
+    })
+}
+
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
 function Stranded({ missing = false, consoleMissing = false }: { missing?: boolean; consoleMissing?: boolean }) {
@@ -176,7 +196,7 @@ function Stranded({ missing = false, consoleMissing = false }: { missing?: boole
         {consoleMissing && (
           <p>
             The console could not be loaded.{' '}
-            <button type="button" onClick={() => { window.location.reload() }}>Refresh</button>
+            <button type="button" onClick={askAgain}>Refresh</button>
           </p>
         )}
         <a href="/">Go to the report form</a>
@@ -205,8 +225,8 @@ const emergencyRoute = createRoute({
 
 // The console is its own download, made when /console is opened: a member's page
 // does not carry it. When it does not arrive the operator gets a button at once,
-// and only a reload asks the network again. The scope that keeps unsent words,
-// `SeatMemoryScope`, stays in the page itself.
+// and only a press on it asks the network again. The scope that keeps unsent
+// words, `SeatMemoryScope`, stays in the page itself.
 let consoleMissing = false
 const ConsoleShell = lazyRouteComponent(
   () => import('./console/ConsoleShell').catch((cause: unknown) => {

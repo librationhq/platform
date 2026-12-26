@@ -46,7 +46,7 @@ it.each([['the script alone', ['js']], ['the script and the style sheet', ['js',
       expect(await page.evaluate(LINE_911)).toBe(true)
       await page.evaluate(`${REFRESH}.click()`)
       await page.until(SIGN_IN)
-      expect(pagesAsked(page.asked)).toBe(2)
+      expect(pagesAsked(page.asked)).toBe(3) // the press asks whether the page can be had, then loads it
     })
   }, 60_000)
 
