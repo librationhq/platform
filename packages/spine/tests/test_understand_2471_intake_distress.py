@@ -142,6 +142,9 @@ class _FakeCursor:
         if low.startswith("select c.card_id::text from spine.cards c where c.tenant_id = %s and c.card_id = any("):
             self._rows = []  # the same question, asked under the card's lock
             return
+        if low.startswith("select count(*) from spine.event_staging where tenant_id = %s and card_id = %s and literal = any("):
+            self._rows = [(1,)]  # one ratification, before the lock and under it
+            return
 
         if low.startswith("update spine.cards set base = 'understanding'"):
             tenant_id, card_id = params

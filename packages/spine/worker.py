@@ -2016,7 +2016,7 @@ _LIVE_PARAMS = (list(RATIFICATION_LITERALS), _REENTRY, _REENTRY)
 
 
 class _StoryWaits(Exception):
-    """A card has an event of its own that the chain does not hold yet."""
+    """What a step read of a card is not, or no longer, its whole story."""
 
 
 def _require_whole_story(conn, tenant_id: str, card_id: str,
@@ -2026,6 +2026,37 @@ def _require_whole_story(conn, tenant_id: str, card_id: str,
     `waits`: the step's own read found an event waiting."""
     if waits or cards_awaiting_fold(conn, tenant_id=tenant_id,
                                     card_ids=[card_id]):
+        raise _StoryWaits
+
+
+def _ratification_words(conn, tenant_id: str, card_id: str) -> int:
+    """How many ratifications and returns this card has, none of them still
+    waiting for the fold; while one waits, `_StoryWaits`. The fold marks a
+    copy `folded` in the transaction that writes its chain row, so who reads
+    the chain after this reads every word counted here. The staged copies are
+    kept for good (0131) and have an index by card
+    (`event_staging_card_literal`); the chain has none."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = ANY(%s) "
+            "HAVING bool_and(folded) IS NOT FALSE",  # no row while one waits
+            (tenant_id, card_id, [*RATIFICATION_LITERALS, _REENTRY]))
+        row = cur.fetchone()
+    if row is None:
+        raise _StoryWaits
+    return row[0]
+
+
+def _require_same_claims(conn, tenant_id: str, card_id: str,
+                         words: int) -> None:
+    """Under the card's lock, before the route: the whole story is in the
+    chain AND the claims are still what it says. `words` were counted before
+    the claims were read, and all of them were folded by then; with the same
+    number now, the chain has no other. (A second worker may have folded a
+    newer ratification in between, and then nothing waits.)"""
+    _require_whole_story(conn, tenant_id, card_id)
+    if _ratification_words(conn, tenant_id, card_id) != words:
         raise _StoryWaits
 
 
@@ -2185,6 +2216,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
     failures: list[dict] = []
     for card_id in cards:
         try:
+            words = _ratification_words(conn, tenant_id, card_id)
             claims = _ratified_claims(conn, tenant_id=tenant_id,
                                       card_id=card_id)
             if claims is None:  # raced away between the two reads
@@ -2207,8 +2239,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 urgency=effective_urgency,
                 calendar_window=window_at(now), now=now,
                 on_distress=_mark_distress,
-                under_lock=partial(_require_whole_story, conn, tenant_id,
-                                   card_id))
+                under_lock=partial(_require_same_claims, conn, tenant_id,
+                                   card_id, words))
             routed += 1
             if not isinstance(outcome, Assignment):
                 # A `RoutingException` — no owner resolved, so there is no
@@ -2249,7 +2281,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 urgency=effective_urgency,
                 safety_adjacent=effective_safety_adjacent)
             drafted += 1 if out["notice_id"] else 0
-        except _StoryWaits:  # a person acted since the window was read
+        except _StoryWaits:  # a person acted since the claims were read
             held.append(card_id)
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
             if _is_fatal_world(conn, exc):

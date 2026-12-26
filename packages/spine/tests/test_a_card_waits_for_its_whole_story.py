@@ -23,6 +23,7 @@ HOW THE RULE CAN FAIL, each held here through `worker.beat`:
 Every campus, person and event is fictional; the authority is a local one.
 """
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -113,7 +114,7 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
         self.admin.execute(
             "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, "
             "seat_ref, endpoint, set_by) VALUES (%s, 1, 'primary', "
-            "'fictional-on-call', '+15555550142', 'fictional-dean')",
+            "'fictional-on-call', '+12015550142', 'fictional-dean')",
             (self.campus,))
         release = f"fictional-graph/{self.campus[:8]}"  # no owner in it
         self.admin.execute(
@@ -252,16 +253,18 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
                           (json.dumps(codes),))
 
     def _beat(self):
-        out = worker.beat(
-            self.conn, tenant_id=self.campus, adapter=FakeWire(),
-            email_adapter=FakeMail(), sign=self.sign, trusted_ca_pem=self.ca,
-            window_at=lambda _now: "business_hours",
-            claimant="fictional-story-worker")
-        # Two have no seam here: understanding, which runs before the fold on
-        # reports, and the member's sign-in code, which knows no card.
+        with mock.patch.dict(os.environ,
+                             SPINE_SESSION_SECRET="test-session-secret"):
+            out = worker.beat(
+                self.conn, tenant_id=self.campus, adapter=FakeWire(),
+                email_adapter=FakeMail(), sign=self.sign,
+                trusted_ca_pem=self.ca,
+                window_at=lambda _now: "business_hours",
+                claimant="fictional-story-worker")
+        # One step has no seam here: understanding, which runs before the
+        # fold, on reports.
         self.assertEqual({n for n, r in out.items() if type(r) is dict
-                          and set(r) == {"unconfigured"}},
-                         {"understanding", "member_code"},
+                          and set(r) == {"unconfigured"}}, {"understanding"},
                          "a step did not run")
         return out
 
@@ -381,6 +384,50 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
         self._refuse()
         self._beat()
         self.assertEqual(self._base(gate), "resolved")
+
+    def test_claims_that_a_second_worker_s_fold_replaced_are_not_routed(self):
+        """A person ratifies a card again at one of three moments, and a
+        second worker folds that before the card is locked: nothing waits
+        there any more, and the chain says something else than was read."""
+        for moment in ("while the card before it is routed",
+                       "before its claims are read",
+                       "after its claims were read"):
+            with self.subTest(again=moment):
+                self._new_campus()
+                other = self._ratified(age=timedelta(minutes=1))
+                card, second = self._ratified(), self._session()
+                again, asked = [], []
+                read, route = worker._ratified_claims, worker.route_card
+
+                def a_person(now):
+                    if now == moment and not again:
+                        again.append(now)
+                        self._ratify(card, "claim.reratified", "critical")
+
+                def reading(*args, **kwargs):
+                    if kwargs["card_id"] == card:
+                        a_person("before its claims are read")
+                    return read(*args, **kwargs)
+
+                def routing(*args, **kwargs):
+                    if kwargs["card_id"] == other:
+                        a_person("while the card before it is routed")
+                    else:
+                        asked.append(kwargs["urgency"])
+                        a_person("after its claims were read")
+                        worker._seal(second, tenant_id=self.campus, sign=None)
+                    return route(*args, **kwargs)
+
+                with mock.patch.multiple(worker, _ratified_claims=reading,
+                                         route_card=routing):
+                    out = self._beat()
+                    self.assertEqual(
+                        (self._base(other), self._base(card)),
+                        ("routing_exception", "triaged"), asked)
+                    self.assertEqual(out["ratified"]["held"], [card])
+                    self._beat()
+                self.assertEqual(self._base(card), "routing_exception")
+                self.assertEqual(asked[-1], "critical")
 
     # ── W5 · the routing window ──────────────────────────────────────────
     def test_cards_that_wait_do_not_fill_the_routing_window(self):
