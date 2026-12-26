@@ -85,6 +85,7 @@ from packages.spine.store.anchor import (  # noqa: E402
 )
 from packages.spine.store.fold import _canonical  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tests.leaf_insert import leaves_sent  # noqa: E402
 from packages.spine.tests.local_tsa import WIDE, _generate_local_tsa  # noqa: E402
 
 T_2595 = "00000000-0000-4000-8000-000000259501"
@@ -237,18 +238,18 @@ class _StubCursor:
             ]
             return
         if q.startswith("INSERT INTO spine.card_merkle"):
-            tid, cid, eid, leaf = params
-            exists = any(
-                m["tenant_id"] == tid and m["event_id"] == eid
-                for m in self._conn.card_merkle
-            )
-            if not exists:
-                self._conn.card_merkle.append({
-                    "tenant_id": tid,
-                    "card_id": cid,
-                    "event_id": eid,
-                    "leaf_hash": bytes(leaf),
-                })
+            for tid, cid, eid, leaf in leaves_sent(sql, params):
+                exists = any(
+                    m["tenant_id"] == tid and m["event_id"] == eid
+                    for m in self._conn.card_merkle
+                )
+                if not exists:
+                    self._conn.card_merkle.append({
+                        "tenant_id": tid,
+                        "card_id": cid,
+                        "event_id": eid,
+                        "leaf_hash": leaf,
+                    })
             self._rows = []
             return
         if q.startswith("SELECT card_id, event_id, leaf_hash FROM spine.card_merkle"):

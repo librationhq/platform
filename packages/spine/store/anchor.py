@@ -677,11 +677,15 @@ def checkpoint_card(
         token_b64 = _sign_and_verify_checkpoint_token(sign, digest, ca_path)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        for (event_id, _seq, _rh), leaf in zip(rows, leaves):
-            cur.execute(
-                "INSERT INTO spine.card_merkle (tenant_id, card_id, event_id, "
-                "leaf_hash) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                (tenant_id, card_id, event_id, leaf))
+        # one statement for all of them, in event order (two workers on one
+        # card then wait for each other in one direction only)
+        cur.execute(
+            "INSERT INTO spine.card_merkle (tenant_id, card_id, event_id, "
+            "leaf_hash) SELECT %s, %s, l.event_id, l.leaf_hash "
+            "FROM unnest(%s::uuid[], %s::bytea[]) WITH ORDINALITY "
+            "AS l(event_id, leaf_hash, n) ORDER BY l.n ON CONFLICT DO NOTHING",
+            (tenant_id, card_id, [event_id for event_id, _seq, _rh in rows],
+             leaves))
         cur.execute(
             "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "
             "root_hash, tsa1_ref) VALUES (%s,%s,%s,%s,%s) "
