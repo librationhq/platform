@@ -940,6 +940,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
+            _redraft_owed=DEFAULT,
         ), patch.object(page_delivery, "beat", side_effect=fake_deliver):
             report = worker.beat(
                 beat_db,
@@ -975,6 +976,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
+            _redraft_owed=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={"unconfigured": "oncall_roster"}):
             report = worker.beat(
                 beat_db,

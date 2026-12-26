@@ -223,6 +223,9 @@ is now IMPOSSIBLE rather than merely refused.
     in the same beat as the understanding that produced it. A crash between
     the two leaves a routed card with no notice and no automated recovery —
     the same class `walk.py` already declares for its own seal/move gap.
+    *(2026-12-26: no longer so. `_redraft_owed`, at the end of the beat,
+    finds a card the machine routed whose draft was lost and drafts again;
+    `_draft_once` keeps that from becoming a second notice.)*
   * **Liveness WAS a log line and nothing more, and §11-A38 is now RULED
     (founder ruling C3-4, THE THIRD COUNCIL 2026-08-13, his words exactly:
     *"A38 HONEST MIDDLE (last-beat timestamp on the posture read — a fact,
@@ -282,8 +285,9 @@ from packages.spine.escalation import (AppealClockPartial,
 from packages.spine.paging import sweep_pages
 from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
+from packages.spine.notify.templates import select_and_fill
 from packages.spine.notify.wires import assemble_wires
-from packages.spine.notify.compose import OFF_SPAN
+from packages.spine.notify.compose import OFF_SPAN, URGENCY_CLASSES
 from packages.spine.notify.dispatch import (
     EpochStale,
     prioritize_pending_dispatches,
@@ -331,7 +335,7 @@ from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
-from packages.spine.understand.pipeline import BUDGETS
+from packages.spine.understand.pipeline import BUDGETS, _card_lease
 from packages.spine.understand.prompts import (
     graph_release_in_force, prompts_for as ratified_prompts)
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
@@ -760,6 +764,41 @@ def _card_intake_distress(conn, tenant_id: str, card_id: str) -> bool:
         return _intake_distress_engaged(cur, tenant_id, card_id)
 
 
+#: `r`: the newest routing of card `c`. By `staging_seq`, the order the rows
+#: were written in, never by a clock (0096).
+_NEWEST_ROUTING = (
+    "CROSS JOIN LATERAL (SELECT s.payload, s.staging_seq, s.created_at "
+    "FROM spine.event_staging s WHERE s.tenant_id = c.tenant_id "
+    "AND s.card_id = c.card_id AND s.literal = 'route.resolved' "
+    "ORDER BY s.staging_seq DESC LIMIT 1) r ")
+#: Whether audience 0 of card `c` got its draft after routing `r`. The seal and
+#: not `spine.notices`: a rejected or withdrawn draft was drafted all the same.
+_DRAFTED_SINCE = (
+    "EXISTS (SELECT 1 FROM spine.event_staging d WHERE "
+    "d.tenant_id = c.tenant_id AND d.card_id = c.card_id "
+    "AND d.literal = 'notice.drafted' AND d.staging_seq > r.staging_seq "
+    "AND d.payload->>'audience_idx' = '0')")
+
+
+def _draft_once(conn, *, tenant_id: str, card_id: str, draft=None, **how) -> dict:
+    """`assess_and_draft`, once for one routing, whichever worker gets there
+    first. `assess_and_draft` drafts again when it is called again, and since
+    `_redraft_owed` a second worker (two overlap at every deploy) can be on a
+    card this one has just routed. So each caller drafts under the card's lease
+    and asks the record first; a card already drafted answers like a card with
+    nobody to tell: no notice from this call. `draft` drafts in its place."""
+    with _card_lease(conn, tenant_id, card_id):
+        with conn.cursor() as cur:
+            cur.execute("SELECT " + _DRAFTED_SINCE + " FROM (SELECT "
+                        "%s::uuid AS tenant_id, %s::uuid AS card_id) c "
+                        + _NEWEST_ROUTING, (tenant_id, card_id))
+            row = cur.fetchone()
+        if row is not None and row[0] is True:
+            return {"notice_id": None}
+        return (draft or assess_and_draft)(
+            conn, tenant_id=tenant_id, card_id=card_id, **how)
+
+
 def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 now: datetime, se_now=None) -> dict:
     """Walk every pending card through the REAL pipeline, then draft.
@@ -883,7 +922,7 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             if live_se is not None:
                 suspended_mode_id = live_se.mode_id
                 break
-            out = assess_and_draft(
+            out = _draft_once(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 entities=walked["entities"],
                 owner_ref=walked["outcome"].owner_ref, now=now,
@@ -2190,7 +2229,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             # (`safety_adjacent` is what overrides a ROUTINE opt-out to
             # reach someone in danger, so losing it silently un-reaches
             # exactly the person the carve-out exists for).
-            out = assess_and_draft(
+            out = _draft_once(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 entities=list(claims["entities"]),
                 owner_ref=outcome.owner_ref, now=now,
@@ -2205,6 +2244,163 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                              "error": f"{type(exc).__name__}: {exc}"})
     return {"routed": routed, "drafted": drafted, "unclaimed": unclaimed,
             "failures": failures}
+
+
+# ── the draft a routed card is still owed ────────────────────────────────
+#: How long a card rests after its second assessment without a draft; twice as
+#: long after each further one, up to 16 minutes, and after two hours up to 64.
+#: An assessment is sealed for good. A card for whose notice there are no words
+#: gets no second one (`_draft_again`); a card that fails in any other way gets
+#: one at every try: at most 33 on the first day, 23 on each later one.
+OWED_DRAFT_REST_S = 60
+#: A try that ends the worker, or the beat, before the snapshot leaves no trace
+#: on the record. So a card without a trace is tried only when this process has
+#: gone on undisturbed for half as long as the card is routed, or this long:
+#: such a card ends the worker every ten minutes at worst, not at every beat.
+OWED_DRAFT_PROOF_S = 600
+_undisturbed_since = time.monotonic()
+
+#: THE QUESTION: which cards did the machine route, and no draft followed? `n`
+#: counts the snapshots since that routing: the tries the record knows. The
+#: order is by chance so that neither ten cards that fail for ever nor one that
+#: ends the worker can stand in front of the others at every pass.
+_OWED_DRAFTS = (
+    "SELECT c.card_id::text, r.payload FROM (SELECT tenant_id, card_id, resolve, "
+    "protect FROM spine.cards WHERE tenant_id = %(tenant)s AND base = 'active' "
+    "AND protect IN ('impact_assessing', 'guiding') "
+    "AND (%(card)s::uuid IS NULL OR card_id = %(card)s::uuid)) c "
+    + _NEWEST_ROUTING +
+    "CROSS JOIN LATERAL (SELECT count(*) AS tries, max(s.created_at) AS last, "
+    "(array_agg(s.payload->>'recipient_count' "
+    "ORDER BY s.staging_seq DESC))[1] AS found "
+    "FROM spine.event_staging s WHERE s.tenant_id = c.tenant_id "
+    "AND s.card_id = c.card_id AND s.literal = 'impact.assessed' "
+    "AND s.staging_seq > r.staging_seq) n "
+    # a card a person placed by hand (`override`) gets no draft yet: #2156
+    "WHERE r.payload #>> '{_actor,type}' = 'system_job' "
+    "AND NOT " + _DRAFTED_SINCE + " "
+    # its audience was seated, and at the newest look nobody of it was left:
+    # recorded, as on a first look, and a person can discharge it
+    "AND (c.protect <> 'guiding' OR n.found IS DISTINCT FROM '0') "
+    # a person discharged this audience, so no draft could be approved for it;
+    # or the repair is confirmed and a person can discharge it. Without a slot
+    # there is nothing to discharge, and only a draft lets the card end.
+    "AND NOT EXISTS (SELECT 1 FROM spine.audiences a "
+    "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+    "AND a.audience_idx = 0 AND (a.status = 'discharged' "
+    "OR a.status = 'unserved' AND c.resolve = 'verified_resolved')) "
+    "AND CASE WHEN n.tries = 0 THEN %(lived)s >= LEAST(%(proof)s, "
+    "extract(epoch FROM now() - r.created_at) / 2) "
+    "ELSE n.tries = 1 OR now() - n.last >= make_interval(secs => "
+    "%(rest)s * 2 ^ LEAST(n.tries - 2, "
+    "CASE WHEN n.tries > 12 THEN 6 ELSE 4 END)) END "
+    "ORDER BY random() LIMIT %(limit)s")
+
+
+def _owed_drafts(conn, *, tenant_id: str, card_id: str | None = None) -> list:
+    """`(card_id, the routing's payload)` of up to ten cards owed a draft; with
+    `card_id`, that card alone. Bounded in time: a question asked at every beat
+    may fail, never hang."""
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT set_config('statement_timeout', '5s', true)")
+        cur.execute(_OWED_DRAFTS, {
+            "tenant": tenant_id, "card": card_id,
+            "lived": time.monotonic() - _undisturbed_since,
+            "proof": OWED_DRAFT_PROOF_S, "rest": OWED_DRAFT_REST_S,
+            "limit": CARDS_PER_BEAT})
+        return cur.fetchall()
+
+
+def _lost_draft(conn, *, tenant_id: str, card_id: str, routing: dict) -> dict:
+    """What the first try drafted from, read back from the record: the owner
+    and the places the routing sealed; the class from the ratification when a
+    person's claims were routed (no model run named), else from U4's answer.
+    Distress at the routing raises it, as in both organs; distress since then
+    `assess_and_draft` asks about itself. A class nobody can read is `None`:
+    the approver sees the unclassified sentence, and such a notice is never
+    held for quiet hours (0075)."""
+    if routing.get("issue_class_run") is None:
+        said = _ratified_claims(conn, tenant_id=tenant_id, card_id=card_id)
+    else:
+        with conn.cursor() as cur:
+            cur.execute("SELECT output FROM spine.ai_runs WHERE tenant_id = %s "
+                        "AND card_id = %s AND step = 'u4' "
+                        "ORDER BY created_at DESC, run_id DESC LIMIT 1",
+                        (tenant_id, card_id))
+            row = cur.fetchone()
+        said = row[0] if row else None
+    said = said if isinstance(said, dict) else {}
+    distress = routing.get("intake_distress") is True
+    urgency = said.get("urgency")
+    return {
+        "entities": list(said.get("entities") or (
+            *routing["reached"], *routing["unknown_entities"])),
+        "owner_ref": routing["owner_ref"],
+        "urgency": ("critical" if distress else
+                    urgency if urgency in URGENCY_CLASSES else None),
+        "safety_adjacent": distress or said.get("safety_adjacent") is True}
+
+
+def _draft_again(conn, *, tenant_id: str, card_id: str, entities: list,
+                 urgency: str | None, **how) -> dict:
+    """`assess_and_draft` for a card that lost its draft. A card at `guiding`
+    got as far as its seat, so it was the notice that failed: ask first, by
+    reading alone, whether there are words for it, and raise if there are none.
+    Only then is the card assessed again, so nothing is sealed in vain, and the
+    draft is for those who are there now, not for those of the first try."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT protect FROM spine.cards WHERE tenant_id = %s "
+                    "AND card_id = %s", (tenant_id, card_id))
+        seated = cur.fetchone() == ("guiding",)
+    if seated:
+        distress = _card_intake_distress(conn, tenant_id, card_id)
+        select_and_fill(conn, tenant_id=tenant_id, entities=entities,
+                        urgency="critical" if distress else urgency,
+                        harm_correction=False)
+    return assess_and_draft(conn, tenant_id=tenant_id, card_id=card_id,
+                            entities=entities, urgency=urgency, **how)
+
+
+def _redraft_owed(conn, *, tenant_id: str, now: datetime, se_now=None) -> dict:
+    """Draft for the cards that were routed and lost their draft: to an error,
+    to a worker that died, or to a serious-event mode that began in between.
+    Until 2026-12-26 nothing looked at such a card again: it stood on its desk
+    and nobody was asked whether to warn anyone.
+
+    It rests while a serious-event mode is live, as `_understand` does
+    (`_route_ratified` never asks for the mode, so it drafts during one). Each
+    card is asked about again when its turn comes, so what a person did while
+    the others were drafted is seen."""
+    global _undisturbed_since
+    from packages.spine.notify.serious_event import active_serious_event_mode
+    clock = se_now if se_now is not None else (lambda: now)
+    drafted, failures = 0, []
+    for card_id, _ in _owed_drafts(conn, tenant_id=tenant_id):
+        if _stop_requested() or active_serious_event_mode(
+                conn, tenant_id=tenant_id, now=clock(),
+                scope_zone=None) is not None:
+            break
+        try:
+            # The machine routes no shielded card (W6-3, `route_card`), so it
+            # drafts for none that was shielded since its routing.
+            if _card_is_elevated(conn, tenant_id, card_id):
+                continue
+            for _, routing in _owed_drafts(conn, tenant_id=tenant_id,
+                                           card_id=card_id):
+                out = _draft_once(
+                    conn, tenant_id=tenant_id, card_id=card_id, now=now,
+                    draft=_draft_again,
+                    **_lost_draft(conn, tenant_id=tenant_id,
+                                  card_id=card_id, routing=routing))
+                drafted += 1 if out["notice_id"] else 0
+        except Exception as exc:  # noqa: BLE001 — one card, never the campus
+            if _is_fatal_world(conn, exc):
+                _undisturbed_since = time.monotonic()
+                raise
+            failures.append({"card_id": card_id,
+                             "error": f"{type(exc).__name__}: {exc}"})
+    return {"drafted": drafted, "failures": failures}
 
 
 # ── organ 9: the work order (§5.3) ───────────────────────────────────────
@@ -3515,6 +3711,28 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     organ("member_code",
           lambda: _member_code(conn, tenant_id=tenant_id, adapter=sms_adapter, budget=member_code_budget),
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
+    # ── the draft a routed card is still owed ── after every organ, so an
+    # error, a slow card or a card that ends the worker costs this beat nothing
+    # else; before the mark, so a beat that dies here is not marked completed.
+    # Not a separate `organ()` because the organ list is bound. In the report
+    # only when it drafted or failed. Where neither organ that routes and
+    # drafts is configured, this one does not draft either.
+    if (understanding or window_at) and not _stop_requested():
+        try:
+            owed = _redraft_owed(conn, tenant_id=tenant_id, now=now,
+                                 **se_now_kw)
+            if any(owed.values()):
+                out["owed_draft"] = owed
+        except Exception as exc:  # noqa: BLE001 — never abort the beat
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                if fatal is exc:
+                    raise
+                raise fatal
+            out["errors"]["owed_draft"] = f"{type(exc).__name__}: {exc}"
+        if _conn_is_dead(conn):
+            raise psycopg.OperationalError(
+                "the connection closed during owed_draft")
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two
