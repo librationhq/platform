@@ -34,19 +34,26 @@ T1, OPS, OKAFOR = base.T1, base.OPS, base.OKAFOR
 ALARM = "There is smoke in the fictional Loop Hall {} stairwell right now."
 
 
+def _app_dsn():
+    return make_conninfo(db_util.DSN, options="-c role=spine_app")
+
+
+def _app_connection():
+    conn = psycopg.connect(_app_dsn(), autocommit=True)
+    conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+    return conn
+
+
 class ReadmittedAppeal(base._Campus):
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        app_dsn = make_conninfo(db_util.DSN, options="-c role=spine_app")
-        env = mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": app_dsn})
+        env = mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": _app_dsn()})
         env.start()
         cls.addClassCleanup(env.stop)
-        cls.app = psycopg.connect(app_dsn, autocommit=True)
+        cls.app = _app_connection()
         cls.addClassCleanup(cls.app.close)
-        cls.app.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (T1,))
 
     # ── fixtures ─────────────────────────────────────────────────────────
     def _queue(self, body):
@@ -316,12 +323,8 @@ class ReadmittedAppeal(base._Campus):
             "appeal": {"where": "Race Annex", "when": "Monday"}})
 
         def seat(handle):
-            conn = psycopg.connect(
-                make_conninfo(db_util.DSN, options="-c role=spine_app"),
-                autocommit=True)
+            conn = _app_connection()
             self.addCleanup(conn.close)
-            conn.execute("SELECT set_config('app.tenant_id', %s, false)",
-                         (T1,))
             return lambda: damper.readmit_quarantined(
                 conn, tenant_id=T1, quarantine_id=qid, operator_ref=handle,
                 reason="Fictional: cured.")
