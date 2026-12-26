@@ -106,6 +106,20 @@ The §IV-A order, from `DEPLOY_RUNBOOK.md` §IV-A, verbatim:
 
 (Beside step 7: before real use, every item of `WIRE_GATE_CHECKLIST.md` §4, its done bar, must hold.)
 (Beside step 1: before the service answers on a host reachable from outside, items 4a, 4c and 4d of `WIRE_GATE_CHECKLIST.md` must be closed, or the host must be reachable only from a private network.)
+(Beside step 1: the first deployment needs TWO applies. This text also creates
+the registry that must hold the first image, and a service that already exists
+ignores an image seated later. So, once the gate is open as `gate.tf` says:
+(a) `tofu apply -exclude=aws_apprunner_service.api -exclude=aws_ecs_service.heartbeat`
+(OpenTofu 1.9 or later) makes everything but the two services and what names them.
+(b) Build the image from main for `linux/amd64`, tag it with its commit, and push it
+with the applying hand's own login. `deploy-gate-a.yml` cannot push this first one:
+its role's policy names both services, so that policy is made only after them.
+(c) Seat that tag in `apprunner.tf` and `fargate.tf`, under review.
+(d) Do steps 2 and 3: the services read their secrets when they start.
+(e) A whole `tofu apply` then creates both services: that is the start in steps 4
+and 5. Later images go through the workflow, whose migrate job still waits for a
+ruled path. This order was checked against the text and a model, never against
+a real account.)
 (Step 3's "0001→0100 / 100 rows" is the runbook being stale on its own terms
 — the spec says so — and `infra/migrate.sh` therefore MEASURES the directory:
 111 files at build-measure, 2026-08-23, and the true count on the day it
