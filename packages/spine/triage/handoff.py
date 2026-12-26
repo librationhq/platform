@@ -490,7 +490,7 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
 #: Issue 1075 (DD-021, pull request 1120): what an emergency arriving now
 #: gets because of this artifact, in ONE statement at ONE moment of the
 #: database's clock. The runtime's own judgment (0127's discovery in
-#: `eh_episode_guard`, as 0146 replaced it, then `eh_invalid_reason` over the
+#: `eh_episode_guard`, then `eh_invalid_reason` over the
 #: episode it bound) cannot be called for a read: it takes an episode row.
 #: So the actors are the runtime's own `spine.eh_authority_actors` (the task
 #: owner is the artifact's owner, as discovery passes it) and the other

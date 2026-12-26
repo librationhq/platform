@@ -15,7 +15,7 @@ PG18 lexer/normalizer in `sql_migration_lexer.py`:
     network functions, the entire `pg_stat_*` prefix (`pg_stat_get_wal_receiver`,
     `pg_stat_get_activity`, `pg_stat_ssl`, `pg_stat_replication`, etc.), and
     PG18 spatial/network-only SQL operators; legacy `family` (0005) and `box`
-    (0127/0146) exemptions are pinned by exact SHA-256.
+    (0127 and the restatements of its guard) exemptions are pinned by exact SHA-256.
   - Invariant 4 (JSON/JSONB/XML/jsonpath Column Ratchet & Dynamic Person-Place
     Co-Location): ratchets unpinned `json`/`jsonb`/`xml`/`jsonpath` (and array /
     J-row composite) columns & function returns, blocks CTAS/`LIKE`/`INHERITS`/
@@ -74,7 +74,7 @@ MIGRATIONS_DIR = REPO_ROOT / "db" / "migrations"
 # Pin flags:
 #   C = landed policy-comment citation (Inv1 top-level comments only)
 #   F = legacy `family` column in 0005 (Inv2)
-#   B = legacy `box` PL/pgSQL variable in 0127/0146 (Inv2)
+#   B = legacy `box` PL/pgSQL variable in 0127 and the restatements of its guard (Inv2)
 #   J = landed JSONB columns/returns ratchet pin (Inv4)
 PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0002_sealed_store.sql": ("784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476", "J"),
@@ -96,6 +96,7 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0157_two_human_dual_control.sql": ("5885794243283b53bd1a5a42a9306b3956286972b1d83feb40935c8af74a3b69", "J"),
     "0165_operator_commands_have_finite_outcomes.sql": ("a924423676825c53fe2c2001bca8cfe31f3bea4413635587033aa258da2249f3", "J"),
     "0172_harm_risk_paging_triggers.sql": ("50c15e6189ca23e988544f51ddae6cd5cec24b7058f31d44c9bfcf658c1bbdb3", "J"),
+    "0174_a_shield_seat_never_keeps_an_emergency_handoff.sql": ("ce74915a9572eb9499ccd55e85afbe894f94b63d865732e8290d6a07f2f01f0a", "B"),
 }
 
 

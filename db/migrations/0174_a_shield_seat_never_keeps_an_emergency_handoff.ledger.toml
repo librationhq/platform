@@ -1,0 +1,12 @@
+# Issue #2510: ONE replaced function, `spine.eh_episode_guard()`, restated from
+# 0146 byte for byte except the owner test of its claim branch
+# (test_fold_seals_what_is_due.py's T3 compares the two texts and fails on a
+# drift). An owner who holds a shield seat no longer blocks another operator's
+# claim (a widening of one admission), and a claimant who holds one is refused
+# (a narrowing). Every other refusal stands. Re-witnessed in
+# test_p0_2510_shield_separation_pg.py by
+# test_an_operator_takes_over_from_an_owner_given_a_shield_seat.
+# Adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["CREATE OR REPLACE FUNCTION"]
+always_triggers = 0
+enable_rls = 0

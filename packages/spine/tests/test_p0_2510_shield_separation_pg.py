@@ -721,6 +721,16 @@ class ShieldSeparationPgTest(unittest.TestCase):
                         body={"request_id": str(uuid4()), "reason": "Initial pre-promotion claim."},
                     )
                     self.assertEqual(claimed_before["owner_status"], "active")
+                    # An active owner with no shield seat keeps the episode.
+                    with self.assertRaises(handoff.HandoffRefused) as owned:
+                        handoff.claim_handoff(
+                            t2_conn,
+                            tenant_id=t2,
+                            operator=t2_op,
+                            episode_id=t2_episode_id,
+                            body={"request_id": str(uuid4()), "reason": "Claim before promotion."},
+                        )
+                    self.assertEqual(owned.exception.code, "already_owned")
                     # Sanity: loads and reads valid before promotion
                     loaded = handoff.load_authority(
                         t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
@@ -733,8 +743,7 @@ class ShieldSeparationPgTest(unittest.TestCase):
                     self.assertIsNone(art_before["runtime_reason"])
                     # Promote owner to shield_backup -> load_authority must now refuse,
                     # read_artifact must report owner_unavailable, _episode must report
-                    # owner_status='unavailable', and claim_handoff must NOT refuse with
-                    # Python's already_owned!
+                    # owner_status='unavailable', and another operator's claim succeeds.
                     self.su_conn.execute(
                         "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
                         "VALUES (%s, 'fictional-owner', 'shield_backup', NULL, 'p0-2510-witness')",
@@ -755,31 +764,14 @@ class ShieldSeparationPgTest(unittest.TestCase):
                     )
                     self.assertEqual(card_read["episode"]["owner_handle"], "fictional-owner")
                     self.assertEqual(card_read["episode"]["owner_status"], "unavailable")
-                    # Under PR 1/2 (zero migrations), Python's claim_handoff passes its
-                    # ownership check (does NOT raise HandoffRefused('already_owned'))
-                    # and reaches UPDATE spine.emergency_handoffs where landed 0127:857
-                    # still raises eh_owner while active=true (cured in PR 2/2).
-                    with self.assertRaises(psycopg.errors.CheckViolation) as db_guard:
-                        handoff.claim_handoff(
-                            t2_conn,
-                            tenant_id=t2,
-                            operator=t2_op,
-                            episode_id=t2_episode_id,
-                            body={"request_id": str(uuid4()), "reason": "Reclaim from promoted shield seat."},
-                        )
-                    self.assertEqual(db_guard.exception.diag.constraint_name, "eh_owner")
-                    # Once deactivated, reclaim commits cleanly
-                    self.su_conn.execute(
-                        "UPDATE spine.operators SET active = false "
-                        "WHERE tenant_id = %s AND operator_id = %s",
-                        (t2, owner_oid),
-                    )
+                    # The promoted owner is still active, and another operator
+                    # takes the episode over.
                     reclaimed = handoff.claim_handoff(
                         t2_conn,
                         tenant_id=t2,
                         operator=t2_op,
                         episode_id=t2_episode_id,
-                        body={"request_id": str(uuid4()), "reason": "Reclaim after deactivation."},
+                        body={"request_id": str(uuid4()), "reason": "Reclaim from promoted shield seat."},
                     )
                     self.assertEqual(reclaimed["owner_handle"], "fictional-ratifier")
                     self.assertEqual(reclaimed["owner_status"], "active")
@@ -989,6 +981,86 @@ class ShieldSeparationPgTest(unittest.TestCase):
                 ).fetchone()[0]
             )
         return tid, t_conn, oids, created["artifact_id"], card_id, ep_id
+
+    def _claim_past_python(self, conn, tid, ep_id, operator_id):
+        """The claim's own UPDATE without claim_handoff's checks, so only the
+        database's guard judges it."""
+        request = {
+            "action": "claim", "tenant_id": tid, "actor_id": operator_id,
+            "body": {"request_id": str(uuid4()), "reason": "Fictional direct claim."},
+        }
+        with conn.transaction():
+            conn.execute("SELECT set_config('app.handoff_actor_id', %s, true)", (operator_id,))
+            conn.execute(
+                "UPDATE spine.emergency_handoffs SET owner_operator_id = %s, claim_request = %s "
+                "WHERE tenant_id = %s AND episode_id = %s",
+                (operator_id, json.dumps(request), tid, ep_id),
+            )
+
+    def test_an_operator_takes_over_from_an_owner_given_a_shield_seat(self):
+        """Through the console's routes: an active owner keeps the handoff until
+        they are given a shield seat; then another operator's claim succeeds,
+        and no shield seat's does. Each refusal is asked of the database's guard
+        too, past Python's own checks."""
+        tid, t_conn, oids, _aid, card_id, ep_id = self._seed_isolated_handoff_tenant(
+            suffix="takeover"
+        )
+
+        def claim(handle):
+            self._login(handle)
+            return self.client.post(
+                f"/api/console/emergency-handoffs/{ep_id}/claim",
+                json={"request_id": str(uuid4()), "reason": "Fictional takeover."},
+            )
+
+        def grant(handle, role):
+            self.su_conn.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, %s, %s, NULL, 'p0-2510-takeover')",
+                (tid, handle, role),
+            )
+
+        def refused_by_the_guard(handle):
+            with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                self._claim_past_python(t_conn, tid, ep_id, oids[handle])
+            self.assertEqual(caught.exception.diag.constraint_name, "eh_owner")
+
+        try:
+            with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": tid}):
+                # Control: the owner is active and holds no shield seat.
+                kept = claim("fictional-ep-owner")
+                self.assertEqual(kept.status_code, 409, kept.text)
+                self.assertEqual(kept.json()["detail"]["code"], "already_owned")
+                refused_by_the_guard("fictional-ep-owner")
+
+                grant("fictional-art-owner", "shield_officer")
+                grant("fictional-ratifier", "shield_backup")
+                self._login("fictional-ep-owner")
+                read = self.client.get(f"/api/console/cards/{card_id}/emergency-handoff")
+                self.assertEqual(read.status_code, 200, read.text)
+                self.assertEqual(read.json()["episode"]["owner_handle"], "fictional-art-owner")
+                self.assertEqual(read.json()["episode"]["owner_status"], "unavailable")
+
+                # A shield seat cannot take it, though its owner is a shield seat.
+                shield = claim("fictional-ratifier")
+                self.assertEqual(shield.status_code, 403, shield.text)
+                self.assertEqual(shield.json()["detail"]["code"], "shield_seat")
+                refused_by_the_guard("fictional-ratifier")
+
+                taken = claim("fictional-ep-owner")
+                self.assertEqual(taken.status_code, 200, taken.text)
+                self.assertEqual(taken.json()["owner_handle"], "fictional-ep-owner")
+                self.assertEqual(taken.json()["owner_status"], "active")
+            facts = t_conn.execute(
+                "SELECT payload->'_actor'->>'ref' FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s AND literal = 'redirect.handoff_progress' "
+                "AND payload->>'operation' = 'owner_claimed'",
+                (tid, card_id),
+            ).fetchall()
+            self.assertEqual(facts, [("fictional-ep-owner",)])
+        finally:
+            t_conn.close()
+            self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
     def test_sidekick_r2_promoted_episode_owner_and_zero_permit_burn_under_sweep(self):
         """Side-Kick R2 [P1] #1+#2:
