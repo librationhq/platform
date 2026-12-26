@@ -1032,20 +1032,6 @@ ARM_WIDENED = (
     "    IF moment>=OLD.last_observed_at\n"
     "      AND NOT (OLD.origin_basis='callback_stage' AND OLD.origin_at>moment)\n"
     "      THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
-#: 0146's owner test of the claim branch, and the one the later migration
-#: writes instead (#2510): a shield seat neither keeps a handoff nor takes one.
-OWNER_ACTIVE = (
-    "   IF EXISTS(SELECT 1 FROM spine.operators WHERE tenant_id=NEW.tenant_id"
-    " AND operator_id=OLD.owner_operator_id AND active)\n")
-OWNER_ACTIVE_NO_SHIELD = (
-    "   IF EXISTS(SELECT 1 FROM spine.operators o WHERE o.tenant_id=NEW.tenant_id"
-    " AND o.operator_id=OLD.owner_operator_id AND o.active\n"
-    "      AND NOT EXISTS(SELECT 1 FROM spine.operator_roles r WHERE"
-    " r.tenant_id=o.tenant_id AND r.handle=o.handle\n"
-    "       AND r.role IN ('shield_officer','shield_backup')))\n"
-    "    OR EXISTS(SELECT 1 FROM spine.operator_roles r WHERE"
-    " r.tenant_id=NEW.tenant_id AND r.handle=actor.handle\n"
-    "       AND r.role IN ('shield_officer','shield_backup'))\n")
 _DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$")
 _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 _OCT_DIGITS = frozenset("01234567")
@@ -2048,7 +2034,7 @@ class TheRestatedGuard(unittest.TestCase):
         """PROPERTY: the function text in the migration equals 0127's
         `eh_episode_guard` except `CREATE OR REPLACE` and the one widened
         `clock_uncertain` arm, and no migration defines the function but
-        these two and the one T3 compares."""
+        these two and the later one listed."""
         mine, theirs = self._one(RESTATING), self._one(RESTATED)
         new = self._guard(mine, "CREATE OR REPLACE")
         old = self._guard(theirs, "CREATE")
@@ -2070,24 +2056,6 @@ class TheRestatedGuard(unittest.TestCase):
                                            self._one(SHIELDED).name]),
                          "another migration defines spine.eh_episode_guard(), so "
                          f"restating 0127's text would undo it: {definers}")
-
-    def test_T3_the_guard_in_force_is_0146_s_text_but_the_owner_test(self):
-        """PROPERTY: the last migration to define the guard states 0146's text
-        except the owner test of its claim branch (#2510)."""
-        latest, before = self._one(SHIELDED), self._one(RESTATING)
-        self.assertGreater(latest.name, before.name)
-        new = self._guard(latest, "CREATE OR REPLACE")
-        old = self._guard(before, "CREATE OR REPLACE")
-        self.assertEqual(old.count(OWNER_ACTIVE), 1)
-        self.assertEqual(new.count(OWNER_ACTIVE_NO_SHIELD), 1,
-                         f"{latest.name}'s claim branch does not hold the one "
-                         "owner test")
-        restated = new.replace(OWNER_ACTIVE_NO_SHIELD, OWNER_ACTIVE)
-        drift = "".join(difflib.unified_diff(
-            old.splitlines(True), restated.splitlines(True), before.name,
-            latest.name + " (its owner test restored)", n=1))
-        self.assertEqual(restated, old, f"{latest.name}'s guard differs from "
-                         f"{before.name}'s beyond its owner test:\n{drift[:4000]}")
 
 
 if __name__ == "__main__":

@@ -96,7 +96,7 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0157_two_human_dual_control.sql": ("5885794243283b53bd1a5a42a9306b3956286972b1d83feb40935c8af74a3b69", "J"),
     "0165_operator_commands_have_finite_outcomes.sql": ("a924423676825c53fe2c2001bca8cfe31f3bea4413635587033aa258da2249f3", "J"),
     "0172_harm_risk_paging_triggers.sql": ("50c15e6189ca23e988544f51ddae6cd5cec24b7058f31d44c9bfcf658c1bbdb3", "J"),
-    "0174_a_shield_seat_never_keeps_an_emergency_handoff.sql": ("ce74915a9572eb9499ccd55e85afbe894f94b63d865732e8290d6a07f2f01f0a", "B"),
+    "0174_a_shield_seat_never_keeps_an_emergency_handoff.sql": ("0ed7cd4af3ab136956b72bb5094f950cd439610e745991a2662820ef05ab11ad", "B"),
 }
 
 

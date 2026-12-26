@@ -1,26 +1,27 @@
--- AN OWNER GIVEN A SHIELD SEAT NO LONGER KEEPS AN EMERGENCY HANDOFF (#2510).
+-- AN EMERGENCY HANDOFF CAN BE TAKEN OVER FROM AN OWNER GIVEN A SHIELD SEAT
+-- (#2510).
 --
--- WHY. A shield seat stands outside the dispatch chain (ruling 140), so
--- `triage/handoff.py` reports a handoff whose owner holds one as having no
--- available owner, and lets another operator claim it. The database's guard
--- still refused that claim (`eh_owner`) while the old owner was active, so
--- nobody could take the emergency over.
+-- WHY. 0137 made the two shield seats "seats of their own, outside the
+-- dispatch and approval chain". When this file was written,
+-- `packages/spine/roles.py` stated the same rule, and `triage/handoff.py`
+-- reported a handoff whose owner held one as having no available owner and
+-- let another operator claim it. The database's guard, as 0146 left it,
+-- refused that claim (`eh_owner`) while the old owner was active, so nobody
+-- else could take the emergency over until that owner was deactivated.
 --
--- WHAT THIS CHANGES. `spine.eh_episode_guard()` is replaced by 0146's own
--- body, byte for byte, except the owner test of its claim branch:
+-- WHAT THIS FILE CHANGES. It replaces `spine.eh_episode_guard()` with 0146's
+-- body, byte for byte, except the owner test of the claim branch:
 --   * an owner blocks a claim only while active AND holding no shield seat;
 --   * a claimant who holds a shield seat is refused, as `claim_handoff`
---     already refuses one.
--- Every other refusal stands. A shield seat is campus-wide by 0137's own
--- CHECK, so no zone is read.
+--     already refused one.
+-- Every other refusal is 0146's. No zone is read, because 0137's CHECK makes
+-- every shield seat campus-wide.
 --
--- WHAT IT DOES NOT CHANGE. `spine.eh_authority_actors` still asks only
--- whether the artifact's people are active; `triage/handoff.py` holds the
--- automatic contact when one of them holds a shield seat.
---
--- The trigger, its ENABLE ALWAYS state, the function's owner and its
--- invoker's rights are untouched: CREATE OR REPLACE keeps the same function.
--- No table, column, grant, state or event is added.
+-- WHAT THIS FILE LEAVES AS IT WAS. `spine.eh_authority_actors` (0127), which
+-- asked whether the artifact's people were active and not which seats they
+-- held. CREATE OR REPLACE keeps the function's owner, its privileges and the
+-- trigger that calls it, and this text, like 0146's, runs with the invoker's
+-- rights. No table, column, grant, state or event is added.
 
 BEGIN;
 

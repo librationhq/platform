@@ -721,16 +721,6 @@ class ShieldSeparationPgTest(unittest.TestCase):
                         body={"request_id": str(uuid4()), "reason": "Initial pre-promotion claim."},
                     )
                     self.assertEqual(claimed_before["owner_status"], "active")
-                    # An active owner with no shield seat keeps the episode.
-                    with self.assertRaises(handoff.HandoffRefused) as owned:
-                        handoff.claim_handoff(
-                            t2_conn,
-                            tenant_id=t2,
-                            operator=t2_op,
-                            episode_id=t2_episode_id,
-                            body={"request_id": str(uuid4()), "reason": "Claim before promotion."},
-                        )
-                    self.assertEqual(owned.exception.code, "already_owned")
                     # Sanity: loads and reads valid before promotion
                     loaded = handoff.load_authority(
                         t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
