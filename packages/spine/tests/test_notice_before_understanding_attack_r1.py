@@ -41,30 +41,34 @@ ROUND_S = 8.845  # a healthy completion, `pipeline.BREAKER`'s own measured figur
 TEXT_S = 0.25
 
 
+def _campus(case):
+    case.addCleanup(worker._SEND_CUT.clear)
+    case.enterContext(mock.patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN, SPINE_TENANT_ID=T1,
+                                      SPINE_SESSION_SECRET="test-session-secret"))
+    from fastapi.testclient import TestClient
+    from packages.spine.api.app import app
+    case.client = TestClient(app)
+    case.conn = psycopg.connect(db_util.DSN, autocommit=True)
+    case.addCleanup(case.conn.close)
+    case.ontology = wc.open_release(case.conn)
+    case.start = wc.db_now(case.conn)
+    case.t, case.calls, case.halls, case.on_first_call = 0.0, 0, 0, None
+    case.lock = threading.Lock()
+    case.enterContext(mock.patch.object(worker, "wall_clock", lambda: case.start + timedelta(seconds=case.t)))
+    case.enterContext(mock.patch.object(worker, "SendBudget", functools.partial(SendBudget, clock=lambda: case.t)))
+    case.mind = worker.Understanding(
+        call=case.model, prompts_for=prompts_for, model_for=lambda step: ("stub", "stub-model"),
+        taxonomy_release=worker._taxonomy_release_in_force(case.conn), window_at=wc.AFTER_HOURS,
+        health=DbProviderHealth(lambda: psycopg.connect(db_util.DSN, autocommit=True)))
+
+
 class AnUrgentNoticeAfterAnOrdinaryOne(unittest.TestCase):
     wire = "fake"
 
     def setUp(self):
         self.addCleanup(db_util.stop_db)
         db_util.start_db()
-        self.addCleanup(worker._SEND_CUT.clear)
-        self.enterContext(mock.patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN, SPINE_TENANT_ID=T1,
-                                          SPINE_SESSION_SECRET="test-session-secret"))
-        from fastapi.testclient import TestClient
-        from packages.spine.api.app import app
-        self.client = TestClient(app)
-        self.conn = psycopg.connect(db_util.DSN, autocommit=True)
-        self.addCleanup(self.conn.close)
-        self.ontology = wc.open_release(self.conn)
-        self.start = wc.db_now(self.conn)
-        self.t, self.calls, self.halls, self.on_first_call = 0.0, 0, 0, None
-        self.lock = threading.Lock()
-        self.enterContext(mock.patch.object(worker, "wall_clock", lambda: self.start + timedelta(seconds=self.t)))
-        self.enterContext(mock.patch.object(worker, "SendBudget", functools.partial(SendBudget, clock=lambda: self.t)))
-        self.mind = worker.Understanding(
-            call=self.model, prompts_for=prompts_for, model_for=lambda step: ("stub", "stub-model"),
-            taxonomy_release=worker._taxonomy_release_in_force(self.conn), window_at=wc.AFTER_HOURS,
-            health=DbProviderHealth(lambda: psycopg.connect(db_util.DSN, autocommit=True)))
+        _campus(self)
 
     def model(self, step, prompt, on_progress):
         with self.lock:
@@ -120,6 +124,7 @@ class AnUrgentNoticeAfterAnOrdinaryOne(unittest.TestCase):
         self.assertEqual(states, ["dispatched"] * 60,
                          f"an ordinary notice took the cap, and the urgent one is held: {out['dispatch']['refused']}")
 
+
 class TheReadingBehindTheSending(unittest.TestCase):
     """The sending now stands before the reading. So whatever ends, stops or lengthens it meets the reports unread:
 
@@ -130,7 +135,9 @@ class TheReadingBehindTheSending(unittest.TestCase):
     model, drafted = AnUrgentNoticeAfterAnOrdinaryOne.model, AnUrgentNoticeAfterAnOrdinaryOne.drafted
 
     def setUp(self):
-        AnUrgentNoticeAfterAnOrdinaryOne.setUp(self)
+        self.addCleanup(db_util.stop_db)
+        db_util.start_db()
+        _campus(self)
         self.on_first_call, self.texts, self.on_text = lambda: None, 0, None
 
     def send(self, *, endpoint, body, client_ref):
