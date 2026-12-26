@@ -7,8 +7,9 @@
 # them. Each test below applies one break of this change's own code in this
 # process, shows on its own fictional campus that the break names the wrong
 # seat, lets a shield seat hold, or writes a record that says what did not
-# happen (the control), and then runs the whole witness module under that
-# same break. A witness that stays green while the rule it guards is broken
+# happen (the control), and then runs the witness module under that same
+# break, the class that guards the rule (`GUARD`) first and the rest until it
+# fails. A witness that stays green while the rule it guards is broken
 # is the finding; each test fails until the witness goes red under its
 # break (the shape of `test_ungoverned_seat_clock_attack_1001.py`).
 #
@@ -123,6 +124,28 @@ def _start_db_with_the_broken_guard():
         conn.execute(_guard_without_from_holding())
 
 
+class _GuardFailed(unittest.TestResult):
+    """Ends the run at the first assertion that fails in the class `guard`.
+    An error, or a red in any other class, ends nothing: all of it runs."""
+
+    def __init__(self, guard):
+        super().__init__()
+        self.guard = guard
+
+    def _seen(self, test):
+        if type(test).__name__ == self.guard:
+            self.stop()
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        self._seen(test)
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err and issubclass(err[0], test.failureException):
+            self._seen(test)
+
+
 class _Attack(witness._Campus):
     """One campus per class; the witness module runs LAST in each test,
     because each of its classes builds its own database over this one."""
@@ -141,8 +164,13 @@ class _Attack(witness._Campus):
         with contextlib.ExitStack() as stack:
             for each in breaks:
                 stack.enter_context(each)
-            suite = unittest.TestLoader().loadTestsFromModule(witness)
-            result = unittest.TestResult()
+            # the class that guards the broken rule runs first, every other one
+            # after it until an assertion of the guard fails
+            suite = unittest.TestSuite(sorted(
+                unittest.TestLoader().loadTestsFromModule(witness),
+                key=lambda each: all(type(t).__name__ != self.GUARD
+                                     for t in each)))
+            result = _GuardFailed(self.GUARD)
             suite.run(result)
         # the witness's last class dropped the database on its way out:
         # build one again, so this class's own cleanup runs on its own
@@ -160,6 +188,7 @@ class _Attack(witness._Campus):
 
 # ── who holds her follow-up ────────────────────────────────────────────────
 class A1OwnerBeforeTheOnCall(_Attack):
+    GUARD = "WhoHoldsItRungByRung"
 
     def test_a_follow_up_held_by_the_on_call_over_its_notices_owner_turns_the_witness_red(
             self):
@@ -192,6 +221,7 @@ class A1OwnerBeforeTheOnCall(_Attack):
 
 
 class A2TheCurrentRostersBackup(_Attack):
+    GUARD = "AnOldRostersBackupIsNotNamed"
 
     def test_a_backup_taken_off_the_roster_holding_it_turns_the_witness_red(
             self):
@@ -223,6 +253,7 @@ class A2TheCurrentRostersBackup(_Attack):
 
 
 class A3AReassignedSeat(_Attack):
+    GUARD = "TheSeatWorkingTheCardHoldsIt"
 
     def test_a_seat_reassigned_off_the_card_holding_it_turns_the_witness_red(
             self):
@@ -267,6 +298,7 @@ class A3AReassignedSeat(_Attack):
 
 
 class A4AnAcknowledgedAssignee(_Attack):
+    GUARD = "TheSeatWorkingTheCardHoldsIt"
 
     def test_the_seat_working_the_card_passed_over_turns_the_witness_red(
             self):
@@ -304,6 +336,7 @@ class A4AnAcknowledgedAssignee(_Attack):
 
 
 class A5AHolderTurnedShield(_Attack):
+    GUARD = "AHolderTurnedShieldStopsHolding"
 
     def test_a_holder_granted_a_shield_role_still_holding_turns_the_witness_red(
             self):
@@ -339,6 +372,7 @@ class A5AHolderTurnedShield(_Attack):
 
 # ── what the record and the lane say ───────────────────────────────────────
 class A6AFallbackWindowCreditedToThePolicy(_Attack):
+    GUARD = "AWindowTheFallbackSetIsNotThePolicys"
 
     DESK, POLICY = "seat-zz-rev1041-desk", "policy-zz-rev1041-urgent"
 
@@ -376,6 +410,7 @@ class A6AFallbackWindowCreditedToThePolicy(_Attack):
 
 
 class A7StillNobodyWritesNothing(_Attack):
+    GUARD = "NobodyCanBeNamedThenSomeoneCan"
 
     def test_a_named_end_with_nobody_named_on_every_beat_turns_the_witness_red(
             self):
@@ -412,6 +447,7 @@ class A7StillNobodyWritesNothing(_Attack):
 
 
 class A8TheChainIsKept(_Attack):
+    GUARD = "TheHoldingIsKept"
 
     def test_a_holding_re_pointed_to_another_predecessor_turns_the_witness_red(
             self):
@@ -445,6 +481,7 @@ class A8TheChainIsKept(_Attack):
 
 
 class A9TheLaneListsEachFollowUpOnce(_Attack):
+    GUARD = "AHolderWhoLeavesStopsHolding"
 
     def test_a_follow_up_listed_once_per_holding_turns_the_witness_red(self):
         """BLOCKING. Fault: dispatch_read.py `_FOLLOW_UPS` joins the LIVE
