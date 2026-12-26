@@ -63,8 +63,9 @@ CREATE TRIGGER refuse_on_request BEFORE INSERT ON spine.events
 
 
 class _Counting(psycopg.Cursor):
-    """Counts the statements of its connection, refused ones too, and can end
-    that session right after the one named by `kill_after`."""
+    """Counts the statements of its connection, refused ones too, and hands
+    that session to the connection's `kill` right after the one named by
+    `kill_after`."""
 
     def execute(self, query, params=None, **kw):
         pid = self.connection.info.backend_pid
@@ -74,9 +75,7 @@ class _Counting(psycopg.Cursor):
             seen = vars(self.connection).setdefault("seen", [])
             seen.append(query)
             if len(seen) == vars(self.connection).get("kill_after"):
-                with psycopg.connect(db_util.DSN, autocommit=True) as admin:
-                    admin.execute("SELECT pg_terminate_backend(%s, 10000)",
-                                  (pid,))
+                self.connection.kill(pid)
 
 
 class FoldWhoseFault(unittest.TestCase):
@@ -332,6 +331,9 @@ class FoldWhoseFault(unittest.TestCase):
         self.assertEqual(self._fold(), (3, 0, None))
         self.assertEqual(self._sealed(), ["e1", "e2", "e3"])
 
+    def _kill(self, pid):
+        self.admin.execute("SELECT pg_terminate_backend(%s, 10000)", (pid,))
+
     def test_a_kill_after_any_statement_loses_and_doubles_nothing(self):
         """Killed after each statement in turn, in a fold that stops at e2
         and in one that files e2. Either all of a fold stands or none."""
@@ -344,6 +346,7 @@ class FoldWhoseFault(unittest.TestCase):
                 self._stage("e1", "e2", "e3")
                 self._refuse(self.conn, e2=code)
                 self.conn.seen, self.conn.kill_after = [], nth
+                self.conn.kill = self._kill
                 with self.subTest(code=code, after=self.conn.seen):
                     try:
                         self._fold()
