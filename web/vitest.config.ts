@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { availableParallelism } from 'node:os'
 
 // G-15 piece 4 — the render harness `web/` has never had.
 //
@@ -18,6 +19,9 @@ export default defineConfig({
   css: { postcss: { plugins: [] } },
   plugins: [react()],
   test: {
+    // At 7 CPUs or fewer (CI's runners) vitest's own default holds. Above that, half the CPUs up to 6: never more
+    // than vitest's own default in watch mode, and beyond 6 a whole run is bound by its longest file.
+    maxWorkers: availableParallelism() > 7 ? Math.min(6, Math.floor(availableParallelism() / 2)) : undefined,
     environment: 'jsdom',
     globals: true,
     include: ['src/**/*.test.tsx'],
