@@ -1185,7 +1185,9 @@ function FreezeSwitch(
               // law). It matters most here: stopping every send on a campus
               // must not land on a keypress that happens to be where the
               // focus was.
-              onPointerDown={start}
+              // A right-click or a Mac control-click opens the browser's menu,
+              // which can take the release: only a plain press starts the hold.
+              onPointerDown={(e) => { if (e.button === 0 && !e.ctrlKey) start() }}
               onPointerUp={stop}
               onPointerLeave={stop}
               onPointerCancel={stop}
