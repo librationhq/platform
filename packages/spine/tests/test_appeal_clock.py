@@ -1547,8 +1547,29 @@ class TheSchemaAdmitsOnlyWhatEveryReaderHolds(_Edges):
                    "-infinity", "1999-12-31 23:59:59.999999+00"):
             with self.subTest(start_moved_to=at):
                 self._refused(app, move, at, T1, moved, constraint=IN_RANGE)
+        # THE TOLERANCE (one second). The guard judges by the clock of the
+        # moment, so a server that stalls inside this statement may rightly
+        # admit it: an admitted start is a break when it is still more than a
+        # second ahead of a clock read AFTER the guard's.
+        class _Undo(Exception):
+            pass
+        near = self._bare("edge-near")
+        try:
+            with app.transaction():
+                [(ahead,)] = app.execute(
+                    "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, "
+                    "started_at) VALUES (%s, %s, clock_timestamp() + "
+                    "interval '2 seconds') RETURNING started_at - "
+                    "clock_timestamp() > interval '1 second'",
+                    (T1, near)).fetchall()
+                self.assertFalse(ahead, "admitted a start two seconds ahead")
+                raise _Undo
+        except _Undo:
+            pass
+        except psycopg.errors.CheckViolation as no:
+            self.assertIn(FUTURE_START, str(no))
         for at, constraint, says in (
-                ("now() + interval '2 seconds'", None, FUTURE_START),
+                ("now() + interval '1 minute'", None, FUTURE_START),
                 ("now() + interval '100 years'", None, FUTURE_START),
                 ("'infinity'", None, FUTURE_START),
                 ("'9999-12-31 00:00:00+00'", None, FUTURE_START),
