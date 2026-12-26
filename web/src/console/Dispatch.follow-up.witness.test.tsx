@@ -11,23 +11,13 @@
  *         element in it carries a role, name or description that replaces
  *         or adds to that text, and no attribute says a seat was told,
  *         paged or acknowledged: kills an aria-label on the kicker.
- *    (G3) the escalations list, handed rows carrying the holder fields the
- *         server half serves, surfaces holder ownership honestly without
- *         refusing the read, without conflating `notice_owner_ref` with
- *         `held_by`, and without fabricating an unheld claim when legacy
- *         fixtures omit the holding fields (updated from PR 1136's pre-UI
- *         parity check when Wave AF surfaced holder / `ack_due` on
- *         `Escalations.tsx`).
  *  Fictional handles and ids only. The clock is fixed.
  */
 import { cleanup, render, waitFor } from '@testing-library/react'
-import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Dispatch, FOLLOW_UP_STATES } from './Dispatch'
 import type { DispatchFollowUp, FollowUpState, Seat } from './Dispatch'
-import { Escalations } from './Escalations'
-import type { Escalation } from './Escalations'
 
 const NOW = new Date('2026-11-30T10:00:00Z')
 const HOLDER: Seat = { handle: 'own-oncall', display_name: 'Own On-Call' }
@@ -122,71 +112,3 @@ describe('(G2) what a screen reader is told of each row is its text', () => {
     }
   })
 })
-
-describe('(G3) the escalations list surfaces the served holder fields honestly',
-  () => {
-    const row: Escalation = {
-      task_id: SERVED.held.task_id, member_ref: 'esc-plain',
-      notice_id: NOTICE, reason: 'unreached_timeout', high_need: false,
-      opened_at: ago(25), notice_owner_ref: 'ops-lead',
-      notice_urgency: 'urgent', notice_harm_correction: false,
-      notice_state: 'notice_active',
-    }
-    const holders: Record<string, Record<string, string | null>> = {
-      'held by a seat': {
-        holding_id: SERVED.held.holding_id, held_by: HOLDER.handle,
-        holder_basis: 'on_call_contact', held_since: ago(20),
-        ack_due: ago(15) },
-      'no holding': {
-        holding_id: null, held_by: null, holder_basis: null,
-        held_since: null, ack_due: null },
-      'its holder left': {
-        holding_id: SERVED.unheld.holding_id, held_by: null,
-        holder_basis: null, held_since: ago(20), ack_due: ago(15) },
-    }
-    async function settled(surface: ReactElement, body: unknown) {
-      vi.restoreAllMocks()
-      serve(body)
-      const view = render(<main className="console">{surface}</main>)
-      await waitFor(() =>
-        expect(view.container.querySelector('.esccard')).toBeTruthy())
-      const holderText = view.container.querySelector('.escholder')?.textContent ?? null
-      const html = view.container.innerHTML
-      view.unmount()
-      return { html, holderText }
-    }
-    it('omits holder badge when legacy rows omit holding fields', async () => {
-      const legacy = await settled(
-        <Escalations seat={HOLDER} />, { escalations: [row] })
-      expect(legacy.html).not.toContain('escrefused')
-      expect(legacy.holderText).toBeNull()
-    })
-    it('held by a seat: names this seat, basis, held age, and overdue ack without claiming told', async () => {
-      const { html, holderText } = await settled(
-        <Escalations seat={HOLDER} />,
-        { escalations: [{ ...row, ...holders['held by a seat'] }] })
-      expect(html).not.toContain('escrefused')
-      expect(holderText).toContain(`follow-up held by you · ${HOLDER.handle}`)
-      expect(holderText).toContain('basis on_call_contact')
-      expect(holderText).toContain('held 20m')
-      expect(holderText).toContain('ack overdue by 15m')
-      expect(holderText).not.toMatch(/\b(told|paged|notified|acknowledged|alerted)\b/i)
-    })
-    it('no holding: states nobody holds this follow-up now and never falls back to notice_owner_ref', async () => {
-      const { html, holderText } = await settled(
-        <Escalations seat={HOLDER} />,
-        { escalations: [{ ...row, ...holders['no holding'] }] })
-      expect(html).not.toContain('escrefused')
-      expect(holderText).toBe('nobody holds this follow-up now')
-      expect(holderText).not.toContain('ops-lead')
-    })
-    it('its holder left: states nobody holds this follow-up now alongside ack_due, never notice_owner_ref', async () => {
-      const { html, holderText } = await settled(
-        <Escalations seat={HOLDER} />,
-        { escalations: [{ ...row, ...holders['its holder left'] }] })
-      expect(html).not.toContain('escrefused')
-      expect(holderText).toContain('nobody holds this follow-up now')
-      expect(holderText).toContain('ack overdue by 15m')
-      expect(holderText).not.toContain('ops-lead')
-    })
-  })

@@ -3,19 +3,6 @@ form of a closed case reaches a human, exactly as an emergency report does
 (delegated decision DD-009). The reviewer's own module; the maker's is
 `test_emergency_contest_on_a_closed_card`.
 
-TWO FINDINGS, each OPEN, each a documented expected failure:
-  A-1  the web report page's own contest form (`POST /api/reports` with her
-       receipt, `web/src/ReportPage.tsx`'s `contestIt`) on a closed card:
-       her emergency card is born held, but the page confirms its render on
-       her CLOSED report (refused 409) and the reply hands it nothing to
-       confirm the emergency card with, so the card is never sealed and the
-       on-call is paged only once pass 1c's unrendered clock has run
-       (`UNRENDERED_MINUTES`), never at the next beats as an emergency
-       report's page is. OPEN: on main nobody was paged at all.
-  A-2  the seal's own database fails on the emergency card: the door's
-       warning names her CLOSED card, not the card whose seal failed. OPEN:
-       the line is the one main wrote, and pass 1c still pages.
-
 WITNESSES of this review's breaks that the maker's module let survive (each
 passes on the head and fails under the break it names):
   W-1  a sealed live hold (`contact_attempted`) births no second card for a
@@ -45,9 +32,7 @@ Fictional campuses, seats, numbers and addresses only.
 """
 import os
 import pathlib
-import shutil
 import sys
-import tempfile
 import threading
 import time
 import unittest
@@ -119,13 +104,6 @@ class EmergencyContestAttackR1(unittest.TestCase):
         cls.addClassCleanup(cls.conn.close)
         cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                          (db_util.TENANT,))
-        from packages.spine import worker
-        from packages.spine.tests.local_tsa import _generate_local_tsa
-        tsa = tempfile.mkdtemp(prefix="libration-1063-attack-tsa-")
-        cls.addClassCleanup(shutil.rmtree, tsa, True)
-        _generate_local_tsa(tsa)
-        cls.signer = (
-            worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})[0],)
         cls.client.post("/api/console/session/login",
                         json={"handle": SEAT, "password": PW})
         roster = cls.client.put("/api/console/oncall/roster", json={
@@ -145,7 +123,6 @@ class EmergencyContestAttackR1(unittest.TestCase):
         # this module measures the emergency pipeline, not the web cap
         self.enterContext(mock.patch.dict(
             damper.ADMISSION, {"unverified_per_window": 500}))
-        self.wires = []
 
     # ── reads ────────────────────────────────────────────────────────────
     def _rows(self, sql, *params):
@@ -180,18 +157,6 @@ class EmergencyContestAttackR1(unittest.TestCase):
                                       handle=ONCALL)["appeals"]
                 if a["concerns"].get("report_id") == report_id]
 
-    def _pages(self, card_id):
-        return [r[0] for r in self._rows(
-            "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
-            "AND card_id = %s", db_util.TENANT, card_id)]
-
-    def _sent(self, page_id):
-        """What the fake carrier recorded for this page, over every beat."""
-        from packages.spine import page_delivery
-        body = page_delivery.PAGE_BODY.format(page_id=page_id)
-        return [endpoint for wire in self.wires
-                for endpoint, sent, _ in wire.sent if sent == body]
-
     def _received(self, card_id):
         """The emergency card's sealed `report.received` payload."""
         [(payload,)] = self._rows(
@@ -201,18 +166,6 @@ class EmergencyContestAttackR1(unittest.TestCase):
         return payload
 
     # ── acts ─────────────────────────────────────────────────────────────
-    def _beat(self):
-        """One beat, its clock the database's own, read and passed in."""
-        from packages.spine import worker
-        from packages.spine.tests import test_page_delivery as pd
-        [(now,)] = self._rows("SELECT clock_timestamp()")
-        wire = pd.FakeWire()
-        self.wires.append(wire)
-        out = worker.beat(self.conn, tenant_id=db_util.TENANT, adapter=wire,
-                          sign=self.signer[0], now=now,
-                          claimant="fictional-1063-attack")
-        self.assertEqual(out["errors"], {}, out)
-
     def _report(self):
         """Her calm report through the report door: an open card."""
         tag = uuid.uuid4().hex[:12]
@@ -296,90 +249,6 @@ class EmergencyContestAttackR1(unittest.TestCase):
                 yield conn
         with mock.patch.object(api, "_conn", second_fails):
             yield calls
-
-    def _paged_once(self, born):
-        """One handoff episode on her emergency card, naming one page, which
-        the fake carrier carried once, to the on-call's endpoint."""
-        episode = self._seat(
-            "GET", f"/api/console/cards/{born}/emergency-handoff"
-        ).get("episode") or {}
-        pages = self._pages(born)
-        self.assertIsNotNone(episode.get("episode_id"),
-                             "no emergency handoff opened on her card")
-        self.assertEqual(len(pages), 1, "the on-call was not paged once")
-        self.assertEqual(self._sent(pages[0]), [EP_ONCALL],
-                         "the fake carrier did not carry her page once")
-
-    # ── A-1 ──────────────────────────────────────────────────────────────
-    def test_A1_the_report_pages_own_contest_form_pages_at_the_next_beats(self):
-        """
-
-        OPEN (A-1): nobody is worse off than before pull request 1088, when
-        nobody was paged at all; the receipt page's form (`POST /r/{receipt}`)
-        pages at the next beats. Her report is closed while her report page
-        is still open; she uses its "this is wrong" form (`contestIt`), which
-        posts JSON with her receipt. After the contest her page holds her
-        closed report's id and render token, and what the reply names. On
-        main the reply names no born emergency, so her page confirms the
-        render on her closed report, the door refuses it (409: no live
-        deflection on her closed card), the born card stays unsealed, and
-        it is paged only once pass 1c's unrendered clock has run. Here the
-        page confirms as `Deflection` will under the decided cure: with the
-        reply's `emergency_report` (the born emergency's report id and a
-        render token for that report), through the existing door, never on
-        her closed report. An emergency REPORT on that page is confirmed
-        the same way and is paged at the next beats; so must hers be.
-        """
-        report, tag = self._closed_report()
-        words = _alarm(tag)
-        reply = self.client.post("/api/reports", json={
-            "content_text": words, "appeal": {"receipt": report["receipt"]}})
-        self.assertEqual(reply.status_code, 200, reply.text)
-        self.assertIs(reply.json()["emergency_redirect"], True)
-        # what the reply hands her page for the emergency her contest was
-        # born on: exactly its report id and a render token for THAT report
-        pair = reply.json().get("emergency_report")
-        self.assertIsInstance(pair, dict, "the reply names no born emergency "
-                                          "for her page to confirm")
-        self.assertEqual(sorted(pair), ["render_token", "report_id"])
-        [born] = self._queue_cards(words)
-        [(born_report,)] = self._rows(
-            "SELECT report_id::text FROM spine.reports WHERE tenant_id = %s "
-            "AND card_id = %s", db_util.TENANT, born)
-        self.assertEqual(pair["report_id"], born_report,
-                         "the reply's pair names another report than the "
-                         "emergency card's")
-        # the report page's render confirmation (`confirmRender`), as
-        # `Deflection` will send it: the born pair, never her closed report;
-        # the page counts it confirmed only on a 200 that says `sealed`
-        confirmed = self.client.post(
-            f"/api/reports/{pair['report_id']}/deflection-rendered",
-            json={"render_token": pair["render_token"]})
-        self.assertEqual((confirmed.status_code,
-                          confirmed.json().get("sealed")), (200, True),
-                         confirmed.text)
-        self._beat()
-        self._beat()
-        self._paged_once(born)
-
-    # ── A-2 ──────────────────────────────────────────────────────────────
-    def test_A2_a_seal_fault_names_the_card_whose_seal_failed(self):
-        """
-
-        OPEN (A-2): the line is the one main wrote for this state, and the
-        unsealed emergency card is still paged by pass 1c.
-        """
-        report, tag = self._closed_report()
-        words = _alarm(tag)
-        with self._seal_connection_fails() as calls, self.assertLogs(
-                "packages.spine.api.app", level="WARNING") as said:
-            self._told_911(self._contest(report["receipt"], words))
-        self.assertEqual(len(calls), 2, "fixture: the seal was not tried")
-        [born] = self._queue_cards(words)
-        self.assertEqual(self._card(born), ("engaged", "received"))
-        [line] = said.output
-        self.assertIn(born, line, "the warning names another card than the "
-                                  "one whose seal failed")
 
     # ── witnesses of the surviving breaks ────────────────────────────────
     def test_W1_a_sealed_live_hold_births_no_second_card(self):

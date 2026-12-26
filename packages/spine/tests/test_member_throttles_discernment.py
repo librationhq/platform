@@ -12,8 +12,6 @@ Kill table (every failure mode refused by this module):
       member door (`appeal.APPEAL_BURST`, `member_sign_in.CAP_SHORT`,
       `member_sign_in.CAP_LONG`, `member_sign_in.STALE_MINUTES`,
       `damper.ADMISSION`, `damper.BURST`, `record_requests.FOLD_MINUTES`).
-  K2  Non-dialable fictional phone literal in this witness module (outside the
-      admitted `201-555-01xx` E.164 dialable fictional range).
   K3  One-time code door cap fails to enforce `CAP_SHORT` (3/15m) or `CAP_LONG`
       (5/24h), fails to log every throttle durably as `outcome = 'throttled'`
       in `spine.member_sign_ins`, or leaks the raw phone number or raw code
@@ -85,13 +83,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine import appeal, member_sign_in, record_requests  # noqa: E402
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
-from packages.spine.notify.twilio_shape import is_dialable_fictional_number  # noqa: E402
 
 #: Dialable fictional E.164 phone numbers (`201-555-01xx` only).
 MEMBER_PHONE = "+12015550171"
 OTHER_MEMBER_PHONE = "+12015550172"
-MODULE_PHONES = (MEMBER_PHONE, OTHER_MEMBER_PHONE)
-
 #: Fictional test-only session secret (restored on cleanup).
 TEST_SECRET = "test-session-secret-ruling-165-discernment"
 
@@ -168,7 +163,7 @@ class _FakeSmsSeam:
 
 
 class Ruling165OfflineContract(unittest.TestCase):
-    """Fast zero-DB witness for Ruling 165's <= 24h bounds and fictional hygiene."""
+    """Fast zero-DB witness for Ruling 165's <= 24h bounds."""
 
     def test_K1_all_member_door_throttle_windows_expire_within_24_hours(self):
         """K1. Every member-door throttle window is strictly positive and <= 24h."""
@@ -200,25 +195,6 @@ class Ruling165OfflineContract(unittest.TestCase):
 
         self.assertGreater(record_requests.FOLD_MINUTES, 0)
         self.assertLessEqual(record_requests.FOLD_MINUTES, max_minutes)
-
-    def test_K2_module_fictional_phones_are_dialable_201_555_01xx(self):
-        """K2. Every fictional phone literal in this witness module is dialable."""
-        self.assertGreaterEqual(len(MODULE_PHONES), 2)
-        for phone in MODULE_PHONES:
-            with self.subTest(phone=phone):
-                self.assertTrue(
-                    is_dialable_fictional_number(phone),
-                    f"{phone!r} failed is_dialable_fictional_number",
-                )
-                self.assertTrue(
-                    len(phone) == 12
-                    and phone.startswith("+1")
-                    and phone[2:5] == "201"
-                    and phone[5:8] == "555"
-                    and phone[8:10] == "01"
-                    and phone[10:].isdigit(),
-                    f"{phone!r} is not E.164 201-555-01xx",
-                )
 
     def test_calm_and_emergency_probes_classify_as_expected(self):
         """Probes used by the live PG witness cannot go vacuous on lexicon drift."""

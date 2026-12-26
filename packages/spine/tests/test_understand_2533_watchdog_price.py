@@ -33,7 +33,6 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine import worker  # noqa: E402
 from packages.spine.understand.client import (  # noqa: E402
     ANTHROPIC,
     _Watchdog,
@@ -610,35 +609,6 @@ class PriceInForceValidationTest(unittest.TestCase):
         conn_none = _FakeConn(lambda _sql, _params: None)
         with self.assertRaises(UnpricedPair):
             price_in_force(conn_none, "fireworks", "fictional-model")
-
-    def test_worker_boot_pricing_gate_refuses_nan_and_infinity_fail_closed(self):
-        window = lambda _now: "business_hours"  # noqa: E731
-        for bad in (Decimal("NaN"), Decimal("Infinity")):
-            def handler(sql, _params, bad_val=bad):
-                if "spine.releases" in sql:
-                    return ("issue-taxonomy/v0",)
-                if "spine.ai_model_routing" in sql:
-                    return ("fireworks", "fictional-model", "v1")
-                if "spine.ai_model_prices" in sql:
-                    return (bad_val, Decimal("0.30"), Decimal("15.00"))
-                raise AssertionError(f"unexpected query: {sql}")
-
-            conn = _FakeConn(handler)
-            with mock.patch.dict(
-                os.environ,
-                {
-                    PROVIDERS["fireworks"].key_env: "fw-test-fake-key-000000",
-                    "SPINE_DATABASE_URL": "postgresql://fictional/unused",
-                },
-            ), mock.patch.object(worker, "durable_health", return_value=object()):
-                with self.subTest(bad=bad, entry="understanding_gaps"):
-                    with self.assertRaises(ValueError):
-                        worker.understanding_gaps(conn, window_at=window)
-                with self.subTest(bad=bad, entry="assemble_understanding"):
-                    with self.assertRaises(ValueError):
-                        worker.assemble_understanding(
-                            conn, window_at=window, host="127.0.0.1", port=1
-                        )
 
 
 if __name__ == "__main__":

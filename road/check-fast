@@ -29,7 +29,9 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   code owners     .github/CODEOWNERS is what road/codeowners.py prints from the tree's map
   dependency locks  CI and runtime wheel hashes and the digests of the base and test database images
   dependency watch  offline baseline qualification by default; live advisory queries with --live-advisories
-  tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs
+  tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs; left to
+                  the suite's jobs on a merge group whose own paths ask for the suite: they run these modules too,
+                  and `checks` does not pass without them
 
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the
 change starts from) already breaks the rule, as the old files do, the line is a report; once main keeps the
@@ -159,9 +161,35 @@ def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
     return False
 
 
-def road_workers(cpus=None):
-    """CPU-budgeted worker cap for parallel `road/test_*.py` execution."""
+def planned_changes(start, repo):
+    """The change as the plan of this same run reads it, or None. `change` above sees more (a submodule's pointer that
+    `.gitmodules` says to ignore), and what the plan does not see does not start the suite."""
+    try:
+        return tier.read_changes_git(start, "HEAD", repo)
+    except Exception:
+        return None
+
+
+def suite_runs_these_tests(changes, *, event_name=None, tree=None):
+    """Whether the suite's jobs of this same run also run the modules of the `tests` line, so that running them here
+    would only repeat them. True on a merge group alone, and only when the change's own paths ask for the suite:
+    road/decide.py's plan then starts every suite job, and its verdict needs each one green. The plan may ask for
+    the suite for more reasons than a path; those, and anything that cannot be read, answer False: run them here."""
+    event = os.environ.get("GITHUB_EVENT_NAME") if event_name is None else event_name
+    if event != "merge_group" or not isinstance(changes, list) or not changes:
+        return False
+    try:
+        path_map = tier.load_map(os.path.join(tree, "road", "path_map.toml") if tree is not None else None)
+        return tier.compute(changes, path_map)["needs"]["suite"] is True
+    except Exception:
+        return False
+
+
+def road_workers(cpus=None, alone=False):
+    """CPU-budgeted worker cap for parallel `road/test_*.py` execution. alone: no other tests share the CPUs."""
     n = (os.cpu_count() or 2) if cpus is None else cpus
+    if alone:
+        return max(1, min(6, n))
     if n <= 2:
         return min(2, max(1, n))
     return max(2, min(6, n // 2))
@@ -915,10 +943,12 @@ def main(argv=None, *, _allow_execve=False):
         pins = [shlex.split(cmd) for label, cmd in rows["gates"] if label == PINS_ROW]
         run_road = needs_road_tests(found[1], force=a.force_road_tests, tree=tree)
         cpus = os.cpu_count() or 2
-        road_budget = road_workers(cpus) if run_road else 0
+        elsewhere = suite_runs_these_tests(planned_changes(start, history or tree), tree=tree)
+        road_budget = road_workers(cpus, alone=elsewhere) if run_road else 0
         with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
             tests_began = time.monotonic()
-            running = pool.submit(tests, tree, [m for m in lean if m not in pii], cpus)
+            mine = [m for m in lean if m not in pii]
+            running = None if elsewhere else pool.submit(tests, tree, mine, cpus)
             line("tier", lambda: check_tier(found))
             line("scan", lambda: check_scan(tree, found, history, names))
             line("expected failures", lambda: check_expected_failures(tree, found, history, base_tests))
@@ -938,7 +968,8 @@ def main(argv=None, *, _allow_execve=False):
             live_advisories = a.live_advisories or os.environ.get("ROAD_LIVE_ADVISORIES") == "1"
             line("dependency watch",
                  lambda: advisories.watch(tree) if live_advisories else advisories.watch_offline(tree))
-            line("tests", running.result, tests_began)
+            line("tests", running.result if running else lambda: (
+                "note", f"{len(mine)} modules that reach no database: left to this merge group's suite jobs"), tests_began)
         print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
         return 1 if failed else 0
     finally:

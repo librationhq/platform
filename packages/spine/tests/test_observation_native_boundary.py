@@ -5,7 +5,7 @@ import pickle
 import unittest
 
 from evals.tranche.pipeline_observation import reconcile_observation
-from packages.spine.tests.test_observation_breaker_attribution import breaker_packet
+from packages.spine.tests.observation_breaker_packet import breaker_packet
 from packages.spine.tests.test_observation_receipt_evidence import packet_with_step_answer
 from packages.spine.tests.test_pipeline_observation import pipeline_packet, serialized
 from packages.spine.understand.contracts import EntityCandidate, evaluated_fields

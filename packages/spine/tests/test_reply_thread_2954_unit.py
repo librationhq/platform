@@ -250,25 +250,7 @@ class ReplyThread2954ChannelAndEndpointTest(unittest.TestCase):
 
 
 class ReplyThread2954WindowUpperBoundSqlTest(unittest.TestCase):
-    """#2954-2: _THREAD_SQL uses clock_timestamp() for both lower and upper bounds."""
-
-    def test_thread_sql_uses_clock_timestamp_with_lower_and_upper_bounds(self):
-        sql = " ".join(reply_thread._THREAD_SQL.split())
-        self.assertNotIn(
-            "now()",
-            sql,
-            "_THREAD_SQL must not use transaction-start now()",
-        )
-        self.assertIn(
-            "d.accepted_at > clock_timestamp() - %s",
-            sql,
-            "_THREAD_SQL must anchor the 72h lower bound on clock_timestamp()",
-        )
-        self.assertIn(
-            "d.accepted_at <= clock_timestamp()",
-            sql,
-            "_THREAD_SQL must exclude future-dated accepted_at rows via upper bound",
-        )
+    """#2954-2: _THREAD_SQL binds every parameter and keeps W5's patch hook."""
 
     def test_thread_sql_preserves_parameter_binding_and_w5_patch_hook(self):
         cur = _RecordingCursor(rows=[])

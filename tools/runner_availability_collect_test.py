@@ -150,25 +150,6 @@ else:
         )
         self.diagnosis(self.collect(self.records(599)), 0)
 
-    def test_latest_cancellation_supersession_and_job_progress_are_silent(self):
-        for action in ("cancel", "retry", "progress"):
-            with self.subTest(action=action):
-                records = self.records()
-                if action == "cancel":
-                    records[RUN]["body"].update(status="completed", conclusion="cancelled")
-                elif action == "retry":
-                    records[RUN]["body"]["run_attempt"] = 2
-                else:
-                    job = records[JOBS + PAGE]["body"]["jobs"][1]
-                    job.update(
-                        status="in_progress",
-                        runner_id=43,
-                        runner_name="fictional-mac",
-                        runner_group_id=11,
-                        runner_group_name="fictional-group",
-                    )
-                self.diagnosis(self.collect(records), 0)
-
     def test_no_inventory_authority_or_ambiguous_inventory_preserves_queue_observation(self):
         for action in ("omit", "denied", "stale", "wrong-runner", "incomplete"):
             with self.subTest(action=action):

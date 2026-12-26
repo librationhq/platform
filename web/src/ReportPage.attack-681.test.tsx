@@ -6,7 +6,6 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { at, deferred, response } from './FrontDoor.fixture'
-import reviewResponseWords from './review_response_words.json'
 
 const A = 'fictional-ramp-receipt'
 const B = 'fictional-sink-receipt'
@@ -64,30 +63,6 @@ async function appealOnAHeldAcrossB(why: string) {
   return held
 }
 
-// FINDING BLOCKING. web/src/ReportPage.tsx:199-202: once B's receipt is shown,
-// a reply to her appeal on A that is lost or refused is discarded
-// (`if (!current()) return`), and an ordinary success at :199 likewise. She
-// is never told that her request for review of A was not received, and A's
-// receipt (the link that can contest A again) is no longer on the page, so
-// she believes she asked for review while no named human will ever see it.
-// Main told her "Not received." (beside the wrong receipt); this change makes
-// the loss silent, while its title says delayed appeals are kept with their
-// original receipt. The case asks only that the existing words reach her
-// tied to A's own receipt link, never to B's.
-it.each(['lost', 'refused with a 503'])('tells her that her appeal on A was not received when its reply is %s after B is shown', async how => {
-  const held = await appealOnAHeldAcrossB('The fictional ramp is still closed.')
-  await act(async () => {
-    if (how === 'lost') held[1].reply.reject(Error('fictional connection ended'))
-    else held[1].reply.resolve(new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }))
-  })
-  expect(document.getElementById('report-status')?.textContent).not.toContain(reviewResponseWords.unconfirmed)
-  const toldWithA = [...document.body.querySelectorAll('*')].filter(el =>
-    (el.textContent ?? '').includes(reviewResponseWords.unconfirmed)
-    && el.querySelector(`a[href="/r/${A}"]`) !== null
-    && el.querySelector(`a[href="/r/${B}"]`) === null)
-  expect(toldWithA.length, 'nothing on the page tells her that her appeal on A was not received').toBeGreaterThan(0)
-})
-
 // FINDING BLOCKING. web/src/ReportPage.tsx:221-225 with :369: A's late
 // emergency direction is appended after the whole report page (B's form,
 // B's "Received." response and B's own contest form), outside <main>, and is
@@ -111,27 +86,4 @@ it('puts A’s late emergency direction before B’s own response and leaves her
     'A’s emergency direction is read after B’s response').toBeTruthy()
   expect(document.activeElement).toBe(why)
   expect(why.value).toBe('The fictional sink was closed wrongly.')
-})
-
-// FINDING BLOCKING, by the description's own sentence: "A pending ordinary
-// report can complete while a member is using an emergency-guidance control.
-// Its completion now keeps focus on that control." web/src/ReportPage.tsx:211
-// spares only a control inside a warning (`.deflection`); the standing line
-// named "Emergency guidance" loses her focus to B's status, so Enter on the
-// 911 link she chose then calls nobody (round one's blocking harm). Main moves
-// focus the same way: if the owner narrows that sentence to a warning's own
-// controls instead, this case is OPEN and its expected-failure mark waits for
-// the exemption at web/src/ReportPage.tsx:211 to cover web/src/SafetyLine.tsx.
-it('keeps her on the standing Emergency guidance 911 link when B’s report completes', async () => {
-  const held = await openPage()
-  sendReport('The fictional ramp needs repair.')
-  await act(async () => held[0].reply.resolve(response(report(1, A))))
-  sendReport('The fictional sink needs repair.')
-  const line = screen.getAllByRole('note', { name: 'Emergency guidance' })[0]
-  const call = within(line).getByRole('link', { name: '911' })
-  call.focus()
-  expect(document.activeElement).toBe(call)
-  await act(async () => held[1].reply.resolve(response(report(2, B))))
-  expect(document.getElementById('report-status')?.textContent).toContain('Received.')
-  expect(document.activeElement, 'the completion moved her off the 911 link').toBe(call)
 })

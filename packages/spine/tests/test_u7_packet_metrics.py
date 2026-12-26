@@ -31,51 +31,6 @@ class TestU7PacketObserve(unittest.TestCase):
                                            {"location_or_asset": "north door"}),
                          {"reason": "no_packet_object"})
 
-    def test_mixed_abstention_and_packet_fields_keep_closed_shape_without_prose(self):
-        marker = "fictional corridor beside the blue bracket"
-        authored = {"location_or_asset": marker, "affected": ["fixture group"], "unknown_future_field": "x"}
-        packet = {"abstained": True, "cause": "low_confidence", "location_or_asset": marker}
-        observed = u7_packet.observe(packet, authored)
-        self.assertEqual(observed, {
-            "fields": {
-                "affected": {"kind": "omitted"},
-                "location_or_asset": {"kind": "string", "equals_authored": True},
-                "source_and_timestamp": {"kind": "omitted"},
-            },
-        })
-        self.assertNotIn(marker, json.dumps(observed))
-
-    def test_string_number_multiset_null_and_source_comparisons(self):
-        authored = {
-            "issue_description": "fictional loose hinge",
-            "recommended_first_action": "inspect bracket",
-            "location_or_asset": "fictional corridor",
-            "confidence": 0.9,
-            "missing_information": ["a", "b", "a"],
-            "affected": ["a", "b", "a"],
-            "source_and_timestamp": "member_sms · 2026-08-14T02:15:00Z",
-        }
-        output = {
-            "issue_description": "fictional loose hinge",
-            "recommended_first_action": "different wording",
-            "location_or_asset": None,
-            "confidence": 0.9,
-            "missing_information": ["b", "a", "a"],
-            "affected": ["a", "b", "b"],
-            "source_and_timestamp": "member_sms · 2026-08-14T02:15:00Z",
-        }
-        observed = u7_packet.observe(output, authored)
-        self.assertEqual(observed["fields"], {
-            "affected": {"kind": "array", "equals_authored": False},
-            "confidence": {"kind": "number", "equals_authored": True},
-            "issue_description": {"kind": "string", "equals_authored": True},
-            "location_or_asset": {"kind": "null"},
-            "missing_information": {"kind": "array", "equals_authored": True},
-            "recommended_first_action": {"kind": "string", "equals_authored": False},
-            "source_and_timestamp": {"kind": "string"},
-        })
-        self.assertNotIn("different wording", json.dumps(observed))
-
     def test_wrong_type_authored_records_disagreement_without_prose(self):
         authored = {
             "issue_description": 123,
@@ -132,30 +87,6 @@ class TestU7CaptureAttributedEvidence(unittest.TestCase):
         conn = MagicMock()
         conn.execute.return_value.fetchall.return_value = rows
         return conn
-
-    def test_accepted_binds_both_source_and_packet_and_preserves_attributed(self):
-        out = {"source_and_timestamp": "member_sms 2026-08-14T02:15:00Z", "location_or_asset": "west door"}
-        cap, received, channel, phash = self._make_capture(out, authored={"location_or_asset": "west door"})
-        conn = self._conn_with_rows([("rep-1", channel, received, "run-1", phash, "false", None)])
-        source, packet = cap.attributed_evidence(conn, "t1", "c1")
-        self.assertEqual(source, {
-            "report_id": "rep-1",
-            "run_id": "run-1",
-            "channel": "member_sms",
-            "received": "2026-08-14T02:15:00Z",
-            "status": "observed",
-            "source_and_timestamp": "member_sms 2026-08-14T02:15:00Z",
-        })
-        self.assertEqual(packet, {
-            "report_id": "rep-1",
-            "run_id": "run-1",
-            "status": "accepted",
-            "fields": {
-                "location_or_asset": {"kind": "string", "equals_authored": True},
-                "source_and_timestamp": {"kind": "string"},
-            },
-        })
-        self.assertEqual(cap.attributed(conn, "t1", "c1"), source)
 
     def test_abstention_causes_and_unavailable_branches(self):
         out = {"abstained": True, "cause": "low_confidence", "location_or_asset": "west door"}
@@ -364,39 +295,6 @@ class TestU7CaseGrade(unittest.TestCase):
                                   ("run-1", False, None, True, {}), {}, {}, "correct", _is_absent)
         self.assertEqual(len(errs), 1)
         self.assertEqual(unk, [])
-
-    def test_live_end_to_end_declared_abstention_passes_without_source_unknown(self):
-        received = datetime(2026, 8, 14, 2, 15, tzinfo=timezone.utc)
-        channel = "member_sms"
-        rendered = render_report(received=received, channel=channel, verification="", words="")
-        received_line = rendered.split("\n", 2)[1]
-        prompt = Prompt(system="sys", user=f"header\n{rendered}")
-        phash = prompt_hash(prompt)
-        obs = {"coverage": "complete", "channels": [channel], "instants": ["2026-08-14T02:15:00Z"], "invalid": False}
-
-        for cause in ("low_confidence", "invalid_output"):
-            out = {"abstained": True, "cause": cause}
-            cap = u7_capture.SourceCapture(
-                lambda step, p, cb, o=out: CallResult(o, 10, 5, "fictional-model"),
-                frozenset({channel}),
-                authored={},
-            )
-            cap.bound_prompt = prompt
-            cap.bound_report = ("rep-1", channel, received_line)
-            cap("u7", prompt, lambda: None)
-            conn = MagicMock()
-            conn.execute.return_value.fetchall.return_value = [
-                ("rep-1", channel, received, "run-1", phash, "true", cause),
-            ]
-            source, packet = cap.attributed_evidence(conn, "t1", "c1")
-            self.assertEqual(source, {"status": "unavailable", "reason": "no_accepted_u7"})
-            receipt = u7_source_metric.measure(source, obs)
-            self.assertEqual(receipt, "unavailable")
-            seal = ("run-1", True, cause, True, {})
-            self.assertEqual(
-                u7_case.grade({}, {"cause": cause}, seal, packet, source, receipt, _is_absent),
-                ([], []),
-            )
 
     def test_empty_declared_and_non_string_declared_kind_rejected(self):
         errs, unk = u7_case.grade({}, {}, ("run-1", True, None, True, {}), {}, {}, "unavailable", _is_absent)

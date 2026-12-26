@@ -10,7 +10,7 @@ from unittest.mock import patch
 from evals.tranche.pipeline_observation import reconcile_observation
 from evals.tranche.refusal_attribution import refusal_attribution
 from packages.spine.tests.fictional_pipeline import pipeline_packet
-from packages.spine.tests.test_observation_breaker_attribution import breaker_packet
+from packages.spine.tests.observation_breaker_packet import breaker_packet
 from packages.spine.tests.test_pipeline_observation import serialized
 from packages.spine.understand import pipeline, provider
 from packages.spine.understand.client import CallAborted, ProviderStreamError

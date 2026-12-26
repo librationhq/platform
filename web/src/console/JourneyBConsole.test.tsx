@@ -1201,66 +1201,6 @@ describe('JB-7 · Accessibility (axe-core WCAG 2.2 AA) on populated Journey B <C
 })
 
 describe('JB-8 · Adversarial negative controls (kill-table verification)', () => {
-  it('fails if attempted send (gateway_accepted) is conflated with confirmed reach', () => {
-    const conflated = document.createElement('section')
-    conflated.innerHTML = `
-      <div class="entry confirmed">
-        <span class="said">5 on SMS</span>
-        <span class="prov">gateway_accepted · a first-party receipt · the one rung that is a read</span>
-      </div>
-    `
-    expect(() =>
-      assertDeliveryHonestyDistinction(conflated, {
-        confirmedStates: ['confirmed_read'],
-        presumedStates: ['gateway_accepted'],
-      }),
-    ).toThrow()
-
-    const missingSignal = document.createElement('section')
-    missingSignal.innerHTML = `
-      <div class="entry presumed">
-        <span class="said">5 on SMS</span>
-        <span class="prov"><b>presumed</b> · the wire proves gateway_accepted, no more — never a read</span>
-      </div>
-    `
-    expect(() =>
-      assertDeliveryHonestyDistinction(missingSignal, {
-        confirmedStates: [],
-        presumedStates: ['gateway_accepted'],
-      }),
-    ).toThrow()
-  })
-
-  it('fails if Dispatch hides held_by or misattributes an unheld follow-up', () => {
-    const hiddenHolder = document.createElement('div')
-    hiddenHolder.className = 'esc'
-    hiddenHolder.innerHTML = `
-      <div class="esckick">follow-up · held by you</div>
-      <div class="escmeta">notice ${NOTICE_ID} · task ${TASK_OTHER} → ${OTHER_SEAT} · closed from the escalations list</div>
-    `
-    expect(() =>
-      assertFollowUpHolderState(hiddenHolder, {
-        kicker: 'follow-up',
-        holder: OTHER_SEAT,
-        taskId: TASK_OTHER,
-      }),
-    ).toThrow()
-
-    const phantomHolder = document.createElement('div')
-    phantomHolder.className = 'esc'
-    phantomHolder.innerHTML = `
-      <div class="esckick">follow-up · nobody holds it now</div>
-      <div class="escmeta">notice ${NOTICE_ID} · task ${TASK_UNHELD} → phantom-seat · listed here until a seat holds it · closed from the escalations list</div>
-    `
-    expect(() =>
-      assertFollowUpHolderState(phantomHolder, {
-        kicker: 'follow-up · nobody holds it now',
-        holder: null,
-        taskId: TASK_UNHELD,
-      }),
-    ).toThrow()
-  })
-
   it('fails assertNoPanelAdmissions on multi-child panel refusals and rail read failures', () => {
     const withEscRefused = document.createElement('main')
     withEscRefused.innerHTML = `

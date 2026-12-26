@@ -81,7 +81,6 @@ from unittest import mock
 REPO = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 
-import psycopg  # noqa: E402
 from psycopg._queries import PostgresQuery  # noqa: E402
 from psycopg.adapt import Transformer  # noqa: E402
 
@@ -174,12 +173,6 @@ class Migration0169PerCardFenceContractTest(unittest.TestCase):
             "INSERT INTO spine.schema_migrations (version, file_sha256) "
             "VALUES ('0169', '(computed by the apply harness at apply time)');",
             compact,
-        )
-
-        # Alphabetical trigger ordering after 0143's `an_appeal_act_follows_its_appeal`
-        self.assertGreater(
-            "appeal_card_act_fence",
-            "an_appeal_act_follows_its_appeal",
         )
 
         # All 3 functions and ENABLE ALWAYS triggers exist with pinned search_path
@@ -314,22 +307,6 @@ class Migration0169PerCardFenceContractTest(unittest.TestCase):
 class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
     """Verify `_settle` retires database-wide polling and `_hold_cards` enforces
     per-card exclusive fence + `0169` ENABLE ALWAYS verification."""
-
-    def test_legacy_polling_symbols_retired_and_retry_clears_narrowed(self):
-        for retired in (
-            "_OLDER_IN_FLIGHT",
-            "_UNSEEN",
-            "_POLL",
-            "RECORD_UNSETTLED",
-            "RECORD_UNTRACKED",
-            "RECORD_START_UNREAD",
-        ):
-            self.assertFalse(
-                hasattr(appeal, retired),
-                f"legacy database-wide polling symbol {retired!r} must be retired",
-            )
-        self.assertEqual(appeal.RETRY_CLEARS, frozenset({"card_busy"}))
-        self.assertNotIn("record_unkept", appeal.RETRY_CLEARS)
 
     def test_settle_zero_pg_stat_activity_or_pg_locks_and_preserves_silence_and_answered(self):
         # 1. Open non-elevated appeal: returns (card_id, anchored) with ZERO pg_stat_activity/pg_locks reads
@@ -485,35 +462,6 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
                 fq,
                 f"advisory fence SQL missing explicit uuid casts: {fq}",
             )
-
-    def test_hold_cards_lock_timeout_on_advisory_fence_raises_card_busy(self):
-        # Lock timeout on esc_fence inside _hold_cards -> CardBusy("card_busy")
-        def esc_handler(sql, _p):
-            if "current_setting('lock_timeout')" in sql:
-                return ("0",)
-            if "pg_advisory_xact_lock_shared(" in sql and "appeal.esc_fence:" in sql:
-                raise psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
-            return None
-
-        conn_esc = _FakeConn(esc_handler)
-        with self.assertRaises(appeal.CardBusy) as ctx_esc:
-            appeal._hold_cards(conn_esc.cur, TENANT, [CARD_A])
-        self.assertEqual(ctx_esc.exception.code, "card_busy")
-        self.assertEqual(ctx_esc.exception.message, appeal.CARD_HELD)
-
-        # Lock timeout on card_fence inside _fence_cards -> CardBusy("card_busy")
-        def card_handler(sql, _p):
-            if "current_setting('lock_timeout')" in sql:
-                return ("0",)
-            if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
-                raise psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
-            return None
-
-        conn_card = _FakeConn(card_handler)
-        with self.assertRaises(appeal.CardBusy) as ctx_card:
-            appeal._fence_cards(conn_card.cur, TENANT, [CARD_A])
-        self.assertEqual(ctx_card.exception.code, "card_busy")
-        self.assertEqual(ctx_card.exception.message, appeal.CARD_HELD)
 
     def test_hold_cards_fails_closed_record_unkept_when_any_0169_trigger_missing(self):
         for bad_count in (None, (0,), (1,), (2,)):

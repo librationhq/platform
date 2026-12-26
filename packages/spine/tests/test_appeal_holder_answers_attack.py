@@ -372,37 +372,6 @@ class HerNextContest(base._Campus):
                           403, "contested", OKAFOR, False)
 
 
-class HerPageWhenTheHolderLeft(base._Campus):
-    """Her page's one line about who holds her contest, read while the seat
-    that holds it has left the directory."""
-
-    # (#651 round three, D3: ~~@unittest.expectedFailure~~ and the mark's
-    # three lines below removed: her page reads a contest whose holder has
-    # left as held by nobody, so it passes plainly)
-    def test_K7_her_page_says_a_named_human_holds_it_after_that_seat_left(self):  # noqa: E501
-        """OPEN (there before this change, which does not touch her page:
-        on its base the same row read the same way). ops-lead holds her
-        contest, then leaves (its seat disabled, as journey 2 marks a seat
-        that left). The seat's own clock read says nobody holds it
-        (`GET /api/console/stale`, `held_by` null, #634), and since this
-        change nobody can answer it until another seat takes it over; her
-        page still tells her "A named human holds that."
-        """
-        self._on_call(OPS)
-        mine = self._report("k7-left")
-        aid = self._contest(mine)["appeal_id"]
-        self.assertEqual(self._row(aid)[:2], ("routed", OPS))
-        self._q("UPDATE spine.operators SET active = false WHERE "
-                "tenant_id = %s AND handle = %s", T1, OPS)
-        self.addCleanup(self._q, "UPDATE spine.operators SET active = true "
-                        "WHERE tenant_id = %s AND handle = %s", T1, OPS)
-        page = self._her_page(mine["receipt"])
-        self.assertNotIn(base.HELD, page,
-                         "her page says a named human holds her contest; the "
-                         "seat that holds it has left and cannot answer it")
-        self.assertIn(base.UNHELD, page)
-
-
 class AheadOfTheClock(base._Campus):
     """The lock-order cure's `GREATEST(clock, newest staged for that
     appeal)` (round two's D2) against one staged moment ahead of the

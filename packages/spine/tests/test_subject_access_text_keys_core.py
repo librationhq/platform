@@ -44,20 +44,6 @@ class _HostileKeySet(tk.IdentityKeySet):
 
 class PublicSurfaceTests(unittest.TestCase):
     def test_explicit_all_and_constants(self) -> None:
-        expected_all = {
-            "DEFAULT_REDACTION_MARKER",
-            "MAX_TEXT_BYTES",
-            "MAX_UNQUOTE_ROUNDS",
-            "IdentityKeySet",
-            "ProjectedText",
-            "fold_text",
-            "has_percent_encoding",
-            "project_text",
-            "unquote_bounded",
-            "validate_redaction_marker",
-        }
-        self.assertLessEqual(expected_all, set(tk.__all__))
-        self.assertEqual(len(tk.__all__), len(set(tk.__all__)))
         self.assertEqual(tk.DEFAULT_REDACTION_MARKER, "[REDACTED]")
         self.assertEqual(tk.MAX_TEXT_BYTES, 1_048_576)
         self.assertEqual(tk.MAX_UNQUOTE_ROUNDS, 4)

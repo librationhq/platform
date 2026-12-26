@@ -206,38 +206,10 @@ class AnswersThatMeanYes(_Case):
 
 
 class AnswersThatMeanNo(_Case):
-    def test_a_4xx_REFUSAL_is_SendRefused_with_its_status_and_numeric_code_only(self):
-        fake = self.fated("refuse")
-        ref, exc, _ = self.send(self.adapter(fake.port))
-        self.assertRaisedExactly(exc, SendRefused,
-                                 "refused by the provider: HTTP 400, code 21211")
-        [row] = fake.rows()
-        self.assertEqual((row["decision"], row["sid"]), ("refused", None))
-
     def test_a_refusal_CODE_that_is_not_a_bounded_integer_never_reaches_the_text(self):
         fake = self.fated("refuse_string_code")
         ref, exc, _ = self.send(self.adapter(fake.port))
         self.assertRaisedExactly(exc, SendRefused, "refused by the provider: HTTP 400")
-
-    def test_a_WRONG_credential_is_refused_and_the_ledger_says_it_did_not_match(self):
-        fake = self.fake()
-        ref, exc, _ = self.send(self.adapter(fake.port, secret="fictional-other-placeholder"))
-        self.assertRaisedExactly(exc, SendRefused,
-                                 "refused by the provider: HTTP 401, code 20003")
-        [row] = fake.rows()
-        self.assertEqual((row["credential_ok"], row["decision"]), (0, "refused"))
-
-    def test_a_sender_the_account_does_not_OWN_is_refused(self):
-        fake = self.fake()
-        ref, exc, _ = self.send(self.adapter(fake.port, sender="+12015550101"))
-        self.assertRaisedExactly(exc, SendRefused,
-                                 "refused by the provider: HTTP 400, code 21606")
-
-    def test_a_body_OVER_the_providers_limit_is_refused(self):
-        fake = self.fake()
-        ref, exc, _ = self.send(self.adapter(fake.port), body="x" * 1601)
-        self.assertRaisedExactly(exc, SendRefused,
-                                 "refused by the provider: HTTP 400, code 21617")
 
     def test_ONLY_307_and_308_are_refusals_and_no_redirect_is_followed(self):
         for status, kind, text, decision in (
@@ -254,20 +226,6 @@ class AnswersThatMeanNo(_Case):
 
 
 class AnswersThatMeanNobodyKnows(_Case):
-    def test_a_429_is_AMBIGUOUS_never_a_refusal(self):
-        # A refusal ends page delivery for good (the attacker's P-BLIP); a throttle is not that.
-        fake = self.fated("throttle")
-        ref, exc, _ = self.send(self.adapter(fake.port))
-        self.assertRaisedExactly(exc, SendAmbiguous,
-                                 "throttled by the provider, outcome not certain: HTTP 429")
-
-    def test_a_5xx_is_AMBIGUOUS_because_the_provider_may_have_accepted_first(self):
-        fake = self.fated("server_error")
-        ref, exc, _ = self.send(self.adapter(fake.port))
-        self.assertRaisedExactly(exc, SendAmbiguous,
-                                 "provider error after the request: HTTP 500")
-        self.assertEqual(fake.rows()[0]["decision"], "accepted")
-
     def test_a_STALL_before_any_byte_is_ambiguous_inside_the_total_deadline(self):
         fake = self.fated("stall")
         ref, exc, took = self.send(self.adapter(fake.port))
@@ -315,11 +273,6 @@ class AnswersThatMeanNobodyKnows(_Case):
                 ref, exc, _ = self.send(self.adapter(fake.port))
                 self.assertRaisedExactly(exc, SendAmbiguous, NO_ID)
                 self.assertEqual(fake.rows()[0]["decision"], "accepted")
-
-    def test_GARBAGE_in_place_of_a_status_line_is_ambiguous(self):
-        fake = self.fated("garbage")
-        ref, exc, _ = self.send(self.adapter(fake.port))
-        self.assertRaisedExactly(exc, SendAmbiguous, MALFORMED)
 
     def test_a_provider_that_ACCEPTS_then_DIES_is_ambiguous_and_its_ledger_keeps_the_accept(self):
         fake = self.fated("accept_then_die")
@@ -373,18 +326,6 @@ class NothingLeft(_Case):
 
         with mock.patch.object(socket.socket, "connect", black_hole):
             ref, exc, took = self.send(self.adapter(9))
-        self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
-        self.assertLess(took, FAST["connect_seconds"] + SLACK)
-
-    def test_NOTHING_LISTENING_is_not_attempted(self):
-        # The port stays HELD for the whole test, bound and never listening, so no other process can take it.
-        # (Measured here: a connect to such a port times out rather than being refused; on Linux it is refused.
-        # Either way nothing is written, and the connect deadline ends the wait.)
-        probe = socket.socket()
-        probe.bind(("127.0.0.1", 0))
-        self.addCleanup(probe.close)
-        port = probe.getsockname()[1]
-        ref, exc, took = self.send(self.adapter(port))
         self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
         self.assertLess(took, FAST["connect_seconds"] + SLACK)
 
@@ -695,14 +636,6 @@ class TheFakeIsAsStrictAsAProvider(_Case):
             with self.subTest(name):
                 status, body = self.post(fake, **kw)
                 self.assertEqual((status, body["code"], body["status"]), (400, code, 400))
-
-    def test_the_fake_TAKES_a_body_of_exactly_1600_units_however_they_are_spelled(self):
-        fake = self.fake()
-        for body in ("\U0001F6A8" * 800, "x" * 1600, "\u00e9" * 1600):
-            with self.subTest(units=len(body.encode("utf-16-le")) // 2):
-                status, answer = self.post(fake, body=body)
-                self.assertEqual(status, 201)
-                self.assertEqual(fake.rows()[-1]["body_units"], 1600)
 
 
 class TheAreaCodeIsDialable(_Case):

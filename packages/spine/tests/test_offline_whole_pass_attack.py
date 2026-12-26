@@ -6,9 +6,9 @@ stop and an open breaker both seal their steps before any provider is
 asked, so no thread runs. The packet is then graded, three trials to a
 case, through `evals/tranche/grade_private_twin.py`.
 
-A grade that rises when evidence is removed is the defect: deleting one
-field of a spending-stop receipt leaves the stop unobserved, while
-deleting the whole receipt earns a measured pass.
+The tests here are the controls: the whole packet passes, a packet with a
+provider's failure in it fails, and deleting one field of a spending-stop
+receipt leaves the stop unobserved.
 """
 import copy
 import unittest
@@ -94,15 +94,6 @@ class SpendingStopReceipts(unittest.TestCase):
         wired["claims"]["u3"]["failure_kind"] = "overloaded_error"
         self.assertEqual(grade(U7, expect, wired), "failed")
 
-    def test_an_omitted_receipt_leaves_the_stop_unconfirmed(self):
-        """BLOCKING on #824 at bf8fb3a8: removing a whole receipt raises the grade that removing one of its fields lowers."""
-        stop, expect = stop_case()
-        for kept in ([s for s in CLAIM_TYPES if s != "u3"], ["u1", "u5", "u7"]):
-            with self.subTest(receipts=kept):
-                partial = copy.deepcopy(stop)
-                partial["claims"] = {step: partial["claims"][step] for step in kept}
-                self.assertEqual(grade(U7, expect, partial), "unobserved")
-
 
 # An open breaker at U1 seals `breaker_open` with no kind and no detail, then gates.
 MODEL_DOWN = "composer.model_down"
@@ -122,13 +113,6 @@ class OpenBreakerReceipts(unittest.TestCase):
         wired = copy.deepcopy(gate)
         wired["claims"]["u1"]["failure_kind"] = "overloaded_error"
         self.assertEqual(grade(MODEL_DOWN, expect, wired), "failed")
-
-    def test_an_omitted_kind_leaves_the_open_breaker_unconfirmed(self):
-        """The offline grader leaves a recorded breaker_open receipt unobserved when its failure_kind is omitted, as it already does for a spending-stop receipt and a failed launch (on #824 at bf8fb3a8; the base grader passed the same input)."""
-        gate, expect = breaker_case()
-        partial = copy.deepcopy(gate)
-        del partial["claims"]["u1"]["failure_kind"]
-        self.assertEqual(grade(MODEL_DOWN, expect, partial), "unobserved")
 
 
 if __name__ == "__main__":

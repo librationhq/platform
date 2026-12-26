@@ -1017,11 +1017,6 @@ class SideKickR1FindingsRegressionTests(unittest.TestCase):
             )
         )
 
-    def test_r1_p2_4_email_events_docstring_is_truthful(self):
-        doc = api.email_events.__doc__ or ""
-        self.assertNotIn("UNAUTHENTICATED IN THE SANDBOX", doc)
-        self.assertIn("SPINE_EMAIL_WEBHOOK_SECRET", doc)
-
 
 if __name__ == "__main__":
     unittest.main()

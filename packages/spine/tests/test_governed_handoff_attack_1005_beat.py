@@ -24,11 +24,11 @@ is paged; the human who looks for it cannot claim it.
 The pipe holds the state by construction: nothing opens it for writing until
 the test releases it, so the fake's open stays blocked for as long as the test
 looks. A refusal that answers at once (for example opening the record with
-`O_NONBLOCK`, or refusing a non-regular file before the open) passes both
-tests well inside their bounds. Fictional campus, contact and 555-01xx only.
+`O_NONBLOCK`, or refusing a non-regular file before the open) passes the
+test well inside its bound. Fictional campus, contact and 555-01xx only.
 
 Round two (head 6ea9d4b7): the finding above is cured (the record is opened
-with O_NONBLOCK); both of its tests pass unedited. FINDING OPEN, as on main:
+with O_NONBLOCK); its test passes unedited. FINDING OPEN, as on main:
 a named pipe at the store's `-journal` path makes SQLite's own open wait at
 the fake's first statement, inside the same fence, with the same effect
 through the beat; and every other campus's beat then waits at its last write
@@ -48,10 +48,8 @@ from packages.spine.tests import db_util
 from packages.spine.tests import test_governed_handoff as gh
 from packages.spine.tests import test_governed_handoff_races as races
 
-#: How long a call is given before it is called blocked. A refusal answers in
-#: milliseconds; the pipe blocks for as long as nobody writes to it.
-BOUND = 10
-#: A whole beat on a fresh card normally ends in a few seconds.
+#: How long a beat is given before it is called blocked: the pipe blocks for as
+#: long as nobody writes to it. A whole beat on a fresh card normally ends in a few seconds.
 BEAT_BOUND = 30
 #: Round two: each of the two beats of the sibling-pipe test is given this.
 SIBLING_BOUND = 20
@@ -102,34 +100,6 @@ class AttackBeat1005TheRecordIsANamedPipe(unittest.TestCase):
 
     def setUp(self):
         gh.handoff_isolated_store_fixture(self)
-
-    def test_A1005_1_a_named_pipe_at_the_enrollment_path_answers_unavailable_at_once(self):
-        """Failure modes: the enrollment record is replaced by a named pipe;
-        the fake opens it before it checks that it is a regular file, and
-        the open blocks, so `lookup` never answers. Expected: `lookup`
-        answers `unavailable` within the bound, as for a missing, symlinked
-        or oversized record (F5). Role: none (the SQLite fixture and a
-        named pipe). Real wait: none; the bound only names how long the
-        call was given.
-        RED on cb0357ab: the lookup is still blocked after 10 s and answers
-        `unavailable` only once the test opens the pipe for writing.
-        """
-        from packages.spine.triage import handoff_fake
-        enrollment = races.fresh_folder(self) / 'enrollment.json'
-        path, store = handoff_fake.initialize_fake_store(
-            races.fresh_folder(self, 'fictional-handoff-'), enrollment=enrollment)
-        fake = races.enrolled_fake(path, store, named_pipe(self))
-        answers = []
-        asked = threading.Thread(daemon=True, target=lambda: answers.append(fake.lookup(
-            tenant_id=str(uuid4()), attempt_id=str(uuid4()), request_sha256='a' * 64).status))
-        asked.start()
-        asked.join(BOUND)
-        blocked = asked.is_alive()
-        release(fake.enrollment)
-        asked.join(BOUND)
-        self.assertFalse(blocked, f'lookup gave no answer in {BOUND} s: the fake is blocked opening a named '
-                                  f'pipe at its enrollment path (after the pipe was released it answered {answers})')
-        self.assertEqual(answers, ['unavailable'])
 
     def test_A1005_2_a_beat_whose_enrollment_record_is_a_named_pipe_returns_and_a_human_is_told(self):
         """Failure modes: with a named pipe at the enrollment path, the

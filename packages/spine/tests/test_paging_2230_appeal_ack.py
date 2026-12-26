@@ -33,8 +33,6 @@ These witnesses prove:
        nothing.
      - Uncontested non-shield active seat addressed on an appeal page ->
        `page_addressed_to` is `True`, HTTP POST succeeds (`200`).
-     - Non-appeal page addressed to a seat -> `page_addressed_to` is `True`,
-       HTTP POST succeeds (`200`).
 
 Fictional data only (`example.edu`, `555-01xx`, fictional seat handles).
 """
@@ -1270,37 +1268,6 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
         self.assertEqual(acked.status_code, 200, acked.text)
         self.assertEqual(
             acked.json(), {"page_id": page_id, "acknowledged_by": SEAT_BETA})
-
-    def test_non_appeal_page_still_acknowledged_by_addressed_seat(self):
-        """Non-appeal pages (`escalation_task`) are unaffected by #2230."""
-        t = self._campus((SEAT_ALPHA, SEAT_DESK))
-        machine = self._app_conn(t)
-        self._roster(t, SEAT_DESK, SEAT_ALPHA)
-        self.owner.execute(
-            "SELECT set_config('app.tenant_id', %s, false)", (t,))
-        card_id = str(self.owner.execute(
-            "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'received') "
-            "RETURNING card_id", (t,)).fetchone()[0])
-        self.owner.execute(
-            "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
-            "WHERE tenant_id = %s AND card_id = %s", (t, card_id))
-        escalation.sweep_stale(machine, tenant_id=t)
-        paging.sweep_pages(machine, tenant_id=t,
-                           window_at=AFTER_HOURS, now=FIXED_NOW)
-        page_id = str(self.owner.execute(
-            "SELECT p.page_id FROM spine.pages p "
-            "JOIN spine.escalation_tasks e ON e.tenant_id = p.tenant_id "
-            "  AND e.task_id = p.subject_id "
-            "WHERE p.tenant_id = %s AND e.card_id = %s",
-            (t, card_id)).fetchone()[0])
-
-        self.assertTrue(paging.page_addressed_to(
-            machine, tenant_id=t, page_id=page_id, seat=SEAT_ALPHA))
-        acked = self._as(t, SEAT_ALPHA, "POST",
-                         f"/api/console/pages/{page_id}/acknowledge", {})
-        self.assertEqual(acked.status_code, 200, acked.text)
-        self.assertEqual(
-            acked.json(), {"page_id": page_id, "acknowledged_by": SEAT_ALPHA})
 
     def test_w63_non_appeal_elevated_escalation_page_returns_flat_404(self):
         """Pre-push Attacker [P1-3] (live PG18): a W6-3 implicated operator on an

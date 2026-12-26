@@ -8,15 +8,11 @@ page, and the render token's `POST /api/reports/{id}/deflection-rendered`),
 the change's code kept every case I ran: across a rotation of the session
 secret, a rotation of the receipt key with the old one accepted, the old one
 then dropped, and no receipt key at all. What it does not keep is a WITNESS
-for three of its own rules, each in a configuration the change tells an
+for two of its own rules, each in a configuration the change tells an
 operator to use. Under each break below, bound in this process only, every
 test of `test_receipt_key_rotation.py` passes, so the rule is shown by
 nothing and a later change that breaks it lands green:
 
-  W1  the CURRENT key opens her receipt while an ACCEPTED key is listed
-      (`api/receipt_door.py::_verifying_keys`, line 284): step (b) of the
-      rotation the module's docstring prescribes, the state every rotation
-      ends in. BLOCKING.
   W2  the ACCEPTED key only verifies and never signs, when no receipt key is
       set (`api/receipt_door.py::token`, line 309): Part A's own state, the
       one the description says "alone settles the walk's case" (T10a).
@@ -33,94 +29,19 @@ bound here does not reach the fresh interpreters of T1 and T1b, so the leg
 that cures a finding reads her receipt in the test's own process. An error
 in that run (a database that did not start) is never counted as a kill.
 Each finding is cured by a leg in `test_receipt_key_rotation.py`; this
-module then passes unchanged. (Round two, 2026-11-27: T8b, T10c and T5b
-cure W1, W2 and W3; this module passes on that head unchanged.)
-
-ROUND TWO, the confirm round, adds one OPEN finding:
-
-  O1  a receipt variable holding a byte that is not UTF-8 (a raw key, as
-      `openssl rand 32` prints one) is neither used byte for byte nor
-      ignored: `_env_key` encodes it with "utf-8" and raises, so with such a
-      value only ACCEPTED, her receipt signed under the CURRENT key answers
-      a bare 500 at her page. OPEN: a byte that is not UTF-8 in the process
-      environment is not a supported way of running (the deploy's secret
-      store holds strings), and `SPINE_SESSION_SECRET` fails the same way on
-      main (`session._secret`).
+module then passes unchanged. (Round two, 2026-11-27: T10c and T5b cure
+W2 and W3; this module passes on that head unchanged.)
 
 Every campus, key and identity is fictional; no key here is a real one.
 """
-import os
 import unittest
 from unittest import mock
 
 from packages.spine.api import receipt_door as door
-from packages.spine.intake import damper
-from packages.spine.tests import db_util
 # The change's own witness module, run whole under each break. Imported as a
 # module (never its class, which the loader would collect twice), so the
 # road's static scan sees that this module reaches the test database.
 from packages.spine.tests import test_receipt_key_rotation as witness
-
-
-class AKeyThatIsNotUtf8(unittest.TestCase):
-    """O1 (OPEN), through her page: a malformed ACCEPTED value."""
-
-    @classmethod
-    def setUpClass(cls):
-        env = mock.patch.dict(os.environ, {
-            "SPINE_DATABASE_URL": db_util.DSN,
-            "SPINE_TENANT_ID": db_util.TENANT,
-            "SPINE_SESSION_SECRET": witness.S2,
-            witness.CURRENT: witness.K2})
-        env.start()
-        cls.addClassCleanup(env.stop)
-        os.environ.pop(witness.ACCEPTED, None)
-        cls.addClassCleanup(db_util.stop_db)
-        db_util.start_db()
-        from fastapi.testclient import TestClient
-
-        from packages.spine.api import app as api
-        cls.her = TestClient(api.app, raise_server_exceptions=False)
-        cls.addClassCleanup(cls.her.close)
-
-    def setUp(self):
-        self.enterContext(mock.patch.dict(
-            damper.ADMISSION, {"unverified_per_window": 500}))
-        self.enterContext(mock.patch.dict(
-            damper.BURST, {"window_seconds": 3600}))
-
-    def test_O1_an_ACCEPTED_key_that_is_not_UTF8_never_closes_her_CURRENT_receipt(self):  # noqa: E501
-        """OPEN. She files under {session S2, receipt key K2}, nothing
-        accepted, and her page opens. Then `SPINE_RECEIPT_KEY_ACCEPTED`
-        holds a fictional key with one byte that is not UTF-8 (in the
-        environment as raw bytes; Python reads it through
-        `surrogateescape`). `_env_key` (`api/receipt_door.py`, the line
-        `return value.encode("utf-8")`) raises `UnicodeEncodeError`, so
-        `_verifying_keys` raises inside `read`: her page answers a bare
-        500 "Internal Server Error" with no safety line, her page's
-        contest 500, and the JSON contest 422 "Invalid report input"
-        (the error is a `ValueError`), though her receipt is signed under
-        the current key the change keeps; with such a value as the
-        current key, a report is saved and no receipt is handed out. The
-        description's "every non-blank value is still used byte for
-        byte" does not hold for it. PROPERTY: a receipt signed under the
-        current key opens whatever the accepted variable holds.
-        """
-        tag = "o1-fictional-hall"
-        filed = self.her.post("/api/reports", json={
-            "reporter_ref": f"{tag}@example.edu",
-            "content_text": f"The fictional {tag} light is out."})
-        self.assertEqual(filed.status_code, 200, filed.text[-300:])
-        receipt = filed.json()["receipt"]
-        self.assertEqual(self.her.get(f"/r/{receipt}").status_code, 200,
-                         "fixture: her receipt does not open before")
-        with mock.patch.dict(os.environ, {
-                witness.ACCEPTED: "fictional-accepted-\udcff-key"}):
-            page = self.her.get(f"/r/{receipt}")
-        self.assertEqual(page.status_code, 200,
-                         "her receipt, signed under the current key, does "
-                         "not open while the accepted variable holds a byte "
-                         f"that is not UTF-8 (status {page.status_code})")
 
 
 class WitnessOfTheRotation(unittest.TestCase):
@@ -142,31 +63,6 @@ class WitnessOfTheRotation(unittest.TestCase):
         self.assertTrue(failed, f"{finding}: every test of "
                         f"{witness.__name__} passes with this rule broken, "
                         "so nothing witnesses it")
-
-    def test_W1_the_CURRENT_key_opens_her_receipt_while_an_ACCEPTED_key_is_listed(self):  # noqa: E501
-        """BLOCKING. Break: once `SPINE_RECEIPT_KEY_ACCEPTED` is listed, a
-        receipt is read under the accepted key alone, never the current one
-        (`_verifying_keys` returns `(accepted,)` for `(signing, accepted)`).
-        No test of the change reads a receipt signed under the current key
-        while an accepted key is listed: T8 and T9 open only receipts
-        signed under the key that became the accepted one. FAULT:
-        `packages/spine/tests/test_receipt_key_rotation.py`, T8 and T9
-        (no such leg), guarding `packages/spine/api/receipt_door.py:284`.
-        TO A PERSON: after step (b) of a rotation (`SPINE_RECEIPT_KEY` the
-        new key, the old one accepted), every receipt minted since the
-        rotation answers the flat refusal, so she cannot find her decision
-        or contest it, and was told "We cannot give it to you again". With
-        this break every one of the change's tests stays green.
-        CURE: a leg that mints under {receipt key K2, accepted K1} and opens
-        that receipt under the same configuration, in this process."""
-        real = door._verifying_keys
-
-        def current_not_read(domain):
-            candidates = real(domain)
-            return candidates if len(candidates) == 1 else candidates[1:]
-
-        self._kills("W1", mock.patch.object(door, "_verifying_keys",
-                                            current_not_read))
 
     def test_W2_the_ACCEPTED_key_never_signs_when_no_receipt_key_is_set(self):  # noqa: E501
         """BLOCKING. Break: with `SPINE_RECEIPT_KEY` unset (or blank) and

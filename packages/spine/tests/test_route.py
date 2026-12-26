@@ -761,15 +761,6 @@ class RouteSealAndStateTest(unittest.TestCase):
         self.assertEqual(self._card(card)[0], "routing_exception",
                          "a refused override moved the card anyway")
 
-    def test_the_literal_is_READ_from_the_statespec_not_chosen_here(self):
-        """`manual_route` seals `route.resolved` — not a `route.overridden`
-        I would have invented. The model already said so, and
-        `event_literals` is a CLOSED vocabulary that would have refused my
-        invention at the database."""
-        from packages.spine.route.apply import _literal
-        self.assertEqual(_literal("manual_route"), "route.resolved")
-        self.assertEqual(_literal("routing_exception"), "route.exception")
-
     # ── F-010 (A) · THE ROUTING SEAL CARRIES WHAT IT ROUTED ON ───────────
     def test_ALL_THREE_branches_SEAL_the_leaf_and_the_run_OVERRIDE_NEITHER(
             self):

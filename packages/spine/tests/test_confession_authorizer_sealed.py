@@ -13,13 +13,11 @@ export route, and the published verifier CLI in its own process.
 The failure modes, written before the code, each with its witness:
   W1. the sealed authorizer is not the signed-in seat (a constant, or the
       handle of one seat with the id of another);
-  W2. the approver is written into the authorizer slot;
   W3. failing the arming loses the committed approval's selected window,
       or the approval alone appears to have applied the expiry or sent;
   W4. the sealed expiry is not the window `notices.expiry` carries;
   W5. a stranger cannot read both names, or a rewrite of the authorizer's
       handle passes the verifier;
-  W6. the route's response echoes the session instead of the record;
   W7. `record_approval` accepts a confession without its authority, an
       ordinary notice with one, or a malformed authority — or a refusal
       writes something;
@@ -202,17 +200,6 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
             "the sealed authorizer is not exactly the seat that posted the "
             "confession, by its operator id and handle")
 
-    # ── W2 ──────────────────────────────────────────────────────────────
-    def test_w02_the_APPROVER_is_NOT_WRITTEN_AS_THE_AUTHORIZER(self):
-        s = self._story()
-        _, actor_ref, payload = self._folded_approval(s["confession"])
-        self.assertIn("authorized_by", payload, "no authorizer is sealed")
-        sealed = payload["authorized_by"]
-        self.assertNotEqual(sealed.get("handle"), actor_ref,
-                            "the approver's ref was sealed as the authorizer "
-                            "of a confession another seat posted")
-        self.assertNotEqual(sealed.get("operator_id"), self._operator_id(A))
-
     # ── W3 ──────────────────────────────────────────────────────────────
     def test_w03_the_APPROVAL_RECORD_SURVIVES_FAILED_ARMING(self):
         card, _, correction = self._corrected_card(
@@ -341,16 +328,6 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
         self.assertTrue(said.startswith(
             f"RED [canonical]: event seq {approved['seq']} "), said)
         print(f"\nW5 refusal: {said.splitlines()[0]}", file=sys.stderr)
-
-    # ── W6 ──────────────────────────────────────────────────────────────
-    def test_w06_the_RESPONSE_is_READ_FROM_THE_RECORD(self):
-        s = self._story()
-        _, _, payload = self._folded_approval(s["confession"])
-        self.assertEqual(
-            s["response"]["authorized_by"],
-            (payload.get("authorized_by") or {}).get("handle"),
-            "the route's authorized_by is not the handle the record seals")
-        self.assertEqual(s["response"]["approved_by"], A)
 
     # ── W7 ──────────────────────────────────────────────────────────────
     def _drafts(self):

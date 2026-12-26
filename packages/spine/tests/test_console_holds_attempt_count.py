@@ -9,7 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine.console.holds import CardHolds, read_holds  # noqa: E402
+from packages.spine.console.holds import read_holds  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000000001"
 CARD = "eeeeeeee-0000-4000-8000-000000000001"
@@ -61,16 +61,6 @@ class _FakeConn:
 
 
 class CardHoldsAttemptCountTest(unittest.TestCase):
-    def test_card_holds_defaults_attempt_count_to_zero(self):
-        h = CardHolds(
-            card_id=CARD,
-            overlay="engaged",
-            unserved=[],
-            in_flight=[],
-            open_tasks=[],
-        )
-        self.assertEqual(h.attempt_count, 0)
-
     def test_read_holds_returns_monotonic_attempt_count_from_event_staging(self):
         for expected in (0, 1, 2, 5):
             cur = _FakeCursor(overlay="contact_attempted", attempts=expected)

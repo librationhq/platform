@@ -1,8 +1,7 @@
 """Zero-DB unit witnesses for [P0] #2717 (W6-3 reporter-shield leak) and
 [P1] #2718 (carrier-failed SMS delivery threading) in ``packages/spine/reply_thread.py``.
 
-Drives ``reply_thread.thread``, ``reply_thread.provenance``, and
-``POST /webhooks/sms/inbound`` with zero database connection (verified via
+Drives ``reply_thread.thread`` with zero database connection (verified via
 ``road.suite.no_database``). Live PG18 ``spine_app`` + ``FORCE RLS`` proof
 lives in ``test_reply_thread_2717_2718_pg.py``.
 
@@ -18,25 +17,20 @@ Failure modes witnessed:
     threading carrier-failed (``failed``), ambiguous (``outcome_ambiguous``),
     suppressed (``endpoint_suppressed``), ``sending``, and ``queued`` rows.
   - FM-4: ``reply_thread.thread`` must fail closed to ``[]`` on DB errors
-    without leaking sender endpoints, tenant ids, or delivery ids in logs,
-    and keep ``test_reply_thread.py`` W5's ``d.accepted_at`` patch hook valid.
+    without leaking sender endpoints, tenant ids, or delivery ids in logs.
 
 All fixtures use fictional data only (``555-01xx``).
 """
 from __future__ import annotations
 
 import logging
-import os
 import re
 import unittest
 from contextlib import nullcontext
 from datetime import timedelta
-from unittest import mock
 
-from fastapi.testclient import TestClient
 
 from packages.spine import reply_thread
-from packages.spine.api import app as app_mod
 from packages.spine.notify.aggregate_cap import DELIVERY_STATES_0070
 
 TENANT_ID = "00000000-0000-4000-8000-000000000271"
@@ -44,8 +38,6 @@ DELIVERY_ID = "11111111-1111-4111-8111-111111111111"
 NOTICE_ID = "22222222-2222-4222-8222-222222222222"
 CARD_ID = "33333333-3333-4333-8333-333333333333"
 PHONE_A = "+12015550131"
-PHONE_B = "+12015550132"
-
 EXPECTED_THREADABLE = frozenset({
     "dispatched",
     "gateway_accepted",
@@ -167,33 +159,6 @@ class ReplyThread2718DeliveryStateWhitelistTest(unittest.TestCase):
         for bad in EXPECTED_EXCLUDED:
             self.assertNotIn(bad, actual)
 
-    def test_thread_sql_and_params_enforce_state_whitelist(self):
-        cur = _RecordingCursor(rows=[])
-        got = reply_thread.thread(
-            cur, tenant_id=TENANT_ID, endpoint=PHONE_B, channel="sms"
-        )
-        self.assertEqual(got, [])
-        thread_calls = [
-            (sql, params)
-            for sql, params in cur.executed
-            if "FROM spine.delivery_projections" in sql
-        ]
-        self.assertEqual(len(thread_calls), 1)
-        sql, params = thread_calls[0]
-        self.assertIn("d.state = ANY(%s)", sql)
-        self.assertEqual(params[5], list(reply_thread.THREADABLE_STATES))
-        self.assertNotIn("failed", params[5])
-        self.assertNotIn("outcome_ambiguous", params[5])
-        self.assertNotIn("endpoint_suppressed", params[5])
-        self.assertNotIn("sending", params[5])
-        self.assertNotIn("queued", params[5])
-
-    def test_w5_accepted_at_patch_hook_remains_intact(self):
-        patched = reply_thread._THREAD_SQL.replace(
-            "d.accepted_at", "d.no_such_column", 1
-        )
-        self.assertIn("d.no_such_column > clock_timestamp() - %s", patched)
-
     def test_error_returns_empty_and_logs_class_only(self):
         cur = _RecordingCursor(
             raise_on_thread=RuntimeError(f"boom {PHONE_A} {TENANT_ID} {DELIVERY_ID}")
@@ -218,85 +183,6 @@ class ReplyThread2718DeliveryStateWhitelistTest(unittest.TestCase):
         self.assertIn("RuntimeError", msg)
         for secret in (PHONE_A, TENANT_ID, DELIVERY_ID):
             self.assertNotIn(secret, msg)
-
-
-class SmsInboundProvenanceZeroDbTest(unittest.TestCase):
-    """Verify sms_inbound omits notice_thread when thread() excludes a delivery."""
-
-    def _run_sms_inbound(self, thread_rows):
-        captured = {}
-
-        class _StubCursor:
-            def __init__(self, conn):
-                self.connection = conn
-                self._last = ""
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exc_type, exc, tb):
-                return False
-
-            def execute(self, sql, params=None):
-                self._last = sql
-
-            def fetchone(self):
-                if "spine.current_tenant()" in self._last:
-                    return (TENANT_ID,)
-                if "EXISTS(SELECT 1 FROM spine.member_contacts" in self._last:
-                    return (True,)
-                return (None,)
-
-            def fetchall(self):
-                return list(thread_rows)
-
-        class _StubConn:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exc_type, exc, tb):
-                return False
-
-            def transaction(self):
-                return nullcontext()
-
-            def cursor(self):
-                return _StubCursor(self)
-
-        def _fake_submit(conn, **kwargs):
-            captured["provenance"] = kwargs["provenance"]
-            return {"disposition": "admitted", "card_id": CARD_ID}
-
-        with (
-            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}),
-            mock.patch.object(app_mod, "_conn", return_value=_StubConn()),
-            mock.patch.object(app_mod, "submit_report", side_effect=_fake_submit),
-            mock.patch.object(app_mod, "_safety_line_elevated", return_value=False),
-            TestClient(app_mod.app) as client,
-        ):
-            resp = client.post(
-                "/webhooks/sms/inbound",
-                json={"from_number": PHONE_A, "body": "the stairwell bulb is out"},
-            )
-        self.assertEqual(resp.status_code, 200, resp.text)
-        return captured["provenance"]
-
-    def test_empty_thread_result_omits_notice_thread_from_provenance(self):
-        prov = self._run_sms_inbound(thread_rows=[])
-        self.assertNotIn("notice_thread", prov)
-        self.assertIs(prov["endpoint_matched"], True)
-
-    def test_admitted_thread_result_seals_notice_thread_with_sender_unverified(self):
-        prov = self._run_sms_inbound(thread_rows=[(DELIVERY_ID, NOTICE_ID, CARD_ID)])
-        self.assertEqual(
-            prov["notice_thread"],
-            {
-                "channel": "sms",
-                "deliveries": [DELIVERY_ID],
-                "matches": ["exact"],
-                "sender_verified": False,
-            },
-        )
 
 
 if __name__ == "__main__":

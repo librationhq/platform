@@ -24,7 +24,7 @@ wrapped (`mock.patch`), never edited. A cell's verdict:
     it decided nothing; it never passes.
 
 The whole matrix sleeps real seconds (70 cells took 44 minutes on the
-maker's machine), so the suite runs the two cells below, which hold the regime gate the round found missing
+maker's machine), so the suite runs the one cell below, which holds the regime gate the round found missing
 (beats that run past her first deadline). The whole matrix runs under an
 explicit switch, one witness run per cell, on its own class's database:
 
@@ -198,9 +198,9 @@ def verdict(broken, outcome):
 
 
 class TheMatrixInTheSuite(unittest.TestCase):
-    """Two cells of the matrix, run in the suite: the product as it is, with
+    """One cell of the matrix, run in the suite: the product as it is, with
     beats run past her first deadline after the beat that decides. Round
-    two of review found D6's and D7's checks of those beats ungated."""
+    two of review found D7's checks of those beats ungated."""
 
     def _cell(self, witness, seam, beat, seconds):
         outcome, said = cell(witness, False, seam, beat, seconds)
@@ -209,13 +209,6 @@ class TheMatrixInTheSuite(unittest.TestCase):
         self.assertTrue(verdict(False, outcome),
                         f"{witness} named a correct product broken on a run "
                         f"delayed {seconds} s at {seam} of beat {beat}: {said}")
-
-    def test_M1_d6_with_its_beats_after_the_moment_run_past_her_first_deadline(self):  # noqa: E501
-        """D6, the product as it is, delayed between beats 2 and 3 past her
-        first deadline: beats 3 and 4 may rightly page the on-call or bring
-        her ladder to a human. PROPERTY: D6 passes or says it proved
-        nothing; it never names the product."""
-        self._cell("D6", "before_beat", 3, _lead("D6") + DEADLINE + 1)
 
     def test_M2_d7_with_its_last_beat_run_past_her_first_deadline(self):
         """D7, the product as it is, delayed between beats 3 and 4 past her

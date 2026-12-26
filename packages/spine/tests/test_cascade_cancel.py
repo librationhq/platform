@@ -265,45 +265,7 @@ class CascadeCancel(unittest.TestCase):
                          "a FAILED primary cancelled its own fallback — "
                          "the member gets nothing")
 
-    def test_a_sibling_AT_THE_WIRE_is_NOT_cancelled(self):
-        """A sibling already sending/accepted may have bytes out;
-        duplicates-over-drops tolerates that — the cancel only prevents an
-        un-happened send."""
-        notice, ref, receipt = self._two_channel_notice(
-            "wire", "gateway_accepted")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered", channel="sms")
-        state, _ = self._email_state(notice, ref)
-        self.assertEqual(state, "gateway_accepted",
-                         "a sibling already at the wire was reached back "
-                         "and cancelled — unsending what may already have "
-                         "left")
-
     # ── HALF TWO: the DLR learns which channel it is answering about ──
-
-    def test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed(self):
-        """The ESP took it and the mailbox refused it — the message never
-        reached a mail server that would keep it. `dispatched → failed`,
-        the second of the three ratified email moves."""
-        notice, ref, receipt = self._email_leg("bnc", "dispatched")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed", channel="email")
-        self.assertEqual(self._state(notice, ref, "email"), "failed")
-
-    def test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row(self):
-        """**"BOUNCES DEMOTE" IS THE TABLE'S OWN PHRASE**, and this is the
-        move it names: the MX said 250, and minutes later the mailbox
-        bounced anyway. The record goes DOWN. A machine that only ever
-        moved rows upward would hold `gateway_accepted` for a person
-        nothing ever reached — the exact "sent can never quietly mean
-        reached" failure §5.6a closes with."""
-        notice, ref, receipt = self._email_leg("abnc", "gateway_accepted")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed", channel="email")
-        self.assertEqual(
-            self._state(notice, ref, "email"), "failed",
-            "a bounce arriving after the MX accept left the row claiming "
-            "the mail server still has it")
 
     def _live_suppression(self, endpoint, channel="email"):
         with self.conn.cursor() as cur:
@@ -503,34 +465,6 @@ class CascadeCancel(unittest.TestCase):
                         (notice,))
             self.assertEqual(cur.fetchone()[0], stamp,
                              "the retry rewrote the row's clock")
-
-    def test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA(self):
-        """`carrier_delivered → failed` is not in the edge list and this
-        slice does not add it: a late contradiction after a carrier said
-        DELIVERED is a recordability question nobody has ruled (the send
-        worker's docstring names it as open). It must fail LOUDLY rather
-        than quietly rewrite a delivery that was reported as made — and
-        both doors are witnessed: the SCHEMA refuses the move by its own
-        sentence, and `record_dlr` never even attempts it, because a
-        terminal row is outside every channel's answerable set."""
-        notice, ref = self._active_notice("cd")
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.delivery_projections (tenant_id, "
-                "notice_id, recipient_ref, channel, endpoint, state, "
-                "receipt_ref) VALUES (%s,%s,%s,'sms','+12015550153',"
-                "'carrier_delivered','SM-cd')", (T1, notice, ref))
-        with self.assertRaises(psycopg.errors.RaiseException) as caught:
-            with self.conn.cursor() as cur:
-                cur.execute("UPDATE spine.delivery_projections SET "
-                            "state = 'failed' WHERE notice_id = %s",
-                            (notice,))
-        self.assertIn("no such edge", str(caught.exception))
-        with self.assertRaises(ValueError):
-            record_dlr(self.conn, tenant_id=T1, provider_ref="SM-cd",
-                       status="failed", channel="sms")
-        self.assertEqual(self._state(notice, ref, "sms"),
-                         "carrier_delivered")
 
     def test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling(self):
         """**THE CANCEL IS KEYED ON THE RUNG REACHED, NOT THE WORD

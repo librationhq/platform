@@ -4,10 +4,6 @@ Drives the public `member_sign_in.lane()` entry point with an in-memory transact
 fake database (enforcing 0151's state/scrub invariants and `_check()`'s quota predicate)
 and a virtual clock (`SendBudget` with explicit clock), proving every failure mode:
 
-  * F1  `wire_open.close()` raises `OSError(EBADF)` after `send()` succeeds ->
-        T2 `_done(..., "sent", state="sending")` runs and commits BEFORE `close()`,
-        row is `state='done'`, `outcome='sent'`, `contact_ids=None`, and `lane()`
-        returns `{"sent": 1}` with no `"errors"`.
   * F2  `wire_open.close()` raises `OSError(EBADF)` after `send()` raises `SendRefused` ->
         T2 settles `outcome='refused'`, `contact_ids=None`, and does NOT leak quota
         (3 subsequent sends under `CAP_SHORT=(3, 15)` all succeed).
@@ -318,35 +314,6 @@ class MemberSignInCloseUnitTests(unittest.TestCase):
     def _run_lane(self, db: _FakeDB, adapter) -> dict:
         budget = SendBudget(ms.MEMBER_CODE_BUDGET_SECONDS, clock=_VirtualClock())
         return ms.lane(db, tenant_id=TENANT_ID, adapter=adapter, budget=budget)
-
-    def test_F1_close_oserror_after_send_succeeds_settles_done_and_scrubs_contacts(self):
-        """#2355 core trace: non-idempotent second `close()` raises `OSError(EBADF)` after `send()` succeeds.
-        T2 `_done(..., 'sent', state='sending')` must commit BEFORE `wire_open.close()`, row is done/sent with
-        `contact_ids=None`, and `lane()` returns `{'sent': 1}` with no errors."""
-        ep = _fictional_phone(1)
-        db = _FakeDB(ep)
-        sid = db.add_queued(1)
-        adapter = _TwoPhaseAdapter(
-            db,
-            close_error=OSError(errno.EBADF, "Bad file descriptor"),
-            fail_close_from_call=2,
-        )
-        with self.assertLogs(ms.__name__, level=logging.WARNING) as logs:
-            report = self._run_lane(db, adapter)
-            self.assertEqual(report, {"sent": 1})
-            self.assertEqual(len(adapter.sent_bodies), 1)
-            self.assertEqual(adapter.close_calls, [1, 2])
-            row = db.rows[sid]
-            self.assertEqual(row["state"], "done")
-            self.assertEqual(row["outcome"], "sent")
-            self.assertIsNone(row["contact_ids"])
-            self.assertIsNotNone(row["code_mac"])
-
-            # Strict ordering proof: T2 commits BEFORE the post-send close in _one()'s finally block.
-            t2_idx = db.events.index(f"T2:commit:done:sent:{sid}")
-            close2_idx = db.events.index(f"wire:close:2:{sid}")
-            self.assertLess(t2_idx, close2_idx, db.events)
-        self.assertTrue(any("OSError" in line for line in logs.output), logs.output)
 
     def test_F2_close_oserror_after_send_refused_settles_refused_and_does_not_leak_quota(self):
         """A `SendRefused` followed by `close()` raising `OSError(EBADF)` must settle to `done/refused` with

@@ -9,7 +9,7 @@ hold that the second arm hands her over: D9, in the change's own module,
 with the organ's own statements on a stepped clock and the guards on the
 real one; and R1, here, with the guards on the stepped clock too. F3 and F4
 (D6 and D7 run under broken products that are also slow) left this module
-for `test_fold_seals_what_is_due_attack_part2_f1_to_f4.py`, beside D6 and D7.
+and have since been removed.
 
   R1  the road whole for the guards: her discovery stamped by 0127's own
       guards on a clock five minutes ahead (one session's clock moved

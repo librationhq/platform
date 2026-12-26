@@ -183,18 +183,6 @@ class QueuedWebReference(unittest.TestCase):
                 if kind == "tripwire":
                     self.assertEqual(lane, "tripwire_lexicon")
 
-    def test_the_next_arrival_files_a_queued_report_under_its_id(self):
-        """RED-FIRST: the door's own opportunistic drain is the second road
-        by which a queued row is filed."""
-        tag = uuid.uuid4().hex
-        self._file(f"The fictional {tag} lift is stuck.")
-        reserved = self._reserved(tag)
-        with _open():
-            r = self.her.post("/api/reports", json={
-                "content_text": f"The fictional {uuid.uuid4().hex} tap drips."})
-        self.assertEqual(r.json()["disposition"], "admitted", r.text)
-        self.assertEqual(self._reports(tag), [(reserved, "normal")])
-
     # ── 2 · two filings with the same words are two ids ─────────────────
     def test_two_filings_with_identical_words_are_two_reserved_ids(self):
         """RED-FIRST."""

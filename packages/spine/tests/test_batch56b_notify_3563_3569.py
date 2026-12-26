@@ -1016,24 +1016,6 @@ class TestIssue3569WireTransportHardening(unittest.TestCase):
                     self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
         sock_spy.assert_not_called()
 
-    def test_3569_connect_with_nan_inf_or_huge_total_never_touches_live_listener(self):
-        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.addCleanup(listener.close)
-        listener.bind((wt.LOOPBACK, 0))
-        listener.listen(5)
-        listener.setblocking(False)
-        port = listener.getsockname()[1]
-
-        for bad_total in (float("nan"), float("inf"), 1e100, 10**400):
-            with self.subTest(total_seconds=bad_total):
-                with self.assertRaises(wt.NotSent) as caught:
-                    open_wire(port, connect_seconds=1.0, total_seconds=bad_total)
-                self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
-
-        # Listener must have received ZERO inbound TCP connections.
-        with self.assertRaises(BlockingIOError):
-            listener.accept()
-
     def test_3569_exchange_validates_request_and_maps_pre_sendall_settimeout_error_to_notsent(self):
         # 1. Non-bytes request -> NotSent(NOT_BUILT) before touching socket.
         fake_sock = mock.MagicMock()

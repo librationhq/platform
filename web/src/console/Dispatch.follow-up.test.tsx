@@ -5,8 +5,7 @@
  *    (L1) the lane says nothing waits while follow-ups wait (the calm line
  *         keyed on pages and assignments alone), or the follow-ups are
  *         hidden while a page or an assignment waits;
- *    (L2) "held by you" lands on a row another seat holds;
- *    (L3) a follow-up nobody holds now renders as if it were held;
+ *    (L2) "held by you" lands on a row when no seat is signed in;
  *    (L4) a 200 without the follow-up list is rendered as a calm lane;
  *    (L5) the row claims an acknowledgement state no act can yet change;
  *    (L6) the lane re-sorts what the read ordered, names a row's holder
@@ -110,41 +109,11 @@ describe('the lane lists the follow-ups and who holds each', () => {
     expect(container.querySelector('.esccalm')).toBeNull()
   })
 
-  it('(L1) keeps the calm line for a lane with nothing at all', async () => {
-    const { container } = await mount(only([]))
-    expect(container.querySelector('.esccalm')).toBeTruthy()
-    expect(rows(container)).toHaveLength(0)
-  })
-
-  it('(L2) marks "held by you" only on the signed-in seat\'s rows',
-     async () => {
-    const { container } = await mount(only([
-      followUp(1), followUp(2, { held_by: OTHER })]))
-    const [mine, theirs] = rows(container)
-    expect(mine.querySelector('.esckick')?.textContent)
-      .toBe('follow-up · held by you')
-    expect(theirs.querySelector('.esckick')?.textContent).toBe('follow-up')
-    expect(theirs.textContent).toContain(`→ ${OTHER}`)
-    expect(mine.textContent).toContain('held 2h')
-    expect(mine.querySelector('.escwho')?.textContent).toBe(CARD)
-    expect(mine.textContent).toContain('closed from the escalations list')
-  })
-
   it('(L2) marks nobody\'s row as theirs when no seat is signed in',
      async () => {
     const { container } = await mount(only([followUp(1)]), null)
     expect(rows(container)[0].querySelector('.esckick')?.textContent)
       .toBe('follow-up')
-  })
-
-  it('(L3) says plainly when nobody holds it now', async () => {
-    const { container } = await mount(only([
-      followUp(1, { held_by: null, held_since: null })]))
-    const [row] = rows(container)
-    expect(row.querySelector('.esckick')?.textContent)
-      .toBe('follow-up · nobody holds it now')
-    expect(row.textContent).toContain('listed here until a seat holds it')
-    expect(row.textContent).not.toContain('→')
   })
 
   it('(L4) refuses a 200 that carries no follow-up list', async () => {

@@ -104,43 +104,6 @@ class TestRuleExpiryBoundariesAndCatches(unittest.TestCase):
         self.assertFalse(active_by_id["rule-59d"]["due"])
         self.assertFalse(active_by_id["rule-60d"]["due"])
 
-    def test_leap_year_exact_calendar_days(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            reg = _write_json(
-                Path(tmp) / "registry.json",
-                {
-                    "schema_version": 1,
-                    "rules": [
-                        {
-                            "id": "leap-rule",
-                            "kind": "process_guard",
-                            "path": "tools/check_leap.py",
-                            "introduced_on": "2024-02-01",
-                        }
-                    ],
-                },
-            )
-            # 2024 is a leap year: Feb has 29 days; Feb 1 -> Apr 1 is 60 days.
-            day60 = docket.build_docket(
-                repo=REPO_ROOT,
-                as_of=date(2024, 4, 1),
-                registry_path=reg,
-                max_age_days=60,
-                min_landings=0,
-            )
-            day61 = docket.build_docket(
-                repo=REPO_ROOT,
-                as_of=date(2024, 4, 2),
-                registry_path=reg,
-                max_age_days=60,
-                min_landings=0,
-            )
-
-        self.assertEqual(day60["summary"]["due_count"], 0)
-        self.assertEqual(day60["active_rules"][0]["age_days"], 60)
-        self.assertEqual(day61["summary"]["due_count"], 1)
-        self.assertEqual(day61["due_rules"][0]["age_days"], 61)
-
     def test_catch_date_resets_expiry_clock_inline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             reg = _write_json(

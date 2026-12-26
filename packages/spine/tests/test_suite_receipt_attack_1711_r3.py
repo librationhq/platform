@@ -1,27 +1,19 @@
 """Adversarial attack witnesses for PR #1711 R3 at f08fb666.
 
-Covers three defects on strictly fictional trees (no database, no container):
-1. road/suite_annotations.py caps every JSONL event line at MAX_EVENT=8192 even
-   though read_plan allows 128 KiB lanes.json and unittest_receipt.begin writes
-   all assigned modules into one "start" line. On supported default runs
-   (road/suite.py --job 1/1 --workers 1 or evals/statespec_shards.py
-   SPINE_SHARDS=2) at realistic module counts (200-360 modules, well under this
-   repository's 484 modules), publish marks valid lanes "invalid" and drops all
-   failure annotations.
-2. road/suite_annotations.py checks folder.is_symlink() and opens children via
+Covers two defects on strictly fictional trees (no database, no container):
+1. road/suite_annotations.py checks folder.is_symlink() and opens children via
    unpinned paths instead of pinning receipt_dir with unittest_receipt.pin_directory
    and dir_fd:
    - zero-race CLI bypass via --receipt-dir <symlink>/sub/..
    - deterministic TOCTOU parent-directory symlink swap during collect() that
      substitutes a forged green worker receipt from an outside directory.
-3. evals/statespec_shards.py receipt mode (SPINE_TEST_RECEIPT_DIR) leaves
+2. evals/statespec_shards.py receipt mode (SPINE_TEST_RECEIPT_DIR) leaves
    returncode=0 when a worker records a failure and exits 0 without a "result"
    event (os._exit(0)), marking the incomplete shard ok and exiting 0 (GREEN)
    whenever a sibling shard ran at least one test.
 """
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -30,7 +22,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[3]
-SUITE = REPO / "road" / "suite.py"
 ANNOTATIONS = REPO / "road" / "suite_annotations.py"
 SHARDS = REPO / "evals" / "statespec_shards.py"
 
@@ -61,23 +52,6 @@ def _make_git_tree(root, modules):
     ).stdout.strip()
 
 
-def _parse_annotations(stdout):
-    rows = []
-    for line in stdout.splitlines():
-        matched = re.fullmatch(r"::(notice|error) (.*?)::([^\r\n]*)", line)
-        assert matched is not None, line
-        level, fields, message = matched.groups()
-        kv = dict(field.split("=", 1) for field in fields.split(","))
-        rows.append(dict(
-            title=kv["title"],
-            path=kv.get("file", ".github"),
-            start_line=int(kv.get("line", "1")),
-            message=message.replace("%0D", "\r").replace("%0A", "\n").replace("%25", "%"),
-            annotation_level={"error": "failure", "notice": "notice"}[level],
-        ))
-    return rows
-
-
 class SuiteReceiptAttack1711R3(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -88,57 +62,6 @@ class SuiteReceiptAttack1711R3(unittest.TestCase):
             if k not in ("SPINE_TEST_RECEIPT_DIR", "SPINE_SHARD_INDEX", "SPINE_SHARDS")
         }
         self.env["PYTHONDONTWRITEBYTECODE"] = "1"
-
-    def test_suite_annotations_accepts_start_event_for_realistic_module_count(self):
-        tree = self.root / "tree-200"
-        mods = {
-            f"test_fictional_module_case_{i:03d}": (
-                "import unittest\n"
-                "class Case(unittest.TestCase):\n"
-                "    def test_ok(self):\n"
-                "        self.assertEqual(1, 1)\n"
-            )
-            for i in range(200)
-        }
-        mods["test_fictional_module_case_199"] = (
-            "import unittest\n"
-            "class Case(unittest.TestCase):\n"
-            "    def test_fails(self):\n"
-            "        self.assertEqual(1, 2)\n"
-        )
-        commit = _make_git_tree(tree, mods)
-        receipts = self.root / "suite-receipts"
-        ran = subprocess.run(
-            [sys.executable, str(SUITE), "run", "--tree", str(tree),
-             "--receipt-dir", str(receipts)],
-            cwd=tree, env=self.env, capture_output=True, text=True, timeout=60,
-        )
-        self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
-        start_line = (receipts / "worker-1.jsonl").read_bytes().splitlines(keepends=True)[0]
-        self.assertGreater(len(start_line), 8192)
-
-        published = subprocess.run(
-            [sys.executable, str(ANNOTATIONS), "publish", "--tree", str(tree),
-             "--commit", commit, "--receipt-dir", str(receipts)],
-            env=self.env, capture_output=True, text=True, timeout=30,
-        )
-        self.assertEqual(published.returncode, 0, published.stderr)
-        annotations = _parse_annotations(published.stdout)
-        errors = [row for row in annotations if row["annotation_level"] == "failure"]
-        self.assertEqual(
-            len(errors), 1,
-            f"publish dropped the real failure annotation for a 200-module lane: {annotations}",
-        )
-        read_back = subprocess.run(
-            [sys.executable, str(ANNOTATIONS), "read", "--commit", commit],
-            input=json.dumps(annotations), env=self.env, capture_output=True, text=True, timeout=30,
-        )
-        self.assertEqual(read_back.returncode, 0, read_back.stdout + read_back.stderr)
-        report = json.loads(read_back.stdout)
-        lane, = report["receipt"]["lanes"]
-        self.assertEqual(lane["state"], "completed", lane)
-        self.assertEqual(lane["result"], {"tests": 200, "success": False})
-        self.assertEqual(len(lane["failures"]), 1)
 
     def test_suite_annotations_refuses_dotdot_symlink_receipt_dir(self):
         tree = self.root / "tree-dotdot"

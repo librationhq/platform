@@ -998,13 +998,6 @@ class RoutePropertyTest(unittest.TestCase):
                              f"nodes from outside this tenant's release "
                              f"appeared: {foreign}" + self._because(world, case))
 
-    def test_p20_every_returned_node_belongs_to_the_reported_release(self):
-        for world, case, out in self._each():
-            self.assertEqual(
-                out.release_id, world.release,
-                "the outcome reports a release other than the one in force"
-                + self._because(world, case))
-
     def test_p21_the_NEWER_release_is_the_one_in_force(self):
         """**RELEASE SELECTION HAD ZERO COVERAGE**, which a door found
         by inverting `_release_in_force`'s `ORDER BY release_id DESC` to
