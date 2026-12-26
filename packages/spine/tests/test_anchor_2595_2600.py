@@ -224,6 +224,10 @@ class _StubCursor:
                 if e["tenant_id"] == tid
             ]
             return
+        if q.startswith("SELECT count(*) FROM spine.events"):
+            self._rows = [(sum(
+                e["tenant_id"] == params[0] for e in self._conn.events),)]
+            return
         if q.startswith("SELECT event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref"):
             tid = params[0]
             self._rows = [
