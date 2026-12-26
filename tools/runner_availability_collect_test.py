@@ -8,9 +8,12 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "road"))
+import clocks
 import runner_availability_test as fixture
 
 ENTRY = Path(__file__).with_name("runner_availability_collect.py")
@@ -19,17 +22,44 @@ GROUP = "orgs/librationhq/actions/runner-groups/11/runners"
 RUN = "repos/librationhq/platform/actions/runs/683"
 JOBS = RUN + "/attempts/1/jobs"
 PAGE = "?per_page=100&page=1"
+HANG = 60  # seconds that end a child which hangs; no answer depends on them
+
+# Runs a packaged entry as `python -I ENTRY ARGS` does, on a clock that stands at the time given first and that only
+# its own `time.sleep` moves, at once: a busy machine makes no record of the fixture stale. `subprocess` is loaded
+# before, and keeps the machine's clock: it waits for real children.
+HELD_CLOCK = """
+import datetime, runpy, selectors, subprocess, sys, time, types
+real, zero, slept = datetime.datetime, datetime.datetime.fromisoformat(sys.argv[1]), [0.0]
+class Held(real):
+    @classmethod
+    def now(cls, tz=None):
+        return (zero + datetime.timedelta(seconds=slept[0])).astimezone(tz)
+def sleep(seconds):
+    slept[0] += seconds
+datetime.datetime, held = Held, types.ModuleType("time")
+held.__dict__.update(time.__dict__, monotonic=lambda: slept[0], sleep=sleep)
+sys.modules["time"] = held
+del sys.argv[:2]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def held(at, entry, *args):
+    """The command that runs the entry with its clock held at `at`."""
+    return [sys.executable, "-I", "-c", HELD_CLOCK, at.isoformat(), str(entry), *args]
 
 
 class Collection(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
+        self.now = datetime.now(timezone.utc).replace(microsecond=0)  # the time of every record, and of who reads it
         self.folder = Path(work.name)
         self.app = self.folder / "fictional-app"
         self.app.write_text(
             f"#!{sys.executable}\n"
             + """from pathlib import Path
+from email.utils import formatdate
 import json, subprocess, sys
 root = Path(__file__).parent
 assert sys.argv[1:7] == ["api","--method","GET","--include","--header","Cache-Control: no-cache"]
@@ -41,7 +71,7 @@ if record.get("denied"):
     print("fictional transport detail",file=sys.stderr)
     sys.exit(1)
 print("HTTP/2.0 " + record.get("status","200 OK"))
-print("Date: " + record["date"])
+print("Date: " + (record["date"] or formatdate(usegmt=True)))
 if record.get("duplicate_date"): print("Date: " + record["date"])
 if record.get("next"): print('Link: <https://example.edu/next>; rel="next"')
 if record.get("raw_link"): print("Link: " + record["raw_link"])
@@ -58,7 +88,7 @@ else:
         (self.folder / "policy.json").write_text(json.dumps(policy))
 
     def records(self, waited=600):
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = self.now
         sample = fixture.fixture(waited)
 
         def convert(value):
@@ -83,13 +113,16 @@ else:
             for path, k in ((GROUP + PAGE, "inventory"), (JOBS + PAGE, "jobs"), (RUN, "latest"))
         }
 
-    def collect(self, responses, inventory=True):
+    def collect(self, responses, inventory=True, now=None):
+        """The collector's answer to these responses, at the time they bear. With now="real": the packaged command
+        itself on the machine's clock, each response dated as it is sent."""
+        if now == "real":
+            responses = {path: dict(record, date=None) for path, record in responses.items()}
         (self.folder / "responses").write_text(json.dumps(responses))
         (self.folder / "seen").write_text("")
+        command = [sys.executable, "-I", str(ENTRY)] if now == "real" else held(self.now, ENTRY)
         args = [
-            sys.executable,
-            "-I",
-            str(ENTRY),
+            *command,
             "--policy",
             str(self.folder / "policy.json"),
             "--gh-app",
@@ -107,7 +140,7 @@ else:
             env={"PATH": os.defpath, "HOME": str(self.folder)},
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=HANG,
         )
 
     def diagnosis(self, got, code, text=""):
@@ -129,7 +162,7 @@ else:
             receipt["evaluated_at"],
             str(path),
         ]
-        verdict = subprocess.run(args, capture_output=True, text=True, timeout=5)
+        verdict = subprocess.run(args, capture_output=True, text=True, timeout=HANG)
         self.assertEqual(verdict.returncode, code, verdict.stderr)
         self.assertEqual(verdict.stderr, "")
         self.assertIn(text, verdict.stdout)
@@ -139,6 +172,7 @@ else:
 
     def test_stalled_at_threshold_uses_only_named_gets_and_fields(self):
         records = self.records()
+        self.diagnosis(self.collect(records, now="real"), 1, "scoped runner offline")
         receipt = self.diagnosis(self.collect(records), 1, "scoped runner offline")
         self.assertEqual((self.folder / "seen").read_text().splitlines(), [GROUP + PAGE, JOBS + PAGE, RUN])
         self.assertEqual(receipt["inventory"]["endpoint"], "/" + GROUP)
@@ -159,7 +193,7 @@ else:
                     inventory["denied"] = True
                 elif action == "stale":
                     inventory["date"] = format_datetime(
-                        datetime.now(timezone.utc) - timedelta(minutes=3), usegmt=True
+                        self.now - timedelta(minutes=3), usegmt=True
                     )
                 elif action == "wrong-runner":
                     inventory["body"]["runners"][0]["id"] = 12
@@ -186,7 +220,7 @@ else:
         ):
             with self.subTest(action=action):
                 records = self.records()
-                now = datetime.now(timezone.utc).replace(microsecond=0)
+                now = self.now
                 if action == "stale":
                     records[JOBS + PAGE]["date"] = format_datetime(now - timedelta(seconds=65), usegmt=True)
                 elif action == "future":
@@ -233,11 +267,13 @@ else:
                 self.assertIn("could not be collected", got.stderr)
 
         # Verify _has_next_link is strictly linear (no ReDoS) and matches RFC 8288 relation tokens.
-        import time
         from runner_slot_records import collect as slot_collect
-        t0 = time.monotonic()
-        self.assertFalse(slot_collect._has_next_link(['rel="' + ("next " * 20000) + "x"]))
-        self.assertLess(time.monotonic() - t0, 0.5)
+
+        def scan(n):
+            header = ['rel="' + ("next " * n) + "x"]
+            return lambda: self.assertFalse(slot_collect._has_next_link(header))
+
+        clocks.check_growth(self, scan, 20000, "a long unclosed rel")
         for header, expected in (
             ('<https://example.edu/p2>; rel="next"', True),
             ('<https://example.edu/p2>; rel="prev next"', True),
@@ -266,15 +302,45 @@ else:
                     env={"PATH": os.defpath, "HOME": str(self.folder)},
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=HANG,
                 )
                 self.assertEqual(got.returncode, 1)
                 self.assertEqual(got.stdout, "")
                 self.assertIn("could not be collected completely", got.stderr)
                 self.assertNotIn("Traceback", got.stderr)
 
+    def held_child(self, name, first):
+        """-> the path of a fake app that writes `first` and then stays, alive and silent, until it is killed."""
+        never = self.folder / f"{name}.never"
+        os.mkfifo(never)
+        app = self.folder / name
+        app.write_text(
+            f"#!{sys.executable}\n"
+            "import sys\n"
+            f"sys.stdout.buffer.write({first!r})\n"
+            "sys.stdout.buffer.flush()\n"
+            f"open({str(never)!r}).read()\n",  # nobody opens the other end
+            encoding="utf-8",
+        )
+        app.chmod(0o700)
+
+        def let_go():  # a product that waits for the child to end is freed, and answers wrongly, after HANG
+            try:
+                os.close(os.open(never, os.O_WRONLY | os.O_NONBLOCK))
+            except OSError:
+                pass  # nobody is in there
+
+        guard = threading.Timer(HANG, let_go)
+        guard.daemon = True
+        guard.start()
+        self.addCleanup(let_go)
+        self.addCleanup(guard.cancel)
+        return app
+
     def test_malformed_headers_bounded_stream_and_non_finite_floats_refused(self):
-        import time
+        import selectors
+        import signal
+        from types import SimpleNamespace
         from unittest.mock import patch
         from runner_slot_records import collect as slot_collect
 
@@ -344,25 +410,19 @@ else:
 
         # Defect 2a: subprocess stdout must be streamed bounded to MAX_RESPONSE_BYTES + 1
         # and terminate the child early rather than buffering until EOF.
-        marker = self.folder / "unbounded_marker"
-        streamer = self.folder / "oversized-streamer"
-        streamer.write_text(
-            f"#!{sys.executable}\n"
-            "import pathlib, sys, time\n"
-            f"sys.stdout.buffer.write(b'HTTP/2.0 200 OK\\r\\nDate: {now_date}\\r\\n\\r\\n' + b'x' * 4096)\n"
-            "sys.stdout.buffer.flush()\n"
-            "time.sleep(2.0)\n"
-            f"pathlib.Path({str(marker)!r}).write_text('finished', encoding='utf-8')\n",
-            encoding="utf-8",
-        )
-        streamer.chmod(0o700)
-        t0 = time.monotonic()
-        with patch.object(slot_collect, "MAX_RESPONSE_BYTES", 1024):
+        # The child stays after its oversized answer: who reads to its end, or waits for it, does not come back.
+        head = f"HTTP/2.0 200 OK\r\nDate: {now_date}\r\n\r\n".encode("ascii")
+        started, popen = [], subprocess.Popen
+
+        def start(*args, **kwargs):
+            started.append(popen(*args, **kwargs))
+            return started[-1]
+
+        streamer = self.held_child("oversized-streamer", head + b"x" * 4096)
+        with patch.object(slot_collect, "MAX_RESPONSE_BYTES", 1024), patch.object(slot_collect.subprocess, "Popen", start):
             with self.assertRaisesRegex(ValueError, "exceeds bound"):
                 slot_collect.response([str(streamer)])
-        elapsed = time.monotonic() - t0
-        self.assertLess(elapsed, 1.2, f"response() buffered until EOF ({elapsed:.2f}s) instead of stopping at bound")
-        self.assertFalse(marker.exists(), "oversized child was not killed before finishing")
+        self.assertEqual([child.returncode for child in started], [-signal.SIGKILL], "not killed and reaped")
 
         # Exact bound succeeds; bound + 1 fails.
         exact_payload = f'HTTP/2.0 200 OK\r\nDate: {now_date}\r\n\r\n{{"a":1}}'.encode("ascii")
@@ -374,24 +434,30 @@ else:
                 call_raw(exact_payload)
 
         # Mid-stream stall enforces COMMAND_TIMEOUT and kills/reaps the child.
-        stall_marker = self.folder / "stall_marker"
-        staller = self.folder / "staller"
-        staller.write_text(
-            f"#!{sys.executable}\n"
-            "import pathlib, sys, time\n"
-            "sys.stdout.buffer.write(b'HTTP/2.0 200 OK\\r\\n')\n"
-            "sys.stdout.buffer.flush()\n"
-            "time.sleep(3.0)\n"
-            f"pathlib.Path({str(stall_marker)!r}).write_text('finished', encoding='utf-8')\n",
-            encoding="utf-8",
-        )
-        staller.chmod(0o700)
-        t0 = time.monotonic()
-        with patch.object(slot_collect, "COMMAND_TIMEOUT", 0.4):
+        # The clock stands until the first bytes are in, and then at the last moment before the deadline: the stall
+        # that is met is the one after them, however late the child starts.
+        first, came, asked = b"HTTP/2.0 200 OK\r\n", [], []
+        staller = self.held_child("staller", first)
+
+        def read(fd, size):
+            came.append(os.read(fd, size))
+            return came[-1]
+
+        class Selector(selectors.DefaultSelector):
+            def select(self, timeout=None):
+                asked.append(timeout)
+                return super().select(timeout)
+
+        clock = SimpleNamespace(monotonic=lambda: slot_collect.COMMAND_TIMEOUT - 0.05 if came else 0.0)
+        started.clear()
+        with (patch.object(slot_collect, "time", clock), patch.object(slot_collect, "os", SimpleNamespace(
+                read=read, set_blocking=os.set_blocking)), patch.object(slot_collect.subprocess, "Popen", start),
+              patch.object(slot_collect.selectors, "DefaultSelector", Selector)):
             with self.assertRaises(subprocess.TimeoutExpired):
                 slot_collect.response([str(staller)])
-        self.assertLess(time.monotonic() - t0, 1.5)
-        self.assertFalse(stall_marker.exists())
+        self.assertEqual(b"".join(came), first)
+        self.assertAlmostEqual(asked[-1], 0.05)  # one deadline for the whole answer, not one for each piece of it
+        self.assertEqual([child.returncode for child in started], [-signal.SIGKILL], "not killed and reaped")
 
 
 if __name__ == "__main__":
