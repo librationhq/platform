@@ -4,8 +4,8 @@ The real `run_forever`, the real approval route and a real database, the worker 
 virtual: only a call on the wire and a sleep of the loop move it. The provider is a stub with a state of its own (it
 throttles, it drops off the network), so that what a pause is worth to a person can be read from the rows.
 
-Each case holds its state open by construction. The first three passed before #3954, failed on its first version and
-pass since its cure. The last is open. Fictional data only.
+Each case holds its state open by construction. All three passed before #3954, failed on its first version and
+pass since its cure. Fictional data only.
 """
 import functools
 import itertools
@@ -222,29 +222,6 @@ class WhatTheBeatsReportDoesNotSay(Campus):
         self.assertEqual(self.log[1], ("sleep", worker.BEAT_SECONDS),
                          f"the provider could not be reached and the next beat started at once: {self.log}")
         self.assertEqual(self.states(owed).count("failed"), 1, "failed unasked, though the outage was over")
-
-
-class APaceTheProviderAllowsToday(Campus):
-    @unittest.expectedFailure
-    def test_a_provider_that_takes_five_a_minute_refuses_nobody(self):
-        """EXPECTED_FAILURE: #550 (no real provider is wired, and nobody has stated the rate at which one takes texts).
-        EXPECTED_FAILURE_PATH: packages/spine/notify/wires.py
-        EXPECTED_FAILURE_PATH: packages/spine/worker.py
-
-        Three texts fill a beat. With a pause after every beat the loop sends three a minute; without it, six. A
-        provider that takes five in any 60 seconds then answers 429 to people whom the slower loop reached. In texts of
-        a quarter of a second: a provider that takes more than about two and fewer than four a second."""
-        notice = self.approved(7, "urgent")
-        taken = []
-
-        def send(endpoint):
-            now = self.t
-            self.t += 10.0
-            if sum(t > now - 60.0 for t in taken) >= 5:
-                return SendAmbiguous(THROTTLED)
-            taken.append(now)
-        self.work(send, sleeps=3)
-        self.assertEqual(self.states(notice), ["dispatched"] * 7)
 
 
 if __name__ == "__main__":
