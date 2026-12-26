@@ -154,6 +154,7 @@ from packages.spine.notify.aggregate_cap import (
     _outbox_notice_uuid,
     _require_aware_utc,
     _require_exact_bool,
+    _safe_jsonb_timestamptz,
     _validate_lease_id,
     canonical_notice_id,
     check_windowed_aggregate_cap,
@@ -2527,27 +2528,105 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             (tenant_id, outbox_id, claimant))
 
 
-#: PROVISIONAL, all five (ruling 72). The 30 s, the count of 3 and the 30
-#: minutes are PS-5's lease grace, count and 1,800 s; the longest wait and
-#: the five workers are not yet registered (the register of provisional
-#: settings is the founder's).
+#: PROVISIONAL, all five (ruling 72). The 30 s and the count of 3 are PS-5's
+#: lease grace and count; the longest wait, the five workers and the minute
+#: behind are not yet registered (the register of provisional settings is the
+#: founder's).
 CLAIM_GRACE_SECONDS = 30
 CLAIM_GRACE_LONGEST_SECONDS = 300
 CLAIMS_LOST_BEFORE_LAST = 3
 CLAIMS_LOST_AT_MOST = 5
-TRIED_BEHIND_MINUTES = 30
+TRIED_BEHIND_SECONDS = 60
 
-#: How many workers died holding item `o`. Kept apart from `attempt_count`,
-#: which refusals raise too: a refused notice harms nobody else.
+#: How many tries of item `o` were begun and never ended: the workers that
+#: ended on it. `begin_try` adds one BEFORE the item's own checks, so a death
+#: in them counts too; `end_try` takes the count away when the worker comes
+#: back from a refusal. (A sent item keeps the one of its last try; nobody
+#: reads it there.) What is no number reads as 0.
 CLAIMS_LOST = (
     "(CASE WHEN jsonb_typeof(o.payload_ref->'claims_lost') = 'number' "
-    "THEN (o.payload_ref->>'claims_lost')::numeric ELSE 0 END)")
+    "THEN LEAST(GREATEST((o.payload_ref->>'claims_lost')::numeric, 0), 1000) "
+    "ELSE 0 END)")
 
-#: An item's place within its rank: its age, less a minute for each try. A
-#: tried item lets younger ones go first and never loses more than
-#: `TRIED_BEHIND_MINUTES`, so it cannot wait for good.
-OUTBOX_TURN = (f"(o.created_at + LEAST(o.attempt_count, "
-               f"{TRIED_BEHIND_MINUTES}) * interval '1 minute')")
+#: The start of the last try; none when it lies ahead (the clock was set back).
+_TRIED_TEXT = _safe_jsonb_timestamptz("o.payload_ref->>'tried_at'")
+_TRIED_AT = f"(CASE WHEN {_TRIED_TEXT} <= now() THEN {_TRIED_TEXT} END)"
+
+#: An item's place within its rank: whoever was tried last goes last. It is the
+#: item's age or, once tried, `TRIED_BEHIND_SECONDS` after its last try began,
+#: so a standing refusal is behind whoever waits, one written down since the
+#: try included. Nobody waits for good: a try moves an item, waiting does not.
+OUTBOX_TURN = (
+    f"GREATEST(LEAST(o.created_at, now()), "
+    f"{_TRIED_AT} + {TRIED_BEHIND_SECONDS} * interval '1 second')")
+
+#: How long after a loss the item is left alone: twice as long each time.
+_LOST_WAIT = (
+    f"make_interval(secs => LEAST({CLAIM_GRACE_LONGEST_SECONDS}, "
+    f"{CLAIM_GRACE_SECONDS} * power(2, LEAST(GREATEST({CLAIMS_LOST} - 1, 0), "
+    "10)))::double precision)")
+
+#: A `pending` item that is not tried now: it has ended several workers and
+#: the last a moment ago, or it has ended `CLAIMS_LOST_AT_MOST` under the
+#: approval its notice `n` still has.
+OUTBOX_RESTS = (
+    f"COALESCE({CLAIMS_LOST} >= {CLAIMS_LOST_BEFORE_LAST} "
+    f"AND ({_TRIED_AT} > now() - {_LOST_WAIT} "
+    f"     OR ({CLAIMS_LOST} >= {CLAIMS_LOST_AT_MOST} AND "
+    "         o.payload_ref->>'tried_under' = n.approval_id::text)), false)")
+
+
+def begin_try(conn, *, tenant_id: str, outbox_id: str) -> None:
+    """The item's try is written down BEFORE its checks run, in a statement
+    of its own: a refusal that never reaches the claim costs its turn too, and
+    a worker that ends in the checks is counted. `attempt_count` follows the
+    count of lost workers, so that the harm-risk page's own count sees them;
+    a refusal alone does not raise it here."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "UPDATE spine.outbox o SET "
+            f"attempt_count = GREATEST(o.attempt_count, {CLAIMS_LOST}::int), "
+            "payload_ref = (o.payload_ref - 'set_aside') || jsonb_build_object("
+            f"  'claims_lost', {CLAIMS_LOST} + 1, "
+            "  'tried_at', clock_timestamp()) "
+            "WHERE o.tenant_id = %s AND o.outbox_id = %s "
+            "AND o.state = 'pending' "
+            "AND jsonb_typeof(o.payload_ref) = 'object'",
+            (tenant_id, outbox_id))
+
+
+def end_try(conn, *, tenant_id: str, outbox_id: str) -> None:
+    """The worker came back from this item with a refusal, so the item ends
+    no worker: nothing is counted against it any more."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "UPDATE spine.outbox o SET "
+            "payload_ref = o.payload_ref - 'claims_lost' "
+            "WHERE o.tenant_id = %s AND o.outbox_id = %s "
+            "AND o.state = 'pending' "
+            "AND jsonb_typeof(o.payload_ref) = 'object'",
+            (tenant_id, outbox_id))
+
+
+def set_aside(conn, *, tenant_id: str, outbox_ids: list[str]) -> None:
+    """These items are left for the beat's last act. Written on the row, so
+    that the next beat knows of an item whose beat never came to it; and with
+    the approval they are tried under, which is what the end after
+    `CLAIMS_LOST_AT_MOST` workers holds for."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "UPDATE spine.outbox o SET "
+            "payload_ref = o.payload_ref || jsonb_build_object("
+            "  'set_aside', true, "
+            "  'tried_under', (SELECT n.approval_id FROM spine.notices n "
+            "     WHERE n.tenant_id = o.tenant_id "
+            f"      AND n.notice_id = {_outbox_notice_uuid('o')})) "
+            "WHERE o.tenant_id = %s AND o.outbox_id = ANY(%s::uuid[]) "
+            "AND o.state = 'pending'",
+            (tenant_id, outbox_ids))
 
 
 def return_expired_claims(conn, *, tenant_id: str) -> list[str]:
@@ -2564,38 +2643,36 @@ def return_expired_claims(conn, *, tenant_id: str) -> list[str]:
 
     The wait after the lease doubles with each worker lost, up to
     `CLAIM_GRACE_LONGEST_SECONDS`: an item that ends its worker each time
-    must not do so every minute and a half.
+    must not do so every minute and a half. A claim that was made AHEAD of
+    the clock comes back at once: the clock was set back since, and its lease
+    would stand for as long as the clock was wrong.
 
     **AND IT ENDS.** A notice that has cost `CLAIMS_LOST_AT_MOST` workers
     stays `claimed`, as every lost claim did before this return: one notice
     must not stop a campus's worker for ever. The worker's log names it
-    before that last try (`worker._dispatch_held_back`). A person has the way
+    before that last try (`worker._dispatch`). A person has the way
     out: once the approval it was claimed under no longer stands, the claim
     comes back, so a withdrawal completes and a fresh signature is tried."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            f"UPDATE spine.outbox o SET {_BACK_TO_PENDING}, "
-            "payload_ref = o.payload_ref || "
-            f"  jsonb_build_object('claims_lost', {CLAIMS_LOST} + 1) "
+            f"UPDATE spine.outbox o SET {_BACK_TO_PENDING} "
             # `ANY(ARRAY(...))`, not `IN`: the rail is read once, not twice.
             "WHERE o.tenant_id = %(t)s AND o.outbox_id = ANY(ARRAY("
             "  SELECT o.outbox_id FROM spine.outbox o "
             "  WHERE o.tenant_id = %(t)s AND o.state = 'claimed' "
             "    AND o.side_effect_type = 'notice.dispatch' "
-            "    AND o.lease_expires_at <= clock_timestamp() - "
-            "      make_interval(secs => LEAST(%(longest)s, %(grace)s * "
-            f"        power(2, LEAST({CLAIMS_LOST}, 10)))::double precision) "
-            f"    AND ({CLAIMS_LOST} + 1 < %(most)s OR NOT EXISTS ("
+            f"    AND (o.lease_expires_at <= clock_timestamp() - {_LOST_WAIT} "
+            "         OR o.claimed_at > clock_timestamp() + "
+            f"           {CLAIM_GRACE_SECONDS} * interval '1 second') "
+            f"    AND ({CLAIMS_LOST} < {CLAIMS_LOST_AT_MOST} OR NOT EXISTS ("
             "      SELECT 1 FROM spine.notices n WHERE n.tenant_id = %(t)s "
             f"      AND n.notice_id = {_outbox_notice_uuid('o')} "
             "      AND n.approval_id::text = "
             "        o.claimed_epoch->'approval'->>'approval_id')) "
             "  FOR UPDATE SKIP LOCKED)) "
             "RETURNING o.outbox_id::text",
-            {"t": tenant_id, "grace": CLAIM_GRACE_SECONDS,
-             "longest": CLAIM_GRACE_LONGEST_SECONDS,
-             "most": CLAIMS_LOST_AT_MOST})
+            {"t": tenant_id})
         return sorted(row[0] for row in cur.fetchall())
 
 

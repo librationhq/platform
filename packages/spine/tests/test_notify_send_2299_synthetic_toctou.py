@@ -427,6 +427,9 @@ class _SendLockStore:
                 self.rowcount = 1
         elif sql.startswith("UPDATE spine.outbox o SET state = 'pending'"):
             assert "o.lease_expires_at <=" in sql  # `return_expired_claims`: no lease has run out here
+        elif sql.startswith(("UPDATE spine.outbox o SET attempt_count = GREATEST(",
+                             "UPDATE spine.outbox o SET payload_ref = o.payload_ref - 'claims_lost'")):
+            self.rowcount = 1   # `begin_try` and `end_try`: a try's own notes, which move nothing
         elif sql.startswith("INSERT INTO spine.outbox"):
             self.writes.append("outbox:armed")
             self.order.append("write outbox:armed")

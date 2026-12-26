@@ -3481,7 +3481,7 @@ def order_pending_outbox_items(
         _outbox_notice_uuid,
         is_two_human_approval,
     )
-    from packages.spine.notify.dispatch import OUTBOX_TURN
+    from packages.spine.notify.dispatch import OUTBOX_RESTS, OUTBOX_TURN
 
     tid = _validate_uuid(tenant_id, name="tenant_id")
     _require_idle_autocommit_connection(
@@ -3536,6 +3536,7 @@ def order_pending_outbox_items(
             "  AND o.side_effect_type = 'notice.dispatch' "
             "  AND n.state = 'approved' "
             "  AND (n.expiry IS NULL OR n.expiry > %s) "
+            f"  AND NOT {OUTBOX_RESTS} "
             "ORDER BY o.created_at, o.outbox_id",
             (tid, now_utc),
         )

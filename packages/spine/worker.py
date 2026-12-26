@@ -291,9 +291,13 @@ from packages.spine.notify.dispatch import (
     CLAIMS_LOST_AT_MOST,
     CLAIMS_LOST_BEFORE_LAST,
     EpochStale,
+    OUTBOX_RESTS,
     OUTBOX_TURN,
+    begin_try,
+    end_try,
     prioritize_pending_dispatches,
     return_expired_claims,
+    set_aside,
     verify_hold_epoch,
 )
 from packages.spine.notify.draft import assess_and_draft
@@ -1144,7 +1148,8 @@ def _pending_items(conn, *, tenant_id: str) -> list:
     flags `(outbox_id, harm_correction, safety_adjacent, urgency)` so
     `_partition_pending_tiers` never demotes a Tx-2 pending notice that was
     absent from Tx-1's `se_batch.scheduled` (#945), and last how many workers
-    the item has cost.
+    the item has cost and whether the beat before set it aside and never came
+    to it. An item that rests (`OUTBOX_RESTS`) is not among them.
 
     `side_effect_type = 'notice.dispatch'` is a FILTER, not a courtesy:
     §5.7's rail carries every external side effect, and `dispatch.py`
@@ -1157,12 +1162,13 @@ def _pending_items(conn, *, tenant_id: str) -> list:
         cur.execute(
             "SELECT o.outbox_id, COALESCE(n.harm_correction, false), "
             "  COALESCE(n.safety_adjacent, false), n.urgency, "
-            f"  {CLAIMS_LOST} "
+            f"  {CLAIMS_LOST}, o.payload_ref ? 'set_aside' "
             "FROM spine.outbox o "
             "LEFT JOIN spine.notices n ON n.tenant_id = o.tenant_id "
             f"  AND n.notice_id = {_ARM_OUTBOX_NOTICE_UUID} "
             "WHERE o.tenant_id = %s "
             "AND o.state = 'pending' AND o.side_effect_type = 'notice.dispatch' "
+            f"AND NOT {OUTBOX_RESTS} "
             "ORDER BY COALESCE(n.harm_correction, false) DESC, "
             "  (COALESCE(n.safety_adjacent, false) "
             "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
@@ -1278,10 +1284,21 @@ def _merge_released_entries(released: list, additions: list) -> None:
                 existing[k] = v
 
 
+def _note_try(conn, note, **which) -> None:
+    """One of the rail's own notes about a try (`begin_try`, `end_try`,
+    `set_aside`). A note that fails is told and never stops a send."""
+    try:
+        note(conn, **which)
+    except Exception as exc:  # noqa: BLE001 — the note, never the send
+        if _is_fatal_world(conn, exc):
+            raise
+        log.warning("beat: %s failed: %s", note.__name__, exc)
+
+
 def _drive_pending(conn, outbox_ids: list[str], *, tenant_id: str, adapter,
                    email_adapter, claimant: str, send_clock: datetime,
                    budget, dispatched: list, refused: list,
-                   even_if_spent: bool = False) -> tuple[bool, int]:
+                   even_if_spent=()) -> tuple[bool, int]:
     """`run_send` for each pending item in order, one item's refusal never
     the next one's. Appends to `dispatched` and `refused`; returns whether
     the campus stopped being fictional and how many the budget left."""
@@ -1289,17 +1306,22 @@ def _drive_pending(conn, outbox_ids: list[str], *, tenant_id: str, adapter,
     for outbox_id in outbox_ids:
         # THE BUDGET (#502): an item not begun once the beat's budget is
         # spent stays `pending`, and the next beat's fence re-validates it.
-        # The beat's last act is begun all the same, but never after a stop.
-        if budget is not None and (_budget_stopped(budget) if even_if_spent
+        # Those in `even_if_spent` are begun all the same, but never after a
+        # stop.
+        if budget is not None and (_budget_stopped(budget)
+                                   if outbox_id in even_if_spent
                                    else budget.spent()):
             left += 1
             continue
+        which = {"tenant_id": tenant_id, "outbox_id": outbox_id}
+        _note_try(conn, begin_try, **which)
         try:
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
                            send_clock=send_clock, budget=budget)
         except NotFictional:
+            _note_try(conn, end_try, **which)
             return True, left
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
@@ -1313,28 +1335,23 @@ def _drive_pending(conn, outbox_ids: list[str], *, tenant_id: str, adapter,
                             "error": f"{type(exc).__name__}: {exc}"})
         else:
             dispatched.append(out)
+            continue
+        _note_try(conn, end_try, **which)
     return False, left
 
 
 def _dispatch_held_back(conn, held_back: dict[str, int], **how) -> dict:
-    """**THE LAST ACT OF A BEAT: the notices whose claim was lost with its
-    worker `CLAIMS_LOST_BEFORE_LAST` times or more** (`{outbox_id: times}`).
+    """**THE LAST ACT OF A BEAT: the notices that have ended
+    `CLAIMS_LOST_BEFORE_LAST` workers or more** (`{outbox_id: how many}`).
     Such a notice may end this worker too, so everybody else's texts, the
     pages and the beat's mark come first. It runs on the dispatch organ's own
     instant and budget, so `budget.py`'s inequality holds for it; and it is
     begun even when that budget is spent, or a busy campus would never reach
     it: its rows are then written and wait, and the next beat's release texts
-    its people. Each is named in the log BEFORE it is tried: a killed worker
-    reports nothing."""
+    its people. `_dispatch` named each in the log when it set it aside."""
     report: dict = {"dispatched": [], "refused": []}
-    for outbox_id, lost in held_back.items():
-        log.warning(
-            "beat: outbox item %s has ended %d workers and is tried last%s",
-            outbox_id, lost,
-            ". If it ends this one it stays claimed and its people are not "
-            "told, until somebody withdraws the notice"
-            if lost + 1 >= CLAIMS_LOST_AT_MOST else "")
-        _drive_pending(conn, [outbox_id], even_if_spent=True, **report, **how)
+    _drive_pending(conn, list(held_back), even_if_spent=held_back,
+                   **report, **how)
     return report
 
 
@@ -1365,8 +1382,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     caller that passes none gets `wall_clock()` once, here.
 
     `held_back`: a dict that gets the items `_dispatch_held_back` is to drive
-    after the beat's mark, with the workers each has cost. A caller that gives
-    none has them driven here, in their rank.
+    after the beat's mark, with the workers each has cost. One that the beat
+    before set aside and never came to (it ended in a later organ) is driven
+    here, in its rank: else it would wait for as long as beats end early. A
+    caller that gives no dict has them all driven here.
     """
     send_clock = send_clock or wall_clock()
     claimant = require_visible_single_line(claimant, field="claimant")
@@ -1444,6 +1463,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     pending_meta: dict[str, tuple[bool, bool, str | None]] = {}
     pending_raw_ids: list[str] = []
     deadly: dict[str, int] = {}
+    passed_over: set[str] = set()
     for item in raw_pending:
         if isinstance(item, tuple):
             oid = str(item[0])
@@ -1452,8 +1472,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                 pending_meta[oid.lower()] = (
                     bool(item[1]), bool(item[2]), item[3],
                 )
-            if len(item) >= 5 and item[4] >= CLAIMS_LOST_BEFORE_LAST:
+            if len(item) >= 6 and item[4] >= CLAIMS_LOST_BEFORE_LAST:
                 deadly[oid] = int(item[4])
+                if item[5]:
+                    passed_over.add(oid)
         else:
             pending_raw_ids.append(str(item))
     if se_batch.mode_applied:
@@ -1482,8 +1504,24 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             if oid.lower() not in suppressed_dup_ids
         ]
     if held_back is not None:
-        held_back |= {oid: deadly[oid] for oid in pending_ids if oid in deadly}
-        pending_ids = [oid for oid in pending_ids if oid not in deadly]
+        for oid in [oid for oid in pending_ids if oid in deadly]:
+            # NAMED BEFORE IT IS TRIED, and before anything else of this beat
+            # can fail: a killed worker reports nothing.
+            log.warning(
+                "beat: outbox item %s has ended %d workers and is tried %s%s",
+                oid, deadly[oid],
+                "in its rank, because the beat before never came to it"
+                if oid in passed_over else "last",
+                ". If it ends this one too it is not tried again and its "
+                "people are not told, until somebody withdraws the notice or "
+                "signs it again"
+                if deadly[oid] + 1 >= CLAIMS_LOST_AT_MOST else "")
+            if oid not in passed_over:
+                held_back[oid] = deadly[oid]
+        if held_back:
+            pending_ids = [oid for oid in pending_ids if oid not in held_back]
+            _note_try(conn, set_aside, tenant_id=tenant_id,
+                      outbox_ids=list(held_back))
     # #945: when the beat runs under a per-beat send budget, unify strict
     # priority tiers across normal mode AND Serious-Event Mode, running
     # `_resume_stranded` BEFORE `release_deferred` in each tier so crashed
@@ -1579,7 +1617,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             conn, batch_ids, tenant_id=tenant_id, adapter=adapter,
             email_adapter=email_adapter, claimant=claimant,
             send_clock=send_clock, budget=budget, dispatched=dispatched,
-            refused=refused)
+            refused=refused, even_if_spent=passed_over)
         over_budget += left
         return cutover, {
             out["notice_id"].lower() for out in dispatched[before:]
