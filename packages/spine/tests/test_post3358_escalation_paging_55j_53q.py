@@ -1741,6 +1741,94 @@ class UnansweredEmergencyPageTest(unittest.TestCase):
                     [(TENANT_A, PAGE_ID, CARD_ID)])
                 self.assertEqual(counts, {"stale": 1})
 
+    def _escalated(self, kind, *, confirmed=False):
+        """`_escalate_one` over a page of `kind` sealed `backup`, on a campus
+        that names one; the caller does not say the kind. Returns its answer,
+        the one phase row it wrote (column -> SQL value) and the values sent."""
+        wrote = []
+
+        def handler(sql, params):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if sql.startswith("SHOW "):
+                return ("read committed",)
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id,"):
+                return (kind, TASK_ID, CARD_ID, None, None)
+            if sql.startswith("SELECT acked_at, stale_sealed_at"):
+                return (None, FIXED_NOW)
+            if "s.payload->>'cascade'" in sql:
+                return [("backup",)]
+            if "FOR SHARE" in sql or sql.startswith("LOCK TABLE "):
+                return None
+            if "spine.emergency_handoffs" in sql:
+                self.assertIn("human_confirmed", sql)
+                return (1,) if confirmed else None
+            if "max(m.revision)" in sql:
+                return (2, EP_BACKUP)
+            if "FROM spine.send_policy" in sql:
+                return ({"minutes": 30}, 7)
+            if sql.startswith("INSERT INTO spine.page_deliveries"):
+                columns = sql[sql.index("(") + 1:sql.index(")")].split(", ")
+                values = sql[sql.index("SELECT ") + 7:sql.index(" FROM ")]
+                wrote.append((dict(zip(columns, (
+                    v.strip() for v in values.split(",")), strict=True)), params))
+                return (PAGE_ID,)
+            raise AssertionError(f"unexpected SQL: {sql}")
+
+        said = page_delivery._escalate_one(
+            _ScriptedCursor(handler), TENANT_A, PAGE_ID)
+        self.assertEqual(len(wrote), 1)
+        return said, *wrote[0]
+
+    def test_the_backup_and_the_manual_path_are_asked_for_at_once(self):
+        """RED if an emergency page waits in phase `backup`, or if its kind is
+        taken from the caller, who may not say it."""
+        said, row, sent = self._escalated("emergency_handoff")
+        self.assertEqual((said, row["phase"], row.get("manual_required_at")),
+                         ("manual", "'manual_required'", "now()"))
+        self.assertEqual((row["escalated_at"], row["backup_slot"]),
+                         ("now()", "'backup'"))
+        self.assertEqual(row["backup_deadline"],
+                         "now() + %s::numeric * interval '1 minute'")
+        self.assertEqual(sent, ("backup", 2, 30, 30, 7, TENANT_A, PAGE_ID))
+        # Every other kind still gives the backup their own time first.
+        said, row, _sent = self._escalated("escalation_task")
+        self.assertEqual((said, row["phase"]), ("escalated", "'backup'"))
+        self.assertNotIn("manual_required_at", row)
+
+    def test_a_confirmed_handoff_binds_no_backup(self):
+        """RED if `_escalate_one` does not read the episode's phase, or skips
+        the page: it is on the manual list, and nobody is texted."""
+        said, row, sent = self._escalated("emergency_handoff", confirmed=True)
+        self.assertEqual((said, row["phase"]), ("manual", "'manual_required'"))
+        self.assertNotIn("roster_revision", row)
+        self.assertEqual(sent, ("backup", TENANT_A, PAGE_ID))
+
+    def test_a_page_answered_during_the_sweep_is_not_sealed(self):
+        """RED if the sweep's UPDATE does not read `acked_at` again."""
+        def handler(sql, params):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if sql.startswith("SELECT page_id, subject_kind, subject_id,"):
+                return [(PAGE_ID, "escalation_task", TASK_ID, CARD_ID, FIXED_NOW),
+                        (PAGE_ID_2, "escalation_task", TASK_ID, CARD_ID, FIXED_NOW)]
+            if sql.startswith("UPDATE spine.pages SET stale_sealed_at"):
+                # The first page was answered after the read above.
+                if params[1] == PAGE_ID and "acked_at IS NULL" in sql:
+                    return None
+                return (params[1],)
+            if "FROM spine.oncall_roster r" in sql:
+                return (1,)
+            if sql.startswith("INSERT INTO spine.event_staging"):
+                sealed.append(json.loads(params[3])["page_id"])
+                return None
+            raise AssertionError(f"unexpected SQL: {sql}")
+
+        sealed = []
+        self.assertEqual(paging.sweep_stale_pages(
+            _ScriptedConn(handler), tenant_id=TENANT_A), 1)
+        self.assertEqual(sealed, [PAGE_ID_2])
+
     def test_the_restated_page_fact_is_0127_s_text_but_one_line(self):
         """RED if either file's function drifts, or a third migration
         defines it. Found by its stem, so a renumbering changes nothing."""

@@ -6,9 +6,9 @@
 -- zz_eh_page_complete asks this function again when the page is answered, and
 -- the roster may have changed by then.
 --
--- UNDO is a new migration that restates 0127's function, never an edit here,
--- and not before every emergency page sealed `backup` has been answered:
--- under 0127's text the answer to such a page is refused.
+-- UNDO is a new migration, never an edit here, and it must keep admitting the
+-- pages already sealed `backup`: under 0127's own text the answer to such a
+-- page is refused, and some may never be answered.
 
 BEGIN;
 

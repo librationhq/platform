@@ -109,7 +109,8 @@ Without an SMS seam, deadlines and phases still advance with honest counts.
 The DRAFT keeps the original backup deadline and manual obligation, while a
 still-owed bound backup first try or eligible unknown retry survives manual
 phase until page ACK. A manual claim is not ACK. This is not a founder policy
-choice or READY decision.
+choice or READY decision. An unanswered emergency-handoff page asks for both
+in one moment: the backup is bound and the manual path is already required.
 The short page lock ends when the intent commits. A send admitted before a
 phase change can physically finish after it; the same boundary already
 applies to an acknowledgement between intent and wire.
@@ -1043,16 +1044,16 @@ def _lock_page(cur, tenant_id, page_id):
 
 
 def _lock_page_w63_context(cur, tenant_id, page_id, *,
-                           slot_filter=None) -> bool:
+                           slot_filter=None) -> str | bool:
     """Acquire canonical global acyclic locks strictly BEFORE `_lock_page`:
     `operators (ORDER BY operator_id ASC FOR SHARE) -> operator_roles (SHARE)
     -> cards (sorted FOR SHARE) -> reports (sorted FOR SHARE) ->
     appeals (FOR SHARE)`.
 
-    Returns `False` when `page_id` does not exist for `tenant_id`. Raises
-    `_AppealCardSetChanged` when an appeal's linked card set grows before the
-    `appeals FOR SHARE` lock is acquired so the transaction rolls back and
-    re-locks cleanly in global order."""
+    Returns the page's own `subject_kind`, or `False` when `page_id` does not
+    exist for `tenant_id`. Raises `_AppealCardSetChanged` when an appeal's
+    linked card set grows before the `appeals FOR SHARE` lock is acquired so
+    the transaction rolls back and re-locks cleanly in global order."""
     cur.execute(
         "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
         + _emergency_card_uuid_sql("ap") + " "
@@ -1147,7 +1148,7 @@ def _lock_page_w63_context(cur, tenant_id, page_id, *,
             }
             if locked_card_ids - set(card_ids):
                 raise _AppealCardSetChanged()
-    return True
+    return meta_kind
 
 
 def _promote_implicated_backups(conn, *, tenant_id: str, out: dict,
@@ -1286,7 +1287,9 @@ def _backup_clock(cur):
 def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     """Every unanswered page with a stale seal and no escalation row moves
     to `backup` or `manual_required`, each page in its own transaction.
-    The seal's `cascade` decides whether; the newest roster decides who."""
+    The seal's `cascade` decides whether; the newest roster decides who.
+    An emergency-handoff page with a backup is bound to them and moves to
+    `manual_required` at once; it is counted once, as `manual`."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     out = _validate_out(out, int_keys=_ESCALATE_OUT_KEYS, require_failed=True)
     with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
@@ -1343,6 +1346,20 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     return out
 
 
+def _handoff_confirmed(cur, tenant_id, page_id) -> bool:
+    """Has a named human confirmed the handoff this emergency page is about?
+    The caller holds the page's card FOR SHARE and `confirm_handoff` updates
+    that card first, so a confirmation has committed and is read here, or it
+    waits for the caller to end. No lock is taken on the episode."""
+    cur.execute(
+        "SELECT 1 FROM spine.pages p "
+        "JOIN spine.emergency_handoffs h ON h.tenant_id = p.tenant_id "
+        "  AND h.episode_id = p.subject_id "
+        "WHERE p.tenant_id = %s AND p.page_id = %s "
+        "  AND h.phase = 'human_confirmed'", (tenant_id, page_id))
+    return cur.fetchone() is not None
+
+
 def _escalate_one(cur, tenant_id, page_id, *, conn=None,
                   subject_kind=None, item_count=None):
     assert_session_tenant(cur, tenant_id)
@@ -1352,7 +1369,8 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
     # #3583 / #2230: acquire canonical global acyclic locks strictly BEFORE
     # _lock_page() (operators -> operator_roles -> cards -> reports ->
     # appeals -> pages).
-    if not _lock_page_w63_context(cur, tenant_id, page_id):
+    kind = _lock_page_w63_context(cur, tenant_id, page_id)
+    if not kind:
         return None
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
@@ -1381,7 +1399,9 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
         return "stale_seal_not_single"
     cascade = seals[0][0]
     backup = None
-    if cascade == "backup":
+    emergency = kind == "emergency_handoff"
+    if cascade == "backup" and not (
+            emergency and _handoff_confirmed(cur, tenant_id, page_id)):
         # Issues #730, #2230 & #3468: resolve the newest roster's backup
         # revision, prior backup-attempt exclusion, appeal `contact_ref`
         # exclusion, and seat eligibility in ONE atomic SQL statement so a
@@ -1425,6 +1445,25 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
             backup = row
     if backup is not None:
         minutes, version = _backup_clock(cur)
+        if emergency:
+            # Nobody waits out the backup's clock in an emergency: the text
+            # may never leave (no SMS seam, a freeze, a refused number).
+            cur.execute(
+                "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                "sealed_cascade, roster_revision, backup_slot, phase, "
+                "escalated_at, manual_required_at, backup_deadline, "
+                "ack_minutes, ack_policy_version) "
+                "SELECT p.tenant_id, p.page_id, %s, %s, 'backup', "
+                "       'manual_required', now(), now(), "
+                "       now() + %s::numeric * interval '1 minute', "
+                "       %s::numeric, %s "
+                "FROM spine.pages p WHERE p.tenant_id = %s "
+                "  AND p.page_id = %s AND p.acked_at IS NULL "
+                "ON CONFLICT (tenant_id, page_id) DO NOTHING "
+                "RETURNING page_id",
+                (cascade, backup[0], minutes, minutes, version, tenant_id,
+                 page_id))
+            return "manual" if cur.fetchone() is not None else None
         cur.execute(
             "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
             "sealed_cascade, roster_revision, backup_slot, phase, "
