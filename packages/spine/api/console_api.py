@@ -279,7 +279,7 @@ from packages.spine.notify.compose import (
 )
 from packages.spine.notify.confession import authorize_confession_send_record
 from packages.spine.notify.correction import (
-    issue_correction, reopen_for_correction)
+    HarmWithoutApprovedNotice, issue_correction, reopen_for_correction)
 from packages.spine.notify.freeze import (
     FreezeAlreadyAtState, FreezeReasonReviewError,
     MAX_FREEZE_REASON_LENGTH, StaleFreezeLift,
@@ -4173,7 +4173,10 @@ def console_issue_correction(
         caught. ~~and the blank-reason and empty-harmed arms are refused
         above~~ — RETIRED 2026-09-24 (U2h, door 4472 A4): the empty-harmed
         arm is no longer refused above, because no ref the model admits can
-        reach it; struck here rather than rewritten (U2i, door 4479 A4).
+        reach it; struck here rather than rewritten (U2i, door 4479 A4);
+      * harmed people named with no approved notice on this card → 409 with
+        the act's own sentence (`HarmWithoutApprovedNotice`, ruling 265): no
+        apology could ever be sealed for them.
     """
     tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
@@ -4192,6 +4195,8 @@ def console_issue_correction(
                                     if body.corrects_notice_id else None),
                 reason=body.reason, actor_ref=operator.handle,
                 harmed_recipients=body.harmed_recipients)
+        except HarmWithoutApprovedNotice as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
         except ValueError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_CORRECTION) from None

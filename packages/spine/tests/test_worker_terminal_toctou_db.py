@@ -33,6 +33,7 @@ from packages.spine import worker
 from packages.spine.console.holds import read_holds
 from packages.spine.notify.correction import issue_correction
 from packages.spine.tests import db_util
+from packages.spine.tests._approved_notice_seed import seed_approved_notice_cur
 from packages.spine.tests.local_tsa import _generate_local_tsa
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
@@ -190,6 +191,8 @@ class WorkerTerminalToctouDbTest(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-000000211801"
         admin, conn, conn2 = self._campus(tenant, "toctou-reterminalize-corr")
         card, event_id = self._seed_reopened_ready(admin, tenant)
+        with admin.cursor() as cur:
+            signed_notice = seed_approved_notice_cur(cur, tenant, card)
         real_verify = worker.verify_export_for_terminal_seal
 
         def issue_during_export(*args, **kwargs):
@@ -198,6 +201,7 @@ class WorkerTerminalToctouDbTest(unittest.TestCase):
                 reason="fictional additional harmed resident found during export",
                 actor_ref="fictional-dean",
                 harmed_recipients=["fictional-harmed-2"],
+                corrects_notice_id=signed_notice,
             )
             return real_verify(*args, **kwargs)
 
@@ -236,6 +240,8 @@ class WorkerTerminalToctouDbTest(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-000000211802"
         admin, conn, conn2 = self._campus(tenant, "toctou-issue-corr-lock")
         card, event_id = self._seed_reopened_ready(admin, tenant)
+        with admin.cursor() as cur:
+            signed_notice = seed_approved_notice_cur(cur, tenant, card)
 
         with conn.transaction():
             conn.execute(
@@ -252,6 +258,7 @@ class WorkerTerminalToctouDbTest(unittest.TestCase):
                         reason="fictional concurrent correction",
                         actor_ref="fictional-dean",
                         harmed_recipients=["fictional-harmed-3"],
+                        corrects_notice_id=signed_notice,
                     )
             finally:
                 conn2.execute("SET lock_timeout = '0'")
@@ -262,6 +269,7 @@ class WorkerTerminalToctouDbTest(unittest.TestCase):
             reason="fictional correction after lock release",
             actor_ref="fictional-dean",
             harmed_recipients=["fictional-harmed-3"],
+            corrects_notice_id=signed_notice,
         ))
 
     def test_concurrent_dispatched_notice_during_export_prevents_reopen_verdict_error(self):

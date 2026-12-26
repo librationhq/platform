@@ -43,7 +43,8 @@ from packages.spine.notify.confession import (  # noqa: E402
     URGENCY_FLOOR, _bound_snapshot_id, authorize_confession_send,
     compose_and_approve_confession, confession_reach,
     mint_correction_audience)
-from packages.spine.notify.correction import issue_correction  # noqa: E402
+from packages.spine.notify.correction import (  # noqa: E402
+    HarmWithoutApprovedNotice, issue_correction)
 from packages.spine.notify.dispatch import (  # noqa: E402
     EpochStale, claim_for_send, proceed_to_wire)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
@@ -1586,9 +1587,11 @@ class Confession(unittest.TestCase):
     # ── the CORRECTION that is not a confession at all ──
     def test_a_correction_naming_NOBODY_or_NO_GUIDANCE_is_REFUSED(self):
         """`issue_correction` lawfully records a correction with no harmed
-        people (a typo) and one with no `corrects_notice_id`. Neither can
-        become a confession: one knows nobody it is owed to, and the other
-        has no signed guidance to be sealed against."""
+        people (a typo), and refuses harmed people named with no
+        `corrects_notice_id`; a chain may already hold one of those, staged
+        here as it was sealed. Neither can become a confession: one knows
+        nobody it is owed to, and the other has no signed guidance to be
+        sealed against."""
         card, notice, _snap, harmed = self._a_signed_notice()
         fold_staging(self.conn, tenant_id=T)
         with self.conn.cursor() as cur:
@@ -1596,13 +1599,30 @@ class Confession(unittest.TestCase):
                         "AND card_id=%s AND literal='notice.approved' "
                         "ORDER BY seq LIMIT 1", (T, card))
             approved_event = str(cur.fetchone()[0])
-        for kwargs, expect in (
-                ({"corrects_notice_id": notice}, "harmed"),
-                ({"harmed_recipients": [harmed]}, "notice")):
-            issue_correction(self.conn, tenant_id=T, card_id=card,
-                             corrects_event_id=approved_event,
-                             reason="a correction that is not a confession",
-                             actor_ref="dean-rivera", **kwargs)
+        act = dict(tenant_id=T, card_id=card,
+                   corrects_event_id=approved_event,
+                   reason="a correction that is not a confession",
+                   actor_ref="dean-rivera")
+
+        def nobody_harmed():
+            issue_correction(self.conn, corrects_notice_id=notice, **act)
+
+        def no_guidance():
+            with self.assertRaises(HarmWithoutApprovedNotice):
+                issue_correction(self.conn, harmed_recipients=[harmed], **act)
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, 'correction.issued', "
+                    "%s)", (T, card, json.dumps({
+                        "corrects_event_id": approved_event,
+                        "reason": act["reason"],
+                        "harmed_recipients": [harmed],
+                        "_actor": {"type": "human", "ref": "dean-rivera"}})))
+
+        for stage, expect in ((nobody_harmed, "harmed"),
+                              (no_guidance, "notice")):
+            stage()
             fold_staging(self.conn, tenant_id=T)
             with self.conn.cursor() as cur:
                 cur.execute(

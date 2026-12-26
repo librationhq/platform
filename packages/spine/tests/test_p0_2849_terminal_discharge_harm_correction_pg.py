@@ -54,6 +54,9 @@ from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.triage.ratify import dispose_not_campus  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approved_notice_seed import (  # noqa: E402
+    seed_approved_notice_cur,
+)
 from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.tests.test_proof_export import _generate_local_tsa  # noqa: E402
 
@@ -146,6 +149,11 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
         return card_id, ev_id
 
     @staticmethod
+    def _signed_notice(conn, tenant: str, card_id: str, *, audience_idx: int = 0) -> str:
+        with conn.cursor() as cur:
+            return seed_approved_notice_cur(cur, tenant, card_id, audience_idx=audience_idx)
+
+    @staticmethod
     def _base_protect(conn, tenant: str, card_id: str) -> tuple[str, str]:
         with conn.cursor() as cur:
             cur.execute(
@@ -200,6 +208,7 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
             reason="initial guidance misdirected residents",
             actor_ref="dean-rivera",
             harmed_recipients=["student-a@example.edu"],
+            corrects_notice_id=self._signed_notice(owner, tenant, card),
         )
         self.assertTrue(is_harm)
 
@@ -240,6 +249,7 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
             reason="hall exit misstated",
             actor_ref="dean-rivera",
             harmed_recipients=["student-b@example.edu"],
+            corrects_notice_id=self._signed_notice(owner, tenant, card, audience_idx=1),
         )
         fold_staging(owner, tenant_id=tenant)
         with owner.cursor() as cur:
@@ -475,6 +485,7 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
             reason="north stair guidance was wrong",
             actor_ref="dean-rivera",
             harmed_recipients=["student-r@example.edu"],
+            corrects_notice_id=self._signed_notice(owner, tenant, card),
         )
         fold_staging(owner, tenant_id=tenant)
         with owner.cursor() as cur:
@@ -584,6 +595,7 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
             reason="orphan retry scenario",
             actor_ref="dean-rivera",
             harmed_recipients=["student-o@example.edu"],
+            corrects_notice_id=self._signed_notice(owner, tenant, card),
         )
         fold_staging(owner, tenant_id=tenant)
         with owner.cursor() as cur:
@@ -671,6 +683,7 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
             reason="harm named before triage exit",
             actor_ref="dean-rivera",
             harmed_recipients=["student-t@example.edu"],
+            corrects_notice_id=self._signed_notice(owner, tenant, triaged_card),
         )
         with self.assertRaisesRegex(ValueError, "harm-correction"):
             dispose_not_campus(

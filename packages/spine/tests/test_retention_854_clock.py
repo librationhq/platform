@@ -2099,6 +2099,8 @@ class RetentionExecutionContractTest(unittest.TestCase):
             [
                 (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
                 (lambda sql, _p: "FROM spine.events" in sql, [(ev_id, CARD_1)]),
+                (lambda sql, _p: "JOIN spine.impact_snapshots" in sql, [("graph/v1", "criteria/v1", {}, None)]),
+                (lambda sql, _p: "FROM spine.notices" in sql, [(notice_id,)]),
             ]
         )
         is_harm = correction.issue_correction(
@@ -2109,6 +2111,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
             reason="Fictional harm correction R2-1.",
             actor_ref="shield-officer",
             harmed_recipients=["member-harmed@example.edu"],
+            corrects_notice_id=notice_id,
         )
         self.assertTrue(is_harm)
         ic_sqls = [s for s, _ in conn_ic.executed]

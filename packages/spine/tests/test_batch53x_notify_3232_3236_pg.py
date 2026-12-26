@@ -38,6 +38,7 @@ from packages.spine.notify import lifecycle as lifecycle_mod  # noqa: E402
 from packages.spine.notify import token as token_mod  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approved_notice_seed import seed_approved_notice_cur  # noqa: E402
 
 APP_LOGIN = "batch53x_spine_app"
 APP_PASSWORD = "fictional-53x-app-pw"
@@ -265,6 +266,8 @@ class Batch53XNotifyPgTest(unittest.TestCase):
         card_race, orig_ev = self._seed_card_and_event(
             owner, tenant, base="active", protect_state="protect_complete"
         )
+        with owner.cursor() as cur:
+            signed_notice = seed_approved_notice_cur(cur, tenant, card_race)
         correction_mod.issue_correction(
             app,
             tenant_id=tenant,
@@ -273,6 +276,7 @@ class Batch53XNotifyPgTest(unittest.TestCase):
             reason="wrong wing named",
             actor_ref=APPROVER,
             harmed_recipients=["student-53x@example.edu"],
+            corrects_notice_id=signed_notice,
         )
 
         misses: list[int] = []

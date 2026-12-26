@@ -142,6 +142,14 @@ class LockedTerminalStore:
             self.order.append("event exists")
             if self.event_exists:
                 self.rows = [(EVENT_1, CARD)]
+        elif sql.startswith("SELECT notice_id FROM spine.notices WHERE notice_id = %s"):
+            self.order.append("notice exists")
+            self.rows = [(NOTICE_1,)]
+        elif sql.startswith("SELECT s.graph_release_ref"):
+            if not self.card_locked:
+                raise AssertionError("the notice's approval was read without the card lock")
+            self.order.append("notice approved")
+            self.rows = [("fictional-graph/v1", "criteria/v1", {}, None)]
         elif sql.startswith("SELECT CASE WHEN payload->>'leaf_source'"):
             if self.info.transaction_status == TransactionStatus.INTRANS:
                 self.order.append("source belt")
@@ -390,10 +398,12 @@ class WorkerTerminalToctouTest(unittest.TestCase):
             reason="fictional guidance misdirected residents",
             actor_ref="fictional-operator",
             harmed_recipients=["fictional-member-1"],
+            corrects_notice_id=NOTICE_1,
         )
         self.assertTrue(is_harm)
         self.assertEqual(store.order, [
-            "begin", "card lock", "event exists", "stage event", "commit",
+            "begin", "card lock", "event exists", "notice exists",
+            "notice approved", "stage event", "commit",
         ])
         self.assertEqual(len(store.staged_sqls), 1)
         self.assertIn("created_at", store.staged_sqls[0])
