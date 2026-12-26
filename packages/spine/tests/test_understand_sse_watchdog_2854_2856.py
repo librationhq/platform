@@ -34,6 +34,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.tests.test_client import _waits_of_this_thread  # noqa: E402
 from packages.spine.understand.client import (  # noqa: E402
     ANTHROPIC,
     CallAborted,
@@ -295,8 +296,8 @@ class StrictJSONUnderstand2855Test(unittest.TestCase):
                             headers={},
                             body={"stream": True},
                             on_progress=lambda: None,
-                            first_progress_seconds=2.0,
-                            hard_timeout_seconds=5.0,
+                            first_progress_seconds=60.0,
+                            hard_timeout_seconds=120.0,
                             adapter=adapter,
                             tls=False,
                         )
@@ -369,8 +370,8 @@ class StrictJSONUnderstand2855Test(unittest.TestCase):
                     call = make_anthropic_call(
                         model="fictional-claude",
                         api_key="sk-test-fake-key-000000",
-                        first_progress_seconds=2.0,
-                        hard_timeout_seconds=5.0,
+                        first_progress_seconds=60.0,
+                        hard_timeout_seconds=120.0,
                         max_tokens=256,
                         host="127.0.0.1",
                         port=8080,
@@ -393,8 +394,8 @@ class StrictJSONUnderstand2855Test(unittest.TestCase):
                     call = make_openai_compat_call(
                         model="fictional-kimi",
                         api_key="fw-test-fake-key-000000",
-                        first_progress_seconds=2.0,
-                        hard_timeout_seconds=5.0,
+                        first_progress_seconds=60.0,
+                        hard_timeout_seconds=120.0,
                         max_completion_tokens=256,
                         host="127.0.0.1",
                         port=8080,
@@ -459,8 +460,8 @@ class StrictJSONUnderstand2855Test(unittest.TestCase):
                             headers={},
                             body={"stream": True},
                             on_progress=lambda: None,
-                            first_progress_seconds=2.0,
-                            hard_timeout_seconds=5.0,
+                            first_progress_seconds=60.0,
+                            hard_timeout_seconds=120.0,
                             adapter=adapter,
                             tls=False,
                         )
@@ -478,8 +479,8 @@ class StrictJSONUnderstand2855Test(unittest.TestCase):
             call = make_anthropic_call(
                 model="fictional-claude",
                 api_key="sk-test-fake-key-000000",
-                first_progress_seconds=2.0,
-                hard_timeout_seconds=5.0,
+                first_progress_seconds=60.0,
+                hard_timeout_seconds=120.0,
                 max_tokens=256,
                 host="127.0.0.1",
                 port=8080,
@@ -498,8 +499,8 @@ class StrictJSONUnderstand2855Test(unittest.TestCase):
             call = make_openai_compat_call(
                 model="fictional-kimi",
                 api_key="fw-test-fake-key-000000",
-                first_progress_seconds=2.0,
-                hard_timeout_seconds=5.0,
+                first_progress_seconds=60.0,
+                hard_timeout_seconds=120.0,
                 max_completion_tokens=256,
                 host="127.0.0.1",
                 port=8080,
@@ -587,11 +588,14 @@ class OpenAIProgressParity2854Test(unittest.TestCase):
                 b'{"choices":[{"delta":{}},{"delta":{"content":"ignored"}}]}',
                 b'{"choices":[{"delta":{"tool_calls":[{}]}}]}',
             )
-            for idx in range(40):
-                peer.sendall(_sse_chunk(frames[idx % 2]))
-                time.sleep(0.05)
+            # Until the client hangs up: whatever the pace, the first budget
+            # to run out names whether these frames counted as progress. The
+            # end, 30 s or more, is only for a client that never hangs up.
+            for _ in range(300):
+                for frame in frames:
+                    peer.sendall(_sse_chunk(frame))
+                    time.sleep(0.05)
 
-        started = time.monotonic()
         with _pair_http_wire(_serve_unconsumed):
             with self.assertRaises(CallAborted) as caught:
                 stream_call(
@@ -607,7 +611,6 @@ class OpenAIProgressParity2854Test(unittest.TestCase):
                     tls=False,
                 )
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(time.monotonic() - started, 1.5)
 
 
 class WatchdogAndTransportGuards2856Test(unittest.TestCase):
@@ -635,7 +638,9 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                     )
 
                 dog._stop.wait = _forbid_wait
-                dog._watch()
+                with _waits_of_this_thread() as waits:
+                    dog._watch()
+                self.assertFalse(waits, "a clock fault must end the call at once")
                 self.assertEqual(dog.cause, "first_progress")
                 self.assertEqual(sock.shutdowns, [socket.SHUT_RDWR])
 
@@ -660,7 +665,7 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                         started=100.0,
                     )
                     dog.start()
-                    dog._thread.join(2.0)
+                    dog._thread.join(60.0)     # only ends a hang: "direct" counts the waits
                 finally:
                     threading.excepthook = prev_hook
 
@@ -833,8 +838,8 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                         headers=caller_headers,
                         body={"stream": True},
                         on_progress=lambda: None,
-                        first_progress_seconds=2.0,
-                        hard_timeout_seconds=5.0,
+                        first_progress_seconds=60.0,
+                        hard_timeout_seconds=120.0,
                         adapter=ANTHROPIC,
                         tls=False,
                     )

@@ -11,20 +11,28 @@
 # implementation (socket timeout only) is chosen, and the measurement
 # behind it is that `http.client(timeout=1.0)` let a 3.07s dribbling
 # call COMPLETE, because every recv resets the socket timeout.
-from contextlib import nullcontext
+from collections import Counter
+from contextlib import contextmanager
+import contextvars
 import errno
+import gc
+from http.client import HTTPConnection
+import itertools
 import json
 import pathlib
+import queue
 import socket
 import sys
 import threading
 import time
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.tests.local_wire import LocalWire  # noqa: E402
+from packages.spine.understand import client  # noqa: E402
 from packages.spine.understand.client import (  # noqa: E402
     ANTHROPIC, CallAborted, anthropic_is_progress,
     anthropic_is_terminal, stream_call)
@@ -68,6 +76,118 @@ def _a_port_that_refuses() -> int | None:
         "could not obtain a refusing 127.0.0.1 port within 3s")
 
 
+#: A guard against a hang, never a budget: no call below ends by it.
+_HANG = 60.0
+
+
+class _Clock:
+    """The call's clock. It stands still until the test moves it, so no
+    stall of the machine can spend a budget."""
+
+    def __init__(self):
+        self.now = self.start = 1000.0
+        self._moved = threading.Condition()
+        self._dog, self._looks = None, 0
+
+    def __call__(self):
+        with self._moved:
+            if threading.current_thread().name == "u-client-watchdog":
+                self._dog = threading.current_thread()
+                self._looks += 1
+                self._moved.notify_all()
+            return self.now
+
+    @property
+    def elapsed(self):
+        return self.now - self.start
+
+    def step(self, seconds):
+        """Move on, and return once the watchdog has judged the new time: it
+        came round to read the clock a second time, or it has ended. A clock
+        whose watchdog has ended stands still."""
+        def judged():
+            return self._looks >= seen + 2 or (
+                self._dog is not None and not self._dog.is_alive())
+        with self._moved:
+            seen = self._looks + 2          # nothing is judged yet
+            if judged():
+                return
+            seen, self.now = self._looks, self.now + seconds
+            until = time.monotonic() + _HANG
+            while not judged():
+                if time.monotonic() > until:
+                    raise AssertionError("the watchdog never read its clock")
+                self._moved.wait(0.02)
+
+
+@contextmanager
+def _a_connect_that_takes(seconds, clock):
+    """The connect takes so long on `clock`. Entered inside the wire's own
+    binding, so it is the same with a listener and with a socket pair."""
+    connect = HTTPConnection.connect
+
+    def slow(connection):
+        connect(connection)
+        clock.now += seconds                    # no watchdog is there yet
+
+    with patch.object(HTTPConnection, "connect", slow):
+        yield
+
+
+class _TellsWhoWaits:
+    """A watchdog's lock that sets `waits` when a thread finds it taken."""
+
+    def __init__(self, dog):
+        self._lock, self.waits = dog._lock, threading.Event()
+        dog._lock = self
+
+    def __enter__(self):
+        if not self._lock.acquire(blocking=False):
+            self.waits.set()
+            self._lock.acquire()
+
+    def __exit__(self, *_exc):
+        self._lock.release()
+
+    def let(self, other):
+        """Start the thread `other`; go on once it has ended or waits here."""
+        other.start()
+        while other.is_alive() and not self.waits.wait(0.01):
+            pass
+
+
+#: C functions by which a thread waits, or watches a clock until it may go on.
+_CAN_WAIT = {"sleep", "acquire", "select", "poll", "control", "connect",
+             "recv", "get", "join", "waitpid", "time", "monotonic",
+             "perf_counter"}
+
+
+@contextmanager
+def _waits_of_this_thread(but_not_while=()):
+    """How often it calls each of those, except while `but_not_while` holds
+    something. THE COLLECTOR IS OFF meanwhile: it would run the finalizers of
+    whatever an earlier test forgot, on this thread, and one that takes a lock
+    would be counted as a wait of the client."""
+    waits = Counter()
+
+    def every_call(_frame, event, called):
+        if event == "c_call" and called.__name__ in _CAN_WAIT \
+                and not but_not_while \
+                and not isinstance(getattr(called, "__self__", None),
+                                   (str, bytes, dict)):     # their join, get
+            waits[called.__name__] += 1
+
+    before, collects = sys.getprofile(), gc.isenabled()
+    gc.disable()
+    sys.setprofile(every_call)
+    try:
+        yield waits
+    finally:
+        sys.setprofile(before)
+        if collects:
+            gc.enable()
+
+
 class _Server:
     """A provider that misbehaves on request."""
 
@@ -81,10 +201,20 @@ class _Server:
     def __init__(self, mode):
         _Server.served = 0
         self.mode = mode
+        self.clock = _Clock()
+        #: the client took a progress frame / the test is over
+        self.heard, self.over = threading.Event(), threading.Event()
         self.wire = LocalWire()
         self.port = self.wire.port
         self._t = threading.Thread(target=self._serve, daemon=True)
         self._t.start()
+
+    def _stall(self):
+        """Say nothing more while the clock passes the 0.4 s budget: the
+        watchdog looks once just inside it, and once just past it."""
+        self.clock.step(0.39)
+        self.clock.step(0.02)
+        self.over.wait()
 
     def _serve(self):
         try:
@@ -94,7 +224,7 @@ class _Server:
         try:
             c.recv(65536)
             if self.mode == "silent":
-                time.sleep(30)                      # accepted, never answers
+                self._stall()                       # accepted, never answers
                 return
             c.sendall(_HEAD)
             if self.mode == "anthropic_complete":
@@ -132,16 +262,18 @@ class _Server:
                     b'"content_block":{"type":"text","text":""}}\n\n'))
                 for _ in range(60):
                     c.sendall(_chunk(b'data: {"type":"ping"}\n\n'))
-                    time.sleep(0.05)
+                self.over.wait()
                 return
             if self.mode == "anthropic_garbage_then_pings":
                 # An unparseable frame is not the model answering
                 # either: the denylist counted it as progress, so a
                 # garbage-spraying provider bought the same 30s.
-                c.sendall(_chunk(b"data: not json at all\n\n"))
+                # It keeps coming: one such frame counted as progress would
+                # only move the window by its own arrival.
                 for _ in range(60):
+                    c.sendall(_chunk(b"data: not json at all\n\n"))
                     c.sendall(_chunk(b'data: {"type":"ping"}\n\n'))
-                    time.sleep(0.05)
+                self.over.wait()
                 return
             if self.mode == "anthropic_delta_says_message_stop":
                 # THE FIREWALL CASE: untrusted model TEXT containing the
@@ -163,7 +295,6 @@ class _Server:
                 # the provider was answering perfectly.
                 for frame in _DELTA_FREE[self.mode]:
                     c.sendall(_chunk(b"data: " + frame + b"\n\n"))
-                    time.sleep(0.15)
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
@@ -178,10 +309,16 @@ class _Server:
                 # (`_HEAD` is already sent above — sending it twice made
                 # http.client parse the second one as body.)
                 c.sendall(b"200\r\n")             # promises 512 bytes
+                if self.mode == "stall_MID_CHUNK":
+                    # One whole line first: once the client has taken it, it
+                    # is inside this chunk and wants the rest.
+                    c.sendall(b'data: {"type":"content_block_stop",'
+                              b'"index":0}\n')
                 c.sendall(b'data: {"type":"content_block_delta","index":0,'
                           b'"delta":{"type":"text_delta","text":"partial')
                 if self.mode == "stall_MID_CHUNK":
-                    time.sleep(30)                  # we abort it
+                    self.heard.wait(_HANG)
+                    self._stall()                   # we abort it
                 return                              # …or it hangs up
             if self.mode == "legal_large_frame":
                 # ~300 KB in ONE frame, the shape the vendor's own
@@ -229,7 +366,7 @@ class _Server:
                 # frame", resetting liveness and riding the full cap.
                 c.sendall(_chunk(
                     b'data: {"type":"error","error":"Overloaded"}\n\n'))
-                time.sleep(30)
+                self.over.wait()
                 return
             if self.mode == "error_socket_warm":
                 # The provider NAMES a 529 and keeps the connection
@@ -240,7 +377,7 @@ class _Server:
                 c.sendall(_chunk(
                     b'data: {"type":"error","error":{"type":'
                     b'"overloaded_error","message":"Overloaded"}}\n\n'))
-                time.sleep(30)                      # socket stays warm
+                self.over.wait()                    # socket stays warm
                 return
             if self.mode == "anthropic_cut_short":
                 # An ANONYMOUS hangup: no terminal frame and no error
@@ -264,7 +401,6 @@ class _Server:
                     c.sendall(_chunk(
                         b'data: {"type":"content_block_delta","index":0,'
                         b'"delta":{"type":"text_delta","text":"x"}}\n\n'))
-                    time.sleep(0.05)
             if self.mode == "dribble":
                 # A first token ARRIVES — so first-progress is satisfied
                 # and the budget under test is the HARD one — and then
@@ -273,8 +409,9 @@ class _Server:
                 # and it satisfies any per-recv socket timeout.
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
-                while True:
-                    time.sleep(0.1)
+                self.heard.wait(_HANG)
+                while not self.over.is_set():
+                    self.clock.step(0.1)
                     c.sendall(_chunk(b": keepalive\n"))
             if self.mode == "token_then_close":
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
@@ -283,14 +420,14 @@ class _Server:
             if self.mode == "token_then_hang":
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
-                time.sleep(30)
+                self.heard.wait(_HANG)
+                self._stall()
                 return
             if self.mode == "slow_but_healthy":
                 # Progresses INSIDE the first-progress budget and then
                 # keeps working past it — a long, legitimate answer.
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
-                time.sleep(0.5)
                 c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
                                 b'"delta":{"type":"text_delta","text":"b"}}\n\n'))
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
@@ -330,6 +467,7 @@ class _Server:
                 pass
 
     def close(self):
+        self.over.set()
         self.wire.close()
 
 
@@ -449,7 +587,10 @@ class AnthropicAdapterTest(unittest.TestCase):
         """
         for mode in _DELTA_FREE:
             with self.subTest(stream=mode):
-                out = ClientSeamTest._call(self, mode, first=0.4, hard=3.0)
+                # 0.6 of the window before every frame: no single gap spends
+                # it, any two frames that do not count spend it together
+                out = ClientSeamTest._call(self, mode, first=1.0,
+                                           per_frame=0.6)
                 self.assertTrue(out["events"],
                                 f"{mode}: a documented stream carrying no "
                                 "delta was killed as if the provider had "
@@ -458,14 +599,7 @@ class AnthropicAdapterTest(unittest.TestCase):
     def test_the_table_matches_the_complete_stream_FIXTURE(self):
         """So the two cannot drift. A table nobody's fixture agrees with
         is the same lie one level up."""
-        srv = _Server("anthropic_complete")
-        self.addCleanup(srv.close)
-        with srv.wire.client_connection():
-            out = stream_call(
-                host="127.0.0.1", port=srv.port, path="/v1/messages",
-                headers={}, body={}, on_progress=lambda: None,
-                adapter=ANTHROPIC, first_progress_seconds=1.0,
-                hard_timeout_seconds=3.0)
+        out = ClientSeamTest._call(self, "anthropic_complete")
         emitted = {json.loads(f)["type"] for f in out["events"]}
         tabled = {name for name, _, _, _ in ANTHROPIC_FRAMES}
         self.assertTrue(emitted <= tabled,
@@ -496,27 +630,84 @@ def _detail_for(exc):
 
 
 class ClientSeamTest(unittest.TestCase):
-    def _call(self, mode, *, first=0.4, hard=1.0, on_progress=None):
+    def _call(self, mode, *, first=0.4, hard=300.0, connect=0.0,
+              per_frame=0.0, on_progress=None):
+        """One call, judged by the server's clock. `connect` moves that clock
+        as the client connects, `per_frame` before each frame the client
+        takes. The call must end by itself: its socket timeout (`hard` + 5 s,
+        real) lies far past the guard here, so a watchdog that names a cause
+        and leaves the socket open fails, whatever cause it named."""
         srv = _Server(mode)
         self.addCleanup(srv.close)
-        with srv.wire.client_connection():
-            return stream_call(
-                host="127.0.0.1", port=srv.port, path="/v1/messages",
-                headers={"content-type": "application/json"},
-                body={"model": "test", "stream": True},
-                on_progress=on_progress or (lambda: None),
-                adapter=ANTHROPIC,
-                first_progress_seconds=first, hard_timeout_seconds=hard)
+        self.clock = srv.clock
+        out = []
+
+        def error_of(data):
+            if per_frame:
+                srv.clock.step(per_frame)
+            return ANTHROPIC.error_of(data)
+
+        def progress():
+            srv.heard.set()
+            if on_progress is not None:
+                on_progress()
+
+        def work():
+            try:
+                out.append(stream_call(
+                    host="127.0.0.1", port=srv.port, path="/v1/messages",
+                    headers={"content-type": "application/json"},
+                    body={"model": "test", "stream": True},
+                    on_progress=progress, clock=srv.clock,
+                    adapter=ANTHROPIC._replace(error_of=error_of),
+                    first_progress_seconds=first, hard_timeout_seconds=hard))
+            except BaseException as exc:            # noqa: BLE001 - re-raised
+                out.append(exc)
+
+        with srv.wire.client_connection(), \
+                _a_connect_that_takes(connect, srv.clock):
+            # In the caller's context: where the host allows no listener, the
+            # wire is a socket pair bound to it, and a new thread has its own.
+            call = threading.Thread(target=contextvars.copy_context().run,
+                                    args=(work,), name="u-step-probe",
+                                    daemon=True)
+            call.start()
+            call.join(_HANG)
+            if call.is_alive():
+                self.fail(f"{mode}: the call never ended "
+                          f"({srv.clock.elapsed:.2f} s on its own clock)")
+        [got] = out
+        if isinstance(got, BaseException):
+            raise got
+        return got
+
+    def test_the_call_reaches_its_provider_where_NO_LISTENER_is_allowed(self):
+        """A sandbox may forbid `bind`. `LocalWire` then hands out a socket
+        pair, and every witness here must still reach its provider by it."""
+        def refuse(_socket, _address):
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+
+        with patch.object(socket.socket, "bind", refuse):
+            out = self._call("anthropic_complete")
+        self.assertEqual(len(out["events"]), 6)
 
     def test_a_SILENT_provider_is_aborted_at_the_first_progress_budget(self):
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
             self._call("silent")
-        elapsed = time.monotonic() - started
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(elapsed, 1.0,
-                        f"waited {elapsed:.2f}s on a 0.4s budget — the 30s "
-                        "backstop is never the detection mechanism")
+        self.assertGreater(self.clock.elapsed, 0.4,
+                           "aborted a provider still inside its budget")
+
+    def test_the_time_the_CONNECT_takes_is_spent_from_the_budget(self):
+        """0.3 s of a 0.4 s budget go by in the connect, 0.39 s of silence
+        more are past it. The provider moves on by another 0.02 s only if the
+        call is still there: a budget that begins after the connect ends at
+        0.70 s, between the two."""
+        with self.assertRaises(CallAborted) as caught:
+            self._call("silent", connect=0.3)
+        self.assertEqual(caught.exception.cause, "first_progress")
+        self.assertLess(self.clock.elapsed, 0.7,
+                        "the budget began only after the connect")
 
     def test_a_SOCKET_WARM_but_PROTOCOL_SILENT_stream_is_aborted(self):
         """RE-AIMED. Its first token arrives, then it emits only SSE
@@ -526,48 +717,31 @@ class ClientSeamTest(unittest.TestCase):
         against a 1.0s socket timeout); and because a comment is not a
         documented frame, it does not reset LIVENESS either. The budget
         that fires is the liveness one, which is the honest answer."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("dribble", first=0.2, hard=3.0)
-        elapsed = time.monotonic() - started
+            self._call("dribble", first=0.25)
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(elapsed, 2.0,
-                        f"a protocol-silent stream ran {elapsed:.2f}s — the "
-                        "socket timeout is per RECV and bounds no call")
+        self.assertLess(self.clock.elapsed, 0.35,
+                        f"a protocol-silent stream ran {self.clock.elapsed:.2f}s"
+                        " — the socket timeout is per RECV and bounds no call")
 
     def test_a_stream_that_NEVER_ENDS_is_capped_by_the_hard_timeout(self):
         """Once liveness RESETS on every real frame, a provider that
         keeps streaming can never trip it — so the total cap is the only
         thing left, and nothing witnessed it."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("never_ends", first=0.4, hard=1.0)
-        elapsed = time.monotonic() - started
+            self._call("never_ends", first=100.0, hard=300.0, per_frame=40.0)
         self.assertEqual(caught.exception.cause, "hard_timeout")
-        self.assertLess(elapsed, 2.5,
-                        f"an endless stream ran {elapsed:.2f}s past a 1.0s "
-                        "total cap")
+        self.assertEqual(self.clock.elapsed, 320.0,
+                         "the total cap is 300 s, and the clock moves by 40: "
+                         "the first look past the cap ends the call")
 
     def test_an_ABORTED_call_ENDS_ITS_THREAD(self):
         """The leak the runner structurally cannot fix. A client that
         merely returns leaves the worker parked on a socket for the life
         of the process."""
-        before = threading.active_count()
-        done = threading.Event()
-
-        def work():
-            try:
-                self._call("silent", first=0.3, hard=0.6)
-            except Exception:                       # noqa: BLE001
-                pass
-            finally:
-                done.set()
-
-        t = threading.Thread(target=work, name="u-step-probe")
-        t.start()
-        self.assertTrue(done.wait(3.0), "the call never ended")
-        t.join(2.0)
-        self.assertFalse(t.is_alive(), "the worker thread outlived its call")
+        with self.assertRaises(CallAborted):
+            self._call("silent")
+        # `_call` runs it on a thread of its own and fails if that outlives it.
         # Count ONLY the client's own watchdogs. The worker thread is
         # asserted directly above; the fake provider's handler is asleep
         # by design; and `test_pipeline` deliberately orphans `u-step-`
@@ -578,20 +752,56 @@ class ClientSeamTest(unittest.TestCase):
         def ours():
             return [x for x in threading.enumerate()
                     if x.name.startswith("u-client-")]
-        deadline = time.monotonic() + 3.0
-        while ours() and time.monotonic() < deadline:
-            time.sleep(0.05)
+        until = time.monotonic() + _HANG        # for all of them together
+        for thread in ours():
+            thread.join(max(0.0, until - time.monotonic()))
         self.assertEqual(ours(), [],
                          f"threads left behind by an aborted call: {ours()}")
+
+    def test_the_CALL_does_not_wait_once_its_socket_is_shut(self):
+        """The watchdog may act in time and the caller still come back late.
+        Counted on the caller's own thread, from the shutdown on, on each way
+        out of an abort: before any answer, after a frame, inside a chunk,
+        and at the total cap."""
+        with _waits_of_this_thread() as one_cancel:
+            threading.Event().set()             # all that `cancel` does
+        shutdown = socket.socket.shutdown
+        for mode, budgets, cause in (
+                ("silent", {}, "first_progress"),
+                ("token_then_hang", {}, "first_progress"),
+                ("stall_MID_CHUNK", {}, "first_progress"),
+                ("silent", {"first": 400.0, "connect": 299.7},
+                 "hard_timeout")):
+            with self.subTest(mode=mode, cause=cause):
+                reading, counts = [True], []
+
+                def shut(sock, how):
+                    if threading.current_thread() is self.clock._dog:
+                        reading.clear()         # the call sits in its read
+                    return shutdown(sock, how)
+
+                def counted(**kwargs):
+                    with _waits_of_this_thread(reading) as waits:
+                        counts.append(waits)
+                        return client.stream_call(**kwargs)
+
+                with patch.object(socket.socket, "shutdown", shut), \
+                        patch.dict(globals(), stream_call=counted), \
+                        self.assertRaises(CallAborted) as caught:
+                    self._call(mode, **budgets)
+                self.assertEqual(caught.exception.cause, cause)
+                self.assertEqual(reading, [], "nobody shut the socket")
+                self.assertEqual(counts, [one_cancel],
+                                 "the call came back late from its abort")
 
     def test_the_FIRST_TOKEN_reports_progress_before_completion(self):
         """§5.1 puts the budget on PROGRESS, not on latency — a seam
         that only returned a finished response could not tell 'the
         provider is thinking' from 'the provider is dead'."""
         seen = []
-        with self.assertRaises(CallAborted):
-            self._call("token_then_hang", first=0.3, hard=0.9,
-                       on_progress=lambda: seen.append(time.monotonic()))
+        with self.assertRaises(CallAborted) as caught:
+            self._call("token_then_hang", on_progress=lambda: seen.append(1))
+        self.assertEqual(caught.exception.cause, "first_progress")
         self.assertEqual(len(seen), 1,
                          "one progress frame arrived, so exactly one report "
                          "must reach the runner (per-frame contract since "
@@ -624,8 +834,7 @@ class ClientSeamTest(unittest.TestCase):
         (`progresses_once_then_dies` in test_pipeline pins that side).
         """
         seen = []
-        out = self._call("slow_but_healthy", first=1.0, hard=3.0,
-                         on_progress=lambda: seen.append(time.monotonic()))
+        self._call("slow_but_healthy", on_progress=lambda: seen.append(1))
         self.assertGreaterEqual(
             len(seen), 2,
             f"{len(seen)} progress report(s) reached the runner across a "
@@ -635,10 +844,10 @@ class ClientSeamTest(unittest.TestCase):
 
     def test_a_SLOW_but_HEALTHY_stream_is_NOT_aborted(self):
         """The converse: a legitimately slow answer that keeps emitting
-        frames must not be killed. The window is 1.0s and the gap 0.5s —
-        the parameters now express the property, because liveness RESETS
-        rather than switching off after the first frame."""
-        out = self._call("slow_but_healthy", first=1.0, hard=3.0)
+        frames must not be killed. The window is 1.0s, each gap 0.6s and
+        the stream 1.8s: only a window that RESETS on every frame lets it
+        through, and the watchdog has looked after each gap."""
+        out = self._call("slow_but_healthy", first=1.0, per_frame=0.6)
         # THREE frames now, not two: transport returns everything that
         # came over the wire, terminal frame included. It does not get to
         # decide which frames are "content" — that judgment belongs to
@@ -655,7 +864,7 @@ class ClientSeamTest(unittest.TestCase):
         and half a stream indistinguishable from a whole one."""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated):
-            self._call("token_then_close", first=1.0, hard=3.0)
+            self._call("token_then_close")
 
     def test_the_CONNECT_is_bounded_by_the_call_s_own_budget(self):
         """The watchdog is armed after `connect()`, so the connect and
@@ -687,6 +896,88 @@ class ClientSeamTest(unittest.TestCase):
                          "a hard timeout earlier than the first-progress "
                          "budget must still bound the call")
 
+    def test_a_frame_BETWEEN_the_watchdog_s_two_readings_does_not_end_the_call(self):
+        """The watchdog reads its clock and its deadline, one after the other.
+        A thread may be stopped between the two, and the stream goes on: here
+        1.5 s of it, a frame every half second against a window of 1.0 s."""
+        from packages.spine.understand.client import _Watchdog
+        now, stream = [1000.0], [0.5, 0.5, 0.5]
+
+        def and_the_stream_goes_on(got):
+            while stream:
+                now[0] += stream.pop()
+                dog._last_progress = now[0]     # what `progressed` does
+            return got
+
+        dog = _Watchdog(MagicMock(), first_progress=1.0, hard_timeout=300.0,
+                        clock=lambda: and_the_stream_goes_on(now[0]),
+                        started=1000.0)
+        deadline = dog._deadline
+        dog._deadline = lambda: and_the_stream_goes_on(deadline())
+        dog._stop.wait = lambda _seconds: dog.cancel()   # one look is enough
+        dog._watch()
+        self.assertEqual(stream, [], "nothing came between the readings")
+        self.assertIsNone(dog.cause, "a live stream was cut off")
+        dog._sock.shutdown.assert_not_called()
+
+    def test_a_frame_STAMPED_inside_the_window_does_not_lose_to_the_watchdog(self):
+        """`progressed` reads the clock, then writes the stamp down. The caller
+        is stopped between the two: its frame came 0.9 s into a window of
+        1.0 s, and the watchdog looks at 1.1 s, before the stamp is written."""
+        from packages.spine.understand.client import _Watchdog
+        now, looked = [1000.0], []
+        caller = threading.current_thread()
+
+        def clock():
+            stamp = now[0]
+            if threading.current_thread() is not caller:
+                looked.append(stamp)
+            elif look.ident is None:
+                now[0] = 1001.1
+                lock.let(look)      # it has looked, or it waits for the stamp
+            return stamp
+
+        dog = _Watchdog(MagicMock(), first_progress=1.0, hard_timeout=300.0,
+                        clock=clock, started=1000.0)
+        dog._stop.wait = lambda _seconds: dog.cancel()   # one look is enough
+        look = threading.Thread(target=dog._watch, daemon=True)
+        lock = _TellsWhoWaits(dog)
+        now[0] = 1000.9
+        dog.progressed()
+        self.assertEqual(dog._last_progress, 1000.9)
+        look.join(_HANG)
+        self.assertFalse(look.is_alive(), "the look never got the lock")
+        self.assertEqual(looked, [1001.1], "the watchdog did not look")
+        self.assertIsNone(dog.cause,
+                          "a stream whose frame came in time was cut off")
+        dog._sock.shutdown.assert_not_called()
+
+    def test_a_frame_TOO_LATE_does_not_slip_in_between_the_two_readings(self):
+        """The converse, and why the watchdog too holds the lock over both.
+        The budget ends at 1001.0 and the watchdog reads its clock at 1001.1;
+        a frame comes at 1001.2, before the deadline is read."""
+        from packages.spine.understand.client import _Watchdog
+        now, watchdog = [1001.1], threading.current_thread()
+
+        def clock():
+            seen = now[0]
+            if threading.current_thread() is watchdog and frame.ident is None:
+                now[0] = 1001.2
+                lock.let(frame)     # it is stamped, or it waits for the look
+            return seen
+
+        dog = _Watchdog(MagicMock(), first_progress=1.0, hard_timeout=300.0,
+                        clock=clock, started=1000.0)
+        dog._stop.wait = lambda _seconds: dog.cancel()   # one look is enough
+        frame = threading.Thread(target=dog.progressed, daemon=True)
+        lock = _TellsWhoWaits(dog)
+        dog._watch()
+        frame.join(_HANG)
+        self.assertEqual(dog._last_progress, 1001.2, "no frame came")
+        self.assertEqual(dog.cause, "first_progress",
+                         "a frame that came too late saved the call")
+        dog._sock.shutdown.assert_called_once()
+
     def test_a_REAL_ANTHROPIC_stream_is_not_discarded_as_truncated(self):
         """THE P0. `[DONE]` is OpenAI's sentinel; the Anthropic Messages
         API terminates on `message_stop`. A door measured the cost
@@ -694,7 +985,7 @@ class ClientSeamTest(unittest.TestCase):
         of 8 steps dispatched, U1 abstaining as `transport_error`, the
         gate closing on the rest — every card reaching a human with
         nothing understood, and the breaker never opening to say so."""
-        out = self._call("anthropic_complete", first=1.0, hard=3.0)
+        out = self._call("anthropic_complete")
         self.assertEqual(len(out["events"]), 6,
                          "a complete Anthropic stream was discarded")
 
@@ -703,7 +994,7 @@ class ClientSeamTest(unittest.TestCase):
         invisible."""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated):
-            self._call("anthropic_cut_short", first=1.0, hard=3.0)
+            self._call("anthropic_cut_short")
 
     def test_the_DOCUMENTED_PRELUDE_is_not_the_model_answering(self):
         """`message_start` and `content_block_start` both precede any
@@ -711,21 +1002,20 @@ class ClientSeamTest(unittest.TestCase):
         the REAL contract riding 30.01s against a 4.0s budget. Third
         commit running that a protocol cure was witnessed against a
         stream the provider never sends."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_pinging", first=0.4, hard=3.0)
+            self._call("anthropic_pinging", first=0.4, per_frame=0.1)
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertLess(self.clock.elapsed, 0.8)
 
     def test_UNPARSEABLE_frames_are_not_the_model_answering_either(self):
         """The denylist counted them as progress, so a garbage-spraying
         provider bought the same 7.5x budget — including `[DONE]`, the
         sentinel a whole commit removed from the transport."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_garbage_then_pings", first=0.4, hard=3.0)
+            self._call("anthropic_garbage_then_pings", first=0.4,
+                       per_frame=0.1)
         self.assertEqual(caught.exception.cause, "first_progress")
-        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertLess(self.clock.elapsed, 0.6)
 
     def test_a_KEEP_ALIVE_is_not_the_model_answering(self):
         """§5.1's 4.0s budget exists to catch a provider that has not
@@ -734,23 +1024,20 @@ class ClientSeamTest(unittest.TestCase):
         4.01s without them — 7.5x the law, and the immutable row then
         naming `hard_timeout` when the truth was that no token ever
         came. `is_terminal` moved to the adapter and this did not."""
-        started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_pinging", first=0.4, hard=3.0)
-        elapsed = time.monotonic() - started
+            self._call("anthropic_pinging", first=0.4, per_frame=0.1)
         self.assertEqual(caught.exception.cause, "first_progress",
                          "a keep-alive was counted as the model answering")
-        self.assertLess(elapsed, 1.5,
-                        f"rode {elapsed:.2f}s of keep-alives against a "
-                        "0.4s first-progress budget")
+        self.assertLess(self.clock.elapsed, 0.8,
+                        f"rode {self.clock.elapsed:.2f}s of keep-alives "
+                        "against a 0.4s first-progress budget")
 
     def test_model_TEXT_containing_the_terminal_frame_does_not_end_it(self):
         """THE FIREWALL PROPERTY, and it had no witness in the commit
         whose whole subject was the terminator: `"message_stop" in data`
         passed all 235 tests, and it lets untrusted model text end the
         stream early and seal a truncated answer as complete."""
-        out = self._call("anthropic_delta_says_message_stop",
-                         first=1.0, hard=3.0)
+        out = self._call("anthropic_delta_says_message_stop")
         self.assertEqual(len(out["events"]), 4,
                          "the stream ended on model TEXT, not on the "
                          "provider's own terminal frame")
@@ -762,7 +1049,7 @@ class ClientSeamTest(unittest.TestCase):
         different fact and has its own witness.)"""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated) as caught:
-            self._call("anthropic_cut_short", first=1.0, hard=3.0)
+            self._call("anthropic_cut_short")
         # WHICH frames, not merely that some exist: a mutation setting
         # `events` to a constant satisfied `assertTrue` and survived.
         events = caught.exception.events
@@ -777,22 +1064,16 @@ class ClientSeamTest(unittest.TestCase):
         nowhere — the wrong cause AND the lost reason, on the one
         failure class a retry policy most wants to read."""
         from packages.spine.understand.client import ProviderStreamError
-        started = time.monotonic()
+        # The socket stays warm and the clock stands still, so nothing but
+        # the named error can end this call.
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("error_socket_warm", first=2.0, hard=5.0)
-        elapsed = time.monotonic() - started
+            self._call("error_socket_warm")
         self.assertEqual(caught.exception.kind, "overloaded_error")
-        self.assertLess(elapsed, 1.5,
-                        f"rode {elapsed:.2f}s after the provider had "
-                        "already said it was overloaded")
         # …AND when `error` is not a dict. `err or {}` looked equivalent
         # and was not: a bare string raised inside the try and was
         # swallowed as if the frame were ordinary.
-        started = time.monotonic()
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("error_not_a_dict", first=2.0, hard=5.0)
-        self.assertLess(time.monotonic() - started, 1.5,
-                        "a non-dict `error` was read as an ordinary frame")
+            self._call("error_not_a_dict")
         # AND WHAT IT SEALS. Asserting only that it raises let a mutant
         # invent a type for the malformed frame and survive. The record
         # must say the honest generic — the provider reported a failure
@@ -810,11 +1091,11 @@ class ClientSeamTest(unittest.TestCase):
         # A LEGAL LARGE FRAME MUST SURVIVE. The 64 KB cap killed the
         # vendor's own documented `web_search_tool_result` shape — the
         # allowlist P0 inverted, inside its own cure.
-        out = self._call("legal_large_frame", first=2.0, hard=5.0)
+        out = self._call("legal_large_frame")
         self.assertEqual(len(out["events"]), 2)
         # …an over-cap single frame aborts…
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("one_giant_line", first=3.0, hard=8.0)
+            self._call("one_giant_line")
         self.assertEqual(caught.exception.kind, "oversized_frame")
 
     def test_the_TOTAL_is_bounded_even_when_every_frame_is_legal(self):
@@ -826,7 +1107,7 @@ class ClientSeamTest(unittest.TestCase):
         trip the per-frame check."""
         from packages.spine.understand.client import ProviderStreamError
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("many_legal_frames", first=5.0, hard=20.0)
+            self._call("many_legal_frames")
         self.assertEqual(caught.exception.kind, "oversized_stream")
         # WHERE the cap sits, not merely that one exists. A LITERAL, not
         # `MAX_STREAM_BYTES` — a mutant moves the constant and any
@@ -875,7 +1156,7 @@ class ClientSeamTest(unittest.TestCase):
         into the protected lane, and opened the breaker against a
         healthy provider."""
         with self.assertRaises(CallAborted) as caught:
-            self._call("stall_MID_CHUNK", first=0.4, hard=3.0)
+            self._call("stall_MID_CHUNK")
         self.assertEqual(caught.exception.cause, "first_progress")
 
     def test_a_provider_HANGUP_mid_chunk_is_a_TRUNCATION(self):
@@ -885,7 +1166,7 @@ class ClientSeamTest(unittest.TestCase):
         cure had replaced."""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated):
-            self._call("hangup_MID_CHUNK", first=2.0, hard=5.0)
+            self._call("hangup_MID_CHUNK")
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         # The precondition is the harness's own now (founder ruling Q-21): a
@@ -893,6 +1174,12 @@ class ClientSeamTest(unittest.TestCase):
         # confused with an accepted one by a fixture race. Every assertion
         # below is UNCHANGED — a refusal must raise OSError, must NOT be our
         # own CallAborted, and must be prompt.
+        # PROMPT IS COUNTED, not timed: one dial, no wait beside it, one look
+        # at the clock. It was a limit of 1.0 s, and a machine that stopped
+        # this thread as it dialled turned it red with nothing wrong.
+        dialling = []
+        ticks = itertools.count(1000.0)         # each look finds 1 s gone
+
         port = _a_port_that_refuses()
         if port is None:
             # The sandbox can't create TCP endpoints. Exercise the same
@@ -904,27 +1191,128 @@ class ClientSeamTest(unittest.TestCase):
                 self.assertEqual(address, ("127.0.0.1", port))
                 raise ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")
 
-            dial = patch.object(socket, "create_connection", autospec=True, side_effect=refuse)
         else:
-            dial = nullcontext()
-        started = time.monotonic()
-        with dial as attempted, self.assertRaises(ConnectionRefusedError) as caught:
+            refuse = socket.create_connection   # the real one
+
+        def dial(*args):
+            dialling.append(args)
+            try:
+                return refuse(*args)
+            finally:
+                dialling.clear()
+
+        with patch.object(socket, "create_connection", autospec=True,
+                          side_effect=dial) as attempted, \
+                self.assertRaises(ConnectionRefusedError) as caught, \
+                _waits_of_this_thread(but_not_while=dialling) as waits:
             stream_call(host="127.0.0.1", port=port,
                         path="/v1/messages", headers={}, body={},
                         on_progress=lambda: None, adapter=ANTHROPIC,
                         first_progress_seconds=4.0,
-                        hard_timeout_seconds=30.0)
-        if attempted is not None:
-            attempted.assert_called_once()
+                        hard_timeout_seconds=30.0,
+                        clock=lambda: next(ticks))
+        attempted.assert_called_once()
+        self.assertEqual(waits, Counter(), "the client sat on a refusal")
+        self.assertEqual(next(ticks), 1001.0,
+                         "the client watched its clock after a refusal")
         self.assertEqual(caught.exception.errno, errno.ECONNREFUSED)
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "
                                  "refused, and the row must say so")
-        self.assertLess(time.monotonic() - started, 1.0)
 
     def test_a_WELL_BEHAVED_stream_returns_its_events(self):
-        out = self._call("good", first=1.0, hard=3.0)
+        out = self._call("good")
         self.assertEqual(len(out["events"]), 3)
+
+
+class TheRealClockTest(unittest.TestCase):
+    """No `clock=`: what every caller of the product gets. The other witnesses
+    move a clock of their own, so none of them can see a wrong default."""
+
+    def test_a_SILENT_provider_is_aborted_in_REAL_time(self):
+        """No upper limit in seconds judges the call: a machine may stop a
+        thread for any time. What can make an abort late is judged by itself:
+        here the clock the budget runs on, in the next test every wait of the
+        watchdog, in `..._CALL_does_not_wait_once_its_socket_is_shut` every
+        wait of the caller after it. NOT SEEN by any of them: a watchdog that
+        is started late, a clock that is right at first and slow later, and a
+        delay that only computes or waits by a call `_CAN_WAIT` lacks."""
+        srv = _Server("silent")
+        srv._stall = srv.over.wait              # silent, and moves no clock
+        dogs, out = queue.Queue(), []
+
+        class Dog(client._Watchdog):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                dogs.put(self)
+
+        def work():
+            try:
+                with srv.wire.client_connection():
+                    out.append(stream_call(
+                        host="127.0.0.1", port=srv.port, path="/v1/messages",
+                        headers={}, body={}, on_progress=lambda: None,
+                        adapter=ANTHROPIC, first_progress_seconds=0.5,
+                        hard_timeout_seconds=300.0))
+            except BaseException as exc:        # noqa: BLE001 - judged below
+                out.append(exc)
+
+        call = threading.Thread(target=work, daemon=True)
+        self.addCleanup(srv.close)
+        self.addCleanup(call.join, _HANG)
+        self.addCleanup(srv.over.set)           # runs first: it ends the call
+        with patch.object(client, "_Watchdog", Dog):
+            started = time.monotonic()
+            call.start()
+            dog = dogs.get(timeout=_HANG)
+            # Read inside the budget's clock: whatever stops this thread
+            # between two lines makes the real time in the middle no longer
+            # than what that clock has to show.
+            seen, since = dog._clock(), time.monotonic()
+            call.join(0.2)
+            passed = time.monotonic() - since
+            self.assertGreaterEqual(
+                dog._clock() - seen, passed / 2,
+                f"{passed:.2f} s passed, and the clock the budget runs on "
+                "stands still or is slow: a real abort comes too late")
+            call.join(_HANG)
+        self.assertFalse(call.is_alive(),
+                         "a silent provider still holds the call")
+        self.assertIsInstance(out[0], CallAborted)
+        self.assertEqual(out[0].cause, "first_progress")
+        self.assertGreaterEqual(time.monotonic() - started, 0.5,
+                                "aborted a provider still inside its budget")
+
+    def test_the_watchdog_waits_only_BETWEEN_two_looks_and_briefly(self):
+        """A budget of 6 s: the watchdog looks with 6 s, 0.5 s and 0.04 s left,
+        and once more when it is spent. How late an abort can be is how long
+        it waits on that way: one short pause after each of the first three
+        looks, and nothing before the first or after the last. The same for
+        either budget, before any frame and after one."""
+        for cause, first, hard in (("first_progress", 6.0, 30.0),
+                                   ("hard_timeout", 30.0, 6.0)):
+            for frames in (0, 1):
+                with self.subTest(cause=cause, frames=frames):
+                    looks = iter([1000.0] * frames
+                                 + [1000.0, 1005.5, 1005.96, 1006.1])
+                    pauses, shut = [], []
+                    dog = client._Watchdog(
+                        SimpleNamespace(shutdown=shut.append),
+                        first_progress=first, hard_timeout=hard,
+                        clock=lambda: next(looks), started=1000.0)
+                    dog._stop.wait = pauses.append
+                    with _waits_of_this_thread() as waits:
+                        for _ in range(frames):
+                            dog.progressed()
+                        dog._watch()
+                    self.assertEqual(waits, Counter(),
+                                     "the watchdog waits beside its pause: a "
+                                     "real abort comes too late")
+                    self.assertEqual(len(pauses), 3,
+                                     "one pause between two looks")
+                    self.assertLessEqual(max(pauses), 0.25)
+                    self.assertEqual(shut, [socket.SHUT_RDWR])
+                    self.assertEqual(dog.cause, cause)
 
 
 if __name__ == "__main__":
