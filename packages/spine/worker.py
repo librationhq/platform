@@ -2548,11 +2548,10 @@ def _seal(conn, *, tenant_id: str, sign,
     tenant row (an idle beat once one is: a chain no tenant row covers yet
     owes one on its first call with a signer, as on landing, and on the
     first call after the authority refused one), none over a chain that no
-    longer matches a row already signed, and one O(n) read of the chain's
-    `row_hash`es per call (the ponytail on `checkpoint_tenant`), plus, on a
-    call that owes a row, one pass over that read for every row of the
-    tenant, O(n + rows log n) for the rows the product writes (the ponytail
-    on `_signed_rows_still_match`).
+    longer matches a row already signed. What is sent here is what was
+    INSERTed since the last call; the whole chain and every signed row once
+    after a start of the process, or when the rows are no longer the ones it
+    read (`store/chain_memory.py`).
     A beat whose terminal seals calls
     `_seal` twice, the chain organ's and the terminal's trailing one after
     its seals, and the second finds the head moved by the seal it just

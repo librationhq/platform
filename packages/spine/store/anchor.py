@@ -63,6 +63,7 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _TX_INTRANS = None
 
 from packages.spine.reasons import require_canonical_uuid
+from packages.spine.store import chain_memory
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 
@@ -1151,14 +1152,17 @@ def _signed_rows_still_match(
     `ValueError` names the row and its range, for `worker._seal` to carry
     into the beat's `errors["chain"]`.
 
+    THE WORKER DOES NOT COME HERE: on an idle connection `checkpoint_tenant`
+    holds each signed row against the chain once, with the same
+    `chain_memory.Chain`, and asks the same question of the rows that fit
+    nowhere. This whole reading is for a caller inside its own transaction.
+
     ponytail: it reads EVERY row of the tenant, card rows included,
     newest `seq_to` first, and one pass over the chain the caller read
     gives every root they need (the tenant root at each tenant row's
     seq_to from an RFC 6962 frontier, each card's root at each of its
-    rows' seq_to from a frontier per card), so an owed beat costs
-    O(n + rows log n) over the rows the product writes, each ending at an
-    event of the chain (O(n + rows log rows) at most, rows inserted past
-    the head included), linear in a campus's age; OpenSSL token
+    rows' seq_to from a frontier per card), so a call costs
+    O(n + rows log n), linear in a campus's age; OpenSSL token
     verification runs only on rows whose `(seq_from, seq_to, root_hash)`
     disagrees with the chain, so an honest campus incurs zero subprocess
     overhead here. Reading every row is what closes the route of an unsigned
@@ -1180,32 +1184,9 @@ def _signed_rows_still_match(
     rows still match; a merge or a restore (no restore target is built)
     that left a row over events the store no longer holds would read here
     as a rewrite, and refuse."""
-    from packages.spine.store.merkle import node_hash
-
     validated_ca: bytes | None = None
     if _ca_path is None and trusted_ca_pem is not None:
         validated_ca = _validate_ca_pem(trusted_ca_pem)
-
-    def tenant_node(left, right):
-        return hashlib.sha256(TENANT_NODE + left + right).digest()
-
-    def push(frontier, leaf, node):
-        """One leaf onto an RFC 6962 frontier: the (size, root) of each
-        perfect subtree so far, largest first."""
-        size = 1
-        while frontier and frontier[-1][0] == size:
-            leaf, size = node(frontier.pop()[1], leaf), size * 2
-        frontier.append((size, leaf))
-
-    def root(frontier, node):
-        """The root over every leaf pushed: the split `tenant_root` and
-        `merkle_root` make, folded from the smallest subtree up."""
-        if not frontier:
-            return None  # over no event: matches no row
-        acc = frontier[-1][1]
-        for _size, h in reversed(frontier[:-1]):
-            acc = node(h, acc)
-        return acc
 
     cur.execute("SELECT checkpoint_id::text, seq_from, seq_to, root_hash, "
                 "tsa1_ref FROM spine.checkpoints WHERE tenant_id = %s "
@@ -1224,47 +1205,11 @@ def _signed_rows_still_match(
     if not candidates:
         return
 
-    first, firsts = rows[0][0], {}
-    for s, _h, c in rows:
-        if c is not None and c not in firsts:
-            firsts[c] = s  # the seq of each card's first event
-    starts = {s: c for c, s in firsts.items()}
-    need = {}  # None for the tenant, or a card -> the seq_tos it needs
-    for _k, seq_from, seq_to, _r, _t in candidates:
-        if seq_from == first:
-            need.setdefault(None, set()).add(seq_to)
-        if seq_from in starts:
-            need.setdefault(starts[seq_from], set()).add(seq_to)
-    need = {k: sorted(v, reverse=True) for k, v in need.items()}
-    frontiers, got = {k: [] for k in need}, {}
-
-    def emit(stream, below):
-        """Every root `stream` needs at a seq_to below `below` (None: all
-        that are left) is the root of what it holds now."""
-        node = tenant_node if stream is None else node_hash
-        wanted = need[stream]
-        while wanted and (below is None or wanted[-1] < below):
-            got[stream, wanted.pop()] = root(frontiers[stream], node)
-
-    for s, h, c in rows:
-        h = bytes(h)
-        if None in need:
-            emit(None, s)
-            push(frontiers[None], hashlib.sha256(TENANT_LEAF + h).digest(),
-                 tenant_node)
-        if c is not None and c in need:
-            emit(c, s)
-            push(frontiers[c], leaf_hash(h), node_hash)
-    for stream in need:
-        emit(stream, None)
-
-    mismatched = []
-    for checkpoint_id, seq_from, seq_to, root_hash, token_der in candidates:
-        if seq_from == first and root_hash == got[None, seq_to]:
-            continue  # a tenant row
-        if seq_from in starts and root_hash == got[starts[seq_from], seq_to]:
-            continue  # a card's own row
-        mismatched.append((checkpoint_id, seq_from, seq_to, root_hash, token_der))
+    chain = chain_memory.Chain()
+    chain.take(((seq, bytes(h), card) for seq, h, card in rows),
+               sorted((c[:4] for c in candidates), key=lambda c: c[2]))
+    unmatched = {row[0] for row in chain.unmatched()}
+    mismatched = [c for c in candidates if c[0] in unmatched]
     if not mismatched:
         return
 
@@ -1278,18 +1223,44 @@ def _signed_rows_still_match(
         )
     )
     with ca_ctx as ca_path:
-        for checkpoint_id, seq_from, seq_to, root_hash, token_der in mismatched:
-            refusal = _verify_checkpoint_token(
-                token_der, root_hash, seq_from, seq_to, ca_path)
-            if refusal is not None:
+        _refuse_if_signed(mismatched, ca_path)
+
+
+def _refuse_if_signed(mismatched, ca_path: str | None) -> None:
+    """Of the rows over no root of the chain, `(checkpoint_id, seq_from,
+    seq_to, root_hash, token_der)`, the first genuinely signed one refuses."""
+    for checkpoint_id, seq_from, seq_to, root_hash, token_der in mismatched:
+        refusal = _verify_checkpoint_token(
+            token_der, root_hash, seq_from, seq_to, ca_path)
+        if refusal is not None:
+            log.warning(
+                "ignoring malformed checkpoint %r over seq %s..%s: %s",
+                checkpoint_id, seq_from, seq_to, refusal)
+            continue
+        raise ValueError(
+            f"the chain no longer matches checkpoint {checkpoint_id} over "
+            f"seq {seq_from}..{seq_to}, a row already signed, so no tenant "
+            "checkpoint is signed over it")
+
+
+def _with_tokens(cur, tenant_id: str, rows: list):
+    """`Chain.unmatched`'s rows with their tokens, read a hundred at a time;
+    a malformed one is logged and left out."""
+    for i in range(0, len(rows), 100):
+        cur.execute("SELECT checkpoint_id::text, tsa1_ref FROM "
+                    "spine.checkpoints WHERE tenant_id = %s AND "
+                    "checkpoint_id = ANY(%s::uuid[])",
+                    (tenant_id, [row[0] for row in rows[i:i + 100]]))
+        tokens = dict(cur.fetchall())
+        for checkpoint_id, seq_from, seq_to, root_hash in rows[i:i + 100]:
+            root_bytes, token_der, refusal = _row_syntax_check(
+                seq_from, seq_to, root_hash, tokens.get(checkpoint_id))
+            if refusal is None:
+                yield checkpoint_id, seq_from, seq_to, root_bytes, token_der
+            else:
                 log.warning(
-                    "ignoring malformed checkpoint %r over seq %s..%s: %s",
+                    "ignoring malformed checkpoint %r over seq %r..%r: %s",
                     checkpoint_id, seq_from, seq_to, refusal)
-                continue
-            raise ValueError(
-                f"the chain no longer matches checkpoint {checkpoint_id} over "
-                f"seq {seq_from}..{seq_to}, a row already signed, so no tenant "
-                "checkpoint is signed over it")
 
 
 def _has_verified_head_checkpoint(
@@ -1425,9 +1396,10 @@ def checkpoint_tenant(
 
     **A ROW ALREADY SIGNED MUST STILL MATCH**: when one is owed, and before
     anything is signed,
-    `_signed_rows_still_match` reads every row of the tenant, ignores
-    malformed/unverified rows (logging them rather than halting anchoring),
-    and raises a `ValueError` naming the first genuinely signed row it reads
+    every row of the tenant has been held against the chain
+    (`chain_memory.look`; `_signed_rows_still_match` inside a caller's own
+    transaction). Malformed/unverified rows are ignored (logged rather than
+    halting anchoring), and a `ValueError` names the newest genuinely signed row
     that is neither a tenant row nor a card's own over the chain as the
     store now holds it. So a rewrite at rest of an event a signed row
     already covers earns no fresh tenant signature, and the alarm lands on
@@ -1446,34 +1418,46 @@ def checkpoint_tenant(
     none is needed): what makes a row a tenant checkpoint is that its root
     IS the tenant root over its range, which the verifier re-derives.
 
-    ponytail: reads every `row_hash` of the chain once per call (O(n)) and
-    recomputes the root over first..head, also on a beat whose head has not
-    moved, because only the recomputed root tells a tenant row from a card
-    row over the same range; a stored tenant frontier (a migration, root's
-    number) makes it O(log n) when a campus's chain makes that matter."""
+    ponytail: is sent what was INSERTed since this process's last look, and
+    every `row_hash` of the chain once after a start, or when the rows are no
+    longer the ones it read (`store/chain_memory.py`). That question the
+    server answers from every event of the tenant, O(n) pages in each call as
+    before, in one row."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
     trusted_ca_pem = _resolve_trusted_ca_pem(sign, trusted_ca_pem)
+    chain = chain_memory.look(conn, tenant_id)
     with _write_ca_file(trusted_ca_pem) as ca_path:
         with _read_only_tx(conn):
             with conn.cursor() as cur:
                 assert_session_tenant(cur, tenant_id)
-                cur.execute("SELECT seq, row_hash, card_id FROM spine.events "
-                            "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
-                rows = cur.fetchall()
-                if not rows:
-                    return None
-                root = tenant_root([bytes(h) for _seq, h, _card in rows])
-                seq_from, seq_to = rows[0][0], rows[-1][0]
+                if chain is not None:
+                    if chain.first is None:
+                        return None
+                    root = chain.root()
+                    seq_from, seq_to = chain.first, chain.seq
+                else:  # inside a caller's own transaction: all of it, at once
+                    cur.execute(
+                        "SELECT seq, row_hash, card_id FROM spine.events "
+                        "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
+                    rows = cur.fetchall()
+                    if not rows:
+                        return None
+                    root = tenant_root([bytes(h) for _seq, h, _card in rows])
+                    seq_from, seq_to = rows[0][0], rows[-1][0]
                 if _has_verified_head_checkpoint(
                         cur, tenant_id, seq_from, seq_to, root, trusted_ca_pem,
                         _ca_path=ca_path):
                     return None  # the head is already under a verified tenant row
-                _signed_rows_still_match(
-                    cur, tenant_id, rows, trusted_ca_pem=trusted_ca_pem,
-                    _ca_path=ca_path)
+                if chain is not None:
+                    _refuse_if_signed(_with_tokens(
+                        cur, tenant_id, chain.unmatched()), ca_path)
+                else:
+                    _signed_rows_still_match(
+                        cur, tenant_id, rows, trusted_ca_pem=trusted_ca_pem,
+                        _ca_path=ca_path)
         # signed AND verified OUTSIDE the transaction, as `checkpoint_card`
         # signs, so no DB lock is held across OpenSSL and no unverified row
         # can ever commit into INSERT-only `spine.checkpoints` (#2476).
