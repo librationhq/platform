@@ -1,0 +1,12 @@
+# Ruling 264: ONE replaced view, `spine.card_triage_signals`, restated from 0171
+# byte for byte except that `degraded` is also true for a card whose strongest
+# tier is `lep_low_confidence` and that landed at its deadline
+# (`understand.card_landed`). Same columns, owner and grants; the two view
+# options are set again because the replacement drops them, and the view's
+# comment is 0171's with the landing rule added. It changes the order
+# of rows a reader already sees, and shows no new row. Witnessed in
+# test_triage_lep_landing_pg.py; 0171's shield by test_triage_2252_w6_3_pg.py.
+# Adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["CREATE OR REPLACE VIEW"]
+always_triggers = 0
+enable_rls = 0

@@ -418,6 +418,13 @@ class TriageFloorTest(unittest.TestCase):
             "outage: the first four LEP cards of a dead-provider run "
             "seal `transport_error` before the breaker's sample floor "
             "is reached, and sorted behind the later ones")
+        # The events the signal reads. The landing lifts a card in an uncertain
+        # language only (ruling 264, `test_triage_lep_landing_pg.py`).
+        self.assertEqual(
+            set(re.findall(r"literal = '([a-z_.]+)'::text", sql)),
+            {"understand.pipeline_degraded", "understand.abstained",
+             "understand.card_landed"},
+            "the floor reads another event than the three it is ruled to read")
 
     # ── 0014's two halves, each witnessed ─────────────────────────────
     def test_a_report_with_NO_TIER_is_refused_BY_NAME(self):
