@@ -3,6 +3,7 @@
 
     suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
     suite.py run     --tree T --job K/N [--workers W] [--receipt-dir DIR]   time every module, optionally record outer test failures
+    suite.py run     --tree T --job K/N [--workers W] --fail-early          shortest module first, and end the job at its first red one
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite tools/suite_weights.tsv from runs' output
@@ -19,8 +20,12 @@ W is given, never read from the machine, so every job of a run cuts the same dea
 In a multi-process matrix, the two-contact ladder may move from its measured module to a lighter job.
 Any change to that module restores normal whole-module discovery until the split is qualified again.
 Its two successive minute-long waits stay together; its sibling cadence runs with the other cases.
-`run` prints one ROAD-SECONDS line per selection with elapsed seconds and tests. `weights` combines the two
+`run` prints one ROAD-SECONDS line per selection that ran to its end, with elapsed seconds and tests, and names the
+others on one line: a job is green only when there are none. `weights` combines the two
 parts of a split module when both are supplied and rewrites the per-module file from the saved output.
+With --fail-early the deal is the same and each process runs its group shortest module first. The first red module
+runs to its end; no other starts, and the job's other processes are stopped: each prints the failures it already has,
+interrupts itself and its children, and is killed if it still runs after STOP_GRACE seconds.
 A receipt uses a new directory with one metadata file per worker. The human log shows typed
 outer test results and failure locations, and names interrupted tests on POSIX.
 Raw test output stays out of the receipt and log.
@@ -30,8 +35,9 @@ Raw test output stays out of the receipt and log.
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
-import argparse, ast, concurrent.futures, hashlib, json, math, os, re, runpy, shlex, statistics, subprocess, sys, time
-from contextlib import ExitStack
+import argparse, ast, concurrent.futures, hashlib, json, math, os, re, runpy, select, shlex, signal, statistics
+import subprocess, sys, threading, time
+from contextlib import ExitStack, suppress
 from pathlib import Path
 from tempfile import TemporaryFile
 
@@ -61,6 +67,7 @@ LADDER_METHOD = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
 LADDER = f"{HANDOFF}.{LADDER_CLASS}.{LADDER_METHOD}"
 REMAINDER = HANDOFF + ":remaining"
 LADDER_SECONDS = 120
+STOP_GRACE = 10  # seconds a stopped worker gets to remove its test database
 
 
 def discover(tree):
@@ -164,6 +171,12 @@ def job(text):
     return int(k), int(n)
 
 
+def shortest_first(group, weights):
+    """The order that shows a red soonest: the modules without a weight, then the others by ascending seconds."""
+    known = {**weights, LADDER: LADDER_SECONDS, REMAINDER: weights.get(HANDOFF, 0) - LADDER_SECONDS}
+    return sorted(group, key=lambda m: (m in known, known.get(m, 0), m))
+
+
 def _selection_module(selection):
     return HANDOFF if selection in (LADDER, REMAINDER) else selection
 
@@ -185,6 +198,8 @@ def _run_worker(names, *, remainder=False):
     receipt_path = None
     active_fd = timing_fd = None
     args = list(names)
+    if stop_at_red := args[:1] == ["--stop-at-red"]:
+        args = args[1:]
     while len(args) >= 2 and args[0] in ("--receipt", "--active-test-fd", "--timing-fd"):
         flag, val = args[0], args[1]
         args = args[2:]
@@ -238,7 +253,7 @@ def _run_worker(names, *, remainder=False):
         if not args:
             return 5
         if timing is not None:
-            GroupSuite = unittest_receipt.timed_group_suite(unittest.TestSuite)
+            GroupSuite = unittest_receipt.timed_group_suite(unittest.TestSuite, stop_at_red=stop_at_red)
 
             class Loader(loader_base):
                 def loadTestsFromNames(self, target_names, module=None):
@@ -259,11 +274,51 @@ def run_remaining(names):
     return _run_worker(names, remainder=True)
 
 
-def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
+def _signal_group(proc, number):
+    with suppress(ProcessLookupError, PermissionError):  # it has ended: macOS gives the second for a group of zombies
+        os.killpg(proc.pid, number)
+
+
+def _until_stopped(proc, stop):
+    """The lines a worker prints until it has ended; a red end of its own sets `stop`. Once `stop` is set the worker gets
+    SIGUSR1 and interrupts its process group itself: an interrupt sent from here would look like one that a test sends
+    to its own process. After STOP_GRACE seconds, in which it can remove its test database, the group is killed.
+    A process that a test left in a session of its own can hold the pipe open: it gets no longer either."""
+    pipe, rest, deadline = proc.stdout, bytearray(), None
+    while True:
+        code = proc.poll()  # before the read: all that an ended worker wrote is then in the pipe
+        if code:
+            stop.set()
+        if deadline is None and stop.is_set():
+            deadline = time.monotonic() + STOP_GRACE
+            if code is None:
+                proc.send_signal(signal.SIGUSR1)
+        late = deadline is not None and time.monotonic() > deadline
+        ready = select.select([pipe], [], [], 0.1)[0]
+        data = os.read(pipe.fileno(), 1 << 16) if ready else b""
+        rest += data
+        if b"\n" in data:
+            *lines, rest = rest.split(b"\n")
+            yield from (line.decode(pipe.encoding, "replace") + "\n" for line in lines)
+        if code is not None and (late or ready and not data):
+            break
+        if late:
+            _signal_group(proc, signal.SIGKILL)
+        elif ready and not data:  # it closed its output and still runs
+            time.sleep(0.1)
+    if rest:
+        yield rest.decode(pipe.encoding, "replace") + "\n"
+    if code:
+        _signal_group(proc, signal.SIGKILL)  # what the worker left behind in its group
+
+
+def run_group(tree, modules, worker=1, echo="", receipt_dir=None, stop=None):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
-    Seconds: each module's own wall-clock duration (import, module/class fixtures, tests, and teardowns).
+    Seconds: each module's own wall-clock duration (import, module/class fixtures, tests, and teardowns). A module
+    that did not run to its end has none, and the exit code is then never 0.
     echo: what to print before each human log line, or None to print none.
-    receipt_dir: a Path to the job's receipt directory."""
+    receipt_dir: a Path to the job's receipt directory.
+    stop: the threading.Event that the processes of a --fail-early job share, set at the first red module."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
     names = [f"{PKG}.{m}" for m in modules]
     receipt_modules = [f"{PKG}.{_selection_module(m)}" for m in modules]
@@ -307,14 +362,16 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                 command = unittest_receipt.command(receipt, args, active_fd=active_fd, timing_fd=timing_fd)
         else:
             mode = "_remaining" if REMAINDER in modules else "_run"
-            command = [sys.executable, os.path.abspath(__file__), mode, "--timing-fd", str(timing_fd), *names]
+            early = [] if stop is None else ["--stop-at-red"]
+            command = [sys.executable, os.path.abspath(__file__), mode, *early, "--timing-fd", str(timing_fd), *names]
         pass_fds = (timing_fd,) if active_fd is None else (active_fd, timing_fd)
         proc = subprocess.Popen(command, cwd=tree, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, errors="replace",
-                                pass_fds=pass_fds)
-        per, ran, kept = {m: [0.0, 0] for m in modules}, 0, []
+                                pass_fds=pass_fds, start_new_session=stop is not None)
+        per, ran, kept = {}, 0, []
         by_name = {f"{PKG}.{m}": m for m in modules}
-        for line in (stream := proc.stdout):
+        stream = proc.stdout
+        for line in stream if stop is None else _until_stopped(proc, stop):
             if found := _RAN.match(line):
                 ran = int(found.group(1))
             if echo is not None:
@@ -345,7 +402,7 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                 entry = json.loads(raw.decode("utf-8"))
                 if not (isinstance(entry, list) and len(entry) == 3
                         and isinstance(entry[0], str)
-                        and (label := by_name.get(entry[0], entry[0])) in per
+                        and (label := by_name.get(entry[0], entry[0])) in modules
                         and isinstance(entry[1], (int, float)) and not isinstance(entry[1], bool)
                         and type(entry[2]) is int and entry[2] >= 0):
                     continue
@@ -376,15 +433,25 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                 else verdict.code
             )
             ran = verdict.tests
+    if unfinished := [m for m in modules if m not in per]:
+        kept.append(f"did not finish: {' '.join(unfinished)}")
+        code = code or 1
+    if stop is not None and (code != 0 or ran == 0):
+        stop.set()
     return code, ran, per, kept
 
 
-def cmd_run(tree, text, workers=1, receipt_dir=None):
+def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
     if type(workers) is not int or workers < 1 or workers > MAX_WORKERS:
         raise ValueError(f"workers must be between 1 and {MAX_WORKERS}")
+    if fail_early and receipt_dir is not None:
+        raise ValueError("a receipt covers every module of its job: it does not go with fail_early")
     started_at = int(time.time())
     k, n = job(text)
-    mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers, tree=tree) if g]
+    weights = read_weights()
+    mine = [g for g in job_groups(discover(tree), weights, k, n, workers, tree=tree) if g]
+    if fail_early:
+        mine = [shortest_first(g, weights) for g in mine]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
     with ExitStack() as resources:
@@ -397,14 +464,26 @@ def cmd_run(tree, text, workers=1, receipt_dir=None):
             label = "selections" if LADDER in g or REMAINDER in g else "modules"
             print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
         started = time.monotonic()
+        stop = threading.Event()
         with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
-            done = list(pool.map(
-                lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=pinned_receipts),
-                enumerate(mine, 1),
-            ))
+            try:
+                done = list(pool.map(
+                    lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=pinned_receipts,
+                                         stop=stop if fail_early else None),
+                    enumerate(mine, 1),
+                ))
+            except BaseException:  # an interrupt too: leaving the pool waits for its workers to end
+                stop.set()
+                raise
+    unfinished = []
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
-            print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
+            if m in per:
+                print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
+            else:
+                unfinished.append(m)
+    if unfinished:
+        print(f"suite: job {k} of {n} did not finish: {' '.join(unfinished)}")
     ran = sum(d[1] for d in done)
     ok = all(d[0] == 0 and d[1] > 0 for d in done)  # a process that ran nothing must not read as a pass
     module_count = sum(m != LADDER for group in mine for m in group)  # the remainder owns its module count
@@ -494,10 +573,14 @@ def main(argv=None):
     ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--receipt-dir", help="new directory for outer unittest failure receipts (run only)")
+    ap.add_argument("--fail-early", action="store_true",
+                    help="shortest module first, and end the job at its first red one (run only)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
     if a.receipt_dir is not None and a.verb != "run":
         ap.error("--receipt-dir is for run")
+    if a.fail_early and (a.verb != "run" or a.receipt_dir is not None):
+        ap.error("--fail-early is for run, without --receipt-dir")
     if a.verb == "weights":
         return cmd_weights(a.tree, a.files)
     if not a.tree:
@@ -505,7 +588,9 @@ def main(argv=None):
     if a.verb == "run":
         if a.workers < 1 or a.workers > MAX_WORKERS:
             ap.error(f"--workers must be between 1 and {MAX_WORKERS}")
-        return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir)
+        if a.fail_early:  # its workers are in process groups of their own: a SIGTERM sent to this one ends them too
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
+        return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir, a.fail_early)
     if a.verb == "image":
         print(image(a.tree))
         return 0
