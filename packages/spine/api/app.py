@@ -691,8 +691,8 @@ from packages.spine.api.ask_door import (  # noqa: E402
     router as ask_router,
 )
 app.include_router(ask_router)
-# The built files under /assets go out compressed, those with a build hash with a
-# cache rule. No other answer is touched. Innermost: the two below see every request.
+# The built scripts and styles under /assets go out compressed. No other answer is
+# touched. Innermost: the two below see every request.
 from packages.spine.api.asset_delivery import AssetDelivery  # noqa: E402
 app.add_middleware(AssetDelivery)
 # Issue #2579: streaming request-body byte caps on every HTTP door BEFORE
