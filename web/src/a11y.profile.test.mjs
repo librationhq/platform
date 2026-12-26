@@ -502,8 +502,8 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
           runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: 2500 }),
           assert.rejects(
             runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: 600 }),
-            error => error instanceof BrowserDiagnostic
-              && error.message === 'Chromium did not answer Target.attachToTarget within 600 ms.',
+            // Only the exact attach timeout passes. Keep rejected values out of TAP.
+            expectAttachTimeout,
           ),
         ])
         assert.deepEqual(ok, { slowOk: true })
@@ -1761,3 +1761,42 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     })
   })
 })
+
+function expectAttachTimeout(error) {
+  let outcome = 'cdp_deadline_other_rejection'
+  try {
+    if (error instanceof BrowserDiagnostic) {
+      const { message } = error
+      if (message === 'Chromium did not answer Target.attachToTarget within 600 ms.') return true
+      outcome = unexpectedShortDiagnostic(message)
+    }
+  } catch {
+    // A thrown getter or proxy trap must also fail without passing its contents to TAP.
+  }
+  // Preserve the caller's Promise.all branch in the outer stack, never the rejected operand.
+  throw new assert.AssertionError({ message: outcome, operator: 'rejects', stackStartFn: expectAttachTimeout })
+}
+
+function unexpectedShortDiagnostic(message) {
+  const listing = 'Chromium did not answer Target.getTargets'
+  const attach = 'Chromium did not answer Target.attachToTarget'
+  const closed = ' (DevTools pipe closed before the process exited).'
+  const startup = ['sandbox unavailable', 'DevTools pipe unavailable', 'browser library unavailable',
+    'unclassified startup failure']
+  if (message === listing + ' within 600 ms.' || message === listing + ' within 600 ms' + closed
+      || startup.some(reason => message === `${listing} within 600 ms (${reason}).`)) {
+    return 'cdp_deadline_listing_timeout'
+  }
+  if (message === attach + closed || message === attach + ' within 600 ms' + closed) {
+    return 'cdp_deadline_attach_pipe_closed'
+  }
+  const exit = typeof message === 'string'
+    && /^Chromium startup failed at Target\.getTargets \((?:exit \d{1,3}|signal SIG[A-Z0-9]+)\): (.+)\.$/.exec(message)
+  if ((exit && startup.includes(exit[1])) || message === listing + closed
+      || message === 'Chromium first reply did not identify a target.'
+      || ['ENOENT', 'EACCES', 'EPERM', 'ENOEXEC', 'unknown error'].some(
+        code => message === `Chromium could not launch (${code}).`)) {
+    return 'cdp_deadline_before_attach'
+  }
+  return 'cdp_deadline_wrong_diagnostic'
+}
