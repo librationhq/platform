@@ -1,6 +1,6 @@
 """Tests of road/tier.py, road/trust.py and road/path_map.toml. Table-driven; no network.
     python3 -I -B road/test_road.py"""
-import contextlib, copy, hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+import contextlib, copy, hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1620,12 +1620,13 @@ class TheRealTree(unittest.TestCase):
         with patch.object(tier, "open", lambda *a, **k: opened.append(a[0]) or open(*a, **k), create=True):
             tests = tier.read_tests(top, M)
         self.assertEqual(sorted(opened), sorted(os.path.join(top, rel) for rel in tests))  # each file once
-        whole, limit, times = sum(map(len, tests.values())), len(changes) / 50, 0.0
+        whole, seen = sum(map(len, tests.values())), 0
+        limit = whole * (len(changes) // 50)
 
         def goes_through(characters):  # a search counts as all of its text; stops here, not after all 2,000 paths
-            nonlocal times
-            times += characters / whole
-            self.assertLess(times, limit, "the text of all tests is gone through again and again for one change")
+            nonlocal seen
+            seen += characters  # whole numbers: a sum of fractions made 0.9999999999999987 of exactly once
+            self.assertLess(seen, limit, "the text of all tests is gone through again and again for one change")
 
         class Text(str):  # every way a text is searched whole by its own methods
             pass
@@ -1644,6 +1645,21 @@ class TheRealTree(unittest.TestCase):
                 goes_through(sum(map(len, super().__iter__())))
                 return super().__iter__()
 
+        class Words(set):
+            def __iter__(self):
+                goes_through(sum(map(len, super().__iter__())))
+                return super().__iter__()
+
+        def searching(function):  # `re` goes through a string without a method of it
+            def call(pattern, *args, **more):
+                goes_through(max((len(a) for a in (*args, *more.values()) if isinstance(a, str)), default=0))
+                return function(pattern, *args, **more)
+            return call
+
+        searches = types.SimpleNamespace(**vars(re))  # tier's `re`; a pattern that it compiles is as always
+        for name in ("search", "match", "fullmatch", "finditer", "findall", "split", "sub", "subn"):
+            setattr(searches, name, searching(getattr(re, name)))
+
         class Kept(dict):  # what the index keeps of the texts for later searches
             def __setitem__(self, key, text):
                 super().__setitem__(key, Text(text))
@@ -1651,15 +1667,18 @@ class TheRealTree(unittest.TestCase):
         build = tier._build_word_index
 
         def counted(tests):
-            index = build(tests)
-            return Kept(index, token_list=Tokens(index["token_list"]), by_tail=Kept(), by_char=Kept())
+            index = {key: Text(kept) if isinstance(kept, str) else kept for key, kept in build(tests).items()}
+            return Kept(index, token_list=Tokens(index["token_list"]), tokens=Words(index["tokens"]),
+                        by_tail=Kept(), by_char=Kept())
 
-        # The alarm ends a search that the count above does not see; the whole takes about 3 s of CPU.
-        with patch.object(tier, "_build_word_index", counted), clocks.cpu_alarm(60):
+        # The alarm ends a search that the count above does not see: in a string that is joined outside the index, or by
+        # a compiled pattern's own methods. The whole takes about 3 s of CPU.
+        with (patch.object(tier, "_build_word_index", counted), patch.object(tier, "re", searches),
+              clocks.cpu_alarm(60)):
             result = tier.compute(changes, M, None, {rel: Text(text) for rel, text in tests.items()})
-        print(f"--tree: {len(tests)} test files, {len(changes)} changed paths, their text gone through {times:.1f} times",
+        print(f"--tree: {len(tests)} test files, {len(changes)} changed paths, their text gone through {seen / whole:.1f} times",
               file=sys.stderr)
-        self.assertGreaterEqual(times, 1)  # below that the count above has lost sight of the work
+        self.assertGreaterEqual(seen, whole)  # below that the count above has lost sight of the work
         self.assertEqual((len(changes), result["needs"]["suite"]), (2000, True))
         self.assertIn("named by packages/", result["reasons"]["suite"][0])
         for _status, path in changes[::199] + changes[-10:]:  # and the same answers as a plain search of every test
