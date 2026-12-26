@@ -476,7 +476,7 @@ main.console:focus-visible {
 }
 .console .signhold { position: relative; }
 
-/* Clearing the reason can disable a still-running hold. Keep its
+/* A control can be disabled a moment before its hold ends. Keep its
    armed face and ring together until the hold actually ends. */
 .console .signhold:disabled { opacity: 1; }
 .console .signhold.freezethrow:disabled:not(.holding) { border-style: dashed; }

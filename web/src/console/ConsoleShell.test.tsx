@@ -781,6 +781,39 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     expect(throws(calls)).toHaveLength(0)
   }, 20000)
 
+  it.each([
+    ['emptying the reason ends the stop', OPEN_POSTURE, ''],
+    ['emptying the reason ends the lift', FROZEN_POSTURE, ''],
+    ['rewording the reason ends the stop', OPEN_POSTURE, 'the words she means'],
+    ['rewording the reason ends the lift', FROZEN_POSTURE, 'the words she means'],
+  ])('mid-hold, %s, and the words she took back are never posted',
+     async (_name, posture, retyped) => {
+    const { container, calls } = await withFreeze({ posture })
+    const btn = uncover(container)
+    const field = container.querySelector('.reasonin')!
+    fireEvent.change(field, { target: { value: 'the words she takes back' } })
+    vi.useFakeTimers()
+    try {
+      fireEvent.pointerDown(btn, { pointerType: 'touch' })
+      await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS - 100) })
+      expect(btn.classList.contains('holding')).toBe(true)
+      fireEvent.change(field, { target: { value: retyped } })
+      const stillHolding = btn.classList.contains('holding')
+      await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
+      expect(throws(calls)).toHaveLength(0)
+      expect(stillHolding).toBe(false)
+      if (!retyped) return
+      // The switch is not disarmed: a fresh hold signs the new words.
+      fireEvent.pointerUp(btn)
+      fireEvent.pointerDown(btn, { pointerType: 'touch' })
+      await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
+      expect(throws(calls).map((c) => JSON.parse(String(c.init!.body)).reason))
+        .toEqual([retyped])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a full hold POSTS a reason and NOTHING that names a thrower',
      async () => {
     const { container, calls } = await withFreeze()

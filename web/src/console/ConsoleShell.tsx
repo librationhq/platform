@@ -936,7 +936,9 @@ function FreezeSwitch(
     timer.current = null
     setHolding(false)
   }, [])
-  useEffect(() => stop, [stop])
+  // A hold signs the words it started with: it ends when they change, or when
+  // the act is no longer ready.
+  useEffect(() => stop, [stop, reason, ready])
 
   async function commit() {
     stop()

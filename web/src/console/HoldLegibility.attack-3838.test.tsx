@@ -5,10 +5,10 @@
 //
 // Proves in real headless Chromium (`forced-colors: active`, dark & light) that
 // PR 3838's `@media (forced-colors: active)` rule on `.console .signhold:disabled`
-// omits `:not(.holding)` and fails to preserve `ButtonText` on `:disabled.holding`:
-// clearing `#freeze-reason` mid-hold on FreezeSwitch (Stop or Lift) leaves the
-// 3,000 ms hold timer armed and committing while painting action title, signer
-// `<small>`, border, and filling `.holdring` in `GrayText` (disabled system ink).
+// omits `:not(.holding)` and fails to preserve `ButtonText` on `:disabled.holding`.
+// On FreezeSwitch (Stop or Lift), clearing `#freeze-reason` mid-hold ends the
+// 3,000 ms hold, so title, signer `<small>`, border and `.holdring` go back to
+// `GrayText` (disabled system ink) together and nothing is sent.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { findChromium } from '../a11y.chromium.mjs'
@@ -120,7 +120,7 @@ describe('PR 3838 attack — forced-colors: active mid-hold disabled state (:dis
   for (const theme of ['dark', 'light'] as const) {
     for (const frozen of [false, true] as const) {
       const controlName = frozen ? 'FreezeSwitch Lift (ordinary .signhold)' : 'FreezeSwitch Stop (.freezethrow)'
-      it(`real Chromium (${theme}, forced-colors: active): ${controlName} keeps armed ButtonText ink and ring while :disabled.holding timer stays live`, async () => {
+      it(`real Chromium (${theme}, forced-colors: active): ${controlName} emptied mid-hold ends the hold, sends nothing and goes back to unavailable GrayText`, async () => {
         const result = await withCdpPage(command, async (cdp) => {
           await cdp('Emulation.setDeviceMetricsOverride', {
             width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false,
@@ -190,7 +190,7 @@ window.fetch = async (input, init) => {
             unavail: { fg: string; sm: string; bdr: string; ring: string }
             armed: { fg: string; sm: string; bdr: string; ring: string }
             disHold: {
-              disabled: boolean; holding: boolean; timerLive: boolean
+              disabled: boolean; holding: boolean; timerWasLive: boolean; timerLive: boolean
               fg: string; sm: string; bdr: string; ring: string
             }
             postsAfterCommit: Array<{ url: string; body: string }>
@@ -226,17 +226,19 @@ window.fetch = async (input, init) => {
             const armed = snap();
 
             // 3. Clear reason mid-hold while timer stays open by construction
+            const timerWasLive = window.__HELD_TIMERS.some(t => !t.cleared);
             setVal('');
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
             const liveTimer = window.__HELD_TIMERS.find(t => !t.cleared);
             const disHold = {
               disabled: btn.disabled,
               holding: btn.classList.contains('holding'),
+              timerWasLive,
               timerLive: Boolean(liveTimer),
               ...snap(),
             };
 
-            // 4. Fire the still-live 3000ms commit timer to prove the hold actually commits!
+            // 4. Fire the 3000ms commit timer if it is still live: it must not be.
             if (liveTimer) liveTimer.fn(...liveTimer.args);
             await new Promise(r => setTimeout(r, 40));
 
@@ -244,20 +246,17 @@ window.fetch = async (input, init) => {
           })()`)
         })
 
-        // Preconditions: forced-colors distinguishes GrayText from ButtonText, and the mid-hold timer is live & commits
+        // Preconditions: forced-colors distinguishes GrayText from ButtonText, and a hold was running
         expect(result.unavail.fg).not.toBe(result.armed.fg)
+        expect(result.disHold.timerWasLive).toBe(true)
         expect(result.disHold.disabled).toBe(true)
-        expect(result.disHold.holding).toBe(true)
-        expect(result.disHold.timerLive).toBe(true)
-        expect(result.postsAfterCommit.length).toBe(1)
 
-        // Core assertion: while :disabled.holding is live & committing, forced-colors MUST keep armed ButtonText, NOT GrayText!
-        expect(result.disHold.fg, `${theme} ${controlName} title dropped to GrayText during live hold`).toBe(result.armed.fg)
-        expect(result.disHold.sm, `${theme} ${controlName} signer <small> dropped to GrayText during live hold`).toBe(result.armed.sm)
-        expect(result.disHold.ring, `${theme} ${controlName} .holdring dropped to GrayText during live hold`).toBe(result.armed.ring)
-        if (!frozen) {
-          expect(result.disHold.bdr, `${theme} ${controlName} border dropped to GrayText during live hold`).toBe(result.armed.bdr)
-        }
+        // Core assertion: emptying the reason ends the hold, posts nothing, and no part keeps the armed ink
+        expect(result.postsAfterCommit).toEqual([])
+        expect(result.disHold.timerLive).toBe(false)
+        expect(result.disHold.holding).toBe(false)
+        const { fg, sm, bdr, ring } = result.disHold
+        expect({ fg, sm, bdr, ring }, `${theme} ${controlName} still wears armed ink`).toEqual(result.unavail)
       }, 30_000)
     }
   }
