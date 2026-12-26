@@ -455,7 +455,17 @@ class TheDifferential(Lands):
     this change (road/before_1114/decide.py.txt) and this one, each through the harness on the same origin and the same
     event, give the same raw $GITHUB_OUTPUT bytes, the same summary bytes but the one landing line, the same job results,
     the same `gh` calls, and the same `git for-each-ref` and `git ls-files -s` in each checkout after its job. CI runs it
-    on Linux, a case-sensitive file system; the twin and the name outside portable Unicode are built by plumbing."""
+    on Linux, a case-sensitive file system; the twin and the name outside portable Unicode are built by plumbing.
+
+    It holds no test of its own. The states are many and slow, so they are cut in classes, which road/fast_parts.py deals
+    one by one: CASES in each identity mode (`in_each_mode`, below), and the states that move main in one more."""
+
+    def setUp(self):
+        super().setUp()
+        with open(BEFORE, "rb") as fh:
+            data = fh.read()
+        self.assertEqual(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), BEFORE_BLOB, "not main's bytes")
+        self.compared, self.differ = [], []
 
     def statuses(self, head, kinds):
         made = {"attack": T.status("success", "attacked", "reviewer-bot", head),
@@ -493,43 +503,59 @@ class TheDifferential(Lands):
         differs += ["refs and index after the jobs"] * (now.after != before.after) + ["refs"] * (now.refs != before.refs)
         return differs
 
-    def test_W30_every_pull_request_run_that_holds_is_todays_run_with_one_more_summary_line(self):
-        with open(BEFORE, "rb") as fh:
-            data = fh.read()
-        self.assertEqual(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), BEFORE_BLOB, "not main's bytes")
-        compared, differ = [], []
+    def compare(self, name, head, login="the-maker", kinds=(), mode="named"):  # each state judged while main is as built
+        T.git(self.work, "update-ref", f"refs/pull/{self.N}/head", head)
+        found = self.same_but_the_landing_line(*self.both(head, login, kinds, mode))
+        self.compared.append(name)
+        self.differ.extend([f"{name} ({mode}): {found}"] if found else [])
 
-        def compare(name, head, login="the-maker", kinds=(), mode="named"):  # each state judged while main is as built
-            T.git(self.work, "update-ref", f"refs/pull/{self.N}/head", head)
-            before, now = self.both(head, login, kinds, mode)
-            found = self.same_but_the_landing_line(before, now)
-            compared.append(name)
-            differ.extend([f"{name}: {found}"] if found else [])
-        for mode in ("named", "unbound", "closed"):                               # line C's 13, in three identity modes
-            for name, files, login, kinds in CASES:
-                compare(f"{name} ({mode})", self.pull(files=files), login, kinds, mode)
+    def all_the_same(self, states):
+        print(f"pull-request runs compared: {len(self.compared)}; differ: {len(self.differ)}", file=sys.stderr)
+        self.assertEqual((len(self.compared), self.differ), (states, []))
+
+
+def in_each_mode(base, test, judge):
+    """{name: class}: `base` with the one test `test`, `judge(self, mode)`, once for each of the three identity modes. They
+    are named here and not taken from the harness's table: a mode that is missing there is red, and not left out."""
+    def made(mode):
+        return {"__module__": base.__module__, test: lambda self: judge(self, mode)}
+    return {f"{base.__name__}_{mode}": type(f"{base.__name__}_{mode}", (base,), made(mode))
+            for mode in ("named", "unbound", "closed")}
+
+
+def line_cs_cases(self, mode):
+    for name, files, login, kinds in CASES:
+        self.compare(name, self.pull(files=files), login, kinds, mode)
+    self.assertGreaterEqual(len(CASES), 13)
+    self.all_the_same(len(CASES))
+
+
+globals().update(in_each_mode(
+    TheDifferential, "test_W30_every_pull_request_run_that_holds_is_todays_run_with_one_more_summary_line", line_cs_cases))
+
+
+class TheDifferentialWhereMainMoves(TheDifferential):
+    def test_W30_seven_more_states_are_todays_runs_with_one_more_summary_line(self):
         at = T.git(self.work, "rev-parse", "main~1")                            # the fixture's cut
         head = self.head_at(at, {"docs/g.md": "g\n"})
         self.main_at(self.tip(), {"docs/other.md": "o\n"}, "main changes files the branch does not touch (#3)")
-        compare("a branch cut before main changed files it does not touch", head)
+        self.compare("a branch cut before main changed files it does not touch", head)
         head, _tip, _merged = self.content_merge()
-        compare("a content merge, its blobs fetched on demand", head)
-        compare("an up-to-date head", self.head_at(self.tip(), {"docs/up.md": "up\n"}))
+        self.compare("a content merge, its blobs fetched on demand", head)
+        self.compare("an up-to-date head", self.head_at(self.tip(), {"docs/up.md": "up\n"}))
         cut = self.tip()
         head = self.head_at(cut, {"docs/e.md": "e\n"})
         self.main_at(cut, {"docs/e.md": "e\n"}, "the same change landed (#6)")
-        compare("an empty L", head)
+        self.compare("an empty L", head)
         at = T.git(self.work, "rev-parse", "main~1")
-        compare("a founder path in O", self.head_at(at, {"docs/fictional-DOSSIER-z.md": "x\n"}), kinds=("attack",))
+        self.compare("a founder path in O", self.head_at(at, {"docs/fictional-DOSSIER-z.md": "x\n"}), kinds=("attack",))
         odd = self.head_at(at, {"docs/y\u1c89.md": "x\n"})
         self.assertIn("docs/y\u1c89.md".encode(), T.names_in(self.work, odd))  # H10's control
-        compare("a name outside portable Unicode in O", odd)
+        self.compare("a name outside portable Unicode in O", odd)
         twin = self.head_at(at, {"Road/x.py": "1\n"})
         self.assertTrue({b"Road/x.py", b"road/decide.py"} <= T.names_in(self.work, twin))
-        compare("a twin in O", twin)
-        print(f"pull-request runs compared: {len(compared)}; same but the landing line: {len(compared) - len(differ)}; "
-              f"differ: {len(differ)}", file=sys.stderr)
-        self.assertEqual((len(compared), differ), (39 + 7, []))
+        self.compare("a twin in O", twin)
+        self.all_the_same(7)
 
 
 if __name__ == "__main__":

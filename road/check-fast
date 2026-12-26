@@ -3,6 +3,7 @@
 `fast` job of the required workflow checks.yml runs.
 
     road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO] [--force-road-tests] [--live-advisories]
+                    [--part K/N [--receipt FILE]]
 
 DIR is the tree under check (default: the tree this file is in). The change is everything from the merge base of
 COMMIT (default, and the fall-back when COMMIT is no commit here: origin/main) and HEAD up to the files as they
@@ -29,6 +30,10 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   code owners     .github/CODEOWNERS is what road/codeowners.py prints from the tree's map
   dependency locks  CI and runtime wheel hashes and the digests of the base and test database images
   dependency watch  offline baseline qualification by default; live advisory queries with --live-advisories
+  part            with --part K/N: what this run holds, of N that share the work (road/fast_parts.py). `object inventory`,
+                  the names of the change and `twin canary` are judged in every part, since each stops a run before it
+                  prints a changed name; the tests are dealt; every other line is in exactly one part, together. A part
+                  that passes adds its receipt to FILE, from which the workflow's result job sees that no part is missing
   tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs; left to
                   the suite's jobs on a merge group whose own paths ask for the suite: they run these modules too,
                   and `checks` does not pass without them
@@ -42,7 +47,7 @@ import argparse, concurrent.futures, hashlib, json, os, re, shlex, stat, subproc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import advisories, agent_objects, codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
+import advisories, agent_objects, codeowners, dependencies, expected_failures, fast_parts, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -170,6 +175,12 @@ def planned_changes(start, repo):
         return None
 
 
+def modules_for(changes, modules, tree):
+    """-> (the no-database modules to run, those left out): the one place for a rule that leaves out what a change cannot
+    reach. There is none, so all run. `main` asks this before it deals; the number of parts does not hang on it."""
+    return modules, []
+
+
 def suite_runs_these_tests(changes, *, event_name=None, tree=None):
     """Whether the suite's jobs of this same run also run the modules of the `tests` line, so that running them here
     would only repeat them. True on a merge group alone, and only when the change's own paths ask for the suite:
@@ -202,19 +213,20 @@ def _file_size(tree, name):
         return 0
 
 
-def run_road_tests(tree, workers=None):
-    """Run every `road/test_*.py` module of `tree` concurrently (bounded by `workers`) and return
-    `[(name, verdict, words, elapsed)]` in deterministic sorted order."""
-    modules = road_tests(tree)
+def run_road_tests(tree, workers=None, units=None):
+    """Run every `road/test_*.py` module of `tree` (or `units`: such a module, or `<module> <class>`) concurrently
+    (bounded by `workers`) and return `[(name, verdict, words, elapsed)]` in deterministic sorted order."""
+    modules = road_tests(tree) if units is None else sorted(units)
     if not modules:
         return []
     budget = road_workers() if workers is None else max(1, int(workers))
     pool_size = min(len(modules), budget)
-    order = sorted(modules, key=lambda name: (-_file_size(tree, name), name))
+    order = units or sorted(modules, key=lambda name: (-_file_size(tree, name), name))  # a part's: longest first
 
     def _run_one(name):
         started = time.monotonic()
-        verdict, words = command(tree, [sys.executable, name])
+        path, *one_class = name.split(" ")
+        verdict, words = command(tree, [sys.executable, path, *one_class], fast_parts.ONE_ORDER if one_class else {})
         return verdict, words, time.monotonic() - started
 
     with concurrent.futures.ThreadPoolExecutor(pool_size) as pool:
@@ -644,10 +656,10 @@ def check_tier(found):
         return "note", "tier.py gave no answer: " + done.stderr.strip()[-200:]
 
 
-def command(tree, words):
+def command(tree, words, more_env={}):
     """Run one command in the tree. -> (verdict, its last lines when it failed)"""
     try:
-        done = subprocess.run(words, cwd=tree, capture_output=True, text=True, errors="replace", env=_clean_env())
+        done = subprocess.run(words, cwd=tree, capture_output=True, text=True, errors="replace", env={**_clean_env(), **more_env})
     except OSError as e:
         return "FAIL", repr(e)
     shown = shlex.join(["python3" if w == sys.executable else w for w in words])[:150]
@@ -673,6 +685,9 @@ def tests(tree, modules, workers):
     if red or not done:
         return "FAIL", said + "\n      " + "\n      ".join(
             [line for d in red for line in d[3]][:60] or ["a process failed or ran no test"])
+    ended = [m for d in done for m in d[2]]  # run_group gives seconds only to a module that ran to its end
+    if sorted(ended) != sorted(modules):
+        return "FAIL", f"{said}\n      did not run: {' '.join(sorted(set(modules) - set(ended))) or 'one ran twice'}"
     return "ok", said
 
 
@@ -868,6 +883,10 @@ def _reexec_argv(args, tree):
         cmd.append("--force-road-tests")
     if args.live_advisories:
         cmd.append("--live-advisories")
+    if args.part is not None:
+        cmd.append("--part={}/{}".format(*args.part))
+    if args.receipt is not None:
+        cmd.append(f"--receipt={args.receipt}")
     return cmd
 
 
@@ -880,7 +899,11 @@ def main(argv=None, *, _allow_execve=False):
     ap.add_argument("--live-advisories", action="store_true",
                     help="run live network advisory queries (off by default; offline baseline validation only)")
     ap.add_argument("--canary-done", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--part", metavar="K/N", type=fast_parts.part, help="run part K of the N that share the work (default: all of it)")
+    ap.add_argument("--receipt", metavar="FILE", help="with --part: add a line to FILE when the part has passed")
     a = ap.parse_args(argv)
+    if a.receipt is not None and a.part is None:
+        ap.error("--receipt is for --part")
     tree, began, failed = os.path.realpath(a.tree), time.monotonic(), 0
     history = os.path.realpath(a.history) if a.history else None
     base_tests = os.path.realpath(a.base_tests) if a.base_tests else None
@@ -944,32 +967,65 @@ def main(argv=None, *, _allow_execve=False):
         run_road = needs_road_tests(found[1], force=a.force_road_tests, tree=tree)
         cpus = os.cpu_count() or 2
         elsewhere = suite_runs_these_tests(planned_changes(start, history or tree), tree=tree)
-        road_budget = road_workers(cpus, alone=elsewhere) if run_road else 0
+        mine, _left_out = modules_for(found[1], [m for m in lean if m not in pii], tree)
+        # The lists are settled: what follows only deals them. Without --part this run holds all of it.
+        road, short, deal = None, True, None
+
+        def take_part():
+            nonlocal mine, road, short, deal
+            if not mine:
+                raise RuntimeError("no test module that reaches no database was found")
+            settled = [] if elsewhere else mine, road_tests(tree) if run_road else []
+            every = fast_parts.units(tree, *settled)
+            if lost := {*settled[0], *settled[1]} - {u.split(" ")[0] for u in every}:
+                raise RuntimeError(f"dealt to no part: {' '.join(sorted(lost))}")
+            held, deal = fast_parts.cut(every, *a.part)
+            road, short = [u for u in held if u.startswith("road/")], fast_parts.SHORT in held
+            if not elsewhere:
+                mine = [m for m in mine if m in held]
+            said = "{} of {}: ".format(*a.part)
+            if not held:
+                return "note", said + "nothing was dealt to this part"
+            modules = len(held) - len(road) - short
+            return "ok", said + ", ".join([f"{len(held)} of {len(every)} units", f"{modules} modules", *road, *[fast_parts.SHORT] * short])
+        if a.part:
+            line("part", take_part)
+            if failed:
+                print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
+                return 1
+        idle = "left to this merge group's suite jobs" if elsewhere else "none was dealt to this part" if a.part and not mine else None
+        road_budget = road_workers(cpus, alone=idle is not None) if run_road else 0
+
+        def once(name, check):  # a line that one part alone prints
+            if short:
+                line(name, check)
         with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
             tests_began = time.monotonic()
-            mine = [m for m in lean if m not in pii]
-            running = None if elsewhere else pool.submit(tests, tree, mine, cpus)
-            line("tier", lambda: check_tier(found))
-            line("scan", lambda: check_scan(tree, found, history, names))
-            line("expected failures", lambda: check_expected_failures(tree, found, history, base_tests))
+            running = None if idle else pool.submit(tests, tree, mine, cpus)
+            once("tier", lambda: check_tier(found))
+            once("scan", lambda: check_scan(tree, found, history, names))
+            once("expected failures", lambda: check_expected_failures(tree, found, history, base_tests))
             if run_road:
-                for name, verdict, words, elapsed in run_road_tests(tree, road_budget):
+                for name, verdict, words, elapsed in run_road_tests(tree, road_budget, road):
                     emit(name, verdict, words, elapsed)
             else:
                 emit("road tests", "note", ROAD_TESTS_SKIPPED, 0.0)
-            line("card", lambda: command(tree, [sys.executable, "-c", CARD]))
-            line("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
-            line("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])
+            once("card", lambda: command(tree, [sys.executable, "-c", CARD]))
+            once("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
+            once("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])
                  if pii else ("FAIL", f"the oracle's row {PII_ROW} has no module without a database"))
-            line("entry files", lambda: check_entry(tree, start, history))
-            line("size caps", lambda: check_caps(tree, start, history))
-            line("code owners", lambda: check_owners(tree))
-            line("dependency locks", lambda: dependencies.check_locks(tree))
+            once("entry files", lambda: check_entry(tree, start, history))
+            once("size caps", lambda: check_caps(tree, start, history))
+            once("code owners", lambda: check_owners(tree))
+            once("dependency locks", lambda: dependencies.check_locks(tree))
             live_advisories = a.live_advisories or os.environ.get("ROAD_LIVE_ADVISORIES") == "1"
-            line("dependency watch",
+            once("dependency watch",
                  lambda: advisories.watch(tree) if live_advisories else advisories.watch_offline(tree))
             line("tests", running.result if running else lambda: (
-                "note", f"{len(mine)} modules that reach no database: left to this merge group's suite jobs"), tests_began)
+                "note", f"{len(mine)} modules that reach no database: {idle}"), tests_began)
+        if a.receipt and not failed:
+            with open(a.receipt, "a", encoding="utf-8") as fh:
+                fh.write("part_{0}={0}/{1} {2}\n".format(*a.part, deal))
         print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
         return 1 if failed else 0
     finally:

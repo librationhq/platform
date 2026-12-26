@@ -42,12 +42,24 @@ permissions: {}
 
 jobs:
   fast:
-    name: fast
+    name: fast ${{ matrix.part }} of ${{ strategy.job-total }}
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    # each part's receipt, set by that part alone; the result job wants all of them
+    outputs:
+      part_1: ${{ steps.part.outputs.part_1 }}
+      part_2: ${{ steps.part.outputs.part_2 }}
+      part_3: ${{ steps.part.outputs.part_3 }}
+      part_4: ${{ steps.part.outputs.part_4 }}
+      part_5: ${{ steps.part.outputs.part_5 }}
+      part_6: ${{ steps.part.outputs.part_6 }}
     steps:
       - name: The tree under check
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -119,10 +131,15 @@ jobs:
       - name: Install the console syntax toolchain
         run: npm ci
         working-directory: tree/web
+      # The number of parts is the matrix's own size, so the two cannot drift apart.
       - name: The fast checks
+        id: part
         env:
           BASE_SHA: ${{ steps.fast_base.outputs.sha }}
-        run: python3 tree/road/check-fast --history history --base "$BASE_SHA" --base-tests base-tests --force-road-tests
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: >
+          python3 tree/road/check-fast --history history --base "$BASE_SHA" --base-tests base-tests --force-road-tests
+          --part "$PART" --receipt "$GITHUB_OUTPUT"
 
   suite:
     name: suite ${{ matrix.group }} of ${{ strategy.job-total }}
@@ -240,11 +257,12 @@ jobs:
           data = json.loads(os.environ["RAW_NEEDS"])
           data["tier"] = {
               "result": "success",
-              "outputs": {"run_fast": "true", "run_suite": "true", "run_fixed": "true"},
+              "outputs": {"run_fast": "true", "run_suite": "true", "run_fixed": "true",
+                          "fast_parts": "[1, 2, 3, 4, 5, 6]"},
           }
           env = dict(os.environ, NEEDS=json.dumps(data))
           raise SystemExit(subprocess.call(
-              [sys.executable, "road/decide.py", "verdict", "--jobs", "fast,suite,fixed"],
+              [sys.executable, "road/decide.py", "verdict", "--jobs", "fast,suite,fixed", "--parts", "fast"],
               env=env,
           ))
           PY

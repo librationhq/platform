@@ -189,12 +189,13 @@ CASES_C = (("docs", {"docs/b.md": "b\n"}, "the-maker", lambda h: []),
            ("no author", None, "", ok))
 
 
-class LineCsCasesThroughTheDifferential(W.Lands):
+class LineCsCasesThroughTheDifferential(W.TheDifferential):
     """Main's program before this change and this one, through the harness: line C's own 13 cases in three identity
-    modes, and five more states, each the same but the one landing line."""
+    modes, and five more states, each the same but the one landing line. It holds no test of its own: a class for each
+    mode does, and one for the five states (as in road/test_what_lands.py)."""
 
-    def both(self, head, login, listed, mode):
-        self.serve(head, login=login, statuses={head: listed})
+    def both(self, head, login, statuses, mode):
+        self.serve(head, login=login, statuses={head: statuses(head)})
         attack, approval = T.IDENTITIES[mode]
         runs = []
         for program, text in ((W.BEFORE, W.before_text()), (W.DECIDE, T.workflow("road.yml"))):
@@ -204,35 +205,38 @@ class LineCsCasesThroughTheDifferential(W.Lands):
         self.overlay = {}
         return runs
 
-    same_but_the_landing_line = W.TheDifferential.same_but_the_landing_line
+    def compare(self, name, head, login="the-maker", statuses=lambda h: [], mode="named"):
+        super().compare(name, head, login, statuses, mode)
 
-    def test_line_cs_cases_and_five_more_states_are_todays_runs_with_one_more_line(self):
-        differ, compared = [], 0
 
-        def compare(name, head, login="the-maker", statuses=lambda h: [], mode="named"):
-            nonlocal compared
-            T.git(self.work, "update-ref", f"refs/pull/{self.N}/head", head)
-            found = self.same_but_the_landing_line(*self.both(head, login, statuses(head), mode))
-            compared += 1
-            differ.extend([f"{name} ({mode}): {found}"] if found else [])
+def line_cs_own_cases(self, mode):
+    cut = T.git(self.work, "rev-parse", "main~1")
+    for name, files, login, statuses in CASES_C:
+        head = self.head_at(cut, {"Road/Tier.py": "1\n"}) if files == "TWIN" else self.pull(files=files)
+        self.compare(name, head, login, statuses, mode)
+    self.assertGreaterEqual(len(CASES_C), 13)
+    self.all_the_same(len(CASES_C))
+
+
+globals().update(W.in_each_mode(
+    LineCsCasesThroughTheDifferential, "test_line_cs_cases_are_todays_runs_with_one_more_line", line_cs_own_cases))
+
+
+class LineCsStatesThroughTheDifferential(LineCsCasesThroughTheDifferential):
+    def test_five_more_states_are_todays_runs_with_one_more_line(self):
         cut = T.git(self.work, "rev-parse", "main~1")
-        for mode in ("named", "unbound", "closed"):
-            for name, files, login, statuses in CASES_C:
-                head = self.head_at(cut, {"Road/Tier.py": "1\n"}) if files == "TWIN" else self.pull(files=files)
-                compare(name, head, login, statuses, mode)
-        compare("a head already in main", cut)
+        self.compare("a head already in main", cut)
         first = self.pull(files={"docs/g.md": "g\n"})
         merged = T.git(self.work, "commit-tree", T.git(self.work, "merge-tree", "--write-tree", first, self.tip()).split("\n")[0],
                        "-p", first, "-p", self.tip(), "-m", "merge main into the branch")
         self.main_at(self.tip(), {"docs/later.md": "l\n"}, "main moves on (#5)")
-        compare("a branch that merged main, main moved on after", merged)
-        compare("a .gitattributes of the branch's own", self.head_at(cut, {".gitattributes": "*.md merge=union\n", "docs/z.md": "z\n"}),
-                statuses=ok)
-        compare("a name with a newline in its own files", self.head_at(cut, {"docs/x\ny.md": "x\n"}))
+        self.compare("a branch that merged main, main moved on after", merged)
+        self.compare("a .gitattributes of the branch's own", self.head_at(cut, {".gitattributes": "*.md merge=union\n", "docs/z.md": "z\n"}),
+                     statuses=ok)
+        self.compare("a name with a newline in its own files", self.head_at(cut, {"docs/x\ny.md": "x\n"}))
         self.main_at(self.tip(), {"README.md": None, "docs/README.md": "a\n"}, "main moves a file the branch does not touch (#6)")
-        compare("main moved a file the branch does not touch", self.head_at(cut, {"docs/w.md": "w\n"}))
-        print(f"line C's runs compared: {compared}; differ: {len(differ)}", file=sys.stderr)
-        self.assertEqual((compared, differ), (39 + 5, []))
+        self.compare("main moved a file the branch does not touch", self.head_at(cut, {"docs/w.md": "w\n"}))
+        self.all_the_same(5)
 
 
 if __name__ == "__main__":

@@ -118,9 +118,9 @@ def no_database(tree, modules=None):
     return [m for m in (discover(tree) if modules is None else modules) if not reaches(m, set())]
 
 
-def read_weights():
+def read_weights(path=None):
     out = {}
-    with open(WEIGHTS, encoding="utf-8") as fh:
+    with open(path or WEIGHTS, encoding="utf-8") as fh:
         for line in fh:
             if line.strip() and not line.startswith("#"):
                 module, seconds = line.rstrip("\n").split("\t")

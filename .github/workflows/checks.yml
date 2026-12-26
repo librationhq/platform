@@ -17,7 +17,7 @@
 # names none), a read-only token that no step is handed (no checkout keeps its credentials), no cache.
 #
 #   tier    what the change needs, by road/tier.py of this very commit, and so which jobs this run needs
-#   fast    road/check-fast
+#   fast    road/check-fast in the parts the tier lists, dealt by measured seconds (road/fast_parts.py): `checks` wants each receipt
 #   suite   the Python suite in sixteen jobs, two processes each, dealt by measured seconds (road/suite.py, tools/suite_weights.tsv)
 #   fixed   beside the sixteen, once: the oracle's rows that need a database, and the console's witnesses
 #   checks  passes when every job this run NEEDED passed; a job that was not needed counts as passed
@@ -57,6 +57,7 @@ jobs:
       run_fast: ${{ steps.plan.outputs.run_fast }}
       run_suite: ${{ steps.plan.outputs.run_suite }}
       run_fixed: ${{ steps.plan.outputs.run_fixed }}
+      fast_parts: ${{ steps.plan.outputs.fast_parts }}
     steps:
       # On a pull request this is the merge of the head into the base. Trust is read from main's history, so the
       # history is fetched whole (a shallow one would read as "attack on every change"), without file contents
@@ -94,13 +95,25 @@ jobs:
           --base "$BASE" --head HEAD --tree .
 
   fast:
-    name: fast
+    name: fast ${{ matrix.part }} of ${{ strategy.job-total }}
     needs: tier
     if: needs.tier.outputs.run_fast == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.tier.outputs.fast_parts) }}
+    # each part's receipt, set by that part alone; the result job wants one of every part the tier listed
+    outputs:
+      part_1: ${{ steps.part.outputs.part_1 }}
+      part_2: ${{ steps.part.outputs.part_2 }}
+      part_3: ${{ steps.part.outputs.part_3 }}
+      part_4: ${{ steps.part.outputs.part_4 }}
+      part_5: ${{ steps.part.outputs.part_5 }}
+      part_6: ${{ steps.part.outputs.part_6 }}
     steps:
       - name: The tree under check
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -172,10 +185,15 @@ jobs:
       - name: Install the console syntax toolchain
         run: npm ci
         working-directory: tree/web
+      # The number of parts is the matrix's own size, so the two cannot drift apart.
       - name: The fast checks
+        id: part
         env:
           BASE_SHA: ${{ steps.fast_base.outputs.sha }}
-        run: python3 tree/road/check-fast --history history --base "$BASE_SHA" --base-tests base-tests
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: >
+          python3 tree/road/check-fast --history history --base "$BASE_SHA" --base-tests base-tests
+          --part "$PART" --receipt "$GITHUB_OUTPUT"
 
   suite:
     name: suite ${{ matrix.group }} of 16
@@ -291,4 +309,4 @@ jobs:
       - name: Did every needed job pass?
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: python3 road/decide.py verdict --jobs fast,suite,fixed
+        run: python3 road/decide.py verdict --jobs fast,suite,fixed --parts fast
