@@ -61,7 +61,6 @@ import os
 import re
 import shutil
 import tempfile
-import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -963,10 +962,6 @@ class ConfessionToldFirst(unittest.TestCase):
                          ("reopened_for_correction", "resolved", NAMED))
         event = self._corrected(card, notice, sorted(people),
                                 f"the floor range was wrong ({marker})")
-        if isinstance(expiry, timedelta):
-            # W20b counts its expiry from here, just before the act, so a
-            # slow fixture cannot use the seconds up first
-            expiry = datetime.now(timezone.utc) + expiry
         if strand:
             return card, notice, self._stranded(card, event, expiry), marker
         cnotice = str(authorize_confession_send(
@@ -1969,26 +1964,25 @@ class ConfessionToldFirst(unittest.TestCase):
 
     def test_w20b_a_confession_PAST_ITS_CLOCK_unflown_is_recalled_too(self):
         """The prior is `withdrawn` and armed, and its expiry passed before
-        any send. On W7's road the confession is authorized with an expiry
-        45 seconds from the call, waited out against Postgres' `now()` (the
-        clock `dispatch.py`'s fence compares); a real beat sends nothing for
-        it and it stays `approved`. A named human recalls it through the
-        served withdraw, its rail item staying, and the rest is W20's road:
+        any send. On W7's road the confession is authorized and armed with
+        its ordinary expiry; the owner then moves the row's expiry behind
+        Postgres' clock (the clock `dispatch.py`'s fence compares), as the
+        hours would have; a real beat sends nothing for it and it stays
+        `approved`. A named human recalls it through the served withdraw,
+        its rail item staying, and the rest is W20's road:
         the same correction, confessed again by a direct call with a later
         expiry, flies once, ends, reads told first, and the card returns."""
         (u,) = self._people("recalled-late")
         phone = _phone(0)
         card, _notice, cnotice, _m = self._reopened_confession(
-            {u: (phone, None)}, expiry=timedelta(seconds=45))
+            {u: (phone, None)})
+        self._armed(cnotice)  # its rail item is there: it reads the row
         with self.conn.cursor() as cur:
-            cur.execute("SELECT expiry FROM spine.notices WHERE tenant_id=%s "
-                        "AND notice_id=%s", (T, cnotice))
-            (expiry,) = cur.fetchone()
-            while True:
-                cur.execute("SELECT now() > %s", (expiry,))
-                if cur.fetchone()[0]:
-                    break
-                time.sleep(2)
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "- interval '1 second' WHERE tenant_id=%s AND "
+                        "notice_id=%s AND state='approved' AND "
+                        "expiry > clock_timestamp()", (T, cnotice))
+            self.assertEqual(cur.rowcount, 1, "it was not live and approved")
         wire = Wire()
         self._beat(adapter=wire)
         self.assertEqual((self._legs(cnotice), wire.sent), ([], []),
