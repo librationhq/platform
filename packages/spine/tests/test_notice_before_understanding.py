@@ -14,7 +14,9 @@ before the first card and between cards. The ways that can fail, each a witness 
   (8) a beat with nothing to read does the work twice;
   (9) one failure is told once per pass, or the two reports do not read as one;
  (10) a stop asked while a report is read still sends;
- (11) sends that never stop coming keep a new report, which may be an emergency, from its first look.
+ (11) sends that never stop coming keep a new report, which may be an emergency, from its first look;
+ (12) what a pass reads before its first text is taken from the next pass too, and on a slow campus nobody is texted for
+      as long as reports keep coming.
 
 Every act is `worker.beat` or a console route. The model and the wire are in-process stubs, and time is virtual: it moves
 only when a model round or a text says it took time, so no witness depends on how fast this machine is. Fictional data only.
@@ -235,6 +237,27 @@ class ReadingAndSending(unittest.TestCase):
                 self.assertAlmostEqual(pages[-1] - began, cards * read_s + SEND_BUDGET_SECONDS)
         self.assertEqual([card for card, _ in looks], waiting, "the reports were not read oldest first")
 
+    # ── (12) the checks before the first text ──────────────────────────
+    def test_what_a_pass_reads_before_its_first_text_is_not_taken_from_the_NEXT_pass(self):
+        """Every pass reads for 12 s, then for 22 s (more than the early share, less than a budget) before its first
+        text, and more people wait than a beat can text. A beat with a report to read texts as many as one without."""
+        self.send_s = 1.0
+        real, reads = worker.prioritize_pending_dispatches, 0.0
+
+        def slow(*a, **kw):
+            self.t += reads
+            return real(*a, **kw)
+        texted = []
+        with mock.patch.object(worker, "prioritize_pending_dispatches", slow):
+            for reads in (12.0, 22.0):
+                for reports in (0, 1):
+                    self.approved(20)
+                    self.reports(reports)
+                    before = len(self.sent)
+                    self.assertEqual(self.beat()["understanding"]["understood"], reports)
+                    texted.append(len(self.sent) - before)
+        self.assertEqual(texted, [18, 18, 8, 8])
+
     # ── (5) an early pass yields, it does not fail ─────────────────────
     def test_an_early_pass_never_fails_a_row_this_beat_still_has_seconds_to_send(self):
         self.send_s = 1.0
@@ -375,6 +398,24 @@ class OneReport(unittest.TestCase):
                          {"notice_id": "a", "accepted": 9}],
             "swept": 1, "reconcile": {"resent": 1, "waiting": 2},
             "ride_back": {"withdrawn": 2, "quiet_hours": 1}})
+
+    def test_the_ride_back_texts_are_part_of_what_a_pass_took(self):
+        """(3): the checks before its first text are not, and the text itself is."""
+        now = [0.0]
+        budget, conn = SendBudget(30, clock=lambda: now[0]), mock.MagicMock()
+        conn.cursor.return_value.__enter__.return_value.fetchall.return_value = [("ask",)]
+        now[0] = 12.0
+        self.assertEqual(budget.sending(), 0.0)
+
+        def text(*a, **kw):
+            now[0] += 5.0
+            return "sent"
+        with mock.patch.object(worker.ride_back, "_read_snapshot"), \
+                mock.patch.object(worker.ride_back, "assert_session_tenant"), \
+                mock.patch.object(worker.ride_back, "_send_one", text):
+            worker.ride_back.send_due(conn, tenant_id=T1, adapter=mock.Mock(wire="fake"), claimant="w", limit=10,
+                                      budget=budget)
+        self.assertEqual((budget.elapsed(), budget.sending()), (17.0, 5.0))
 
     def test_an_error_word_in_place_of_a_count_is_kept(self):
         self.assertEqual(worker._merge_passes({"swept": 2}, {"swept": "DataError: x"}), {"swept": "DataError: x"})

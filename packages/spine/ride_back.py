@@ -71,7 +71,8 @@ from packages.spine.escalation import open_task
 from packages.spine.notify.cascade import _in_quiet_hours, _next_window_end
 from packages.spine.notify.compose import NEWEST_SNAPSHOT
 from packages.spine.notify.freeze import send_frozen
-from packages.spine.notify.send import _consent_why, _signed_audience
+from packages.spine.notify.send import (_consent_why, _handing_over,
+                                        _signed_audience)
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.templates import PersonDataInNotice, _place
@@ -1175,6 +1176,7 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
         if budget is not None and budget.spent():
             _tally(report, "over_budget")
             continue
+        _handing_over(budget)
         try:
             _tally(report, _send_one(conn, tenant_id, ask_id, adapter,
                                      claimant, wire=wire))

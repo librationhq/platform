@@ -16,19 +16,22 @@ so no sweep can see a live row as stuck. `notify/wires.py` refuses the boot of a
 
 **IT IS HANDED IN, LIKE THE SEND CLOCK, AND NEVER READ INSIDE THE SEND PATHS.** `worker.beat` builds one when its
 dispatch organ starts (or takes one a caller passes) and hands it to every send path of that organ: the new
-notices, the resumed ones, the released ones and the ride-back asks. `send.py` only asks `spent()`; it reads no
-clock of its own (`tests/test_send_clock.py`). A witness hands in a budget on its own clock, so the inequality is
-witnessed by construction, never by how fast a machine is.
+notices, the resumed ones, the released ones and the ride-back asks. `send.py` only asks `spent()` and says when a
+row goes out (`handing_over`); it reads no clock of its own (`tests/test_send_clock.py`). A witness hands in a budget
+on its own clock, so the inequality is witnessed by construction, never by how fast a machine is.
 
 **A BEAT WITH REPORTS TO READ SENDS IN MORE THAN ONE PASS, AND EACH PASS HAS ITS OWN CLOCK AND ITS OWN BUDGET.**
 Reading ten reports can take minutes, so one stamp and one budget over all of it would break the inequality above:
 the last pass would move rows with a stamp already past the sweep, and a second worker would steal its live calls.
 So `worker.beat` reads the send clock and builds a budget again for each pass, and hands each pass only what the
 passes before it left of `SEND_BUDGET_SECONDS`: sending holds back the rest of the beat (the pages above all) no
-longer than it did in one pass. The passes among the reports share `EARLY_SEND_SECONDS` of it, by `yield_after`; the
-rest is kept for the pass after the last report. An early pass that has used its share YIELDS, which reads as a stop
-and never as a spent budget: a spent budget fails the rows that have waited past `send.NOT_ATTEMPTED_BOUND`, and
-this beat still has seconds to send them in.
+longer than it did in one pass. What a pass took is counted from its FIRST ROW (`sending`), not from its start: what
+it read before that (the due rows, the day's count of people) the next pass must read again, and a campus where that
+reading outlasts the early share would otherwise text nobody for as long as reports keep coming. The passes among
+the reports share `EARLY_SEND_SECONDS`, their reading included, by `yield_after`; the rest is kept for the pass after
+the last report. An early pass that has used its share YIELDS, which reads as a stop and never as a spent budget: a
+spent budget fails the rows that have waited past `send.NOT_ATTEMPTED_BOUND`, and this beat still has seconds to
+send them in.
 
 **IT ALSO HEARS A STOP.** A SIGTERM is honoured between organs (`worker.beat`); the budget the worker builds reads
 the same flag, so a stop asked during a fan-out moves no further row.
@@ -60,6 +63,7 @@ class SendBudget:
         self._seconds, self._clock, self._stop = float(seconds), clock, stop
         self._yield_after = yield_after
         self._started = clock()
+        self._first_row = None
         self._stopped = False
 
     @property
@@ -71,6 +75,15 @@ class SendBudget:
     def elapsed(self) -> float:
         """Seconds since this budget began: what its pass cost the beat."""
         return self._clock() - self._started
+
+    def handing_over(self) -> None:
+        """A row is about to be handed to the wire. The first one is where this pass begins to send."""
+        if self._first_row is None:
+            self._first_row = self._clock()
+
+    def sending(self) -> float:
+        """Seconds since the first row was handed over, 0 when none was: what this pass took of the beat's sending."""
+        return 0.0 if self._first_row is None else self._clock() - self._first_row
 
     def stopped(self) -> bool:
         """True when the worker's stop flag (`stop()`) fired (#945), or this pass has yielded: distinct

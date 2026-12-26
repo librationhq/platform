@@ -3483,18 +3483,19 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # beat with no report to read has the one pass it always had.
     # EVERY PASS IS THE WHOLE PAIR, so the expiry comes before every send.
     # Each has its own send clock and budget; all of them together have
-    # `SEND_BUDGET_SECONDS`, so no page and no report waits longer behind the
-    # sends than it did (`notify/budget.py`).
+    # `SEND_BUDGET_SECONDS` of sending, so no page and no report waits longer
+    # behind the texts than it did (`notify/budget.py`). `spent` is the early
+    # share, a pass's checks included; `sending` counts from its first text.
     # A refused item is tried again only in the last pass, so a refusal cannot
     # spin and a freeze lifted meanwhile is still met on this beat; and a
     # refused release is sealed once a beat (`refusals_told`).
-    spent = [0.0]
+    spent, sending = [0.0], [0.0]
     met: set[str] | None = None
     refusals_told: dict[str, str] = {}
 
     def dispatch_pass(early):
         budget = send_budget if send_budget is not None else SendBudget(
-            SEND_BUDGET_SECONDS - spent[0], stop=_stop_requested,
+            SEND_BUDGET_SECONDS - sending[0], stop=_stop_requested,
             yield_after=EARLY_SEND_SECONDS - spent[0] if early else None)
         try:
             # THE SEND CLOCK IS READ HERE, inside the organ's own call, so
@@ -3516,6 +3517,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         finally:
             if send_budget is None:
                 spent[0] += budget.elapsed()
+                sending[0] += budget.sending()
 
     def send_pass(early=False):
         # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets

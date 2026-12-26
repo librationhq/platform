@@ -893,6 +893,14 @@ def _budget_stopped(budget) -> bool:
     return callable(stopped_fn) and bool(stopped_fn())
 
 
+def _handing_over(budget) -> None:
+    """Tell `budget` that a row goes to the wire now (`SendBudget.sending`);
+    a budget of another make is told nothing."""
+    tell = getattr(budget, "handing_over", None)
+    if callable(tell):
+        tell()
+
+
 #: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
 #: has reached the database's clock, before the wire is asked (#483 with
 #: #502). No value is ever in it.
@@ -2137,6 +2145,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     notice_id=str(notice_id),
                     lease_id=thaw_lease_id,
                     **({"fictional_only": True} if fictional_only else {}))
+            _handing_over(budget)
             try:
                 wire_open = opened(seam, **kwargs)
             except SendRefused as exc:
