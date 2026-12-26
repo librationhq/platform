@@ -7040,7 +7040,9 @@ class Workflows(Tmp):
         self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
         self.assertIn("Two processes in each job", "\n".join(suite_lines))
 
-    def test_soak_full_ci_workflow_is_main_only_dispatch_walled_and_pinned(self):
+    def test_soak_full_ci_workflow_is_a_dispatch_on_a_branch_walled_and_pinned(self):
+        """Started by hand alone, on main or any other branch, never on a tag; it may read the repository and nothing more,
+        names no secret, and makes no result a rule of main reads."""
         text = workflow("soak-full-ci.yml")
         parsed = load_workflow(text)
         self.assertEqual(list(parsed["on"]), ["workflow_dispatch"])
@@ -7051,13 +7053,19 @@ class Workflows(Tmp):
         self.assertNotIn("actions/cache", text)
         found = jobs_of(text)
         self.assertEqual(list(found), ["fast", "suite", "fixed", "soak"])
-        guard = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+        # read from the parsed file: a job whose id is in quotes counts too, and no name can be one that main requires
+        self.assertEqual({job_id: job.get("name") for job_id, job in parsed["jobs"].items()},
+                         {"fast": "fast", "suite": "suite ${{ matrix.group }} of ${{ strategy.job-total }}", "fixed": "fixed", "soak": "soak"})
+        # every other checkout takes the commit the soak was started on, so a branch's numbers are the branch's
+        self.assertEqual([(job_id, step.get("name"), key.lower(), value) for job_id, job in parsed["jobs"].items()
+                          for step in job["steps"] for key, value in (step.get("with") or {}).items()
+                          if key.lower() in ("ref", "repository", "token")],
+                         [("fast", "The base's test source", "ref", "${{ steps.fast_base.outputs.sha }}")])
+        guard = "github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')"
         for job_id, lines in found.items():
             self.assertEqual(job_block(lines, "permissions"), ["contents: read"], job_id)
             expected_if = f"always() && {guard}" if job_id == "soak" else guard
             self.assertEqual(job_key(lines, "if"), expected_if, job_id)
-        self.assertIn("    name: suite ${{ matrix.group }} of 16", found["suite"])
-        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", found["suite"])
         self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed]")
         used = [line.split("uses:", 1)[1].strip() for line in text.split("\n") if re.match(r"\s*(- )?uses:", line)]
         self.assertTrue(used)
@@ -7076,6 +7084,35 @@ class Workflows(Tmp):
                 self.assertIn(exclusion, patterns, (step[0], exclusion))
         runs = [run_of(step) for step in steps(text)]
         self.assertEqual([r for r in runs if "${{" in r], [])
+
+    def test_a_soak_deals_the_whole_suite_in_the_shape_it_is_asked_for_and_in_the_gates_own_when_it_is_not_asked(self):
+        """The shape comes from two fixed lists and never from free text. For every number of jobs on offer the jobs are
+        1 to that number, so no part of the suite is left out, and the shape nobody chose is checks.yml's."""
+        parsed, gate = (load_workflow(workflow(name))["jobs"]["suite"] for name in ("soak-full-ci.yml", "checks.yml"))
+        inputs = load_workflow(workflow("soak-full-ci.yml"))["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual({name: (given["type"], given.get("options")) for name, given in inputs.items()},
+                         {"soak_label": ("string", None), "jobs": ("choice", ["12", "16", "20", "32"]),
+                          "processes": ("choice", ["2", "3", "4"])})
+        table = re.fullmatch(r"\$\{\{ fromJSON\('([^']*)'\)\[inputs\.jobs\] \}\}", parsed["strategy"]["matrix"]["group"])
+        self.assertTrue(table, parsed["strategy"])
+        self.assertEqual(json.loads(table.group(1)), {n: list(range(1, int(n) + 1)) for n in inputs["jobs"]["options"]})
+        self.assertEqual(list(parsed["strategy"]["matrix"]), ["group"])
+        ran, at_the_gate = ({step.get("name"): step for step in job["steps"]}["One job of the suite"] for job in (parsed, gate))
+        self.assertEqual(ran["env"], {"GROUP": "${{ matrix.group }}/${{ strategy.job-total }}", "PROCESSES": "${{ inputs.processes }}"})
+        self.assertEqual(ran["run"], 'python3 road/suite.py run --tree . --job "$GROUP" --workers "$PROCESSES"')
+        self.assertEqual((str(len(gate["strategy"]["matrix"]["group"])), at_the_gate["run"]),
+                         (inputs["jobs"]["default"], ran["run"].replace('"$PROCESSES"', inputs["processes"]["default"])))
+        # Beyond the shape the two jobs are one job: a step that is skipped, a second list of jobs or a failure let
+        # through would leave tests out and stay green, in the gate as in the soak.
+        shape = ("name", "if", "needs", "strategy", "steps")
+        self.assertEqual({k: v for k, v in parsed.items() if k not in shape}, {k: v for k, v in gate.items() if k not in shape})
+        self.assertEqual({**parsed["strategy"], "matrix": gate["strategy"]["matrix"]}, gate["strategy"])
+        self.assertEqual(list(gate["strategy"]["matrix"]), ["group"])
+        self.assertEqual(parsed["steps"][:-1], gate["steps"][:-1])
+        self.assertEqual({**ran, "env": {"GROUP": ran["env"]["GROUP"]}, "run": at_the_gate["run"]}, at_the_gate)
+        whole = load_workflow(workflow("soak-full-ci.yml"))
+        self.assertEqual(list(whole), ["name", "on", "permissions", "jobs"])
+        self.assertIn('"verdict", "--jobs", "fast,suite,fixed"]', whole["jobs"]["soak"]["steps"][-1]["run"])
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
