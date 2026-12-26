@@ -452,8 +452,19 @@ class WeightedDealTest(unittest.TestCase):
     that replaces it to what it promises, with the repository's REAL module
     list and REAL weights wherever a number is claimed."""
 
+    # Discovery parses every module in the tests folder, which does not change
+    # while these tests run: the real one runs once per process and each test
+    # gets its own copy. A discover patched in (the attacks on this class do
+    # that) is still called for every test.
+    _REAL_DISCOVER, _real_modules = statespec_shards.discover, None
+
     def setUp(self):
-        self.modules = statespec_shards.discover()
+        if statespec_shards.discover is WeightedDealTest._REAL_DISCOVER:
+            if WeightedDealTest._real_modules is None:
+                WeightedDealTest._real_modules = tuple(statespec_shards.discover())
+            self.modules = list(WeightedDealTest._real_modules)
+        else:
+            self.modules = statespec_shards.discover()
         self.weights = statespec_shards.read_weights()
 
     def test_every_module_in_EXACTLY_ONE_shard_at_EVERY_width(self):
