@@ -1,0 +1,8 @@
+# CREATE OR REPLACE FUNCTION for spine.eh_page_fact: 0127's text but one line,
+# so that the stale seal of an emergency page may say `backup` as well as
+# `none_configured`. Any third value is still refused eh_page_binding.
+# Re-witnessed by test_wave_c4e_paging_w6_3_pg.py (tests 11 to 15) and
+# test_post3358_escalation_paging_55j_53q.py (UnansweredEmergencyPageTest).
+weakenings = ["CREATE OR REPLACE FUNCTION"]
+always_triggers = 0
+enable_rls = 0

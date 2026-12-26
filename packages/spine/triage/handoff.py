@@ -28,9 +28,9 @@ import weakref
 import psycopg
 
 from packages.spine.api.session import WitnessedOperator
-# Pass 5 writes pages with paging's own page writer and clock read, reused
-# byte-identical (E-5); paging never imports this module (PR-125 R2).
-from packages.spine.paging import _ack_minutes, _page
+# Pass 5 writes pages with paging's own page writer, clock read and backup
+# read, reused byte-identical (E-5); paging never imports this module (PR-125 R2).
+from packages.spine.paging import _ack_minutes, _cascade, _page
 from packages.spine.reasons import has_visible_character, is_visible_single_line
 from packages.spine.roles import (SHIELD_SEAT_MESSAGE, SHIELD_SEATS,
                                   SHIELD_SEATS_CORRELATED, is_shield_seat)
@@ -2132,8 +2132,8 @@ def _page_stale(conn, t, page, ep, pages):
     """Pass 5, one overdue emergency page (PR-125 R2): under PRE(t) and
     ROWS(ep) for the page's subject episode, seal it stale exactly once —
     the UPDATE re-reads that it is still unacknowledged, unsealed and past
-    its deadline — and stage `page.stale_escalated`, whose honesty is the
-    incumbent's: no second on-call, no cascade."""
+    its deadline — and stage `page.stale_escalated`, whose cascade is
+    paging's own answer: `backup` when the roster names one who may be paged."""
     with conn.transaction(), conn.cursor() as cur:
         _pre(cur, t)
         _rows(cur, t, ep)
@@ -2145,7 +2145,9 @@ def _page_stale(conn, t, page, ep, pages):
         cur.execute("INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload) VALUES(%s,%s,%s,%s)",
                     (t, row[0], "page.stale_escalated", json.dumps({
                         "page_id": page, "subject_kind": "emergency_handoff", "subject_id": ep,
-                        "ack_deadline": row[1].isoformat(), "cascade": "none_configured",
+                        "ack_deadline": row[1].isoformat(),
+                        "cascade": _cascade(cur, t, subject_kind="emergency_handoff", subject_id=ep,
+                                            page_id=page, card_id=row[0]),
                         "_actor": {"type": "system_job", "ref": "paging.sweep"}})))
         pages["stale"] += 1
 

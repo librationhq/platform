@@ -53,6 +53,10 @@ restricted `spine_app` + FastAPI HTTP routes:
        manual-fallback.
   6. Card-free (`fold_quarantine`) and ordinary non-elevated cards remain
      100% unaffected.
+  7. An `emergency_handoff` page nobody answers by its deadline (tests 11 to
+     15; one real wait of a minute, since 0127 lets nobody move the deadline):
+     the campus's backup is paged and can answer; without a backup who may be
+     paged the manual path is asked for; the database admits no third word.
 
 Fictional data only (`example.edu`, `555-01xx`, fictional seat handles).
 """
@@ -62,6 +66,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 import unittest
 import uuid
 from datetime import datetime, timezone
@@ -73,7 +78,7 @@ import psycopg  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
-from packages.spine import page_delivery, paging  # noqa: E402
+from packages.spine import page_delivery, paging, worker  # noqa: E402
 from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.app import app  # noqa: E402
 from packages.spine.escalation import APPEAL_KIND  # noqa: E402
@@ -1651,6 +1656,187 @@ class WaveC4EPagingW63LivePGTest(unittest.TestCase):
         self.assertGreaterEqual(man_at, esc_at)
         self.assertLessEqual(man_at, b_deadline)
         self.assertEqual(man_at, b_deadline)
+
+    # ── 7. An emergency page nobody answers ─────────────────────────────
+
+    def _overdue_emergencies(self) -> dict[str, tuple[str, str]]:
+        """name -> (campus, page): emergency pages delivered to the primary
+        and past their deadline. Built once for the class: the deadline is
+        the real clock's, under a one-minute policy put back at once."""
+        cls = type(self)
+        if hasattr(cls, "_emergencies"):
+            return cls._emergencies
+        made = {}
+        clock = self.owner.execute(
+            "SELECT value::text FROM spine.send_policy "
+            "WHERE policy_key = 'oncall_page_ack'").fetchone()[0]
+        set_clock = ("UPDATE spine.send_policy SET value = %s::jsonb "
+                     "WHERE policy_key = 'oncall_page_ack'")
+        self.owner.execute(set_clock, ('{"minutes": 1}',))
+        try:
+            for name in ("backup", "no backup", "implicated", "inactive",
+                         "shield", "sweep", "words"):
+                t, _ops = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK))
+                self._set_roster(t, SEAT_DESK, SEAT_PRIMARY,
+                                 None if name == "no backup" else SEAT_BACKUP)
+                card = (self._seed_card(t, implicated_refs=[SEAT_BACKUP])
+                        if name == "implicated"
+                        else self._seed_card(t, shield_level="default"))
+                machine = self._app_conn(t)
+                episode = machine.execute(
+                    "INSERT INTO spine.emergency_handoffs (tenant_id, card_id) "
+                    "VALUES (%s, %s) RETURNING episode_id::text",
+                    (t, card)).fetchone()[0]
+                self.assertEqual(paging._page(
+                    machine, tenant_id=t, subject_kind="emergency_handoff",
+                    subject_id=episode, card_id=card, contact_ref=SEAT_PRIMARY,
+                    channel="seam", ack_minutes=1, extra={}), 1)
+                page = self.owner.execute(
+                    "SELECT page_id::text FROM spine.pages "
+                    "WHERE tenant_id = %s AND subject_id = %s",
+                    (t, episode)).fetchone()[0]
+                wire = _FakeWire()
+                self._beat(machine, t, wire=wire)
+                self.assertEqual([ep for ep, _b, _r in wire.sent], [EP_PRIMARY])
+                if name == "inactive":
+                    self.owner.execute(
+                        "UPDATE spine.operators SET active = false "
+                        "WHERE tenant_id = %s AND handle = %s", (t, SEAT_BACKUP))
+                if name == "shield":
+                    self.owner.execute(
+                        "INSERT INTO spine.operator_roles (tenant_id, handle, "
+                        "role, zone, granted_by) VALUES (%s, %s, "
+                        "'shield_officer', NULL, 'fixture-c4e')",
+                        (t, SEAT_BACKUP))
+                made[name] = (t, page)
+        finally:
+            self.owner.execute(set_clock, (clock,))
+        pages = [page for _t, page in made.values()]
+        bound = time.monotonic() + 90
+        while not self.owner.execute(
+                "SELECT bool_and(ack_deadline < clock_timestamp()) "
+                "FROM spine.pages WHERE page_id = ANY(%s::uuid[])",
+                (pages,)).fetchone()[0]:
+            self.assertLess(time.monotonic(), bound, "a deadline never passed")
+            time.sleep(0.5)
+        cls._emergencies = made
+        return made
+
+    def _worker_beat(self, tenant: str) -> list[str]:
+        """One beat of the real worker with no calendar window, so only the
+        handoff organ can seal the page. Returns the endpoints it texted."""
+        wire = _FakeWire()
+        out = worker.beat(self._app_conn(tenant), tenant_id=tenant,
+                          adapter=wire, window_at=None,
+                          claimant="fictional-c4e")
+        self.assertNotIn("emergency_handoff", out["errors"], out)
+        self.assertEqual(out["emergency_handoff"]["failures"], [], out)
+        self.assertNotIn("page_delivery", out["errors"], out)
+        return [ep for ep, _b, _r in wire.sent]
+
+    def _stale_seals(self, tenant: str, page: str) -> list[str]:
+        return [c for (c,) in self.owner.execute(
+            "SELECT payload->>'cascade' FROM spine.event_staging "
+            "WHERE tenant_id = %s AND literal = 'page.stale_escalated' "
+            "  AND payload->>'page_id' = %s", (tenant, page)).fetchall()]
+
+    def _phase(self, tenant: str, page: str) -> str:
+        return self.owner.execute(
+            "SELECT phase FROM spine.page_deliveries "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (tenant, page)).fetchone()[0]
+
+    def test_11_an_unanswered_emergency_page_reaches_the_backup_who_answers(self):
+        """RED if `handoff._page_stale` seals `"cascade": "none_configured"`
+        again (nobody is texted), or if `spine.eh_page_fact` comes to compare
+        the seal with today's roster (the last answer is refused)."""
+        t, page = self._overdue_emergencies()["backup"]
+        self.assertEqual(self._worker_beat(t), [EP_BACKUP])
+        self.assertEqual(self._stale_seals(t, page), ["backup"])
+        self.assertEqual(self._phase(t, page), "backup")
+        # The backup's own deadline passes: the manual path is asked for.
+        self.owner.execute(
+            "UPDATE spine.page_deliveries "
+            "SET escalated_at = escalated_at - interval '2 hours', "
+            "    backup_deadline = backup_deadline - interval '2 hours' "
+            "WHERE tenant_id = %s AND page_id = %s", (t, page))
+        self.assertEqual(self._worker_beat(t), [])
+        self.assertEqual(self._phase(t, page), "manual_required")
+        # A roster without them does not take back the page they were sent.
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY)
+        r = self._as(t, SEAT_BACKUP, "POST",
+                     f"/api/console/pages/{page}/acknowledge", {})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.owner.execute(
+            "SELECT contact_ref, acked_by FROM spine.pages "
+            "WHERE tenant_id = %s AND page_id = %s", (t, page)).fetchone(),
+            (SEAT_PRIMARY, SEAT_BACKUP))
+
+    def test_12_without_a_backup_the_manual_path_is_asked_for_at_once(self):
+        """RED if `handoff._page_stale` seals a fixed `backup`."""
+        t, page = self._overdue_emergencies()["no backup"]
+        self.assertEqual(self._worker_beat(t), [])
+        self.assertEqual(self._stale_seals(t, page), ["none_configured"])
+        self.assertEqual(self._phase(t, page), "manual_required")
+
+    def test_13_a_backup_who_may_not_be_paged_is_not(self):
+        """RED if the non-appeal reads of `paging._cascade` lose their
+        `_non_appeal_seat_eligible_sql(...)` line."""
+        for name in ("implicated", "inactive", "shield"):
+            with self.subTest(backup=name):
+                t, page = self._overdue_emergencies()[name]
+                self.assertEqual(self._worker_beat(t), [])
+                self.assertEqual(self._stale_seals(t, page), ["none_configured"])
+                self.assertEqual(self._phase(t, page), "manual_required")
+
+    def test_14_the_page_lanes_sweep_seals_an_emergency_page_and_those_behind_it(self):  # noqa: E501
+        """RED (a refusal out of the sweep) if the restated
+        `spine.eh_page_fact` expects only `none_configured` again."""
+        t, page = self._overdue_emergencies()["sweep"]
+        behind = [self._seed_page_row(
+            t, card_id=self._seed_card(t, shield_level="default"),
+            contact_ref=SEAT_PRIMARY, overdue=True) for _ in range(2)]
+        self.assertEqual(
+            paging.sweep_stale_pages(self._app_conn(t), tenant_id=t), 3)
+        for each in (page, *behind):
+            self.assertEqual(self._stale_seals(t, each), ["backup"])
+
+    def test_15_the_database_admits_two_words_and_no_third(self):
+        """RED if the restated `spine.eh_page_fact` takes the seal's own word
+        (`jsonb_build_object('cascade',j->'cascade')`)."""
+        t, page = self._overdue_emergencies()["words"]
+        machine = self._app_conn(t)
+        card, episode, deadline = self.owner.execute(
+            "SELECT card_id::text, subject_id::text, ack_deadline "
+            "FROM spine.pages WHERE page_id = %s", (page,)).fetchone()
+
+        def seal(**cascade):
+            with machine.transaction() as tx:
+                machine.execute(
+                    "UPDATE spine.pages SET stale_sealed_at = now() "
+                    "WHERE tenant_id = %s AND page_id = %s", (t, page))
+                machine.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, "
+                    "'page.stale_escalated', %s)",
+                    (t, card, json.dumps({
+                        "page_id": page, "subject_kind": "emergency_handoff",
+                        "subject_id": episode,
+                        "ack_deadline": deadline.isoformat(), **cascade,
+                        "_actor": {"type": "system_job",
+                                   "ref": "paging.sweep"}})))
+                machine.execute("SET CONSTRAINTS ALL IMMEDIATE")
+                raise psycopg.Rollback(tx)
+
+        for word in ("backup", "none_configured"):
+            seal(cascade=word)
+        for cascade in ({"cascade": "manager"}, {"cascade": None},
+                        {"cascade": ["backup"]}, {}):
+            with self.subTest(cascade=cascade):
+                with self.assertRaises(psycopg.Error) as got:
+                    seal(**cascade)
+                self.assertEqual(got.exception.diag.constraint_name,
+                                 "eh_page_binding")
 
 
 if __name__ == "__main__":

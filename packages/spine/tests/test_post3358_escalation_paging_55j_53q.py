@@ -54,6 +54,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
+import json
 import math
 import pathlib
 import sys
@@ -214,8 +215,9 @@ class _ScriptedCursor:
         self.calls.append((sql, params))
         if sql.upper().startswith("SET TRANSACTION "):
             self._result = None
-            return
+            return self
         self._result = self._handler(sql, params)
+        return self
 
     def fetchone(self):
         return self._result
@@ -1702,6 +1704,65 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
         msg = str(ctx.exception)
         self.assertEqual(msg, "the wire raised OSError")
         self.assertNotIn(EP_PRIMARY, msg)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# An unanswered emergency page goes to the campus's named backup
+# ═══════════════════════════════════════════════════════════════════════════
+class UnansweredEmergencyPageTest(unittest.TestCase):
+    def test_the_stale_seal_says_what_the_roster_says(self):
+        """RED if `_page_stale` seals a fixed word, or asks without the page
+        or the card (the seats that may not be paged hang on both)."""
+        from packages.spine.triage import handoff
+
+        for found, word in (((1,), "backup"), (None, "none_configured")):
+            with self.subTest(word=word):
+                asked, staged = [], []
+
+                def handler(sql, params, found=found):
+                    if sql.startswith("UPDATE spine.pages SET stale_sealed_at"):
+                        return (CARD_ID, FIXED_NOW)
+                    if "FROM spine.oncall_roster r" in sql:
+                        asked.append(params)
+                        return found
+                    if sql.startswith("INSERT INTO spine.event_staging"):
+                        staged.append(json.loads(params[3]))
+                        return None
+                    raise AssertionError(f"unexpected SQL: {sql}")
+
+                counts = {"stale": 0}
+                with mock.patch.object(handoff, "_pre"), \
+                        mock.patch.object(handoff, "_rows"):
+                    handoff._page_stale(_ScriptedConn(handler), TENANT_A,
+                                        PAGE_ID, TASK_ID, counts)
+                self.assertEqual([s["cascade"] for s in staged], [word])
+                self.assertEqual(
+                    [(a["t"], a["page_id"], a["card_id"]) for a in asked],
+                    [(TENANT_A, PAGE_ID, CARD_ID)])
+                self.assertEqual(counts, {"stale": 1})
+
+    def test_the_restated_page_fact_is_0127_s_text_but_one_line(self):
+        """RED if either file's function drifts, or a third migration
+        defines it. Found by its stem, so a renumbering changes nothing."""
+        folder = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+        found = {}
+        for path in sorted(folder.glob("*.sql")):
+            text = path.read_text(encoding="utf-8")
+            if "FUNCTION spine.eh_page_fact(" in text:
+                start = text.index("CREATE", text.rindex(
+                    "\n", 0, text.index("FUNCTION spine.eh_page_fact(")))
+                found[path.name[5:]] = text[start:text.index("\nEND $$;", start)]
+        self.assertEqual(sorted(found), [
+            "an_unanswered_emergency_page_reaches_the_backup.sql",
+            "governed_emergency_handoff.sql"])
+        old = found["governed_emergency_handoff.sql"]
+        fixed = "jsonb_build_object('cascade','none_configured');"
+        self.assertEqual(old.count(fixed), 1)
+        self.assertEqual(
+            found["an_unanswered_emergency_page_reaches_the_backup.sql"],
+            old.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION").replace(
+                fixed, "jsonb_build_object('cascade',CASE WHEN "
+                "j->>'cascade'='backup' THEN 'backup' ELSE 'none_configured' END);"))
 
 
 if __name__ == "__main__":
