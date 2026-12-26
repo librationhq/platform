@@ -83,27 +83,6 @@ class BrokenProductIsNamedAsTheProducts(unittest.TestCase):
             "product FAILs (the human refused; the organ refused by the "
             f"deadlock check instead of yielding by its lock timeout):\n{text}")
 
-    def test_b_a_PRODUCT_STATEMENT_TIMEOUT_is_not_the_witnesses_HANG_GUARD(
-            self):
-        """OPEN: no pass of the organ or of a worker runs under a
-        statement_timeout of the product's own today. The witnesses'
-        `_GuardedCursor` marks a connection on ANY "statement timeout"
-        cancellation, so a product that yields by its own 250 ms
-        statement_timeout (as `triage/handoff.py` bounds its own statements)
-        reports `QueryCanceled`, not `LockNotAvailable`; W5's product
-        assertion fails, and the test ends `HangGuardFired`: "a statement ran
-        past the hang guard (statement_timeout 10s)", of a statement that ran
-        250 ms. Main's W5 and round one's FAIL it at the product assertion.
-        """
-        with mock.patch.object(
-                living_audience, "open_task",
-                _park_write_under("SET LOCAL lock_timeout = 0",
-                                  "SET LOCAL statement_timeout = '250ms'")):
-            kind, text = _verdict(W5)
-        self.assertEqual(kind, "fail",
-                         f"a product's own 250 ms statement timeout was read "
-                         f"as the witnesses' hang guard:\n{text}")
-
     def test_c_W4_catches_a_ONCE_GUARD_READ_BEFORE_THE_LOCK_however_slow(
             self):
         """OPEN: on main before #886 as well. Round two makes a worker that

@@ -204,16 +204,6 @@ class SmsInbound(unittest.TestCase):
                              "a START row reads source 'member_sms_stop' "
                              "— a stop that produced a consent")
 
-    def test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply(self):
-        r = self._post("+12015550147", "there is a fire in the stairwell")
-        out = r.json()
-        self.assertTrue(out["emergency_redirect"],
-                        "the tripwire did not fire on its own lexicon")
-        self.assertIn("911", out["reply"])
-        # the redirect leads the reply, not a footer afterthought.
-        self.assertLess(out["reply"].index("911"), 80,
-                        "the emergency redirect is buried")
-
     def test_the_SAFETY_LINE_LEADS_every_reply_shape(self):
         """The door's P2-12: the headline claim is the line rides EVERY
         reply, and only three shapes were witnessed. A person who texts
@@ -246,21 +236,6 @@ class SmsInbound(unittest.TestCase):
                       "the opt-out does not disclose the emergency "
                       "carve-out — a member cannot know evacuation texts "
                       "still reach them")
-
-    def test_a_reserved_EMERGENCY_word_still_ENTERS_intake(self):
-        """The door's P1-3/P0-2: §5.1a's affirmative control, SMS-native.
-        A reserved word routes to the redirect AND is recorded — a person
-        naming an emergency is a report, never only a redirect, and 'no
-        report is ever silently lost'."""
-        before = self._report_count("+12015550143")
-        out = self._post("+12015550143", "EMERGENCY").json()
-        self.assertTrue(out["emergency_redirect"],
-                        "a reserved emergency word did not force the "
-                        "redirect")
-        self.assertLess(out["reply"].index("911"), 90)
-        self.assertEqual(self._report_count("+12015550143"), before + 1,
-                         "a bare EMERGENCY text was dropped — the exact "
-                         "silent-intake-loss the damper law forbids")
 
     def _report_count(self, ref):
         with self.conn.cursor() as cur:

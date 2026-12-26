@@ -41,7 +41,6 @@ import os
 import pathlib
 import sys
 import time
-import unicodedata
 import unittest
 import uuid
 from unittest import mock
@@ -54,6 +53,7 @@ from packages.spine import record_requests  # noqa: E402
 from packages.spine.api import app as api  # noqa: E402
 from packages.spine.api import ask_door, oidc, receipt_door, session  # noqa: E402
 from packages.spine.intake import tripwire  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 
 TENANT_ID = "00000000-0000-4000-8000-000000005351"
 OPERATOR_ID = "00000000-0000-4000-8000-000000005352"
@@ -367,11 +367,16 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
                 return getattr(self._inner, name)
 
         bomb = "\ufdfa" * 20_000
-        # Hardware-normalized CPU baseline (immune to 4-process CI wall-clock preemption)
-        t_nfkd0 = time.process_time()
-        unicodedata.normalize("NFKD", bomb)
-        nfkd_cpu = max(time.process_time() - t_nfkd0, 0.005)
-        cpu_cap = max(1.0, nfkd_cpu * 30.0)
+        # The work of each scan is counted in lines of Python: a text without an ASCII letter leaves after the same few
+        # lines at any length (216 measured), the others take at most 64 lines for each character. Neither grows
+        # with a busy machine. What a regex costs shows in no line: step 5 bounds that.
+        few = 1_000
+        scans = []
+
+        def scan(text, lines, of=tripwire.tripwire_hit):
+            scans.append((of, text))
+            with work_count.lines(lines):
+                return of(text)
 
         # 1. Pure 20,000 U+FDFA (18x NFKD expansion -> 360,000 chars):
         # `_HAS_ASCII_LOWER` fast-path short-circuits before tokenizing or regex evaluation.
@@ -384,9 +389,7 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             ) as tw_words_bomb,
             mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_bomb),
         ):
-            t0 = time.process_time()
-            hit_bomb = tripwire.tripwire_hit(bomb)
-            dt_bomb = time.process_time() - t0
+            hit_bomb = scan(bomb, few)
         self.assertFalse(hit_bomb)
         self.assertEqual(
             tw_words_bomb.call_count,
@@ -394,12 +397,6 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             "pure non-ASCII U+FDFA bomb must short-circuit before _threat_words_from_dropped",
         )
         self.assertEqual(es_one_bomb.fullmatch_calls, 0)
-        self.assertLess(
-            dt_bomb,
-            cpu_cap,
-            f"tripwire_hit('\\ufdfa' * 20_000) took {dt_bomb:.3f}s CPU "
-            f"(>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
-        )
 
         # 2. Trailing crisis phrases after 19,900 U+FDFA STILL hit rapidly
         # with O(1) non-ASCII/prefix filtering (<= 5 fullmatch calls vs ~59,700 unguarded).
@@ -412,38 +409,24 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             with self.subTest(case=label):
                 es_one_case = CountingPattern(tripwire._THREAT_ES_ONE)
                 with mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_case):
-                    ts = time.process_time()
-                    res = tripwire.tripwire_hit(payload)
-                    dt = time.process_time() - ts
+                    res = scan(payload, 100 * len(payload))
                 self.assertTrue(res, f"{label}: recall lost after U+FDFA prefix")
                 self.assertLessEqual(
                     es_one_case.fullmatch_calls,
                     5,
                     f"{label}: _THREAT_ES_ONE.fullmatch called {es_one_case.fullmatch_calls} times (> 5)",
                 )
-                self.assertLess(
-                    dt,
-                    cpu_cap,
-                    f"{label}: took {dt:.3f}s CPU (>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
-                )
 
         # 3. 6x ASCII-expanding Unicode ligature U+33AF ("rad∕s2") x 20,000:
         # `_RULE_ES_ANY_P2` prefix guard rejects all 20,001 `rad`/`s2rad`/`s2` tokens in O(1).
         es_one_u33af = CountingPattern(tripwire._THREAT_ES_ONE)
         with mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_u33af):
-            t1 = time.process_time()
-            hit_u33af = tripwire.tripwire_hit("\u33af" * 20_000)
-            dt_u33af = time.process_time() - t1
+            hit_u33af = scan("\u33af" * 20_000, 100 * 20_000)
         self.assertFalse(hit_u33af)
         self.assertEqual(
             es_one_u33af.fullmatch_calls,
             0,
             f"U+33AF x 20k: _THREAT_ES_ONE.fullmatch called {es_one_u33af.fullmatch_calls} times (expected 0)",
-        )
-        self.assertLess(
-            dt_u33af,
-            cpu_cap,
-            f"U+33AF x 20k took {dt_u33af:.3f}s CPU (>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
         )
 
         # 4. spanish_entry_hit also stays fast, short-circuits pure non-ASCII, and preserves recall
@@ -456,9 +439,7 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             ) as tw_words_es_bomb,
             mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_es_bomb),
         ):
-            t2 = time.process_time()
-            hit_es_bomb = tripwire.spanish_entry_hit(bomb)
-            dt_es = time.process_time() - t2
+            hit_es_bomb = scan(bomb, few, tripwire.spanish_entry_hit)
         self.assertFalse(hit_es_bomb)
         self.assertEqual(
             tw_words_es_bomb.call_count,
@@ -466,28 +447,29 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             "spanish_entry_hit on U+FDFA bomb must short-circuit before _threat_words_from_dropped",
         )
         self.assertEqual(es_one_es_bomb.fullmatch_calls, 0)
-        self.assertLess(
-            dt_es,
-            cpu_cap,
-            f"spanish_entry_hit took {dt_es:.3f}s CPU (>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
-        )
         es_one_es_hit = CountingPattern(tripwire._THREAT_ES_ONE)
         with mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_es_hit):
-            t3 = time.process_time()
-            hit_es_tail = tripwire.spanish_entry_hit("\ufdfa" * 19_900 + " me quiere matar")
-            dt_es_hit = time.process_time() - t3
+            hit_es_tail = scan("\ufdfa" * 19_900 + " me quiere matar", 100 * 20_000, tripwire.spanish_entry_hit)
         self.assertTrue(hit_es_tail)
         self.assertLessEqual(
             es_one_es_hit.fullmatch_calls,
             5,
             f"spanish_entry_hit tail: _THREAT_ES_ONE.fullmatch called {es_one_es_hit.fullmatch_calls} times (> 5)",
         )
-        self.assertLess(
-            dt_es_hit,
-            cpu_cap,
-            f"spanish_entry_hit tail took {dt_es_hit:.3f}s CPU "
-            f"(>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
-        )
+
+        # 5. The regexes, by this thread's CPU time (one thread, no wait). The yardstick is the full expression, which
+        # the fast lexicon replaced, over two fifths of the bomb in this same process: a slow machine slows both.
+        # A scan takes a sixth of that at most; with the full expression back it takes more than twice as much.
+        part = tripwire._fold(bomb[:8_000])
+        t0 = time.thread_time()
+        self.assertIsNone(tripwire._PATTERN.search(part))
+        cap = time.thread_time() - t0
+        for of, text in scans:
+            t0 = time.thread_time()
+            of(text)
+            elapsed = time.thread_time() - t0
+            self.assertLess(elapsed, cap, f"{of.__name__}({text[:1]!a}...{text[-16:]!a}) took {elapsed:.3f}s of CPU, "
+                                          f"the full expression {cap:.3f}s for two fifths of the text")
 
     def test_every_lexicon_entry_retains_full_recall(self):
         all_entries = (
@@ -552,16 +534,16 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
 
         real_tripwire = ask_door.tripwire_hit
 
+        scan_lines: list[int] = []
+
         def _tracked_tripwire(text: str) -> bool:
             seen_during_tripwire.append(conn_active[0])
-            return real_tripwire(text)
+            with work_count.lines(10_000_000) as ran:
+                hit = real_tripwire(text)
+            scan_lines.append(ran.count)
+            return hit
 
         bomb = "\ufdfa" * 20_000
-        t_nfkd0 = time.process_time()
-        unicodedata.normalize("NFKD", bomb)
-        nfkd_cpu = max(time.process_time() - t_nfkd0, 0.005)
-        cpu_cap = max(1.5, nfkd_cpu * 40.0)
-
         payload = b"words=" + bomb.encode("utf-8")
         with (
             _clean_env(),
@@ -598,12 +580,11 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             0,
             "POST /ask/report 20k U+FDFA must short-circuit before _threat_words_from_dropped",
         )
-        self.assertLess(
-            elapsed,
-            cpu_cap,
-            f"POST /ask/report 20k U+FDFA took {elapsed:.3f}s CPU "
-            f"(>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
-        )
+        # One scan, and that one leaves after a few lines at any length (measured: 176).
+        self.assertLess(max(scan_lines), 1_000)
+        # The rest of the request, by the CPU of the whole process, for the door runs in another thread (measured:
+        # 0.02 to 0.09 s). What the scan's regexes cost is bounded by the test above.
+        self.assertLess(elapsed, 1.5, f"POST /ask/report 20k U+FDFA took {elapsed:.3f}s of CPU")
 
     def test_phase2_fictional_toctou_flip_to_false_blocks_write_and_draft_render(self):
         """[P1] If the campus flips `synthetic=True -> False` while `tripwire_hit`

@@ -430,7 +430,7 @@ class MaintainerRecovers(unittest.TestCase):
         # calls; stall a real worker process between them once AC-10's
         # kill harness exists.
         claim_for_send(self.conn, tenant_id=loop.T1, outbox_id=item,
-                       claimant="loop-worker-stalled", lease_seconds=1)
+                       claimant="loop-worker-stalled", lease_seconds=300)
         wire = loop.FakeWire()
         held = self._beat(wire=wire)
         sent += wire.sent
@@ -439,7 +439,13 @@ class MaintainerRecovers(unittest.TestCase):
                           held["dispatch"]["dispatched"],
                           held["dispatch"]["refused"]), (0, [], []))
         # … wakes past its lease, and the fence refuses it the wire.
-        time.sleep(1.5)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.outbox SET lease_expires_at = "
+                        "clock_timestamp() - interval '1 second' "
+                        "WHERE tenant_id = %s AND outbox_id = %s "
+                        "AND lease_expires_at > clock_timestamp()",
+                        (loop.T1, item))
+            self.assertEqual(cur.rowcount, 1, "the lease was not live")
         with self.assertRaises(EpochStale):
             proceed_to_wire(self.conn, tenant_id=loop.T1, outbox_id=item,
                             claimant="loop-worker-stalled")
@@ -494,7 +500,6 @@ class MaintainerRecovers(unittest.TestCase):
         self.assertIn("beat: stop requested — finishing the current organ",
                       err)
         stopped = self._health()
-        time.sleep(1.5)
         later = self._health()
         self.assertEqual(later["last_beat_at"], stopped["last_beat_at"])
         self.assertGreater(later["last_beat_age_seconds"],

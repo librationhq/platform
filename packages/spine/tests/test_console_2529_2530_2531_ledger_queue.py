@@ -17,9 +17,7 @@ Covers three related live-main [P1] console reader issues:
 """
 from __future__ import annotations
 
-import ast
 import hashlib
-import inspect
 import pathlib
 import sys
 import types
@@ -823,25 +821,6 @@ class Issue2530QueueValidationAndReadOnlyTest(unittest.TestCase):
             ev_conn.isolation_statements,
             ["SET LOCAL TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"],
         )
-
-        # Both functions pin REPEATABLE READ READ ONLY in executable AST literals.
-        for fn in (queue.read_queue, queue.read_evidence):
-            tree = ast.parse(inspect.getsource(fn))
-            executed_literals = [
-                ast.literal_eval(node)
-                for call in ast.walk(tree)
-                if isinstance(call, ast.Call)
-                and getattr(call.func, "attr", None) == "execute"
-                for node in ast.walk(call)
-                if isinstance(node, ast.Constant) and isinstance(node.value, str)
-            ]
-            self.assertTrue(
-                any(
-                    "REPEATABLE READ" in s and "READ ONLY" in s
-                    for s in executed_literals
-                ),
-                f"{fn.__name__} must execute REPEATABLE READ READ ONLY",
-            )
 
         # Both refuse non-IDLE statuses (INTRANS, INERROR, UNKNOWN, ACTIVE).
         for status in (

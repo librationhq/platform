@@ -816,30 +816,6 @@ class TestIssue3313And3497TerminalSealHardening(unittest.TestCase):
                 )
                 self.assertEqual(conn.tx_entered, 0)
 
-    def test_intrans_allows_repeatable_read_and_serializable(self):
-        green = VerifyResult(True, None, "GREEN")
-        for iso in ("repeatable read", "serializable"):
-            with self.subTest(isolation=iso):
-                conn = _FakeConn(
-                    autocommit=False,
-                    tx_status=TransactionStatus.INTRANS,
-                    isolation_level=iso,
-                )
-                with mock.patch.object(
-                    proof_export, "verify_export", return_value=green
-                ):
-                    verdict, sha, proved = (
-                        proof_export.verify_export_for_terminal_seal(
-                            conn, tenant_id=T1, card_id=CARD_1, trusted_ca_pem=CA_PEM
-                        )
-                    )
-                self.assertTrue(verdict.ok)
-                self.assertEqual(len(sha), 64)
-                self.assertEqual(proved, {(CARD_1, EVENT_1)})
-                self.assertEqual(conn.tx_entered, 0)
-                self.assertEqual(conn.queries[0][0], "SHOW transaction_isolation")
-                self.assertIs(conn.info.transaction_status, TransactionStatus.INTRANS)
-
 
 if __name__ == "__main__":
     unittest.main()

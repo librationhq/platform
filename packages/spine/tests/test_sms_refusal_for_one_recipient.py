@@ -36,6 +36,7 @@ from packages.spine.notify.provider import (  # noqa: E402
 from packages.spine.notify.twilio_shape import TwilioShapedSms  # noqa: E402
 from packages.spine.tests import sms_provider_fake as fake_module  # noqa: E402
 from packages.spine.tests.sms_provider_fake import FakeProvider  # noqa: E402
+from packages.spine.tests.timed_wire import TimedWire  # noqa: E402
 
 ACCOUNT = "fictional-account-946"
 SECRET = "fictional-secret-placeholder-946"
@@ -43,7 +44,8 @@ SENDER = "+12015550100"
 OTHER_SENDER = "+12015550101"
 TO = "+16175550142"
 BODY = "Fictional drill: a page for the on-call, ref 946."
-FAST = {"connect_seconds": 0.25, "total_seconds": 0.5}
+#: The most the adapter takes: an answer ends the send at once, so these seconds only end a hang.
+PATIENT = {"connect_seconds": 30.0, "total_seconds": 30.0}
 
 
 def _built(*parts):
@@ -74,7 +76,7 @@ FAKE_CODES = {
 FAKE_NOT_CODES = {"BODY_LIMIT", "REQUEST_LIMIT"}
 
 #: EVERY ROW OF THE ADAPTER'S TABLE (its docstring's "EVERY OUTCOME, ONE RULE") produced from the fake, plus the
-#: wall: label -> (how, class or None for an id, whole text, declared). `how` is (fates, adapter keyword changes,
+#: wall (the row about time, no answer within the deadline, has a test of its own): label -> (how, class or None for an id, whole text, declared). `how` is (fates, adapter keyword changes,
 #: endpoint, where), `where` "open" or "send".
 FATE_ROWS = {
     "wall: outside the register": (
@@ -104,8 +106,6 @@ FATE_ROWS = {
                                        "refused by the provider: HTTP 400, code 21606", False),
     "5xx": (({TO: {"fate": "server_error"}}, {}, TO, "send"), SendAmbiguous,
             "provider error after the request: HTTP 500", None),
-    "no answer within the deadline": (({TO: {"fate": "stall", "seconds": 5}}, {}, TO, "send"), SendAmbiguous,
-                                      transport.DEADLINE, None),
     "a malformed answer": (({TO: {"fate": "garbage"}}, {}, TO, "send"), SendAmbiguous, transport.MALFORMED, None),
 }
 
@@ -189,7 +189,6 @@ class RefusalForOneRecipient(unittest.TestCase):
 
     def test_the_list_is_the_invalid_number_code_alone(self):
         self.assertEqual(twilio_shape.ONE_RECIPIENT_CODES, frozenset({fake_module.INVALID_TO}))
-        self.assertEqual(fake_module.INVALID_TO, 21211)
 
     def test_every_code_the_fake_declares_and_every_listed_code_has_its_row(self):
         """A code the fake adds later, or a code added to the list, fails here until its row is decided."""
@@ -201,14 +200,14 @@ class RefusalForOneRecipient(unittest.TestCase):
         for name, (status, cls, text, declared) in sorted(FAKE_CODES.items()):
             with self.subTest(code=name):
                 code = getattr(fake_module, name)
-                adapter = _StubbedSms(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **FAST)
+                adapter = _StubbedSms(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **PATIENT)
                 adapter.answer = (status, json.dumps({"code": code, "message": "fictional"}).encode())
                 self.assert_raised(name, _raised(adapter, TO), "send", cls, text, declared)
 
     def test_statuses_and_shapes_around_the_list(self):
         for label, (status, body, cls, text, declared) in sorted(STUB_ROWS.items()):
             with self.subTest(row=label):
-                adapter = _StubbedSms(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **FAST)
+                adapter = _StubbedSms(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **PATIENT)
                 adapter.answer = (status, body)
                 self.assert_raised(label, _raised(adapter, TO), "send", cls, text, declared)
 
@@ -220,13 +219,21 @@ class RefusalForOneRecipient(unittest.TestCase):
                         with FakeProvider(account=ACCOUNT, secret=SECRET, sender=SENDER,
                                           fates=row_fates) as fake:
                             adapter = TwilioShapedSms(port=fake.port, **{
-                                "account": ACCOUNT, "secret": SECRET, "sender": SENDER, **FAST, **kw})
+                                "account": ACCOUNT, "secret": SECRET, "sender": SENDER, **PATIENT, **kw})
                             got = _raised(adapter, to)
                     else:
                         adapter = TwilioShapedSms(port=plain.port, **{
-                            "account": ACCOUNT, "secret": SECRET, "sender": SENDER, **FAST, **kw})
+                            "account": ACCOUNT, "secret": SECRET, "sender": SENDER, **PATIENT, **kw})
                         got = _raised(adapter, to)
                     self.assert_raised(label, got, where, cls, text, declared)
+
+    def test_no_answer_within_the_deadline_is_never_a_refusal(self):
+        """The table's one row about time, on a wire whose clock the test holds: the provider never answers."""
+        adapter = TwilioShapedSms(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **PATIENT)
+        with TimedWire()() as wire:
+            got = _raised(adapter, TO)
+        self.assert_raised("no answer", got, "send", SendAmbiguous, transport.DEADLINE, None)
+        self.assertEqual(wire.now, 30.0)
 
     def test_not_attempted_is_never_a_refusal(self):
         """The two "not attempted" rows: nothing listens (reached nobody), and a body that cannot be built."""
@@ -234,7 +241,7 @@ class RefusalForOneRecipient(unittest.TestCase):
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         listener.close()
-        adapter = TwilioShapedSms(port=port, account=ACCOUNT, secret=SECRET, sender=SENDER, **FAST)
+        adapter = TwilioShapedSms(port=port, account=ACCOUNT, secret=SECRET, sender=SENDER, **PATIENT)
         where, exc = _raised(adapter, TO)
         self.assertEqual((where, type(exc), str(exc)), ("open", SendNotAttempted, transport.NOT_REACHED))
         self.assertFalse(hasattr(exc, "for_one_recipient"))

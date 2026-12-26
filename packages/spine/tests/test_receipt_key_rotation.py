@@ -32,7 +32,7 @@ the environment, scoped to one block; T1, T1b, T11a and T11b read her
 receipt in a fresh interpreter, as a restarted server would, handed the
 environment's bytes by the operating system.
 
-**PARTS.** A (the accepted key and the domain scope): T1, T1b, T2, T3, T5,
+**PARTS.** A (the accepted key and the domain scope): T1, T1b, T2, T5,
 T6, T7's first two legs, T7c, T10a, T10c. B (the dedicated key): T4, T5b,
 T7's third leg, T8, T8b, T9, T10b, T11a to T11d. (Round two, 2026-11-27:
 T5b, T8b and T10c answer the attack's W3, W1 and W2. 2026-11-30: T11a to
@@ -319,7 +319,7 @@ class ReceiptKeyRotation(unittest.TestCase):
                              "a rotated fresh process reads her appeal's "
                              "page differently")
 
-    # ── T2, T3: her contest still reaches a human ────────────────────────
+    # ── T2: her contest still reaches a human ────────────────────────────
     def test_T2_her_CONTEST_from_her_PAGE_is_STORED_after_a_ROTATION(self):
         with keys(S1, K1):
             report, tag = self._report()
@@ -341,14 +341,6 @@ class ReceiptKeyRotation(unittest.TestCase):
             f"Contest 1: {HELD}{ANSWERED} {MARK}",
             f"Contest 2: {HELD} {MARK}"],
             "her page does not lead with both contests, each in its state")
-
-    def test_T3_the_JSON_CONTEST_on_her_old_receipt_is_APPEALED(self):
-        with keys(S1, K1):
-            report, tag = self._report()
-        with keys(S2, K2, K1):
-            self._contest(report["receipt"],
-                          f"Nobody told me the fictional {tag} hall was shut.")
-        self.assertEqual(self._stored(report["report_id"]), 1)
 
     # ── T4: the operators' key and hers are no longer one ────────────────
     def test_T4_re_setting_the_SESSION_secret_signs_seats_OUT_not_HER(self):

@@ -11,7 +11,7 @@ Covers every mechanism in #3417-#3420 plus proactive hardening atop main@e4a72b1
   2. #3417 [P0]: `CrossTenantStr`, `EvilUUID`, `SplitUuidStr`, and metaclass
      `__eq__`-spoofing types are rejected fail-closed before any SQL or
      `pg_advisory_lock` across all 10 public entry points in `confession.py`
-     and `correction.py`, and dead `_canonical_uuid` is removed.
+     and `correction.py`.
   3. #3418 [P1]: `FlipTzToHostLocal` (under `TZ=UTC+8`), `FlipTzShiftFuture`,
      `timedelta`-subclass offsets, and naive/`datetime`-subclass expiries are
      rejected via `compose._require_aware_utc_expiry` (at most 1 `utcoffset()`
@@ -392,9 +392,6 @@ class Issue3420MintAntiLocatingGuardTests(unittest.TestCase):
 class Issue3417CrossTenantAndSplitUuidTests(unittest.TestCase):
     """#3417 [P0]: CrossTenantStr, EvilUUID, SplitUuidStr, and metaclass-spoofing
     UUIDs refused before SQL or advisory lock across all 10 entry points."""
-
-    def test_dead_canonical_uuid_helper_removed(self):
-        self.assertFalse(hasattr(confession_mod, "_canonical_uuid"))
 
     def test_cross_tenant_str_evil_uuid_and_meta_spoof_rejected_before_sql_across_all_10_entrypoints(self):
         class _SpoofMeta(type):

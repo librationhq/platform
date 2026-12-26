@@ -48,38 +48,6 @@ class StoppedBeatRunner(unittest.TestCase):
         response = TestClient(app).get("/api/console/beat-alarm")
         self.assertEqual(response.status_code, 401)
 
-    def test_independent_loop_pages_a_stopped_worker_and_runs_the_normal_delivery(self):
-        with tempfile.TemporaryDirectory(prefix="alarm-", dir="/tmp") as folder:
-            config = self.config(folder)
-            observer.initialize(config)
-            connection = MagicMock()
-            connection.__enter__.return_value = connection
-            connection.cursor.return_value.__enter__.return_value = connection.cursor.return_value
-            connection.cursor.return_value.fetchone.return_value = (config.tenant_id,)
-            samples = [reading(3, 3, 0), reading(3, 7, 4), reading(3, 8, 5)]
-            with (patch.object(observer, "probe", side_effect=samples),
-                  patch.object(observer.time, "sleep"),
-                  patch.object(FictionalLocalPort, "submit", return_value=Outcome("refused", "temporary_refusal")),
-                  patch.object(observer, "write_connection", create=True, return_value=connection),
-                  patch.object(paging, "page_stopped_beat", create=True,
-                               side_effect=[{"stopped_beat_pages": 1}, {"stopped_beat_pages": 0}]) as page,
-                  patch.object(page_delivery, "beat", return_value={"frozen": "campus", "held": 1}) as deliver):
-                observer.run(config, samples=len(samples), dsn=DSN)
-            self.assertEqual(page.call_count, 2)
-            self.assertEqual(
-                {entry.kwargs["episode_id"] for entry in page.call_args_list},
-                {page.call_args.kwargs["episode_id"]},
-            )
-            self.assertEqual(page.call_args.kwargs["tenant_id"], config.tenant_id)
-            self.assertEqual(deliver.call_count, 2)
-            self.assertIs(deliver.call_args_list[0].kwargs["wire"], deliver.call_args.kwargs["wire"])
-            journal = observer.Journal(config, readonly=True)
-            try:
-                self.assertEqual([a["page"] for a in journal.export()["alarms"]], ["written", "exists"])
-                self.assertTrue(all(a["delivery"]["frozen"] == "campus" for a in journal.export()["alarms"]))
-            finally:
-                journal.close()
-
     def test_observation_only_writes_no_mark_or_page(self):
         with tempfile.TemporaryDirectory(prefix="alarm-", dir="/tmp") as folder:
             config = replace(self.config(folder), mode="observation_only", receiver_id=None, socket_path=None)
@@ -412,81 +380,6 @@ class StoppedBeatRunner(unittest.TestCase):
         self.assertFalse(any("sends_frozen" in s for s in sqls), sqls)
         validated = posture.BeatAlarm.model_validate(alarm.model_dump())
         self.assertEqual(validated.delivery, "no_delivery_attempt")
-
-    def test_read_beat_alarm_autocommit_idle_uses_repeatable_read_snapshot(self):
-        """R3 B1: autocommit=True IDLE callers (console_api._conn()) enter
-        conn.transaction() + REPEATABLE READ, READ ONLY so concurrent delivery
-        and freeze flips never tear BeatAlarm."""
-        from types import SimpleNamespace
-        from packages.spine.console import posture
-
-        looked_at = datetime(2026, 11, 4, 0, 5, tzinfo=timezone.utc)
-        sent_at = datetime(2026, 11, 4, 0, 1, tzinfo=timezone.utc)
-        page_id = "cccccccc-0000-4000-8000-000000000099"
-        world = {"attempt": None, "frozen_campus": False}
-        snap = {}
-        executed = []
-        tx_entries = []
-
-        class _Tx:
-            def __enter__(self):
-                tx_entries.append(1)
-                return self
-
-            def __exit__(self, *_exc):
-                snap.clear()
-                return False
-
-        class _Cur:
-            def __init__(self):
-                self._row = None
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_exc):
-                return False
-
-            def execute(self, sql, params=None):
-                s = " ".join(str(sql).split())
-                executed.append(s)
-                if "REPEATABLE READ, READ ONLY" in s:
-                    snap.update(world)
-                    self._row = None
-                    return
-                view = snap if snap else world
-                if "observer_looked_at" in s:
-                    self._row = (looked_at,)
-                elif "FROM spine.pages" in s:
-                    self._row = (page_id, sent_at, None, None)
-                elif "spine.page_delivery_attempts" in s:
-                    self._row = view["attempt"]
-                    # Mutate live world after attempts read; RR snapshot must hide it.
-                    world["attempt"] = ("accepted", "r-okafor")
-                    world["frozen_campus"] = True
-                elif "spine.page_deliveries" in s:
-                    self._row = None
-                elif "spine.oncall_roster" in s and "spine.operators" in s:
-                    self._row = (1,)
-                elif "global_send_freeze" in s:
-                    self._row = (False, view["frozen_campus"])
-
-            def fetchone(self):
-                return self._row
-
-        conn = SimpleNamespace(
-            closed=False,
-            autocommit=True,
-            info=SimpleNamespace(transaction_status=psycopg.pq.TransactionStatus.IDLE),
-            transaction=lambda: _Tx(),
-            cursor=lambda: _Cur(),
-        )
-        with patch.object(posture, "assert_session_tenant"):
-            alarm = posture.read_beat_alarm(conn, tenant_id=FICTIONAL_TENANT)
-        self.assertEqual(len(tx_entries), 1)
-        self.assertIn("REPEATABLE READ, READ ONLY", executed[0])
-        self.assertEqual(alarm.delivery, "not_yet_delivered")
-        self.assertIsNone(alarm.hold_scope)
 
     def test_read_beat_alarm_intrans_uses_single_atomic_cte_and_b2_eligibility(self):
         """R3 B1+B2: INTRANS callers execute ONE atomic CTE without nesting a

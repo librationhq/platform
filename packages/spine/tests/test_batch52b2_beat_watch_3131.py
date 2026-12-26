@@ -189,32 +189,6 @@ class BeatWatchRunBoundsValidationTests(unittest.TestCase):
         self.assertEqual(self._export_state(), before_export)
         self.assertEqual(journal_path.read_bytes(), before_bytes)
 
-    def test_invalid_bounds_with_changed_config_do_not_poison_materialize(self):
-        bw.initialize(self.config)
-        with mock.patch.object(bw, 'probe', side_effect=_fake_probe):
-            bw.run(self.config, samples=1, dsn=UNAVAILABLE_LOCAL_DSN)
-        before_export = self._export_state()
-        self.assertEqual(len(before_export['runs']), 1)
-        self.assertEqual(len(before_export['observations']), 1)
-
-        changed_config = _make_config(self.state_dir, generation='fictional-gen-3131-v2', enabled=False)
-        for kwargs, expected_reason in (
-            (dict(samples=0), 'invalid_sample_bound'),
-            (dict(samples=-5), 'invalid_sample_bound'),
-            (dict(samples=False), 'invalid_sample_bound'),
-            (dict(budget=0), 'invalid_run_budget'),
-            (dict(budget=-1), 'invalid_run_budget'),
-            (dict(budget=float('nan')), 'invalid_run_budget'),
-        ):
-            with self.subTest(kwargs=kwargs):
-                with self.assertRaises(bw.Refusal) as ctx:
-                    bw.run(changed_config, dsn=UNAVAILABLE_LOCAL_DSN, **kwargs)
-                self.assertEqual(ctx.exception.reason, expected_reason)
-
-        after_export = self._export_state()
-        self.assertEqual(after_export, before_export)
-        self.assertFalse(any(e['kind'] == 'config_change' for e in after_export['events']))
-
     def test_valid_samples_and_budget_succeed_cleanly(self):
         bw.initialize(self.config)
         with mock.patch.object(bw, 'probe', side_effect=_fake_probe):

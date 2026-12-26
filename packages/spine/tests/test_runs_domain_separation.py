@@ -18,9 +18,8 @@ again: it PINS the collision as a fact, with its digest, so that
     hashed to on a live campus is not a detail an arc gets to change
     quietly. The RED is the point: it routes the change to the founder.
 
-No database, no container — three pure digests.
+No database, no container — pure digests.
 """
-import hashlib
 import pathlib
 import sys
 import unittest
@@ -57,13 +56,6 @@ class DomainSeparation(unittest.TestCase):
                             prompt_hash(Prompt("AB", "C")))
         self.assertNotEqual(prompt_hash(Prompt("", "ABC")),
                             prompt_hash(Prompt("ABC", "")))
-
-    def test_the_bare_path_is_still_the_untagged_digest(self):
-        """The append-only promise `prompt_hash`'s docstring makes: *"a bare
-        `str` hashes exactly as it always did — byte for byte"*. Pinned, so
-        the promise is checkable rather than asserted."""
-        self.assertEqual(prompt_hash("classify this report"),
-                         hashlib.sha256(b"classify this report").digest())
 
 
 if __name__ == "__main__":

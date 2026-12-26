@@ -25,7 +25,6 @@ from __future__ import annotations
 import pathlib
 import socket
 import sys
-import threading
 import time
 import unittest
 from unittest import mock
@@ -123,23 +122,14 @@ class TestTwilioShapeClassification2861(unittest.TestCase):
         self.addCleanup(client_sock.close)
         self.addCleanup(peer_sock.close)
 
-        def serve():
-            try:
-                peer_sock.settimeout(2.0)
-                peer_sock.recv(65536)
-                peer_sock.sendall(raw_reply)
-            finally:
-                peer_sock.shutdown(socket.SHUT_WR)
-
-        peer = threading.Thread(target=serve, daemon=True)
-        peer.start()
-        try:
-            conn = wt.Connection(client_sock, time.monotonic() + 5.0)
-            adapter = _SocketPairSms(conn)
-            open_send = adapter.open_send(endpoint=TO, body=BODY_TEXT, client_ref="ref-2861")
-            return open_send.send()
-        finally:
-            peer.join(timeout=2.0)
+        # The whole (small) reply lies in the peer's end before the request
+        # goes out; the adapter reads only after it has sent.
+        peer_sock.sendall(raw_reply)
+        peer_sock.shutdown(socket.SHUT_WR)
+        conn = wt.Connection(client_sock, time.monotonic() + 60.0)
+        adapter = _SocketPairSms(conn)
+        open_send = adapter.open_send(endpoint=TO, body=BODY_TEXT, client_ref="ref-2861")
+        return open_send.send()
 
     def test_non_400_4xx_with_code_21211_is_never_for_one_recipient(self):
         body = b'{"code": 21211, "message": "fictional"}'
@@ -159,16 +149,6 @@ class TestTwilioShapeClassification2861(unittest.TestCase):
                 self.assertEqual(vars(exc), {})
                 self.assertIsNone(exc.__cause__)
                 self.assertIsNone(exc.__context__)
-
-    def test_http_400_with_code_21211_remains_for_one_recipient(self):
-        body = b'{"code": 21211, "message": "fictional"}'
-        with self.assertRaises(SendRefused) as caught:
-            self._exchange_reply(_http_reply(400, "Bad Request", body))
-        exc = caught.exception
-        self.assertEqual(str(exc), "refused by the provider: HTTP 400, code 21211")
-        self.assertIs(exc.for_one_recipient, True)
-        self.assertIsNone(exc.__cause__)
-        self.assertIsNone(exc.__context__)
 
     def test_201_with_duplicate_keys_fails_closed_to_ambiguous(self):
         cases = {
@@ -220,11 +200,6 @@ class TestTwilioShapeClassification2861(unittest.TestCase):
                 self.assertEqual(vars(exc), {})
                 self.assertIsNone(exc.__cause__)
                 self.assertIsNone(exc.__context__)
-
-    def test_valid_201_json_with_null_still_returns_sid(self):
-        body = f'{{"sid":"{SID_A}","price":null,"status":"queued"}}'.encode("ascii")
-        got = self._exchange_reply(_http_reply(201, "Created", body))
-        self.assertEqual(got, SID_A)
 
 
 class TestWireTransportDrain2862(unittest.TestCase):

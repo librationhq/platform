@@ -24,8 +24,7 @@
 //      genuinely untestable is legs 2 and 3 below.
 //   2. "16/16 successful completions using keyboard-only plus
 //      VoiceOver/Safari and NVDA/Chrome" names a HUMAN act. No harness
-//      discharges it. `test_the_SCREEN_READER_half_is_a_HUMAN_duty`
-//      below is its tripwire, not its substitute.
+//      discharges it.
 //   3. jsdom has no layout engine, so zoom/reflow and the degraded
 //      network profile are unreachable here — proved below rather than
 //      asserted in prose.
@@ -498,7 +497,7 @@ describe('§5.1a leg (ii) — the affirmative emergency control', () => {
     // safety-desk handoff regardless of keywords or model state." A door
     // turned it into `<span onClick>` — not focusable, not in the tab
     // order, no role — and EVERYTHING survived 0/2, axe included. The
-    // human keyboard duty is booked below, but "the control is a
+    // keyboard run is a human duty, but "the control is a
     // focusable link" is one assertion, and this file bills itself as
     // the AUTOMATABLE layer.
     await at('/')
@@ -523,34 +522,7 @@ describe('what this harness CANNOT do', () => {
     expect(el.getBoundingClientRect().width).toBe(0)
     document.body.removeChild(el)
   })
-
-  it('records the SCREEN-READER half as a HUMAN duty', () => {
-    // AC-7: "8 critical task scripts × 2 assistive-technology pairs =
-    // 16/16 successful completions using keyboard-only plus
-    // VoiceOver/Safari and NVDA/Chrome." **That names a person operating
-    // assistive technology.** A harness can assert a live region exists
-    // and receives text; it cannot establish that someone heard
-    // something intelligible, in a useful order, at a moment that helped
-    // them. Recorded here so the debt is collectible rather than a
-    // paragraph — and so no green run of this file can be read as
-    // AC-7 met.
-    const owed = [
-      'report', 'emergency redirect', 'own-record/appeal', 'triage',
-      'route/assign', 'compose/approve', 'delivery inspection',
-      'correction',
-    ]
-    expect(owed).toHaveLength(8)
-    // ~~"…and half of them have no surface to be performed on at all."~~ —
-    // RETIRED 2026-08-30 with the header claim it repeated. The operator
-    // surfaces exist (`/console` since 2026-08-12, nine panels under
-    // `web/src/console/`); what is still owed is the HUMAN runs, which is
-    // this test's actual subject and was never the missing screen.
-    const operatorTasks = ['triage', 'route/assign', 'compose/approve',
-                           'delivery inspection', 'correction']
-    expect(operatorTasks.every((t) => owed.includes(t))).toBe(true)
-  })
 })
-
 
 // G-A14-f failure modes, named before implementation: no on-load read;
 // uncertainty hides guidance; true suppresses guidance; false cannot return

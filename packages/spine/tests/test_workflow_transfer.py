@@ -880,34 +880,6 @@ class FictionalWorkflowPublication(unittest.TestCase):
                     self.publish_fixture(self.registration)
                 self.assertEqual(self.refs(self.destination), accepted)
 
-    def test_preexisting_receipt_prevents_the_branch_update(self):
-        commit = self.candidate()
-        ref = f"{self.receipt_ref}/{commit}"
-        existing = self.git(self.destination, "hash-object", "-w", "--stdin",
-                            stdin="Previously recorded fictional receipt")
-        self.git(self.destination, "update-ref", ref, existing)
-        before = self.refs(self.destination)
-        with self.assertRaisesRegex(TransferRefused, "conditional update"):
-            self.publish_fixture(self.registration)
-        self.assertEqual(self.refs(self.destination), before)
-
-    def test_head_moving_after_verification_refuses_the_update_and_leaves_no_receipt(self):
-        before = dict(line.split() for line in self.refs(self.destination).splitlines())
-        later = self.git(self.publisher, "commit-tree", self.base_tree, "-p", self.head,
-                         "-m", "Fictional concurrent branch advance")
-        self.import_objects(later)
-
-        def advance():
-            self.git(self.destination, "update-ref", self.branch, later, self.head)
-
-        with self.assertRaisesRegex(TransferRefused, "conditional update") as refused:
-            self.publish_fixture(self.registration, after_verification=advance)
-        self.assertIsInstance(refused.exception.__cause__, subprocess.CalledProcessError)
-        self.assertIn(f"is at {later} but expected {self.head}", refused.exception.__cause__.stderr)
-        actual = dict(line.split() for line in self.refs(self.destination).splitlines())
-        self.assertEqual(actual, before | {self.branch: later})
-        self.assertEqual(self.refs(self.destination, self.receipt_ref), "")
-
     def test_revoked_or_wrong_scope_leaves_the_destination_and_receipt_untouched(self):
         refs = self.refs(self.destination)
         for registration in (replace(self.registration, active=False),

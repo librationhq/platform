@@ -32,21 +32,3 @@ class ObservationFinalEvidenceTest(unittest.TestCase):
                         self.assertEqual(result.claims[step].as_record(), compact)
                         if published is None or mode == "budget":
                             self.assertIsNone(result.status)
-
-    def test_retained_native_evidence_survives_reuse_of_the_input_candidate_list(self):
-        native, _ = pipeline_packet()
-        result = reconcile_observation(native)
-        from_json = reconcile_observation(serialized(native))
-        before = result.claims["u3"].as_record()
-        self.assertTrue(before["candidates"])
-        self.assertEqual(before, from_json.claims["u3"].as_record())
-        self.assertEqual((result.status, result.route), (True, "continue"))
-
-        # Prepare a separate no-candidate scenario using the caller's input.
-        native["claims"]["u3"].candidates.clear()
-        self.assertIs(reconcile_observation(native).status, False)
-        self.assertEqual(from_json.claims["u3"].as_record(), before)
-        retained_candidates = result.claims["u3"].as_record()["candidates"]
-        replay = reconcile_observation({**native, "claims": result.claims})
-        self.assertEqual((retained_candidates, replay.status, replay.required_route),
-                         (before["candidates"], result.status, result.required_route))

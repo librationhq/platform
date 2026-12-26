@@ -36,6 +36,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
     CONFLICT_MATRIX, Created, CreateRequest, DIVERGENT_STATUS,
@@ -1707,26 +1708,34 @@ class WorkOrderTest(unittest.TestCase):
         was doing". This is that promise, measured."""
         card, wo, ref = self._linked()
         answer = PollResult(their_ref=ref, status="in_progress")
-        gate = threading.Barrier(2)
-        outcomes = []
+        # The two polls meet at the write transaction's first act, the card
+        # lock: both have read the old state and neither holds anything.
+        gate = threading.Barrier(2, timeout=lock_waits.HANG)
+        outcomes, refusals = [], []
+
+        class MeetAtTheCard(psycopg.Cursor):
+            def execute(self, query, params=None, **kw):
+                if str(query).startswith("SELECT base, resolve FROM spine.cards"):
+                    gate.wait()
+                return super().execute(query, params, **kw)
 
         def poll():
-            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with psycopg.connect(db_util.DSN, autocommit=True,
+                                 cursor_factory=MeetAtTheCard) as conn:
                 with conn.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, "
                                 "false)", (T1,))
-                gate.wait(timeout=20)
                 try:
                     outcomes.append(record_poll(conn, tenant_id=T1,
                                                 wo_id=wo, result=answer))
-                except ValueError:
+                except ValueError as exc:
                     outcomes.append("refused")
+                    refusals.append(str(exc))
 
-        threads = [threading.Thread(target=poll) for _ in range(2)]
+        threads = [threading.Thread(target=poll, daemon=True) for _ in range(2)]
         for th in threads:
             th.start()
-        for th in threads:
-            th.join(timeout=30)
+        lock_waits.finish(self, *threads)
         sealed = [lit for lit, _ in self._seals(card)
                   if lit == "workorder.status_changed"]
         self.assertEqual(
@@ -1736,29 +1745,13 @@ class WorkOrderTest(unittest.TestCase):
             "the harm the cadence suppression cures, arriving by the "
             "other door.")
         # EXACTLY ONE poll effected the change; the loser did NOT write a
-        # second time. The loser is honest by EITHER road, and which road
-        # is a race the OS scheduler runs, not a property of the code: a
-        # true CAS collision refuses LOUDLY ("refused"); a loser the
-        # scheduler lets arrive AFTER the winner committed sees the row
-        # already carrying its own answer and returns the idempotent
-        # "unchanged" — no second seal, the same fact. The old assertion
-        # demanded "refused" specifically and so depended on an
-        # interleaving nothing guarantees; under the sharded gate's CPU
-        # contention the stagger is common and it flaked. The load-bearing
-        # invariant is the one above (sealed == 1, no double-write in a
-        # store that forbids repair) plus this: never TWO winners — which
-        # is the exact mutation this witness exists to catch (a widened CAS
-        # letting both write would read ['status_synced','status_synced']
-        # here AND sealed == 2 above). This is the bounce-race door's own
-        # lesson: pin the fact the record must keep, not the timing.
-        self.assertEqual(
-            outcomes.count("status_synced"), 1,
-            f"outcomes were {outcomes}: exactly one poll must win the "
-            "change — two winners is the widened-CAS harm (it would read "
-            "['status_synced','status_synced'] here AND seal twice above) "
-            "— and the loser is honest whether refused (a true collision) "
-            "or unchanged (it arrived after the winner and re-read its "
-            "own answer)")
+        # second time, and it said so. It could also answer "unchanged" when it
+        # arrived after the winner had committed; the gate above rules that
+        # order out, so here the loser is a true collision and refuses LOUDLY.
+        # A widened compare-and-set reads ['status_synced', 'status_synced']
+        # here AND seals twice above.
+        self.assertEqual(sorted(outcomes), ["refused", "status_synced"], refusals)
+        self.assertIn("moved it", refusals[0])
 
     def test_BOTH_POLL_PATHS_NAME_THE_SAME_ACTOR_and_the_ABSENT_TRACKER(self):
         """**A rider found this cured at one call site of two**, and my

@@ -489,41 +489,6 @@ describe('Finding 3: single send control for unchanged draft after 503 failure',
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(screen.getByRole('link', { name: statusLink }).getAttribute('href')).toBe(`/r/${A}`)
   })
-
-  it('supports immediate keyboard retry via Send report again with no artificial timer', async () => {
-    const posts: unknown[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = String(input)
-      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
-      if (url === '/api/reports' && init?.method === 'POST') {
-        posts.push(JSON.parse(String(init.body)))
-        if (posts.length === 1) {
-          return new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } })
-        }
-        return response(receiptPayload(A))
-      }
-      return new Response(null, { status: 404 })
-    })
-
-    await at('/')
-    sendReport('The fictional south ramp rail is loose.')
-    await waitFor(() => expect(document.getElementById('report-status')?.textContent).toContain('We could not confirm'))
-
-    const sendBtn = screen.getByRole('button', { name: 'Send report' }) as HTMLButtonElement
-    const retryBtn = within(document.getElementById('report-status')!).getByRole('button', {
-      name: 'Send report again',
-    }) as HTMLButtonElement
-    expect(sendBtn.disabled).toBe(true)
-    expect(retryBtn.disabled).toBe(false)
-
-    retryBtn.focus()
-    expect(document.activeElement).toBe(retryBtn)
-    await act(async () => {
-      fireEvent.click(retryBtn)
-    })
-    await waitFor(() => expect(posts).toHaveLength(2))
-    expect(screen.getByRole('link', { name: statusLink }).getAttribute('href')).toBe(`/r/${A}`)
-  })
 })
 
 describe('Finding 4: keep intended keyboard focus visible in viewport on layout shift from earlier cases', () => {

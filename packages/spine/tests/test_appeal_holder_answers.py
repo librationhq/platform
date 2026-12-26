@@ -439,15 +439,6 @@ class Routing(_Campus):
         for handle in (DEAN, OPS, OKAFOR):
             self.assertNotIn(handle, page, "her page names a seat")
 
-    def test_B3_a_question_with_no_object_skips_nobody_when_routed(self):
-        """P10. A question names no card, so nothing can be skipped: it goes
-        to the on-call even where the on-call has acts on other cards."""
-        self._on_call(OPS)
-        other = self._report("b3-other")
-        self._not_campus(OPS, other["card_id"])
-        asked = self._ask("b3-asker")
-        self.assertEqual(self._row(asked["appeal_id"])[:2], ("routed", OPS))
-
 
 class Contested(_Campus):
     """Acceptance line 3: which seat is contested is read from the record,

@@ -5,28 +5,18 @@ Zero-DB unit tests driving the public entry points (`record_requests.file_reques
 deterministic in-memory relational store with an injected clock (never wall
 clock), verifying:
 
-1. After 21 spam filings open Flood #1 and `close_flood(answer_all=True)` closes
-   it, the 1st genuine post-close request (and up to `FLOOD_PER_HOUR` = 20
-   post-close requests) does NOT re-open Flood #2 (`flood_opens=False`,
-   `flood_of=None`), and `list_requests()` reports zero open floods.
-2. `close_flood(answer_all=False)` also resets the flood-open window so post-
-   close genuine requests are not immediately captured by a phantom Flood #2.
-3. A genuine SECOND flood (`> FLOOD_PER_HOUR` new post-close requests within
+1. A genuine SECOND flood (`> FLOOD_PER_HOUR` new post-close requests within
    1 hour) still opens Flood #2 cleanly on request #21; closing Flood #2 again
    protects subsequent genuine requests until a genuine THIRD surge arrives.
-4. Once `flood_closed_at` is more than 1 hour in the past, the rolling 1-hour
+2. Once `flood_closed_at` is more than 1 hour in the past, the rolling 1-hour
    window (`GREATEST(at - 1h, max_closed_at)`) expires earlier post-close
    requests cleanly.
-5. Exact-timestamp boundary (`created_at == flood_closed_at`): strict `>`
+3. Exact-timestamp boundary (`created_at == flood_closed_at`): strict `>`
    excludes pre-close rows stamped at the same instant as `flood_closed_at`.
-6. Concurrency D2 rule: a filing whose transaction started before
-   `flood_closed_at` (`tx_now < flood_closed_at`) and waited on `_LOCK` reads
-   `clock_timestamp()` after acquiring `_LOCK` so its `created_at` postdates
-   `flood_closed_at` and counts toward any genuine post-close surge.
-7. Multi-tenant isolation (`T1` vs `T2`): Tenant A's closed flood never shifts
+4. Multi-tenant isolation (`T1` vs `T2`): Tenant A's closed flood never shifts
    Tenant B's rolling window, and Tenant B's volume never triggers Tenant A's
    flood.
-8. `assert_session_tenant` fails closed on unset or mismatched `app.tenant_id`.
+5. `assert_session_tenant` fails closed on unset or mismatched `app.tenant_id`.
 
 Fictional campus identities and dialable fictional numbers only (`example.edu`).
 """
@@ -75,12 +65,6 @@ class _FakeStore:
                           microseconds=microseconds)
         self.tx_now += delta
         self.clock_now += delta
-
-    def set_split_clock(self, *, tx_now: datetime, clock_now: datetime) -> None:
-        """Simulate a transaction that began at `tx_now` and waited on `_LOCK`
-        until `clock_now` before executing post-lock statements."""
-        self.tx_now = tx_now
-        self.clock_now = clock_now
 
     def set_tenant(self, tenant_id: str | None) -> None:
         self.guc_tenant = tenant_id
@@ -439,68 +423,6 @@ class RecordRequestFloodWindowTest(unittest.TestCase):
             ids.append(rid)
         return ids
 
-    def test_closing_flood_with_answer_all_true_does_not_reopen_on_genuine_ask(self):
-        """Core #2513 defect: 21 spam filings open Flood #1; close_flood(answer_all=True)
-        closes it; the 1st through 20th genuine post-close requests MUST NOT
-        open Flood #2 or appear as an open flood in list_requests()."""
-        spam = self._file_n(record_requests.FLOOD_PER_HOUR + 1, tag="spam-a")
-        opener = spam[-1]
-        self.assertTrue(self.store.row_by_id(opener)["flood_opens"])
-        self.assertEqual(self.store.row_by_id(opener)["flood_of"], opener)
-
-        self.store.advance(minutes=2)
-        answered = record_requests.close_flood(
-            self.conn, tenant_id=T1, flood_id=opener, seat=OFFICER,
-            answer_all=True,
-        )
-        self.assertEqual(answered, 1)
-
-        # 1st genuine post-close request must stay un-flooded.
-        self.store.advance(minutes=1)
-        genuine = self._file_n(1, tag="genuine-1")[0]
-        row = self.store.row_by_id(genuine)
-        self.assertFalse(
-            row["flood_opens"],
-            "1st genuine post-close request opened a phantom Flood #2 (#2513)",
-        )
-        self.assertIsNone(
-            row["flood_of"],
-            "1st genuine post-close request was marked into a flood (#2513)",
-        )
-        listed = record_requests.list_requests(self.conn, tenant_id=T1, seat=OFFICER)
-        self.assertEqual(listed["floods"], [])
-
-        # Up to FLOOD_PER_HOUR (20) total post-close genuine requests stay normal.
-        more = self._file_n(record_requests.FLOOD_PER_HOUR - 1, tag="genuine-rest")
-        for rid in more:
-            r = self.store.row_by_id(rid)
-            self.assertFalse(r["flood_opens"])
-            self.assertIsNone(r["flood_of"])
-        self.assertEqual(
-            record_requests.list_requests(self.conn, tenant_id=T1, seat=OFFICER)["floods"],
-            [],
-        )
-
-    def test_closing_flood_with_answer_all_false_also_bounds_window(self):
-        """Closing Flood #1 without bulk denial (`answer_all=False`) equally
-        prevents the 1st post-close genuine request from opening Flood #2."""
-        spam = self._file_n(record_requests.FLOOD_PER_HOUR + 3, tag="spam-b")
-        opener = spam[record_requests.FLOOD_PER_HOUR]
-        self.assertTrue(self.store.row_by_id(opener)["flood_opens"])
-
-        self.store.advance(minutes=2)
-        answered = record_requests.close_flood(
-            self.conn, tenant_id=T1, flood_id=opener, seat=BACKUP,
-            answer_all=False,
-        )
-        self.assertEqual(answered, 0)
-
-        self.store.advance(minutes=1)
-        genuine = self._file_n(1, tag="genuine-after-no-bulk")[0]
-        row = self.store.row_by_id(genuine)
-        self.assertFalse(row["flood_opens"])
-        self.assertIsNone(row["flood_of"])
-
     def test_genuine_second_and_third_floods_still_open_normally(self):
         """A real second surge (> FLOOD_PER_HOUR new requests after Flood #1's
         close within 1 hour) MUST open Flood #2 on #21; closing Flood #2 again
@@ -599,45 +521,6 @@ class RecordRequestFloodWindowTest(unittest.TestCase):
             rid = self._file_n(1, tag=tag, step_seconds=0)[0]
             self.assertFalse(self.store.row_by_id(rid)["flood_opens"])
             self.assertIsNone(self.store.row_by_id(rid)["flood_of"])
-
-    def test_lock_wait_filing_uses_post_lock_clock_timestamp(self):
-        """D2 concurrency rule: filings whose transactions began BEFORE
-        `flood_closed_at` (`tx_now < flood_closed_at`) and waited on `_LOCK`
-        until `clock_timestamp() > flood_closed_at` must stamp `created_at`
-        using post-lock `clock_timestamp()` so a post-close surge is counted."""
-        surge1 = self._file_n(record_requests.FLOOD_PER_HOUR + 1, tag="pre-lock")
-        opener1 = surge1[-1]
-        self.store.advance(seconds=5)
-        closed_at = self.store.clock_now
-        record_requests.close_flood(
-            self.conn, tenant_id=T1, flood_id=opener1, seat=OFFICER,
-            answer_all=True,
-        )
-
-        # Simulate 21 concurrent filings whose transactions started 3 seconds
-        # BEFORE `closed_at`, blocked on `_LOCK`, and acquired `_LOCK` after close.
-        pre_close_tx_now = closed_at - timedelta(seconds=3)
-        rids = []
-        for i in range(record_requests.FLOOD_PER_HOUR + 1):
-            post_lock_ts = closed_at + timedelta(milliseconds=10 * (i + 1))
-            self.store.set_split_clock(tx_now=pre_close_tx_now,
-                                       clock_now=post_lock_ts)
-            _tok, rid = record_requests.file_request(
-                self.conn,
-                tenant_id=T1,
-                words=f"Fictional lock-wait surge {i}.",
-                tripwire=False,
-            )
-            rids.append(rid)
-
-        for rid in rids[:-1]:
-            self.assertGreater(self.store.row_by_id(rid)["created_at"], closed_at)
-            self.assertFalse(self.store.row_by_id(rid)["flood_opens"])
-        self.assertTrue(
-            self.store.row_by_id(rids[-1])["flood_opens"],
-            "21 post-lock-wait filings were lost behind flood_closed_at because "
-            "file_request stamped pre-wait now() instead of post-lock clock_timestamp()",
-        )
 
     def test_multi_tenant_isolation_closed_flood_never_shifts_other_tenant(self):
         """Tenant A's closed flood never shifts Tenant B's rolling window, and

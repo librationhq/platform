@@ -45,6 +45,24 @@ vi.mock('node:os', async () => ({
   },
 }))
 
+// The launcher spawns through this: the test sees when its end of fd 4 closed.
+const replyPipe = vi.hoisted(() => ({ closed: Promise.resolve() }))
+vi.mock('node:child_process', async () => {
+  type Spawn = (...args: unknown[]) => { stdio: { once(event: 'close', done: () => void): void }[] }
+  const actual = await vi.importActual<{ spawn: Spawn }>('node:child_process')
+  return {
+    ...actual,
+    spawn(...args: unknown[]) {
+      const child = actual.spawn(...args)
+      replyPipe.closed = new Promise(resolve => { child.stdio[4].once('close', resolve) })
+      return child
+    },
+  }
+})
+
+// Limits that only end a hang: a test starts one or two Node processes.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+
 beforeAll(async () => {
   fsMod = await vi.importActual<NodeFs>('node:fs')
   osMod = await vi.importActual<NodeOs>('node:os')
@@ -65,7 +83,7 @@ function lifetime(dir: string): string {
     setTimeout(() => {
       fs.writeFileSync(${JSON.stringify(pathMod.join(dir, 'expired'))}, 'expired')
       process.exit(97)
-    }, 15000).unref()
+    }, 45000).unref()
     setInterval(() => {
       if (!fs.existsSync(${JSON.stringify(dir)})) process.exit(97)
     }, 50).unref()
@@ -91,7 +109,7 @@ function processAlive(pid: number): boolean {
   }
 }
 
-async function waitForExit(pid: number, maxMs = 250): Promise<boolean> {
+async function waitForExit(pid: number, maxMs = 30_000): Promise<boolean> {
   const deadline = Date.now() + maxMs
   while (Date.now() < deadline) {
     if (!processAlive(pid)) return true
@@ -184,14 +202,9 @@ describe('PR 3889 attack — HoldLegibility.browser.mjs teardown and parser', { 
       error => { settled = true; return { kind: 'rejected' as const, error } },
     )
 
-    // Wait until the browser has observed Browser.close and closed fd 4.
-    const waitDeadline = Date.now() + 5000
-    while (!fsMod.existsSync(stateFile) && !settled && Date.now() < waitDeadline) {
-      await delay(10)
-    }
-
-    // Give parent time to process fd 4 close before releasing the child's clean exit.
-    await delay(200)
+    // The launcher has seen fd 4 close, and has had a turn to do what it does about it.
+    await Promise.race([replyPipe.closed, outcomePromise])
+    await delay(0)
     expect(fsMod.existsSync(stateFile) && !settled, 'shutdown must still be pending').toBe(true)
     fsMod.writeFileSync(release, 'release', 'utf8')
 
@@ -218,16 +231,10 @@ describe('PR 3889 attack — HoldLegibility.browser.mjs teardown and parser', { 
       setInterval(() => {}, 1000)
     `)
 
-    const outcome = await Promise.race([
-      withCdpPage(bin, async () => 17).then(
-        value => ({ kind: 'resolved' as const, value }),
-        error => ({ kind: 'rejected' as const, error }),
-      ),
-      delay(1500).then(() => ({ kind: 'hung' as const })),
-    ])
-    expect(outcome.kind, 'withCdpPage hung instead of failing pending CDP requests on null\\0 frame').toBe('rejected')
+    // The words matter: a launcher that hangs on the frame would reject too, once the fake ends itself.
+    await expect(withCdpPage(bin, async () => 17)).rejects.toThrow('Invalid CDP frame')
     const childPid = readPidFile(pidFile)
-    expect(await waitForExit(childPid, 250), 'child process survived non-object DevTools frame').toBe(true)
+    expect(await waitForExit(childPid), 'child process survived non-object DevTools frame').toBe(true)
     expect(fsMod.readdirSync(dir).sort(), 'temporary profile directory leaked after non-object DevTools frame')
       .toEqual(['null-frame.mjs', 'null-frame.pid'])
   })
@@ -285,7 +292,7 @@ describe('PR 3889 attack — HoldLegibility.browser.mjs teardown and parser', { 
       }
 
       const helperPid = readPidFile(helperPidFile)
-      const reaped = await waitForExit(helperPid, 250)
+      const reaped = await waitForExit(helperPid)
       expect(reaped, `non-detached browser helper process survived ${mode}`).toBe(true)
     },
   )

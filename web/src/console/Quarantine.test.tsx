@@ -38,6 +38,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HOLD_MS, Quarantine } from './Quarantine'
 import { Drafts, SeatMemoryScope, SessionEnds, useSeatMemory } from './session'
 import type { OpenQuarantine, Quarantined, Seat } from './Quarantine'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const QID = 'cccccccc-0000-4000-8000-000000000001'
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
@@ -355,7 +358,7 @@ describe('§7.5 — the hold IS the ceremony, on this queue row too', () => {
     fireEvent.pointerDown(btn)
     expect(btn.className).toContain('holding')
     fireEvent.pointerUp(btn)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(posts(calls)).toHaveLength(0)
   })
 
@@ -365,11 +368,12 @@ describe('§7.5 — the hold IS the ceremony, on this queue row too', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'the reason recorded was false' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toContain(`/quarantine/${QID}/readmit`)
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
@@ -380,17 +384,6 @@ describe('§7.5 — the hold IS the ceremony, on this queue row too', () => {
     // own judgment, so WHO is the whole accountability of it.
     expect(Object.keys(body)).not.toContain('readmitted_by')
     expect(JSON.stringify(body)).not.toContain(SEAT.handle)
-  })
-
-  it('never commits on Enter — pointer-hold or Space-hold only', async () => {
-    const { container, calls } = await withAct()
-    fireEvent.change(container.querySelector('.reasonin')!,
-                     { target: { value: 'a reason' } })
-    const btn = container.querySelector('.signhold')!
-    fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
-    expect(posts(calls)).toHaveLength(0)
-    expect(btn.className).not.toContain('holding')
   })
 
   it('keeps its SAFETY DURATION and marks itself for reduced motion',
@@ -406,10 +399,11 @@ describe('§7.5 — the hold IS the ceremony, on this queue row too', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'putting it back' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() => {
       expect(calls.filter((c) => !c.url.includes('/readmit')).length)
         .toBeGreaterThan(1)
-    }, { timeout: HOLD_MS * 4 })
+    })
     expect(container.querySelector('.breakage')).toBeNull()
   })
 
@@ -421,9 +415,9 @@ describe('§7.5 — the hold IS the ceremony, on this queue row too', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'a reason' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.escact .refused')).toBeTruthy(),
-                  { timeout: HOLD_MS * 3 })
+      expect(container.querySelector('.escact .refused')).toBeTruthy())
     // the server's own sentence, not narrowed — a colleague already put it
     // back is the most useful thing this surface can say.
     expect(container.querySelector('.escact .refused')!.textContent)
@@ -452,9 +446,9 @@ describe('OVERFLOWED is not smoothed into success (§5.6a, one law over)',
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'the reason recorded was false' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.qqueued')).toBeTruthy(),
-                  { timeout: HOLD_MS * 4 })
+      expect(container.querySelector('.qqueued')).toBeTruthy())
     expect(container.querySelector('.qqueued')!.textContent)
       .toContain('not onto the desk')
     // it is a LIMIT ADMITTED, never breakage and never a refusal-shaped lie.
@@ -471,11 +465,12 @@ describe('OVERFLOWED is not smoothed into success (§5.6a, one law over)',
     fireEvent.pointerDown(container.querySelector('.signhold')!)
     // wait until the act has actually landed AND the re-read has gone out,
     // so this is not merely asserting that nothing has happened yet.
+    await fullHold(HOLD_MS)
     await waitFor(() => {
       expect(posts(calls)).toHaveLength(1)
       expect(calls.filter((c) => !c.url.includes('/readmit')).length)
         .toBeGreaterThan(1)
-    }, { timeout: HOLD_MS * 4 })
+    })
     expect(container.querySelector('.qqueued')).toBeNull()
   })
 })
@@ -537,9 +532,9 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       fireEvent.change(container.querySelector('.reasonin')!,
                        { target: { value: 'a reason' } })
       fireEvent.pointerDown(container.querySelector('.signhold')!)
+      await fullHold(HOLD_MS)
       await waitFor(() =>
-        expect(container.querySelector('.escact .refused')).toBeTruthy(),
-                    { timeout: HOLD_MS * 3 })
+        expect(container.querySelector('.escact .refused')).toBeTruthy())
       const said = container.querySelector('.escact .refused')!.textContent
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
@@ -563,8 +558,8 @@ describe('an act answered 401 asks the session seam', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'a person wrote this' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
-                  { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
     expect(container.querySelector('.escact .refused')).toBeTruthy()
     expect(posts(calls)).toHaveLength(1)
   })

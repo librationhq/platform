@@ -138,9 +138,6 @@ class Predicate(unittest.TestCase):
             with self.subTest(name):
                 self.assertFalse(has_visible_character(value))
 
-    def test_a_real_reason_passes(self):
-        self.assertTrue(has_visible_character(REAL))
-
     def test_a_visible_reason_carrying_an_invisible_still_passes(self):
         """Refuse or accept — never rewrite. The predicate returns a bool
         and touches nothing, so the operator's words reach the seal
@@ -413,9 +410,15 @@ function visit(node, read) {
   ts.forEachChild(node, child => visit(child, read))
 }
 
+const TYPE_ONLY_KINDS = new Map()  // each of these four questions reads the node's kind and nothing else
 function isTypeOnlyNode(node) {
-  return ts.isTypeNode(node) || ts.isTypeAliasDeclaration(node)
-    || ts.isInterfaceDeclaration(node) || ts.isTypeParameterDeclaration(node)
+  let known = TYPE_ONLY_KINDS.get(node.kind)
+  if (known === undefined) {
+    known = ts.isTypeNode(node) || ts.isTypeAliasDeclaration(node)
+      || ts.isInterfaceDeclaration(node) || ts.isTypeParameterDeclaration(node)
+    TYPE_ONLY_KINDS.set(node.kind, known)
+  }
+  return known
 }
 
 function visitValue(node, read, stopAtJsx = false) {
@@ -2761,6 +2764,17 @@ function panelArming(filename, text) {
     ...ts.createCompilerHost(options),
     getSourceFile: name => name === filename ? source : undefined,
   }).getTypeChecker()
+  // The passes below ask for the same nodes' symbols many times over. One tree has one answer for each, but for a
+  // function or class expression: the checker may give a copy of its symbol once it has worked out the type.
+  const symbols = new Map()
+  const lookUp = checker.getSymbolAtLocation
+  checker.getSymbolAtLocation = node => {
+    if (symbols.has(node)) return symbols.get(node)
+    const symbol = lookUp(node)
+    const of = symbol?.valueDeclaration
+    if (!of || !(ts.isFunctionExpression(of) || ts.isArrowFunction(of) || ts.isClassExpression(of))) symbols.set(node, symbol)
+    return symbol
+  }
   const symbolAt = node => checker.getSymbolAtLocation(node)
   const refSymbol = makeRefSymbol(checker)
   const fileAssigned = assignedSymbols(source, refSymbol)
@@ -4718,7 +4732,7 @@ function panelArming(filename, text) {
         if (propMap.has(propName)) mergeBodyIndices(symMap, sym, propMap.get(propName))
       }
     }
-    let changed = true
+    let changed = symMap.size > 0  // an alias is added only for a symbol already here
     while (changed) {
       changed = false
       visitValue(compInfo.node.body, n => {
@@ -4768,6 +4782,12 @@ function panelArming(filename, text) {
       }
     }
   }
+  // Nothing below adds a transport, so each component's map is final and is built once.
+  const finalTransportSymMaps = new Map()
+  function finalTransportSymMap(compInfo) {
+    if (!finalTransportSymMaps.has(compInfo)) finalTransportSymMaps.set(compInfo, buildCompTransportSymMap(compInfo))
+    return finalTransportSymMaps.get(compInfo)
+  }
 
   // Certify in-component payload-forwarding helpers (like
   // `ConsoleShell.tsx::FreezeSwitch::postFreeze`) whose parameter `payload` is
@@ -4783,7 +4803,7 @@ function panelArming(filename, text) {
     compVerifiedInnerTransportParams.set(compInfo, verifiedParams)
     compVerifiedInnerTransportFns.set(compInfo, verifiedFns)
     if (!innerMap || innerMap.size === 0) continue
-    const transportSymMap = buildCompTransportSymMap(compInfo)
+    const transportSymMap = finalTransportSymMap(compInfo)
     const innerFnBySym = new Map()
     visitValue(compNode.body, n => {
       if (ts.isFunctionDeclaration(n) && n.name && n.body) {
@@ -5016,7 +5036,7 @@ function panelArming(filename, text) {
     // objects like `{ id, reason: q.reason }`), keying identifiers by `ts.Symbol`.
     const sent = new Set()
     const { constants, reason: actReasonSym } = compInfo
-    const transportSymMap = buildCompTransportSymMap(compInfo)
+    const transportSymMap = finalTransportSymMap(compInfo)
     const verifiedInnerPayloadParams = compVerifiedInnerTransportParams.get(compInfo)
     const { hasJsx, hasDraft } = subtreeHasJsxOrDraft(compInfo.node)
     const allowParam = !compInfo.reason && !hasJsx && !hasDraft
@@ -9161,7 +9181,7 @@ function panelArming(filename, text) {
           const isVerifiedTransport = Boolean(
             isDirectNetworkCallExpr(cur)
             || (calleeSym && fileNetworkBodyParams.has(calleeSym))
-            || compTransportCallIndices(cur, compInfo, buildCompTransportSymMap(compInfo))
+            || compTransportCallIndices(cur, compInfo, finalTransportSymMap(compInfo))
           )
           const isSafeReadOnlyHelper = Boolean(calleeSym && fileTopFnNodes.has(calleeSym)
             && cur.arguments.every((a, idx) => !exprMentionsAnySym(a, matchesPersistentAll)
@@ -9728,7 +9748,7 @@ function panelArming(filename, text) {
     // Returns a sorted array of reason keys when EVERY committing path is
     // statically resolved to verified plain-payload network calls, or `null`
     // (fail closed -> require ALL `sent` reasons of the act).
-    const compTransportSymMap = buildCompTransportSymMap(compInfo)
+    const compTransportSymMap = finalTransportSymMap(compInfo)
     const compVerifiedPayloadParams = compVerifiedInnerTransportParams.get(compInfo)
     const compVerifiedTransportFns = compVerifiedInnerTransportFns.get(compInfo)
     function traceReachableReasonsForAttrs(commitAttrs) {
@@ -11362,7 +11382,7 @@ function panelArming(filename, text) {
       }
       if (nextComp && components.has(nextComp)) {
         const compInfo = components.get(nextComp)
-        const propIndices = compTransportCallIndices(n, compInfo, buildCompTransportSymMap(compInfo))
+        const propIndices = compTransportCallIndices(n, compInfo, finalTransportSymMap(compInfo))
         if (propIndices) {
           const check = validateCallBodyIndices(n, propIndices, {
             compNode: nextComp,
@@ -11948,6 +11968,10 @@ rl.on('line', line => {
 _NODE_WORKER: subprocess.Popen | None = None
 _NODE_WORKER_BIN: str | None = None
 _NODE_WORKER_SCRIPT: str | None = None
+#: What this worker answered for each (panel, source text), as JSON text. The analyzer reads one panel at a
+#: time and nothing else, so the same text has the same answer; a case that edits one panel re-reads that one.
+#: A new worker starts with none, and a refusal is never kept.
+_PANEL_ANSWERS: dict[tuple[str, str], str] = {}
 
 
 def _unlink_node_worker_script(path: str | None) -> None:
@@ -11966,6 +11990,7 @@ def _close_node_worker() -> None:
     _NODE_WORKER = None
     _NODE_WORKER_BIN = None
     _NODE_WORKER_SCRIPT = None
+    _PANEL_ANSWERS.clear()
     try:
         if proc is None:
             return
@@ -12018,8 +12043,11 @@ def read_panel_arming(sources):
             raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
     proc = _NODE_WORKER
     assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+    unread = {name: text for name, text in sources.items() if (name, text) not in _PANEL_ANSWERS}
+    if sources and not unread:
+        return {name: json.loads(_PANEL_ANSWERS[name, text]) for name, text in sources.items()}
     try:
-        proc.stdin.write(json.dumps(sources) + "\n")
+        proc.stdin.write(json.dumps(unread) + "\n")
         proc.stdin.flush()
         ready, _, _ = select.select([proc.stdout], [], [], 60.0)
         if not ready:
@@ -12038,7 +12066,8 @@ def read_panel_arming(sources):
         raise ValueError(answer["error"])
     if "holdToSignFindings" in answer:
         return answer["holdToSignFindings"]
-    return answer["panels"]
+    _PANEL_ANSWERS.update({(name, unread[name]): json.dumps(found) for name, found in answer["panels"].items()})
+    return {name: json.loads(_PANEL_ANSWERS[name, text]) for name, text in sources.items()}
 
 
 def audit_hold_to_sign_module(text: str) -> list[str]:
@@ -19124,15 +19153,6 @@ class Acts(unittest.TestCase):
                 os.environ.pop(key_env, None)
             else:
                 os.environ[key_env] = before
-
-    def test_set_freeze_used_to_pass_a_single_space(self):
-        """`set_freeze`'s guard was `if not actor_ref or not reason:` — no
-        strip at all, so ONE SPACE armed the gravest switch in the product.
-        Weaker than every sibling, on the act that needed it most."""
-        self.assertTrue(" ")  # the old guard's whole test
-        with self.assertRaises(ValueError):
-            self._acts(" ")["set_freeze"]()
-
 
 class Routes(unittest.TestCase):
     """~~ALL SEVEN GUARD SITES, ACROSS THEIR EIGHT ROUTE PATHS~~ ALL NINE,

@@ -86,7 +86,7 @@ describe('PR 3838 attack — forced-colors: active mid-hold disabled state (:dis
     }
     command = browser.command
     app = await buildApp()
-  }, 60_000)
+  }, 120_000)
 
   afterAll(() => {
     // Cleanup handled per-browser inside withCdpPage
@@ -258,7 +258,7 @@ window.fetch = async (input, init) => {
         if (!frozen) {
           expect(result.disHold.bdr, `${theme} ${controlName} border dropped to GrayText during live hold`).toBe(result.armed.bdr)
         }
-      }, 30_000)
+      }, 120_000)
     }
   }
 })

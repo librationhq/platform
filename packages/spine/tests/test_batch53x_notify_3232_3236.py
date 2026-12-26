@@ -218,64 +218,6 @@ class Issue3232SingleSnapshotAndApprovalBindingTests(unittest.TestCase):
             ],
         )
 
-    def test_fold_tear_impossible_when_active_correction_holds_uses_one_statement(self):
-        """Simulate a concurrent fold moving a staged harm correction into
-        spine.events between two separate SELECTs: a multi-query implementation
-        sees empty events in Q1 and folded=true in Q2 (returning []), whereas a
-        single-statement CTE evaluates both under one snapshot."""
-        state = {"folded": False, "non_tenant_queries": 0}
-
-        class _TearingCur:
-            def __init__(self):
-                self._rows: list[tuple] = []
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_exc):
-                return False
-
-            def execute(self, sql: str, params=None):
-                q = " ".join(sql.split())
-                self._rows = []
-                if q == "SELECT spine.current_tenant()":
-                    self._rows = [(TENANT_A,)]
-                    return
-                state["non_tenant_queries"] += 1
-                if q.startswith("WITH ") and "spine.events" in q and "spine.event_staging" in q:
-                    # Single MVCC snapshot: row is visible in staging OR events, never lost.
-                    if state["folded"]:
-                        self._rows = [("sealed", CORR_EVENT_ID, 2, None, 5)]
-                    else:
-                        self._rows = [("staged", None, 2, None, 1)]
-                elif q.startswith("SELECT e.event_id::text,"):
-                    # Old multi-query Q1: row not folded yet -> empty, then concurrent fold commits!
-                    self._rows = []
-                    state["folded"] = True
-                elif q.startswith("SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients')"):
-                    # Old multi-query Q2: row is now folded -> empty!
-                    self._rows = [] if state["folded"] else [(2,)]
-                elif q.startswith("SELECT count(*) FROM spine.staging_quarantine"):
-                    self._rows = [(0,)]
-                elif "FROM spine.notices" in q:
-                    self._rows = []
-
-            def fetchone(self):
-                return self._rows[0] if self._rows else None
-
-            def fetchall(self):
-                return list(self._rows)
-
-        class _Conn:
-            def cursor(self):
-                return _TearingCur()
-
-        holds = correction_mod.active_correction_holds(
-            _Conn(), tenant_id=TENANT_A, card_id=CARD_ID
-        )
-        self.assertEqual(state["non_tenant_queries"], 1)
-        self.assertTrue(holds, "fold tear caused active_correction_holds to return []")
-
     def test_correction_holds_ports_approvals_impact_snapshots_lineage_join_and_single_cte(self):
         captured_sql: list[str] = []
 

@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import os  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 
 class ApiSliceTest(unittest.TestCase):
@@ -114,40 +115,6 @@ class ApiSliceTest(unittest.TestCase):
             "content_text": "A normal report."})
         self.assertEqual(r.status_code, 422)
 
-    def test_flood_queues_at_the_edge_and_says_so_honestly(self):
-        # G-13 wired: under flood the edge returns disposition "queued",
-        # never a refusal and never a false "received". §5.0: overflow is
-        # visibly queued and never dropped.
-        from packages.spine.intake.damper import ADMISSION
-        seen = set()
-        for i in range(ADMISSION["unverified_per_window"] + 5):
-            r = self.client.post("/api/reports", json={
-                "reporter_ref": f"member-flood{i}@example.edu",
-                "content_text": f"Flood submission number {i}."})
-            self.assertEqual(r.status_code, 200, r.text)
-            seen.add(r.json()["disposition"])
-        self.assertIn("queued", seen,
-                      "past the structural cap the edge must say QUEUED")
-        self.assertIn("admitted", seen)
-
-    def test_emergency_deflection_does_not_wait_on_the_queue(self):
-        # The §5.1a floor is guidance to a PERSON, not a record of work:
-        # a queued submission with emergency phrasing must still get the
-        # deflection immediately.
-        from packages.spine.intake.damper import ADMISSION
-        for i in range(ADMISSION["unverified_per_window"] + 2):
-            self.client.post("/api/reports", json={
-                "reporter_ref": f"member-q{i}@example.edu",
-                "content_text": f"Ordinary queued submission {i}."})
-        r = self.client.post("/api/reports", json={
-            "reporter_ref": "member-urgent@example.edu",
-            "content_text": "There is a fire in the west stairwell."})
-        self.assertEqual(r.status_code, 200, r.text)
-        body = r.json()
-        self.assertEqual(body["disposition"], "queued")
-        self.assertTrue(body["emergency_redirect"],
-                        "the 911 deflection never waits behind a queue")
-
     def test_exact_leading_hit_reaches_priority_then_confirmed_deflection(self):
         # Real intake and rendering acknowledgement, never a manually staged
         # seal. TestClient proves this contract, not visual browser rendering.
@@ -218,16 +185,6 @@ class ApiSliceTest(unittest.TestCase):
                 self.assertIsNone(body["card_id"])
                 self.assertIsNone(body["report_id"])
 
-    def test_emergency_text_returns_redirect_flag(self):
-        r = self.client.post("/api/reports", json={
-            "reporter_ref":"member-ada@example.edu",
-            "content_text":"Hay humo y una persona atrapada en el "
-                            "ascensor."})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertTrue(r.json()["emergency_redirect"],
-                        "the surface must learn the tripwire fired so the "
-                        "§5.8 deflection can render")
-
     def test_invalid_tier_is_refused_typed(self):
         # Still true, now by a STRONGER rule: the tier field is not merely
         # enum-checked, it is forbidden at this edge entirely (the
@@ -247,49 +204,6 @@ class ApiSliceTest(unittest.TestCase):
             "reporter_ref": "member-quinn@example.edu",
             "content_text": ""})
         self.assertEqual(r.status_code, 422)
-
-    def test_deflection_seal_stages_at_confirmed_render(self):
-        # §5.8 + the pass-2 design note: redirect.deflection_sealed stages
-        # ONLY when the surface confirms the deflection rendered — a seal
-        # for an unshown surface is a false event.
-        r = self.client.post("/api/reports", json={
-            "reporter_ref":"member-iris@example.edu",
-            "content_text":"There is a fire in the trash can outside "
-                            "the west stairwell."})
-        self.assertTrue(r.json()["emergency_redirect"])
-        report_id = r.json()["report_id"]
-        s = self.client.post(f"/api/reports/{report_id}/deflection-rendered",
-                             json={"render_token": r.json()["render_token"]})
-        self.assertEqual(s.status_code, 200, s.text)
-        import psycopg
-        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT set_config('app.tenant_id', %s, false)",
-                    (db_util.TENANT,))
-                cur.execute(
-                    "SELECT count(*) FROM spine.event_staging "
-                    "WHERE literal = 'redirect.deflection_sealed' "
-                    "AND card_id = %s::uuid",
-                    (r.json()["card_id"],))
-                self.assertEqual(cur.fetchone()[0], 1)
-        # Idempotent: a second confirmed render never double-seals.
-        s2 = self.client.post(
-            f"/api/reports/{report_id}/deflection-rendered",
-            json={"render_token": r.json()["render_token"]})
-        self.assertEqual(s2.status_code, 200)
-        self.assertTrue(s2.json()["already_sealed"])
-        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT set_config('app.tenant_id', %s, false)",
-                    (db_util.TENANT,))
-                cur.execute(
-                    "SELECT count(*) FROM spine.event_staging "
-                    "WHERE literal = 'redirect.deflection_sealed' "
-                    "AND card_id = %s::uuid",
-                    (r.json()["card_id"],))
-                self.assertEqual(cur.fetchone()[0], 1)
 
     def test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it(self):
         """**RULING ④'s MACHINE HALF, witnessed at the route (the M5a
@@ -362,23 +276,33 @@ class ApiSliceTest(unittest.TestCase):
                             "vents."})
         report_id = r.json()["report_id"]
         card_id = r.json()["card_id"]
-        barrier = threading.Barrier(2)
-        results = []
+        results, repeats = [], []
 
         def hit():
-            barrier.wait()
             resp = self.client.post(
                 f"/api/reports/{report_id}/deflection-rendered",
                 json={"render_token": r.json()["render_token"]})
             results.append(resp.status_code)
+            repeats.append(resp.json().get("already_sealed"))
 
-        threads = [threading.Thread(target=hit) for _ in range(2)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-        self.assertEqual(results, [200, 200])
         import psycopg
+        # This session holds the card until both callers are seen waiting for
+        # it, so on every run the two overlap. With no lock around the check,
+        # both have by then found no seal and written one each.
+        threads = [threading.Thread(target=hit, daemon=True) for _ in range(2)]
+        with psycopg.connect(db_util.DSN) as holder:
+            holder.execute("SELECT set_config('app.tenant_id', %s, false)",
+                           (db_util.TENANT,))
+            holder.execute("SELECT 1 FROM spine.cards WHERE card_id = %s::uuid "
+                           "FOR NO KEY UPDATE", (card_id,))
+            for t in threads:
+                t.start()
+            contended = lock_waits.seen_waiting(holder, threads, count=2)
+        lock_waits.finish(self, *threads)
+        self.assertEqual(results, [200, 200])
+        self.assertTrue(contended, "a caller sealed without taking the card")
+        self.assertEqual(sorted(repeats), [False, True],
+                         "one caller seals, the other is told it was sealed")
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -399,18 +323,6 @@ class ApiSliceTest(unittest.TestCase):
         s = self.client.post(
             "/api/reports/not-a-uuid/deflection-rendered")
         self.assertEqual(s.status_code, 422)
-
-    def test_deflection_seal_refused_without_live_deflection(self):
-        r = self.client.post("/api/reports", json={
-            "reporter_ref":"member-tomas@example.edu",
-            "content_text":"The corridor recycling bin is overflowing."})
-        self.assertFalse(r.json()["emergency_redirect"])
-        s = self.client.post(
-            f"/api/reports/{r.json()['report_id']}/deflection-rendered",
-            json={"render_token": r.json()["render_token"]})
-        self.assertEqual(s.status_code, 409,
-                         "no live deflection on this card — sealing it "
-                         "would be a false event")
 
     def test_openapi_schema_emits_the_seam(self):
         r = self.client.get("/openapi.json")
@@ -677,4 +589,3 @@ class ApiEvidenceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

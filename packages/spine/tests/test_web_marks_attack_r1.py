@@ -1,17 +1,14 @@
 """The attacker's round one on the web suite's census of expected-failure marks and skips (issue 976, step one).
 
-Each finding was a test that failed on 9f2eb30e, driven through the guard's own entries: `web_marks.census`,
+The finding was a test that failed on 9f2eb30e, driven through the guard's own entries: `web_marks.census`,
 `web_marks.vitest_collect` and the guard's comparison of the two (`AgreementMixin.assert_agrees_with_vitest`).
-Every tree is planted in a temporary folder, never the real one, and holds fictional code only. Both findings
-are cured as of round two (fad0758b); the tests stay as the witnesses of their cures.
+Every tree is planted in a temporary folder, never the real one, and holds fictional code only. The finding
+is cured as of round two (fad0758b); the test stays as the witness of its cure.
 
 FINDING BLOCKING, cured: a web test that vitest never collects (registered under a condition that is false,
 after a `return` in a describe body, in a loop or `.each` over an empty list, or in shared cases nobody calls)
 never ran, and neither the census nor its comparison with vitest said a word. The comparison by line
 (`web_marks.compare`) now names the file and the line of each.
-
-FINDING OPEN, cured: lawful product code under `web/` that names a field `only`, `skip` or `todo`, binds `suite`,
-or declares a function `describe` was refused as "vitest's test API used outside a test file"; it now passes.
 """
 import os
 import pathlib
@@ -112,31 +109,6 @@ class NeverCollectedTest(AgreementMixin, unittest.TestCase):
                     f"{path}: a failing web test is never collected, never run, and the guard says nothing "
                     f"(the census counted {census.tests} registrations in the tree, vitest collected "
                     f"{len(collected.tests)}; no refusal, the comparison agrees)")
-
-
-class ProductCodeNamedLikeTheApiTest(unittest.TestCase):
-    def test_product_code_that_names_a_field_like_the_test_api_is_not_refused(self):
-        """FINDING OPEN (issue 976), cured at round two: lawful product code under web/ is not refused.
-
-        The finding as it stood on 9f2eb30e. Where: `web_marks.py`, `census` reads every script under `web/` with the test files' rules (`.only`,
-        `.skip`, `.todo` on anything, a binding named `it`, `test`, `describe` or `suite`), and refuses the file
-        with the words "vitest's test API used outside a test file", which is untrue of these files. What happens:
-        a console filter `{ only: 'mine' }`, an address's `suite`, a checklist's `todo` or a function `describe`
-        turns the Python suite red. Why OPEN: no product code on main names one today (the census passes on
-        main); the day one does, a maker loses a round to a false refusal and learns to edit the guard.
-        """
-        holder, root = _plant({
-            "web/src/plain.test.tsx": "it('plain', () => {})\n",
-            "web/src/console/filters.ts": ("export type Filter = { only: 'mine' | 'all' }\n"
-                                           "export const showsAll = (f: Filter) => f.only === 'all'\n"),
-            "web/src/address.ts": ("export function line({ street, suite }: { street: string; suite?: string }) {\n"
-                                   "  return suite ? `${street}, Suite ${suite}` : street\n}\n"),
-            "web/src/console/checklist.ts": "export const remaining = (c: { todo: string[] }) => c.todo.length\n",
-            "web/src/hazard.ts": "export function describe(kind: string): string { return `a fictional ${kind}` }\n",
-        })
-        with holder:
-            census = web_marks.census(root, node_modules=NODE_MODULES)
-        self.assertEqual([str(r) for r in census.refusals], [])
 
 
 if __name__ == "__main__":

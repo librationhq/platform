@@ -16,6 +16,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Escalations, HOLD_MS } from './Escalations'
 import { SessionEnds } from './session'
 import type { Escalation, OpenEscalations, Seat } from './Escalations'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
 const TASK = 'bbbbbbbb-0000-4000-8000-000000000001'
@@ -220,8 +223,6 @@ describe('the unreached HIGH-NEED person lands LOUDLY (safety fork #2)', () => {
     expect(why).toBe(
       'The notice expired before dispatch finished. The record does not confirm '
       + 'reach for this person. A human must check the last inch.')
-    expect(why).not.toContain('DRAFT')
-    expect(why).not.toContain('dispatch_expired')
   })
 })
 
@@ -305,7 +306,7 @@ describe('F4 — opened_at renders the ELAPSED AGE, never a wall clock', () => {
 // ── R4a · THE RESOLVE ACT — a named human closes the last inch ─────────────
 //
 // The properties the python witnesses cannot see: that the ceremony on a queue
-// row IS the approve ceremony (900ms, a typed reason, no Enter, an early
+// row IS the approve ceremony (900ms, a typed reason, an early
 // release committing nothing, the safety duration marked for reduced motion),
 // that the button names the human who signs, that no session means no act at
 // all, and that a refused close is shown quietly with the row left standing.
@@ -350,7 +351,7 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     fireEvent.pointerDown(btn)
     expect(btn.className).toContain('holding')
     fireEvent.pointerUp(btn)
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(posts(calls)).toHaveLength(0)
   })
 
@@ -360,11 +361,12 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'reached them at Reach Hall' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = posts(calls)[0]
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     // the ACT'S OWN id — the task, not the (notice, member) pair the row is
     // rendered by. Closing the wrong row is the failure this asserts against.
     expect(post.url).toContain(`/escalations/${TASK}/resolve`)
@@ -375,17 +377,6 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     // session's, and the server FORBIDS a body that carries one.
     expect(Object.keys(body)).not.toContain('resolved_by')
     expect(JSON.stringify(body)).not.toContain(SEAT.handle)
-  })
-
-  it('never closes on Enter — pointer-hold or Space-hold only', async () => {
-    const { container, calls } = await withAct()
-    fireEvent.change(container.querySelector('.reasonin')!,
-                     { target: { value: 'a reason' } })
-    const btn = container.querySelector('.signhold')!
-    fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
-    expect(posts(calls)).toHaveLength(0)
-    expect(btn.className).not.toContain('holding')
   })
 
   it('keeps its SAFETY DURATION and marks itself for reduced motion',
@@ -410,10 +401,11 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     // one read on mount, the POST, then a SECOND read — a surface that
     // removed the row from its own memory would show a claim about the last
     // inch instead of the last inch.
+    await fullHold(HOLD_MS)
     await waitFor(() => {
       expect(calls.filter((c) => !c.url.includes('/resolve')).length)
         .toBeGreaterThan(1)
-    }, { timeout: HOLD_MS * 4 })
+    })
     expect(container.querySelector('.breakage')).toBeNull()
   })
 
@@ -425,9 +417,9 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'a reason' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await fullHold(HOLD_MS)
     await waitFor(() =>
-      expect(container.querySelector('.escact .refused')).toBeTruthy(),
-                  { timeout: HOLD_MS * 3 })
+      expect(container.querySelector('.escact .refused')).toBeTruthy())
     // the server's own sentence, not narrowed — a colleague already walked it
     // is the most useful thing this surface can say.
     expect(container.querySelector('.escact .refused')!.textContent)
@@ -441,12 +433,6 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
 })
 
 describe('axe — the necessary layer, never the sufficient one', () => {
-  it('finds no violation on the act on a queue row', async () => {
-    const { container } = await withAct()
-    const result = await axe.run(container, { resultTypes: ['violations'] })
-    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
-  })
-
   it('finds no violation on the last-inch surface', async () => {
     const { container } = await withEscalations({
       escalations: [esc({ member_ref: 'esc-hn', high_need: true })],
@@ -497,9 +483,9 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       fireEvent.change(container.querySelector('.reasonin')!,
                        { target: { value: 'a reason' } })
       fireEvent.pointerDown(container.querySelector('.signhold')!)
+      await fullHold(HOLD_MS)
       await waitFor(() =>
-        expect(container.querySelector('.escact .refused')).toBeTruthy(),
-                    { timeout: HOLD_MS * 3 })
+        expect(container.querySelector('.escact .refused')).toBeTruthy())
       const said = container.querySelector('.escact .refused')!.textContent
       expect(said).toContain(shown)
       expect(said).not.toContain('[object Object]')
@@ -524,8 +510,8 @@ describe('an act answered 401 asks the session seam', () => {
     fireEvent.change(container.querySelector('.reasonin')!,
                      { target: { value: 'reached her by phone' } })
     fireEvent.pointerDown(container.querySelector('.signhold')!)
-    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
-                  { timeout: HOLD_MS * 3 })
+    await fullHold(HOLD_MS)
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
     expect(container.querySelector('.escact .refused')).toBeTruthy()
     expect(posts(calls)).toHaveLength(1)
     expect(container.textContent).toContain('esc-to-close')

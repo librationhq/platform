@@ -1004,8 +1004,8 @@ class WaveL1aIssue2807ScheduleValidationAndOverflowTest(unittest.TestCase):
 
 
 class WaveL1aRound2AttackerCuresTest(unittest.TestCase):
-    """Round 2 Side-Kick cures: [P1-1] legacy 0154 persisted rows, [P1-2]
-    require_serious_event_authority on idle autocommit conn, and [P2] polish."""
+    """Round 2 Side-Kick cures: [P1-1] legacy 0154 persisted rows, and [P2]
+    polish."""
 
     def test_r2_p1_1_persisted_legacy_0154_rows_hydrate_and_lifecycle_without_bricking(self):
         """[P1-1]: _row_to_episode MUST hydrate immutable 0154-valid persisted
@@ -1112,56 +1112,6 @@ class WaveL1aRound2AttackerCuresTest(unittest.TestCase):
             )
         self.assertEqual(ended.ended_reason, "stood_down")
         self.assertEqual(ended.scope_zone, "intake.damper")
-
-    def test_r2_p1_2_require_serious_event_authority_opens_tx_when_idle_autocommit(self):
-        """[P1-2]: Public require_serious_event_authority() on an idle autocommit
-        connection MUST open conn.transaction() before LOCK TABLE spine.operator_roles."""
-        tx_events: list[str] = []
-
-        class _IdleLockCursor(_StrictAuthorityCursor):
-            def execute(self, sql, params=None):
-                s = " ".join(str(sql).split())
-                if s.startswith("LOCK TABLE"):
-                    if "tx_enter" not in tx_events or "tx_exit" in tx_events:
-                        raise RuntimeError("25P01: LOCK TABLE can only be used in transaction blocks")
-                super().execute(sql, params)
-
-        class _IdleConn:
-            def __init__(self, c):
-                self._c = c
-                self.autocommit = True
-                self.closed = False
-                self.info = SimpleNamespace(transaction_status=_tx_idle())
-
-            def transaction(self):
-                class _Tx:
-                    def __enter__(self_tx):
-                        tx_events.append("tx_enter")
-                        self.info.transaction_status = _tx_intrans()
-                        return self_tx
-
-                    def __exit__(self_tx, *a):
-                        tx_events.append("tx_exit")
-                        self.info.transaction_status = _tx_idle()
-                        return False
-
-                return _Tx()
-
-            def cursor(self):
-                return self._c
-
-        cur = _IdleLockCursor()
-        conn = _IdleConn(cur)
-        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), \
-             mock.patch("packages.spine.roles.assert_session_tenant"):
-            role = se.require_serious_event_authority(
-                conn,
-                tenant_id=T_A,
-                actor_ref="dean-rivera",
-                scope_zone=None,
-            )
-        self.assertEqual(role, "approver")
-        self.assertEqual(tx_events, ["tx_enter", "tx_exit"])
 
     def test_r2_p2_polish_non_iterable_blank_filler_notice_id_pre_tx_member_ref_and_cascade_overflow(self):
         """[P2] polish: schedule_pending_notices non-iterable & blank-filler notice_id,

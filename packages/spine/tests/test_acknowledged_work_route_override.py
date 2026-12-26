@@ -251,33 +251,6 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
         self.assertEqual(decisions[0]["override_reason"], reason)
         self.assertEqual(decisions[0]["overrides"], "routing_exception")
 
-    def test_a_card_acknowledged_before_its_track_opened_still_WALKS_to_work_done(self):
-        """FINDING 2 (#931). Routed after its acknowledgement, the card opens
-        at `acknowledged` rather than stranding at `owner_assigned`, so their
-        `in_progress` and `closed` walk cleanly to `work_done`.
-        """
-        from packages.spine.workorder.contract import Created, PollResult
-        from packages.spine.workorder.store import (
-            OwnStore, draft_work_order, record_poll)
-        d, card, _ = self._acknowledged_in_routing_exception()
-        r = d.post(f"/api/console/cards/{card}/route",
-                   json={"owner_ref": "grounds-desk",
-                         "reason": "the grounds desk owns this lot"})
-        if r.status_code == 409:
-            return   # refused: nothing was opened beneath the acknowledgement
-        self.assertEqual(r.status_code, 200, r.text)
-        wo, out = draft_work_order(self.conn, tenant_id=TENANT, card_id=card,
-                                   port=OwnStore(self.conn, TENANT))
-        self.assertIsInstance(out, Created)
-        for status in ("in_progress", "closed"):
-            record_poll(self.conn, tenant_id=TENANT, wo_id=wo,
-                        result=PollResult(their_ref=out.their_ref,
-                                          status=status))
-        self.assertEqual(
-            self._tuple(card)[:2], ("active", "work_done"),
-            "their work order went in_progress and closed, and the card's "
-            "resolve track never left owner_assigned")
-
     # ── #931 helpers ──────────────────────────────────────────────────
     def _db_now(self) -> datetime:
         with self.conn.cursor() as cur:

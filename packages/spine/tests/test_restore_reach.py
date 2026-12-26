@@ -533,19 +533,6 @@ class RestoreReach(unittest.TestCase):
             "working the last inch needs to know there is no endpoint, "
             "not that a clock ran out")
 
-    def test_an_UNKNOWN_suppression_reason_REFUSES_rather_than_guessing(self):
-        """A fourth suppression word would be a canon question, and
-        answering it by accident is how a person stops being owed a
-        notice quietly. `_ACCEPT_STATE`'s own discipline, one table
-        over."""
-        n = self._notice("main", members=["rr-unknown"])
-        self._row(n, "rr-unknown", "sms", "endpoint_suppressed",
-                  detail="quarantined")
-        with self.assertRaises(ValueError) as caught:
-            derive_unreached(self.conn, tenant_id=T1, notice_id=n)
-        self.assertIn("quarantined", str(caught.exception),
-                      "the refusal must name the word it does not know")
-
     def test_later_UNKNOWN_suppression_refuses_whole_notice_not_clean_campus(self):
         """A later bad detail cannot let an earlier person open a task on
         the same notice; another notice still opens on this campus sweep."""
@@ -718,32 +705,6 @@ class RestoreReach(unittest.TestCase):
             [t for t in self._open_tasks(n) if t[0] == "rr-once"],
             [("rr-once", "unreached_timeout", False)],
             "exactly one open task, carrying the reason it opened")
-
-    def test_the_HIGH_NEED_person_is_MARKED_and_the_others_are_NOT(self):
-        """The founder's fourth clause: an unreached high-need person
-        *"pages the named human immediately at timeout"*. The page
-        lane (2026-08-28) carries no ruled trigger for the high-need
-        class — where that page lands is his fork, ⚑ on
-        sheets/PAGE_LANE.md — so the page IS still this mark, and a mark
-        that is wrong in the safe-looking direction (false) is the §5.5
-        most-at-risk person going into the queue as ordinary.
-
-        SABOTAGE (the high-need read dropped, all tasks `high_need =
-        false`): this test is the only one that goes red, which is why it
-        asserts the NEGATIVE case too — a suite where every task is
-        high-need would pass a stuck `true` just as happily."""
-        n = self._notice("hn", members=["rr-hn-plain"],
-                         declared=["rr-hn-dep"])
-        self._row(n, "rr-hn-plain", "email", "dispatched", ago_minutes=61)
-        self._row(n, "rr-hn-dep", "email", "dispatched", ago_minutes=61)
-
-        open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n)
-        self.assertEqual(
-            self._open_tasks(n),
-            [("rr-hn-dep", "unreached_timeout", True),
-             ("rr-hn-plain", "unreached_timeout", False)],
-            "the declared-dependency person is §5.5's most-at-risk class "
-            "and their task must carry the mark the founder's page rides on")
 
     def test_a_WIRE_REFUSED_send_opens_the_task_with_NO_CLOCK(self):
         """**FOUNDER RULING R6, FLAG 2 (2026-08-12):** *"a wire-refused

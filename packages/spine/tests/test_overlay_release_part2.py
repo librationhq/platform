@@ -1,6 +1,6 @@
 """M5a — THE RELEASE (part 2): `NeverRenderedWebCardIsOwnedAndEnds`, moved
-verbatim from `test_overlay_release.py` so the non-waiting classes run in their
-own module while this class keeps its shared `_TOGETHER` database-clock wait.
+from `test_overlay_release.py`, a module of its own. Its eight cadence
+witnesses run on the test database's clock held still, and wait for nothing.
 """
 import importlib
 import json
@@ -8,10 +8,11 @@ import pathlib
 import sys
 import unittest
 import uuid
+from datetime import timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import db_util, held_clock  # noqa: E402
 from packages.spine.tests import test_governed_handoff as gh  # noqa: E402
 from packages.spine.tests import test_living_loop as living  # noqa: E402
 from packages.spine.tests import test_overlay_release as orl  # noqa: E402
@@ -37,9 +38,13 @@ _label = orl._label
 # backdate it (`test_paging`'s and `test_stale_clock`'s precedent) — three
 # minutes for a card past the provisional two, nothing for a young one. The
 # claimed owner's clock starts at the claim, a staged fact the 0127 guard
-# keeps immutable, so W-J6-3 waits on the DATABASE clock instead
-# (`gh.cutc_until`, test_governed_handoff's own way). No trigger disabled,
-# no skip. Fictional campuses, handles and wording only.
+# keeps immutable, so nothing is backdated there: the DATABASE's clock moves
+# instead. Each of the eight witnesses of ruling 189's cadence holds that clock
+# still on its own campus (`held_clock`) and places it, so no stall of the
+# runner uses up a window, and each reads the cadence at its edge
+# (`_cadence_runs_from`): at two minutes exactly nothing opens, one microsecond
+# later one task does. No trigger disabled, no skip. Fictional campuses,
+# handles and wording only.
 # ═════════════════════════════════════════════════════════════════════════
 _R3 = "Fictional: third call-back from the desk; line busy."
 _R4 = "Fictional: fourth call-back from the desk; no answer."
@@ -48,91 +53,6 @@ _R5 = "Fictional: fifth call-back from the desk; voicemail left."
 _WEB_END = ["report.received", "redirect.handoff_progress", "page.sent",
             "redirect.handoff_progress", "redirect.contact_attempted",
             "redirect.handoff_confirmed", "redirect.handoff_progress"]
-
-# ═════════════════════════════════════════════════════════════════════════
-# THE EIGHT WAIT TOGETHER (maker 7076, 2026-11-03, root 6319's ruling of that
-# day on investigator 7072's measure). Eight witnesses of the class below wait
-# on the DATABASE clock while ruling 189's real cadence passes: about seventeen
-# minutes one after another, and CI's statespec shard holding this module ran
-# past its cap. Each already builds its own isolated campus, so their clocks
-# are independent, and they now wait TOGETHER: the module waits about as long
-# as the longest chain (W-J6-17's), not the sum.
-#
-# How. The first of the eight that unittest runs starts all eight bodies, each
-# in its own thread on its own instance of the class. They take TURNS: one lock
-# is held by whichever body is acting and is handed over only inside a wait
-# (`_until`, which calls `gh.cutc_until` itself, with the same condition, bound
-# and message). No two bodies act at once; only their waits overlap. Each test
-# then raises its OWN body's failure, so a red names its scenario.
-#
-# How this could go wrong, each named first, and what holds it:
-#  1. a test reports green though its body never ran or never ended: every
-#     outcome starts as an error, and only a body that returns having passed
-#     at least one of its waits clears it (each of the eight has one or more);
-#  2. a failure reported under another test's name, or hidden by an earlier
-#     one: one outcome per test name, each raised by its own test;
-#  3. a body acting on another body's campus: the campus lives in two process
-#     globals (`db_util.TENANT`, and `SPINE_TENANT_ID` in the environment), so
-#     each turn restores its own, and every fixture starts from the base, so
-#     each patch a fixture starts restores the base, in whatever order;
-#  4. a bound loosened or a wait shortened: the wait is `gh.cutc_until`,
-#     entered at the same point with the same arguments;
-#  5. two bodies acting at once on the one app: the turn lock;
-#  6. the last body's campus leaking into the tests after the eight: the base
-#     is restored once all eight have ended.
-# ponytail: threads taking turns in one process. Ceiling: a FIXTURE window (an
-# attempt or a render "still under two minutes old") also absorbs the turns of
-# the other bodies acting meanwhile, seconds against windows of about a minute;
-# if turns ever grow near a window, run each body in its own process instead.
-import os  # noqa: E402
-import threading  # noqa: E402
-
-
-def _campus():
-    """The two process globals a campus lives in (failure mode 3)."""
-    return db_util.TENANT, dict(os.environ)
-
-
-def _enter(campus):
-    """Make a campus from `_campus()` the process's own again."""
-    tenant, env = campus
-    db_util.TENANT = tenant
-    for key in set(os.environ) - set(env):
-        del os.environ[key]
-    os.environ.update(env)
-
-
-def _run_together(cls):
-    """Run the bodies of `cls._TOGETHER` TOGETHER (above): {test name: the
-    failure its body raised, or None once its body returned}."""
-    turn, base = threading.Lock(), _campus()
-    outcomes = {name: RuntimeError(f"{name}: its body never ended beside the other waiting witnesses")
-                for name in cls._TOGETHER}
-
-    def body(case):
-        name = case._testMethodName
-        with turn:
-            _enter(base)
-            try:
-                getattr(case, name)()
-                outcomes[name] = None if case._waits else RuntimeError(
-                    f"{name}: its body returned without passing a single wait")
-            except Exception as failure:  # noqa: BLE001 — raised again by its own test
-                outcomes[name] = failure
-            if not case.doCleanups() and outcomes[name] is None:
-                outcomes[name] = RuntimeError(f"{name}: a cleanup failed")
-
-    threads = []
-    for name in cls._TOGETHER:
-        case = cls(name)
-        case._turn = turn
-        threads.append(threading.Thread(target=body, args=(case,), name=name, daemon=True))
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    _enter(base)
-    return outcomes
 
 
 class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
@@ -150,52 +70,50 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
     _skeptic = living.LivingLoop._skeptic
     _overlay_of = orl.SmsDistressCardIsSeenByTheHumanOnCall._overlay_of
     _attempt = orl.TextedEmergencyEndsByANamedHumansOwnAttempt._attempt
-    #: THE EIGHT WAIT TOGETHER (above), the longest chain first.
-    _TOGETHER = ("test_W_J6_17_a_previous_owners_attempts_do_not_spend_the_new_owners_rung",
-                 "test_W_J6_14_a_claimed_owner_SILENT_on_a_still_ENGAGED_card_is_escalated",
-                 "test_W_J6_16_a_RE_CLAIM_restarts_the_rung",
-                 "test_a_CLAIMED_owners_silence_ESCALATES_on_the_CADENCE",
-                 "test_W_J6_8_an_attempt_AFTER_the_claim_restarts_the_owners_two_minutes",
-                 "test_W_J6_12_neither_a_RENDER_nor_another_clocks_TASK_mutes_the_claimed_owners_clock",
-                 "test_W_J6_13_an_owner_acting_on_the_SECOND_attempt_is_not_escalated",
-                 "test_W_J6_15_a_SECOND_seats_attempt_resets_the_claimed_owners_clock")
-    _turn = None      # the turn lock, on a body's own instance only
-    _waits = 0        # the waits a body's own instance has passed
-    _outcomes = None  # {test name: failure or None}, once per class run
 
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
         cls.api = importlib.import_module("packages.spine.api.app")
-        cls._outcomes = None
 
-    def _ran_together(self):
-        """On the instance unittest runs: run the eight bodies together once
-        per class run, raise this test's own failure if its body failed, and
-        return True (its body has run). On a body's own instance: False, so
-        the body runs now (THE EIGHT WAIT TOGETHER, above)."""
-        if self._turn is not None:
-            return False
-        cls = type(self)
-        if cls._outcomes is None:
-            cls._outcomes = _run_together(cls)
-        failure = cls._outcomes[self._testMethodName]
-        if failure is not None:
-            raise failure
-        return True
+    def _held_campus(self):
+        """A fresh isolated campus, and the database's clock held still."""
+        gh.handoff_isolated_store_fixture(self)
+        held_clock.hold(self, self.conn)
 
-    def _until(self, sql, args, bound, what):
-        """`gh.cutc_until` itself, the turn handed to the other bodies while
-        this one waits, and this body's campus restored when it acts again."""
-        mine = _campus()
-        self._turn.release()
-        try:
-            gh.cutc_until(self, sql, args, bound, what)
-        finally:
-            self._turn.acquire()
-            _enter(mine)
-        self._waits += 1
+    def _to(self, instant):
+        """The held clock moved on to `instant`, never back."""
+        self.assertGreater(instant, held_clock.reading(self.conn), "FIXTURE: the clock would go back")
+        held_clock.move_to(instant, self.conn)
+
+    def _a_second_later(self):
+        """On a held clock two acts would share one instant: put one second between them."""
+        self._to(held_clock.reading(self.conn) + timedelta(seconds=1))
+
+    def _staged_at(self, card, literal, operation=None):
+        """The moments of the card's staged facts of this kind, oldest first."""
+        return [r[0] for r in self.conn.execute(
+            "SELECT created_at FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = %s AND (%s::text IS NULL OR payload->>'operation' = %s) "
+            "ORDER BY created_at", (db_util.TENANT, card, literal, operation, operation)).fetchall()]
+
+    def _claims(self, card):
+        return self._staged_at(card, "redirect.handoff_progress", "owner_claimed")
+
+    def _attempts(self, card):
+        return self._staged_at(card, "redirect.contact_attempted")
+
+    def _cadence_runs_from(self, card, since, beat_name):
+        """Ruling 189's two minutes run from `since` and from nothing else: at
+        two minutes to the microsecond a beat opens no clock task, and one
+        microsecond later a beat opens one."""
+        for past, tasks in ((0, []), (1, ["handoff_unconfirmed"])):
+            self._to(since + timedelta(minutes=2, microseconds=past))
+            beat = gh.cutc_beat(self, None, beat_name)
+            self.assertEqual(beat["errors"], {}, beat["errors"])
+            self.assertEqual(self._clock_tasks(card), tasks,
+                             f"two minutes and {past} microseconds after the moment the cadence runs from")
 
     def _web(self, place):
         """One web danger report through the real intake, never rendered:
@@ -448,9 +366,9 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
         Construction: one fresh isolated campus; one web danger report,
         never rendered, its card backdated three minutes; beat 1 takes it;
-        `dean-rivera` claims it and records three attempts; then a wait on
-        the DATABASE clock until the third attempt is two minutes old
-        (bound 150 s); a fourth attempt; the worker's beat.
+        `dean-rivera` claims it and records three attempts; then the
+        DATABASE's clock is placed at the third attempt's two minutes, and one
+        microsecond past them; a fourth attempt; the worker's beat.
 
         Legs: F1 a beat right after the claim and three attempts opens no
         clock task; F2 past the cadence, with a fourth attempt just made, one
@@ -463,9 +381,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         first three (drop the `LIMIT`) → F2. First assertion expected to
         fail before the build: the episode (no pass 1c), before any wait.
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         _, card = self._web("gym")
         self._age(card)
         gh.cutc_beat(self, None, "fictional-j6-w3")
@@ -474,17 +390,21 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         gh.handoff_login(self)
         self._claim(found["episode_id"])
         for reason in (_R1, _R2, _R3):
+            self._a_second_later()
             self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
         # F1. within the owner's two minutes: no clock (the beat's errors
         # first, J6 round 2: an absence is no witness over a failed organ)
         quiet = gh.cutc_beat(self, None, "fictional-j6-w3")
         self.assertEqual(quiet["errors"], {}, quiet["errors"])
         self.assertEqual(self._clock_tasks(card), [])
+        # and none at the third attempt's two minutes exactly
+        due = self._attempts(card)[2] + timedelta(minutes=2)
+        self._to(due)
+        quiet = gh.cutc_beat(self, None, "fictional-j6-w3")
+        self.assertEqual(quiet["errors"], {}, quiet["errors"])
+        self.assertEqual(self._clock_tasks(card), [], "the clock fired at two minutes, not past them")
         # F2. past the third attempt's two minutes, a fourth does not reset it
-        self._until("SELECT clock_timestamp() > max(created_at) + interval '2 minutes' "
-                      "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
-                      "AND literal = 'redirect.contact_attempted'",
-                      (db_util.TENANT, card), 150, "the third attempt two minutes old")
+        self._to(due + timedelta(microseconds=1))
         self.assertEqual(self._attempt(card, _R4).status_code, 200)
         gh.cutc_beat(self, None, "fictional-j6-w3")
         self.assertEqual(self._clock_tasks(card), ["handoff_unconfirmed"])
@@ -523,6 +443,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
                          "a named human's answer was undone by the next sweep")
         self.assertEqual(self._staged(card, "report.stale_escalated"), 1)
         # F5. a new attempt, the cadence still spent: one new task
+        self._a_second_later()
         self.assertEqual(self._attempt(card, _R5).status_code, 200)
         rearmed = gh.cutc_beat(self, None, "fictional-j6-w3")
         self.assertEqual(rearmed["errors"], {}, rearmed["errors"])
@@ -547,6 +468,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         second = self.client.post("/api/console/session/login", json={
             "handle": "fictional-second-seat", "password": "meridian-sandbox"})
         self.assertEqual(second.status_code, 200, second.text)
+        self._a_second_later()
         self.assertEqual(self._attempt(card, _R2).status_code, 200)
         rearmed = gh.cutc_beat(self, None, "fictional-j6-w3")
         self.assertEqual(rearmed["errors"], {}, rearmed["errors"])
@@ -761,19 +683,16 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
         Construction: one fresh isolated campus; one web danger report,
         never rendered, its card backdated three minutes; beat 1 takes it;
-        `dean-rivera` claims it; a wait on the DATABASE clock until the
-        claim is sixty seconds old (bound 90 s); one attempt; a wait until
-        the claim is past two minutes (bound 90 s), the attempt still under
-        two minutes old (FIXTURE); one beat.
+        `dean-rivera` claims it; the DATABASE's clock placed at the
+        claim's sixty seconds; one attempt; the clock placed past the claim's
+        two minutes, the attempt still under two minutes old (FIXTURE); one beat.
 
         Leg: the beat, with no organ error, opens no clock task.
 
         σ: `HANDOFF_ATTEMPTS_PER_RUNG = 0` (no attempt counts) → the leg
         (`['handoff_unconfirmed'] != []`).
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         _, card = self._web("annex")
         self._age(card)
         gh.cutc_beat(self, None, "fictional-j6-w8")
@@ -781,15 +700,10 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(found.get("phase"), "manual_required")
         gh.handoff_login(self)
         self._claim(found["episode_id"])
-        claimed = ("SELECT clock_timestamp() > max(created_at) + interval '{}' "
-                   "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
-                   "AND literal = 'redirect.handoff_progress' "
-                   "AND payload->>'operation' = 'owner_claimed'")
-        self._until(claimed.format("60 seconds"), (db_util.TENANT, card), 90,
-                      "the claim sixty seconds old")
+        [claimed] = self._claims(card)
+        self._to(claimed + timedelta(seconds=60))
         self.assertEqual(self._attempt(card).status_code, 200)
-        self._until(claimed.format("2 minutes"), (db_util.TENANT, card), 90,
-                      "the claim two minutes old")
+        self._to(claimed + timedelta(minutes=2, microseconds=1))
         self.assertTrue(self.conn.execute(
             "SELECT clock_timestamp() < max(created_at) + interval '2 minutes' "
             "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
@@ -798,6 +712,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         beat = gh.cutc_beat(self, None, "fictional-j6-w8")
         self.assertEqual(beat["errors"], {}, beat["errors"])
         self.assertEqual(self._clock_tasks(card), [], "an acting owner was escalated")
+        self._cadence_runs_from(card, self._attempts(card)[-1], "fictional-j6-w8")
 
     def test_W_J6_9_a_card_with_NO_web_report_is_neither_TAKEN_nor_ATTEMPTED_at_any_age(self):
         """W-J6-9 — the `member_web` clauses carry weight (door 4993's
@@ -900,7 +815,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
     def _claimed_episode(self, place, beat_name):
         """An old never-rendered web card, taken by one beat and claimed by
-        `dean-rivera`: (report id, card id, the claim's staged moment SQL)."""
+        `dean-rivera`: (report id, card id, the claim's staged moment)."""
         report, card = self._web(place)
         self._age(card)
         beat = gh.cutc_beat(self, None, beat_name)
@@ -909,10 +824,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(found.get("phase"), "manual_required")
         gh.handoff_login(self)
         self._claim(found["episode_id"])
-        claimed = ("SELECT clock_timestamp() > max(created_at) + interval '{}' "
-                   "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
-                   "AND literal = 'redirect.handoff_progress' "
-                   "AND payload->>'operation' = 'owner_claimed'")
+        [claimed] = self._claims(card)
         return report, card, claimed
 
     def test_W_J6_11_two_attempts_and_NO_render_never_read_as_the_page_confirming(self):
@@ -961,8 +873,8 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         `card_waiting_owner_assigned` task inserted on the card after the
         claim (DIRECT FIXTURE: whether a product producer opens one on a
         claimed emergency card is not established); at the claim's sixty
-        seconds (database clock, bound 90 s) the surface's late render; at
-        the claim's two minutes (bound 90 s), the render still under two
+        seconds (the database's clock, placed) the surface's late render; at
+        the claim's two minutes, and one microsecond past them, the render still under two
         minutes old (FIXTURE), one beat. No human attempt is recorded.
 
         Leg: the beat, with no organ error, opens the claimed owner's
@@ -972,18 +884,19 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         → the render restarts it, no task. σF: the re-open check counts a
         task of any kind → the other clock's task mutes it, no task.
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         report, card, claimed = self._claimed_episode("terrace", "fictional-j6-w12")
         self.conn.execute("INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
                           "VALUES (%s, %s, 'card_waiting_owner_assigned')", (db_util.TENANT, card))
-        self._until(claimed.format("60 seconds"), (db_util.TENANT, card), 90,
-                      "the claim sixty seconds old")
+        self._to(claimed + timedelta(seconds=60))
         late = self._render(report)
         self.assertEqual(late.status_code, 200, late.text)
-        self._until(claimed.format("2 minutes"), (db_util.TENANT, card), 90,
-                      "the claim two minutes old")
+        self._to(claimed + timedelta(minutes=2))
+        early = gh.cutc_beat(self, None, "fictional-j6-w12")
+        self.assertEqual(early["errors"], {}, early["errors"])
+        self.assertEqual(self._clock_tasks(card), ["card_waiting_owner_assigned"],
+                         "the clock fired at two minutes, not past them")
+        self._to(claimed + timedelta(minutes=2, microseconds=1))
         self.assertTrue(self.conn.execute(
             "SELECT clock_timestamp() < max(created_at) + interval '2 minutes' "
             "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
@@ -1004,33 +917,31 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
         Construction: one fresh isolated campus; one old never-rendered web
         card, taken by one beat and claimed by `dean-rivera`; attempt 1 at
-        once; attempt 2 at the claim's sixty seconds (database clock, bound
-        90 s); a wait until attempt 1 is past two minutes (bound 90 s),
+        once; attempt 2 at the claim's sixty seconds (the database's
+        clock, placed); the clock placed past attempt 1's two minutes,
         attempt 2 still under two minutes old (FIXTURE); one beat.
 
         Leg: the beat, with no organ error, opens no clock task.
 
         σH: `HANDOFF_ATTEMPTS_PER_RUNG = 1` → `['handoff_unconfirmed'] != []`.
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         _, card, claimed = self._claimed_episode("orchard", "fictional-j6-w13")
+        self._a_second_later()
         self.assertEqual(self._attempt(card, _R1).status_code, 200)
-        self._until(claimed.format("60 seconds"), (db_util.TENANT, card), 90,
-                      "the claim sixty seconds old")
+        self._to(claimed + timedelta(seconds=60))
         self.assertEqual(self._attempt(card, _R2).status_code, 200)
         attempts = ("SELECT clock_timestamp() {} min(created_at) + interval '2 minutes', "
                     "clock_timestamp() < max(created_at) + interval '2 minutes' "
                     "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
                     "AND literal = 'redirect.contact_attempted'")
-        self._until(attempts.format(">"), (db_util.TENANT, card), 90,
-                      "the first attempt two minutes old")
+        self._to(self._attempts(card)[0] + timedelta(minutes=2, microseconds=1))
         self.assertTrue(self.conn.execute(attempts.format(">"), (db_util.TENANT, card)).fetchone()[1],
                         "FIXTURE: the second attempt is already two minutes old")
         beat = gh.cutc_beat(self, None, "fictional-j6-w13")
         self.assertEqual(beat["errors"], {}, beat["errors"])
         self.assertEqual(self._clock_tasks(card), [], "an owner acting on attempt 2 was escalated")
+        self._cadence_runs_from(card, self._attempts(card)[1], "fictional-j6-w13")
 
     def test_W_J6_14_a_claimed_owner_SILENT_on_a_still_ENGAGED_card_is_escalated(self):
         """W-J6-14 — the case at the centre of rulings 246 and 189 (door
@@ -1043,8 +954,8 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
 
         Construction: one fresh isolated campus; one old never-rendered web
         card, taken by one beat and claimed by `dean-rivera`; nothing else
-        happens; a wait on the DATABASE clock until the claim is two minutes
-        and five seconds old (bound 160 s); one beat.
+        happens; the DATABASE's clock is placed at the claim's two minutes,
+        and one microsecond past them; a beat at each.
 
         Leg: the card is still `engaged` (FIXTURE), and the beat, with no
         organ error, opens one `handoff_unconfirmed` task.
@@ -1052,12 +963,13 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         σK: the clock's overlay clause reads `contact_attempted` alone →
         `[] != ['handoff_unconfirmed']`.
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         report, card, claimed = self._claimed_episode("cloister", "fictional-j6-w14")
-        self._until(claimed.format("125 seconds"), (db_util.TENANT, card), 160,
-                      "the claim two minutes and five seconds old")
+        self._to(claimed + timedelta(minutes=2))
+        early = gh.cutc_beat(self, None, "fictional-j6-w14")
+        self.assertEqual(early["errors"], {}, early["errors"])
+        self.assertEqual(self._clock_tasks(card), [], "the clock fired at two minutes, not past them")
+        self._to(claimed + timedelta(minutes=2, microseconds=1))
         self.assertEqual(self._overlay_of(card), "engaged", "FIXTURE: something moved the card")
         beat = gh.cutc_beat(self, None, "fictional-j6-w14")
         self.assertEqual(beat["errors"], {}, beat["errors"])
@@ -1093,9 +1005,9 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         operator, `fictional-second-seat` (a copy of the fixture's operator
         row, DIRECT FIXTURE); one old never-rendered web card, taken by one
         beat and claimed by `dean-rivera`, who records an attempt at once;
-        at the claim's sixty seconds (database clock, bound 90 s) the second
-        seat signs in and records an attempt; a wait until the first attempt
-        is past two minutes (bound 90 s), the second still under two minutes
+        at the claim's sixty seconds (the database's clock, placed) the second
+        seat signs in and records an attempt; the clock placed past the first
+        attempt's two minutes, the second still under two minutes
         old (FIXTURE); one beat.
 
         Leg: the beat, with no organ error, opens no clock task, and the two
@@ -1104,18 +1016,16 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         σS: the attempt read keeps the claimed owner's attempts alone →
         `['handoff_unconfirmed'] != []`.
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         self.conn.execute(
             "INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) "
             "SELECT %s,'fictional-second-seat','Fictional Second Seat',password_hash,true "
             "FROM spine.operators WHERE tenant_id=%s AND handle='dean-rivera'",
             (db_util.TENANT, db_util.TENANT))
         _, card, claimed = self._claimed_episode("refectory", "fictional-j6-w15")
+        self._a_second_later()
         self.assertEqual(self._attempt(card, _R1).status_code, 200)
-        self._until(claimed.format("60 seconds"), (db_util.TENANT, card), 90,
-                      "the claim sixty seconds old")
+        self._to(claimed + timedelta(seconds=60))
         second = self.client.post("/api/console/session/login", json={
             "handle": "fictional-second-seat", "password": "meridian-sandbox"})
         self.assertEqual(second.status_code, 200, second.text)
@@ -1124,7 +1034,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
                     "clock_timestamp() < max(created_at) + interval '2 minutes' "
                     "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
                     "AND literal = 'redirect.contact_attempted'")
-        self._until(attempts, (db_util.TENANT, card), 90, "the first attempt two minutes old")
+        self._to(self._attempts(card)[0] + timedelta(minutes=2, microseconds=1))
         self.assertTrue(self.conn.execute(attempts, (db_util.TENANT, card)).fetchone()[1],
                         "FIXTURE: the second attempt is already two minutes old")
         beat = gh.cutc_beat(self, None, "fictional-j6-w15")
@@ -1134,6 +1044,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             "SELECT payload->>'by' FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
             "AND literal = 'redirect.contact_attempted' ORDER BY staging_seq",
             (db_util.TENANT, card)).fetchall()], ["dean-rivera", "fictional-second-seat"])
+        self._cadence_runs_from(card, self._attempts(card)[1], "fictional-j6-w15")
 
     def test_W_J6_16_a_RE_CLAIM_restarts_the_rung(self):
         """W-J6-16 — "a re-claim restarts the rung", held (door 5041's
@@ -1147,9 +1058,9 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         operator, `fictional-second-seat` (a copy of the fixture's operator
         row, DIRECT FIXTURE); one old never-rendered web card, taken by one
         beat and claimed by `dean-rivera`; at the claim's sixty seconds
-        (database clock, bound 90 s) `dean-rivera` is deactivated (DIRECT
-        FIXTURE) and the second seat signs in and re-claims; a wait until
-        the first claim is two minutes and five seconds old (bound 90 s),
+        (the database's clock, placed) `dean-rivera` is deactivated (DIRECT
+        FIXTURE) and the second seat signs in and re-claims; the clock placed
+        where the first claim is two minutes and five seconds old,
         the second still under two minutes (FIXTURE); one beat.
 
         Leg: the beat, with no organ error, opens no clock task.
@@ -1157,9 +1068,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         σM: the clock reads the first claim, not the newest
         (`max(s.created_at)` → `min(…)`) → `['handoff_unconfirmed'] != []`.
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         self.conn.execute(
             "INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) "
             "SELECT %s,'fictional-second-seat','Fictional Second Seat',password_hash,true "
@@ -1167,8 +1076,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             (db_util.TENANT, db_util.TENANT))
         _, card, claimed = self._claimed_episode("chapterhouse", "fictional-j6-w16")
         episode = gh.cutc_episode(self, card)["episode_id"]
-        self._until(claimed.format("60 seconds"), (db_util.TENANT, card), 90,
-                      "the claim sixty seconds old")
+        self._to(claimed + timedelta(seconds=60))
         self.conn.execute("UPDATE spine.operators SET active = false WHERE tenant_id = %s "
                           "AND handle = 'dean-rivera'", (db_util.TENANT,))
         second = self.client.post("/api/console/session/login", json={
@@ -1184,13 +1092,13 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
                   "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
                   "AND literal = 'redirect.handoff_progress' "
                   "AND payload->>'operation' = 'owner_claimed'")
-        self._until(claims, (db_util.TENANT, card), 90,
-                      "the first claim two minutes and five seconds old")
+        self._to(claimed + timedelta(seconds=125, microseconds=1))
         self.assertTrue(self.conn.execute(claims, (db_util.TENANT, card)).fetchone()[1],
                         "FIXTURE: the re-claim is already two minutes old")
         beat = gh.cutc_beat(self, None, "fictional-j6-w16")
         self.assertEqual(beat["errors"], {}, beat["errors"])
         self.assertEqual(self._clock_tasks(card), [], "a new owner was escalated on the old owner's clock")
+        self._cadence_runs_from(card, self._claims(card)[1], "fictional-j6-w16")
 
     def test_W_J6_17_a_previous_owners_attempts_do_not_spend_the_new_owners_rung(self):
         """W-J6-17 — after a re-claim the rung counts the new claim's attempts
@@ -1205,11 +1113,11 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         operator, `fictional-second-seat` (a copy of the fixture's operator
         row, DIRECT FIXTURE); one old never-rendered web card, taken by one
         beat and claimed by `dean-rivera`, who records three attempts at
-        once; at the claim's sixty seconds (database clock, bound 90 s)
+        once; at the claim's sixty seconds (the database's clock, placed)
         `dean-rivera` is deactivated (DIRECT FIXTURE) and the second seat
-        signs in and re-claims; at the re-claim's sixty seconds (bound 90 s)
-        the seat records one attempt; a wait until the re-claim is two
-        minutes and five seconds old (bound 90 s), the seat's attempt still
+        signs in and re-claims; at the re-claim's sixty seconds
+        the seat records one attempt; the clock placed where the re-claim is
+        two minutes and five seconds old, the seat's attempt still
         under two minutes (FIXTURE); one beat.
 
         Leg: the beat, with no organ error, opens no clock task.
@@ -1217,9 +1125,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         σR2: the attempt read drops `AND s.created_at >= k.at` →
         `['handoff_unconfirmed'] != []`.
         """
-        if self._ran_together():
-            return
-        gh.handoff_isolated_store_fixture(self)
+        self._held_campus()
         self.conn.execute(
             "INSERT INTO spine.operators(tenant_id,handle,display_name,password_hash,active) "
             "SELECT %s,'fictional-second-seat','Fictional Second Seat',password_hash,true "
@@ -1228,9 +1134,9 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         _, card, claimed = self._claimed_episode("scriptorium", "fictional-j6-w17")
         episode = gh.cutc_episode(self, card)["episode_id"]
         for reason in (_R1, _R2, _R3):
+            self._a_second_later()
             self.assertEqual(self._attempt(card, reason).status_code, 200, reason)
-        self._until(claimed.format("60 seconds"), (db_util.TENANT, card), 90,
-                      "the claim sixty seconds old")
+        self._to(claimed + timedelta(seconds=60))
         self.conn.execute("UPDATE spine.operators SET active = false WHERE tenant_id = %s "
                           "AND handle = 'dean-rivera'", (db_util.TENANT,))
         second = self.client.post("/api/console/session/login", json={
@@ -1240,15 +1146,10 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
             "request_id": str(uuid.uuid4()),
             "reason": "Fictional second seat takes the web report over."})
         self.assertEqual(reclaim.status_code, 200, reclaim.text)
-        reclaimed = ("SELECT clock_timestamp() > max(created_at) + interval '{}' "
-                     "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
-                     "AND literal = 'redirect.handoff_progress' "
-                     "AND payload->>'operation' = 'owner_claimed'")
-        self._until(reclaimed.format("60 seconds"), (db_util.TENANT, card), 90,
-                      "the re-claim sixty seconds old")
+        reclaimed = self._claims(card)[1]
+        self._to(reclaimed + timedelta(seconds=60))
         self.assertEqual(self._attempt(card, _R4).status_code, 200)
-        self._until(reclaimed.format("125 seconds"), (db_util.TENANT, card), 90,
-                      "the re-claim two minutes and five seconds old")
+        self._to(reclaimed + timedelta(seconds=125))
         self.assertTrue(self.conn.execute(
             "SELECT clock_timestamp() < max(created_at) + interval '2 minutes' "
             "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
@@ -1258,6 +1159,7 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertEqual(beat["errors"], {}, beat["errors"])
         self.assertEqual(self._clock_tasks(card), [],
                          "the old owner's attempts spent the new owner's rung")
+        self._cadence_runs_from(card, self._attempts(card)[-1], "fictional-j6-w17")
 
 
 

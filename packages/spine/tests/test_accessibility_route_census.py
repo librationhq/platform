@@ -146,6 +146,7 @@ from collections.abc import (
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 import urllib.parse as _urllib_parse
+from unittest import mock
 from urllib.parse import unquote
 
 try:
@@ -14141,6 +14142,33 @@ def _fictional_build_with_cls(resp_cls):
     return resp_cls("<main><h1>Partial Class</h1></main>")
 
 
+class _FixedPointDidNotSettle(BaseException):
+    """Outside `Exception`, so no `except Exception` in the census can swallow it."""
+
+
+@contextmanager
+def _bounded_fixed_point(limit: int = 100):
+    """End a fixed-point loop of `_collect_symbol_env` that never settles, by its work and not by the clock.
+
+    Each pass reads every raw assignment once against the call's own alias environment, so the reads of one
+    expression in one environment count the passes. A stalled or slow machine makes no more of them."""
+    real = _extract_possible_targets
+    reads: dict[tuple[int, int], int] = collections.Counter()
+    kept = []  # the ids stay taken while they are counted
+
+    def counted(node, env, *args, **kwargs):
+        key = (id(node), id(env))
+        if key not in reads:
+            kept.append((node, env))
+        reads[key] += 1
+        if reads[key] > limit:
+            raise _FixedPointDidNotSettle(f"{ast.unparse(node)!r} was read {limit} times and still changes")
+        return real(node, env, *args, **kwargs)
+
+    with mock.patch.dict(globals(), _extract_possible_targets=counted):
+        yield
+
+
 class LiveCheckoutRouteCensus(unittest.TestCase):
     def test_live_app_route_census_passes_in_current_checkout_state(self):
         observed, violations = html_route_inventory(api.app)
@@ -17612,10 +17640,6 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         """Regression test: multiply-assigned local callables must not infinite-loop in `_collect_symbol_env`
         while preserving fail-closed census enforcement on HTML, chained, reflective, and ambiguous locals.
         """
-        import signal
-        import threading
-        import time
-
         def _fp_safe_refusal_a():
             return {"ok": False, "code": "refusal_a"}
 
@@ -17689,27 +17713,9 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             b = a
             return b()
 
-        @contextmanager
-        def _bounded_alarm(seconds: float):
-            if not (hasattr(signal, "SIGALRM") and threading.current_thread() is threading.main_thread()):
-                yield
-                return
-
-            def _on_alarm(_signum, _frame):
-                raise TimeoutError(f"fixed-point loop did not terminate within {seconds}s")
-
-            prev_handler = signal.signal(signal.SIGALRM, _on_alarm)
-            signal.setitimer(signal.ITIMER_REAL, seconds)
-            try:
-                yield
-            finally:
-                signal.setitimer(signal.ITIMER_REAL, 0)
-                signal.signal(signal.SIGALRM, prev_handler)
-
-        # 1. Direct `_collect_symbol_env` verification: terminates promptly without ping-ponging `alias_env`,
+        # 1. Direct `_collect_symbol_env` verification: terminates without ping-ponging `alias_env`,
         #    keeps invalidated locals shadowed in `env`/`local_ast`, and preserves all candidate targets in `possible_values`.
-        t0 = time.monotonic()
-        with _bounded_alarm(2.0):
+        with _bounded_fixed_point():
             syntax_safe, err_safe = _parse_callable_syntax(ep_two_safe_callables)
             self.assertIsNone(err_safe)
             assert syntax_safe is not None
@@ -17737,8 +17743,6 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
             env_one, _, _, _, _, _ = _collect_symbol_env(
                 ep_single_assigned_chain, syntax_single.tree, syntax=syntax_single
             )
-        elapsed_direct = time.monotonic() - t0
-        self.assertLess(elapsed_direct, 1.0, f"_collect_symbol_env took unexpectedly long: {elapsed_direct:.3f}s")
 
         self.assertIs(env_s.get("refusal"), _LOCAL_SHADOW_SENTINEL)
         self.assertNotIn("refusal", local_ast_s)
@@ -17794,7 +17798,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         for _lbl, r in bad_routes:
             _insert_before_catchall(census_app, r)
 
-        with _bounded_alarm(5.0):
+        with _bounded_fixed_point():
             obs_fp, viol_fp = html_route_inventory(census_app)
 
         for r in safe_routes:
@@ -17815,10 +17819,6 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         `@property` descriptors must terminate in `_collect_symbol_env` with bounded `possible_values`
         and `attr_log`, while preserving fail-closed HTML detection on mixed bound-method branches.
         """
-        import signal
-        import threading
-        import time
-
         def ep_multi_logger(flag: bool = False):
             if flag:
                 log = _FP_LOG.warning
@@ -17880,23 +17880,6 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 fn = _FP_HTML_SVC.render_html
             return fn()
 
-        @contextmanager
-        def _bounded_alarm(seconds: float):
-            if not (hasattr(signal, "SIGALRM") and threading.current_thread() is threading.main_thread()):
-                yield
-                return
-
-            def _on_alarm(_signum, _frame):
-                raise TimeoutError(f"fixed-point loop did not terminate within {seconds}s")
-
-            prev_handler = signal.signal(signal.SIGALRM, _on_alarm)
-            signal.setitimer(signal.ITIMER_REAL, seconds)
-            try:
-                yield
-            finally:
-                signal.setitimer(signal.ITIMER_REAL, 0)
-                signal.signal(signal.SIGALRM, prev_handler)
-
         # 1. Direct `_collect_symbol_env` verification for every fresh-allocating attribute family.
         direct_cases: list[tuple[str, object, object | None, str, int]] = [
             ("multi_logger", ep_multi_logger, None, "log", 2),
@@ -17915,14 +17898,13 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         ]
 
         _FP_SAFE_SVC.tags_reads = 0
-        t0 = time.monotonic()
         for label, fn_obj, b_self, var_name, expected_pv_len in direct_cases:
             with self.subTest(direct_fp=label):
                 syn, err = _parse_callable_syntax(fn_obj)
                 self.assertIsNone(err)
                 assert syn is not None
                 attr_log_case: list[tuple[object, str, object]] = []
-                with _bounded_alarm(1.0):
+                with _bounded_fixed_point():
                     env_c, _, _, pv_c, _, _ = _collect_symbol_env(
                         fn_obj, syn.tree, bound_self=b_self, syntax=syn, attr_log=attr_log_case
                     )
@@ -17946,8 +17928,6 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                         1,
                         f"fresh @property getter was evaluated {_FP_SAFE_SVC.tags_reads} times instead of once",
                     )
-        elapsed_direct = time.monotonic() - t0
-        self.assertLess(elapsed_direct, 1.0, f"direct bound-method fixed-point checks took {elapsed_direct:.3f}s")
 
         # 2. Public-entry `html_route_inventory` verification: all safe bound-method/property routes pass,
         #    while mixed safe/HTML bound-method and `self`-method routes still fail closed.
@@ -17976,7 +17956,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         for _lbl, r in bad_routes:
             _insert_before_catchall(census_app, r)
 
-        with _bounded_alarm(5.0):
+        with _bounded_fixed_point():
             obs_bm, viol_bm = html_route_inventory(census_app)
 
         for r in safe_routes:

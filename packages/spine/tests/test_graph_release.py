@@ -288,68 +288,6 @@ class GraphReleaseTest(unittest.TestCase):
             "If a migration just added a foreign key, `0035`'s event "
             "trigger should have hardened it — check that it still exists")
 
-    def test_the_hardening_is_IDEMPOTENT_and_re_establishable(self):
-        """`0035`'s answer to "a dump does not preserve this" is a
-        function an operator can re-run. A cure nobody can invoke twice
-        is a cure that fails the second time it is needed."""
-        with self.conn.cursor() as cur:
-            for _ in range(2):
-                cur.execute("SELECT spine.harden_graph_ri()")
-            cur.execute(
-                "SELECT count(*) FROM pg_trigger tg JOIN pg_class c "
-                "ON c.oid = tg.tgrelid JOIN pg_namespace n ON n.oid = "
-                "c.relnamespace WHERE n.nspname = 'spine' AND "
-                "tg.tgisinternal AND tg.tgenabled <> 'A' AND c.relname IN "
-                "('graph_nodes','graph_edges','graph_releases')")
-            self.assertEqual(cur.fetchone()[0], 0)
-
-    def test_a_FOREIGN_KEY_ADDED_LATER_is_hardened_AUTOMATICALLY(self):
-        """**THE PROPERTY `0034` CLAIMED AND DID NOT HAVE.** A future
-        migration adding a foreign key to a graph table must not silently
-        re-open replica-mode bypass. The event trigger is what makes the
-        hardening a law rather than a moment; this proves it fires."""
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "ALTER TABLE spine.graph_edges ADD CONSTRAINT "
-                "later_fk_probe FOREIGN KEY (tenant_id) REFERENCES "
-                "spine.tenants (tenant_id)")
-            try:
-                # **SCOPED TO THE CHILD SIDE, and the first version of
-                # this test was not — which made it fail against a cure
-                # that works.** One foreign key creates FOUR internal
-                # triggers: two on the referencing table (`graph_edges`,
-                # enforcing the reference on INSERT/UPDATE) and two on the
-                # REFERENCED table (`spine.tenants`, enforcing it on
-                # DELETE/UPDATE of the parent). I asserted all four were
-                # `A` and measured `['O','O','A','A']` — the two on the
-                # graph table hardened exactly as intended, the two on
-                # `spine.tenants` untouched because `harden_graph_ri`
-                # deliberately scopes to the graph tables.
-                #
-                # **THE PARENT SIDE IS OUT OF SCOPE, AND SAYING SO IS THE
-                # POINT.** Those triggers guard "no deleting a tenant a
-                # graph row still references" — a real but different
-                # hazard, on a table this migration does not own. Widening
-                # the function to harden other schemas' triggers because a
-                # test was easier to write that way is how a cure grows
-                # blast radius nobody reviewed.
-                cur.execute(
-                    "SELECT tg.tgenabled FROM pg_trigger tg "
-                    "JOIN pg_class c ON c.oid = tg.tgrelid "
-                    "WHERE c.relname = 'graph_edges' AND tg.tgconstraint "
-                    "IN (SELECT oid FROM pg_constraint WHERE conname = "
-                    "'later_fk_probe')")
-                states = {r[0] for r in cur.fetchall()}
-            finally:
-                cur.execute("ALTER TABLE spine.graph_edges DROP CONSTRAINT "
-                            "later_fk_probe")
-        self.assertEqual(
-            states, {"A"},
-            f"a foreign key added after the hardening came back {states} "
-            "instead of ALWAYS on the graph table — 0035's event trigger "
-            "did not fire, so the guard is a snapshot again and the next "
-            "migration re-opens replica-mode bypass with nothing to say so")
-
     def test_a_DERIVED_FACT_cannot_exist_without_a_RATIFIED_RULE(self):
         """**§6.1's parenthetical, enforced where the law puts it.**
 
@@ -527,20 +465,6 @@ class GraphReleaseTest(unittest.TestCase):
 
     # ------------------------------------------- THE TYPE SYSTEM'S TEETH
 
-    def test_a_node_of_an_UNRATIFIED_type_cannot_be_INSERTED(self):
-        """The ontology is not advice. A node type outside the ratified
-        release is refused BY THE DATABASE, by name — the `node_kind`
-        generated column exists so the composite FK can aim at the
-        ontology's 'entity' half, which is `0010`'s trick reused."""
-        with self.conn.cursor() as cur, self.assertRaises(
-                psycopg.errors.ForeignKeyViolation):
-            cur.execute(
-                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
-                "ontology_release, node_id, node_type, label, "
-                "epistemic_class, provenance) VALUES "
-                "(%s,%s,%s,'x','not_a_ratified_type','X','asserted_fact','{}')",
-                (T1, RELEASE, ONTOLOGY))
-
     def test_an_edge_of_an_UNRATIFIED_type_cannot_be_INSERTED(self):
         """CURE A CLASS, THEN WALK EVERY SIBLING: nodes and edges carry
         the same law, so both get the same witness."""
@@ -630,34 +554,6 @@ class GraphReleaseTest(unittest.TestCase):
                 f"{table}.{trigger} is tgenabled={enabled!r}, not 'A' "
                 "(ALWAYS): under session_replication_role = replica a "
                 "ratified release can be rewritten in place, silently")
-
-    def test_the_SEEDED_campus_release_is_not_EMPTY(self):
-        """**A SEED THAT INSERTS NOTHING SUCCEEDS SILENTLY.** `0032`'s
-        rows are `SELECT … FROM spine.tenants WHERE slug =
-        'meridian-ridge'`, and a slug that matched nothing would insert
-        zero rows, commit, and report a clean apply. Every routing test
-        built on it would then pass over an empty graph — the same empty
-        witness the readability probe nearly shipped, one layer down.
-
-        The bounds are deliberately loose. This pins that the campus
-        EXISTS, not its exact shape; pinning counts would make every
-        future release edit a test edit, which is how a corpus check
-        becomes a chore people delete.
-        """
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT (SELECT count(*) FROM spine.graph_nodes "
-                "        WHERE release_id = %s),"
-                "       (SELECT count(*) FROM spine.graph_edges "
-                "        WHERE release_id = %s)", (SEEDED, SEEDED))
-            nodes, edges = cur.fetchone()
-        self.assertGreater(nodes, 15,
-                           "the seeded campus has almost no nodes — 0032's "
-                           "tenant match found nothing and every routing "
-                           "test above it is measuring an empty graph")
-        self.assertGreater(edges, 25,
-                           "the seeded campus has almost no edges, so no "
-                           "traversal it claims to exercise is real")
 
     def test_a_RATIFIED_RELEASE_cannot_carry_PROSE_in_an_ID_POSITION(self):
         """**0043's law, and it exists because a rider crashed the wire

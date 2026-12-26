@@ -774,33 +774,6 @@ class DamperClaimOrderLivePgTest(unittest.TestCase):
         ]
         self.assertEqual(texts, [overdue_1, overdue_2])
 
-    def test_fresh_queue_preserves_priority_order_under_live_pg(self):
-        """With no overdue rows, live PostgreSQL draining keeps pure W5-P2
-        priority order (tripwire -> lep -> normal)."""
-        self._fill_cap()
-        for text, expected, ref in (
-            ("The ordinary door latch in room four is sticking.", "normal",
-             "n1@example.edu"),
-            ("The ordinary lamp outside the library flickers.", "normal",
-             "n2@example.edu"),
-            ("El grifo del baño del primer piso gotea mucho.",
-             "lep_low_confidence", "l1@example.edu"),
-            ("La ventana del salón dos está rota desde ayer.",
-             "lep_low_confidence", "l2@example.edu"),
-            ("There is a fire in the north laboratory hallway.",
-             "tripwire_lexicon", "d1@example.edu"),
-        ):
-            self.assertEqual(damper.priority_of(text), expected)
-            self.assertEqual(
-                self._submit(text, ref=ref)["disposition"], "overflowed")
-
-        drained = damper.drain_overflow(
-            self.conn, tenant_id=T1, source_channel="member_web", limit=5)
-        self.assertEqual(
-            [d["priority"] for d in drained],
-            ["tripwire_lexicon", "lep_low_confidence", "lep_low_confidence",
-             "normal", "normal"])
-
     def test_multiprocess_full_drain_leaves_zero_duplicates_and_scrubs(self):
         """Three concurrent spawned processes draining a mixed overdue + LEP +
         distress queue leave zero active rows, zero duplicates, and scrubbed

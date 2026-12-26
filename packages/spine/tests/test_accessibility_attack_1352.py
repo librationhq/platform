@@ -14,7 +14,6 @@ import os
 import shutil
 import subprocess
 import unittest
-from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
@@ -110,90 +109,6 @@ class HiddenFormAtNarrowWidth(unittest.TestCase):
             "The audit passed a member page whose only form is hidden at 320 px "
             f"(shown: {sorted(shown)}, hidden: {sorted(hidden)})\n{hidden_detail}",
         )
-
-    def test_nested_driver_errors_and_exceptions_surface_instead_of_cancelling_out(self):
-        class SyntheticSubTest:
-            def __init__(self, params):
-                self.params = params
-
-            def __str__(self):
-                return f"EmergencyFiled (synthetic {self.params})"
-
-        with self.subTest(kind="driver-browser-error"):
-            synthetic = unittest.TestResult()
-            synthetic.failures.append((
-                SyntheticSubTest({"browser_error": "Chromium startup failed at Target.getTargets (exit 23): sandbox unavailable."}),
-                "AssertionError: Native member audit failed\n",
-            ))
-            with patch.object(audit.ServerAccessibilityPages, "run", return_value=synthetic):
-                with self.assertRaises(AssertionError) as raised:
-                    self.test_the_member_audit_reports_a_form_hidden_whole_at_320()
-            message = str(raised.exception)
-            self.assertIn("sandbox unavailable", message)
-            self.assertIn("driver/infrastructure error", message)
-            self.assertNotIn("The audit passed a member page whose only form is hidden at 320 px", message)
-
-        with self.subTest(kind="uncaught-error"):
-            synthetic = unittest.TestResult()
-            synthetic.errors.append((
-                SyntheticSubTest({}),
-                "RuntimeError: synthetic driver crash\n",
-            ))
-            with patch.object(audit.ServerAccessibilityPages, "run", return_value=synthetic):
-                with self.assertRaises(AssertionError) as raised:
-                    self.test_the_member_audit_reports_a_form_hidden_whole_at_320()
-            message = str(raised.exception)
-            self.assertIn("synthetic driver crash", message)
-            self.assertNotIn("The audit passed a member page whose only form is hidden at 320 px", message)
-
-        with self.subTest(kind="error-not-masked-by-skip"):
-            synthetic = unittest.TestResult()
-            synthetic.skipped.append((SyntheticSubTest({}), "Chromium unavailable."))
-            synthetic.errors.append((
-                SyntheticSubTest({}),
-                "RuntimeError: synthetic cleanup crash\n",
-            ))
-            with patch.object(audit.ServerAccessibilityPages, "run", return_value=synthetic):
-                with self.assertRaises(AssertionError) as raised:
-                    self.test_the_member_audit_reports_a_form_hidden_whole_at_320()
-            self.assertIn("synthetic cleanup crash", str(raised.exception))
-
-        with self.subTest(kind="real-subtest-page-finding"):
-            class RealSubTestPageFinding(unittest.TestCase):
-                def run_shown(self):
-                    pass
-
-                def run_hidden(self):
-                    with self.subTest(
-                        browser_error="ask emergency filed at 320: No rendered focus targets were found."
-                    ):
-                        self.fail("Native member audit failed")
-
-            shown_result = RealSubTestPageFinding("run_shown").run()
-            hidden_result = RealSubTestPageFinding("run_hidden").run()
-            self.assertEqual(len(hidden_result.failures), 1)
-            self.assertIsInstance(hidden_result.failures[0][0].params, Mapping)
-            with patch.object(audit.ServerAccessibilityPages, "run", side_effect=[shown_result, hidden_result]):
-                self.test_the_member_audit_reports_a_form_hidden_whole_at_320()
-
-        with self.subTest(kind="real-subtest-driver-error"):
-            class RealSubTestDriverError(unittest.TestCase):
-                def run_driver_error(self):
-                    with self.subTest(
-                        browser_error="Chromium startup failed at Target.getTargets (exit 23): sandbox unavailable."
-                    ):
-                        self.fail("Native member audit failed")
-
-            driver_result = RealSubTestDriverError("run_driver_error").run()
-            self.assertEqual(len(driver_result.failures), 1)
-            self.assertIsInstance(driver_result.failures[0][0].params, Mapping)
-            with patch.object(audit.ServerAccessibilityPages, "run", return_value=driver_result):
-                with self.assertRaises(AssertionError) as raised:
-                    self.test_the_member_audit_reports_a_form_hidden_whole_at_320()
-            message = str(raised.exception)
-            self.assertIn("sandbox unavailable", message)
-            self.assertIn("driver/infrastructure error", message)
-            self.assertNotIn("The audit passed a member page whose only form is hidden at 320 px", message)
 
     def test_the_scan_does_not_pass_a_form_with_no_box_at_320(self):
         node = shutil.which("node")

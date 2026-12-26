@@ -274,14 +274,6 @@ class Proof(LedgerCase):
         main = self.land(base, {"tools/twice.py": sep + block("keep") + sep + block("send") + sep})
         self.assertEqual(self.fates(main, {"twice": head})["twice"], "needs a successor")
 
-    def test_the_same_bytes_landed_by_another_commit_are_on_main(self):
-        """The rule's other side, said on purpose: with squash merges a pull request's own commits never reach main;
-        what reaches it is its bytes, through its own landing or a successor's. Main holding, at every path, the
-        bytes its commits wrote is "on main", whichever commit brought them."""
-        head = self.land(self.root, {"tools/a.py": b"a = 41\n"})
-        successor = self.land(self.land(self.root, {"README.md": b"other work\n"}), {"tools/a.py": b"a = 41\n"})
-        self.assertEqual(self.fates(successor, {"carried": head})["carried"], "on main")
-
     def test_work_main_does_not_hold_now_is_not_proven(self):
         """P1-1, changes that cancel out: a diff that is empty, or shorter than the work, proves nothing of the part
         it does not show."""

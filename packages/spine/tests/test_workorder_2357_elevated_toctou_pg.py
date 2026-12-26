@@ -37,6 +37,7 @@ from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.worker import _draft_work_orders  # noqa: E402
 from packages.spine.workorder.contract import Created, Refused  # noqa: E402
 from packages.spine.workorder.store import OwnStore, draft_work_order  # noqa: E402
@@ -106,25 +107,6 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def _wait_until_session_waits_on_lock(self, worker_pid: int, timeout_s: float = 5.0) -> bool:
-        """Poll ``pg_stat_activity`` until ``worker_pid`` is waiting on a row lock."""
-        deadline = threading.Event()
-        waited = 0.0
-        step = 0.02
-        while waited < timeout_s:
-            with self.su_conn.cursor() as cur:
-                cur.execute(
-                    "SELECT wait_event_type, wait_event, state "
-                    "FROM pg_stat_activity WHERE pid = %s",
-                    (worker_pid,),
-                )
-                row = cur.fetchone()
-            if row and row[0] == "Lock" and row[2] == "active":
-                return True
-            deadline.wait(step)
-            waited += step
-        return False
-
     def test_concurrent_elevated_promotion_under_worker_is_withheld_cleanly(self):
         """Real PG18 concurrent race under ``spine_app`` + ``FORCE RLS``:
         Connection B locks ``spine.cards FOR NO KEY UPDATE`` and promotes the
@@ -133,30 +115,19 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
         until B commits, sees ``elevated = True``, and withholds cleanly.
         """
         card_id = self._seed_routed_plain_card()
-        promoter_locked = threading.Event()
-        worker_done = threading.Event()
-        worker_pid_box: list[int] = []
         worker_result: dict = {}
         worker_error: list[BaseException] = []
 
         promoter_conn = _app_conn(T1)
         worker_conn = _app_conn(T1)
         try:
-            with worker_conn.cursor() as cur:
-                cur.execute("SELECT pg_backend_pid()")
-                worker_pid_box.append(int(cur.fetchone()[0]))
-
             def run_worker():
                 try:
-                    promoter_locked.wait(timeout=5.0)
                     worker_result.update(_draft_work_orders(worker_conn, tenant_id=T1))
                 except BaseException as exc:  # pragma: no cover - surfaced on main thread
                     worker_error.append(exc)
-                finally:
-                    worker_done.set()
 
             t = threading.Thread(target=run_worker, daemon=True)
-            t.start()
 
             # Connection B holds FOR NO KEY UPDATE on spine.cards and inserts an
             # elevated sibling report (uncommitted while worker starts).
@@ -178,10 +149,12 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
                         "'{}', 'tripwire_lexicon', %s)",
                         (T1, card_id, NOW),
                     )
-                promoter_locked.set()
+                # Started only now: the card is already locked.
+                t.start()
                 # Wait until the worker thread is genuinely blocked on FOR SHARE
                 # (proves lock serialization, not timing luck).
-                blocked = self._wait_until_session_waits_on_lock(worker_pid_box[0])
+                blocked = lock_waits.seen_waiting(
+                    promoter_conn, t, waiter=worker_conn, query="FROM spine.cards")
                 self.assertTrue(
                     blocked,
                     "worker did not block on spine.cards FOR SHARE while "
@@ -190,8 +163,7 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
                 # Leaving the transaction commits the elevated promotion and
                 # releases FOR NO KEY UPDATE so the worker's FOR SHARE unblocks.
 
-            t.join(timeout=10.0)
-            self.assertTrue(worker_done.is_set(), "worker thread did not finish")
+            lock_waits.finish(self, t)
             if worker_error:
                 raise worker_error[0]
 
@@ -237,9 +209,6 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
         card_id = self._seed_routed_plain_card(
             unknown_entities=["unknown-token-a", "unknown-token-b", "unknown-token-c"]
         )
-        promoter_locked = threading.Event()
-        draft_done = threading.Event()
-        drafter_pid_box: list[int] = []
         captured_requests: list = []
         draft_out: list = []
         draft_error: list[BaseException] = []
@@ -255,13 +224,8 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
         promoter_conn = _app_conn(T1)
         drafter_conn = _app_conn(T1)
         try:
-            with drafter_conn.cursor() as cur:
-                cur.execute("SELECT pg_backend_pid()")
-                drafter_pid_box.append(int(cur.fetchone()[0]))
-
             def run_draft():
                 try:
-                    promoter_locked.wait(timeout=5.0)
                     out = draft_work_order(
                         drafter_conn,
                         tenant_id=T1,
@@ -272,11 +236,8 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
                     draft_out.append(out)
                 except BaseException as exc:  # pragma: no cover - surfaced on main thread
                     draft_error.append(exc)
-                finally:
-                    draft_done.set()
 
             t = threading.Thread(target=run_draft, daemon=True)
-            t.start()
 
             with promoter_conn.transaction():
                 with promoter_conn.cursor() as cur:
@@ -295,16 +256,17 @@ class WorkOrderElevatedToctouPgTest(unittest.TestCase):
                         "'{}', 'tripwire_lexicon', %s)",
                         (T1, card_id, NOW),
                     )
-                promoter_locked.set()
-                blocked = self._wait_until_session_waits_on_lock(drafter_pid_box[0])
+                # Started only now: the card is already locked.
+                t.start()
+                blocked = lock_waits.seen_waiting(
+                    promoter_conn, t, waiter=drafter_conn, query="FROM spine.cards")
                 self.assertTrue(
                     blocked,
                     "human draft did not block on spine.cards FOR SHARE while "
                     "concurrent elevated promotion held the card lock",
                 )
 
-            t.join(timeout=10.0)
-            self.assertTrue(draft_done.is_set(), "draft thread did not finish")
+            lock_waits.finish(self, t)
             if draft_error:
                 raise draft_error[0]
 

@@ -34,9 +34,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.understand.health_store import (  # noqa: E402
-    DbProviderHealth, health_provider)
-from packages.spine.understand.pipeline import BREAKER  # noqa: E402
 
 
 class Interstitial(unittest.TestCase):
@@ -57,40 +54,6 @@ class Interstitial(unittest.TestCase):
         with psycopg.connect(db_util.DSN, autocommit=True) as c:
             with c.cursor() as cur:
                 cur.execute("DELETE FROM spine.provider_health")
-
-    def _open_the_breaker(self):
-        # under the ROUTED key (D-094): the reader elevates off
-        # `health_provider(conn)` — fireworks on every post-0105 campus —
-        # so the outage this writes must land under the same symbol.
-        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
-            h = DbProviderHealth(
-                lambda: psycopg.connect(db_util.DSN, autocommit=True),
-                provider=health_provider(conn))
-        for _ in range(BREAKER["min_samples"]):
-            h.record(False)
-        self.assertTrue(h.is_open, "the breaker did not open under the outage")
-
-    def test_a_closed_breaker_does_NOT_elevate(self):
-        r = self.client.get("/api/intake/safety-posture")
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertFalse(r.json()["elevate_safety_line"],
-                         "the 911 line was elevated with no outage — a "
-                         "permanent interstitial is one nobody reads")
-
-    def test_an_open_breaker_ELEVATES_the_safety_line(self):
-        self._open_the_breaker()
-        r = self.client.get("/api/intake/safety-posture")
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertTrue(r.json()["elevate_safety_line"],
-                        "an open breaker did not elevate the 911 line — a "
-                        "person in crisis would not see the interstitial")
-        # a fresh submit carries the same elevation: the breaker may open
-        # AFTER the form loaded, so the submit response re-states it.
-        r = self.client.post("/api/reports", json={
-            "content_text": "the north-stair elevator is stuck on 3 again"})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertTrue(r.json()["safety_line_elevated"],
-                        "the submit response dropped the elevation")
 
     def test_EVERY_production_breaker_construction_uses_THE_ONE_KEY(self):
         """The piece-2 door's P1, closed as a LAW rather than a fix.

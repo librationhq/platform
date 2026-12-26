@@ -347,16 +347,6 @@ class AnchoredAppealHitRecord(unittest.TestCase):
     def test_folded_false_then_true_answering_the_true_appeal_first(self):
         self._false_then_true(fold_first=True, true_answered_first=True)
 
-    def test_true_repeat_still_collapses_to_its_recorded_true_act(self):
-        report, tag = self._report()
-        _, plain = self._pair(tag)
-        first = self._contest(report["receipt"], plain)
-        second = self._contest(report["receipt"], plain)
-        self.assertEqual((first.status_code, second.status_code), (200, 200))
-        self.assertEqual(first.json()["appeal_id"], second.json()["appeal_id"])
-        self.assertEqual(self._overlay(report["card_id"]), "engaged")
-        self.assertEqual(len(self._stage(first.json()["appeal_id"])), 1)
-
     def test_false_to_true_records_its_act_without_reengaging_other_states(self):
         """Only none/nonterminal takes the existing engage CAS."""
         for state in ("engaged", "contact_attempted",

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pathlib
 import re
-import signal
 import sys
 import time
 import unittest
@@ -13,8 +12,11 @@ from types import MappingProxyType
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.intake import damper, tripwire  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 
 
+# The time limits below are on this thread's own CPU seconds. The matcher only computes, and on a CI runner that shares
+# its CPUs a clock on the wall also counts the wait for one: that turned a 0.7 s flood red on main on 23 December 2026 (run 51433183547).
 class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
     """#3720 (Floor-1 §5.8): frozen skeleton map, mixed U+00AD, and trailing-run double threats."""
 
@@ -48,9 +50,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("199kib_stretched_62shy_dp", ("aaa\u00ad" * 62 + " ") * 800),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(flood)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, 5.0, f"soft-hyphen flood {label} took {elapsed:.3f}s")
 
@@ -98,9 +100,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("200k_ab", "a" * 200_000 + "b", 2.0),
         ):
             with self.subTest(case=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, limit, f"{label} took {elapsed:.4f}s (limit {limit:.3f}s)")
 
@@ -128,9 +130,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("5k_unique_xsmoke", "".join(f"x{i}s\u00admoke " for i in range(5000))),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(flood)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, 5.0, f"flood {label} took {elapsed:.4f}s")
 
@@ -173,9 +175,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("azzz_2mb", ("a" * 50 + "zzz ") * 40_000, 5.0),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, limit, f"{label} took {elapsed:.4f}s (limit {limit:.3f}s)")
 
@@ -319,9 +321,9 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             ("azzz_2mb", ("a" * 50 + "zzz ") * 40_000, 5.0),
         ):
             with self.subTest(flood=label):
-                t0 = time.perf_counter()
+                t0 = time.thread_time()
                 hit = tripwire.tripwire_hit(payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = time.thread_time() - t0
                 self.assertFalse(hit)
                 self.assertLess(elapsed, limit, f"{label} took {elapsed:.4f}s (limit {limit:.3f}s)")
 
@@ -513,39 +515,29 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             with self.subTest(benign=benign[:40]):
                 self.assertFalse(tripwire.tripwire_hit(benign), f"FALSE POSITIVE on {benign[:60]!r}")
 
-        # 1 MB 64-part non-collapsing floods must stay < 8.0s under signal.alarm(15).
-        def _alarm(_signum, _frame):
-            raise TimeoutError("signal.alarm(15) fired")
-
-        prev_handler = signal.signal(signal.SIGALRM, _alarm)
-        try:
-            for label, flood in (
-                ("1mb_64part_plain", ("a\u00adb\u00ad" * 30 + "c0\u00add ") * 7900),
-                (
-                    "1mb_64part_uniq_the_hit",
-                    "the " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00add hit" for k in range(7700)),
-                ),
-                (
-                    "1mb_64part_uniq_me_hit",
-                    "me " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00add hit" for k in range(7700)),
-                ),
-                (
-                    "1mb_64part_glued_me_hit",
-                    "me " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00adhit" for k in range(7700)),
-                ),
-            ):
-                with self.subTest(flood=label):
-                    signal.alarm(15)
-                    t0 = time.perf_counter()
-                    try:
-                        hit = tripwire.tripwire_hit(flood)
-                    finally:
-                        signal.alarm(0)
-                    elapsed = time.perf_counter() - t0
-                    self.assertFalse(hit)
-                    self.assertLess(elapsed, 8.0, f"{label} took {elapsed:.4f}s (limit 8.000s)")
-        finally:
-            signal.signal(signal.SIGALRM, prev_handler)
+        # 1 MB 64-part non-collapsing floods must stay < 8.0s of CPU; the alarm at 15 s of CPU ends a matcher that explodes.
+        for label, flood in (
+            ("1mb_64part_plain", ("a\u00adb\u00ad" * 30 + "c0\u00add ") * 7900),
+            (
+                "1mb_64part_uniq_the_hit",
+                "the " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00add hit" for k in range(7700)),
+            ),
+            (
+                "1mb_64part_uniq_me_hit",
+                "me " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00add hit" for k in range(7700)),
+            ),
+            (
+                "1mb_64part_glued_me_hit",
+                "me " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00adhit" for k in range(7700)),
+            ),
+        ):
+            with self.subTest(flood=label):
+                t0 = time.thread_time()
+                with work_count.cpu_alarm(15):
+                    hit = tripwire.tripwire_hit(flood)
+                elapsed = time.thread_time() - t0
+                self.assertFalse(hit)
+                self.assertLess(elapsed, 8.0, f"{label} took {elapsed:.4f}s (limit 8.000s)")
 
     def test_3720_round4_glued_non_focus_cue_edge_slices(self):
         en_must_hit = (

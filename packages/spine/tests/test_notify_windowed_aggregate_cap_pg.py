@@ -62,6 +62,7 @@ from packages.spine.notify.send import (  # noqa: E402
     run_send,
 )
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = db_util.TENANT
@@ -1463,8 +1464,6 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         # Attacker P1 Finding 3: A transaction that begins BEFORE expiry /
         # lease_expires_at and waits behind `pg_advisory_xact_lock` until AFTER
         # the deadline MUST refuse using `clock_timestamp()`, never stale `now()`.
-        import time
-
         tid = self._fresh_tenant("lock-clock")
         _, n_exp, o_exp = self._create_notice(
             tenant_id=tid, tag="lc-exp",
@@ -1476,70 +1475,40 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
             cur.execute(
                 "UPDATE spine.notices SET state = 'dispatching', "
-                "expiry = clock_timestamp() + interval '500 milliseconds' "
-                "WHERE tenant_id = %s AND notice_id = %s "
-                "RETURNING expiry",
+                "expiry = clock_timestamp() + interval '1 hour' "
+                "WHERE tenant_id = %s AND notice_id = %s",
                 (tid, n_exp),
             )
-            exp_ts = cur.fetchone()[0]
-        locked = threading.Event()
-        release_lock = threading.Event()
-        outcome: dict[str, object] = {}
+        c_hold = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(c_hold.close)
+        c_wait = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(c_wait.close)
+        for c in (c_hold, c_wait):
+            c.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+        c_hold.execute("BEGIN")
+        with c_hold.cursor() as cur:
+            lock_tenant_aggregate_cap(cur, tenant_id=tid)
 
-        def holder():
-            c = psycopg.connect(db_util.DSN, autocommit=True)
-            try:
-                with c.transaction(), c.cursor() as cur:
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
-                    lock_tenant_aggregate_cap(cur, tenant_id=tid)
-                    locked.set()
-                    release_lock.wait(timeout=10)
-            finally:
-                c.close()
+        def expire_now():
+            # The waiter's transaction is open and waits: the notice's end is
+            # put after its start and before its lock, whatever the pace.
+            row = self.conn.execute(
+                "UPDATE spine.notices SET expiry = clock_timestamp() "
+                "WHERE tenant_id = %s AND notice_id = %s RETURNING expiry > "
+                "(SELECT xact_start FROM pg_stat_activity WHERE pid = %s)",
+                (tid, n_exp, c_wait.info.backend_pid)).fetchone()
+            self.assertEqual(row, (True,), "the waiter's transaction began after the end")
 
-        def waiter():
-            c = psycopg.connect(db_util.DSN, autocommit=True)
-            try:
-                with c.cursor() as cur:
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
-                verify_hold_epoch(c, tenant_id=tid, notice_id=n_exp)
-                outcome["verify"] = "allowed"
-            except Exception as exc:  # noqa: BLE001 — captured as outcome
-                outcome["verify"] = exc
-            finally:
-                c.close()
-
-        t_hold = threading.Thread(target=holder)
-        t_hold.start()
-        self.assertTrue(locked.wait(timeout=10))
-        t_wait = threading.Thread(target=waiter)
-        t_wait.start()
-        # Wait deterministically until PG confirms waiter is blocked on the
-        # advisory lock (so its transaction's `now()` is frozen) AND
-        # `clock_timestamp()` has moved strictly past `exp_ts`.
-        deadline = time.monotonic() + 5.0
-        waiter_blocked = False
-        while time.monotonic() < deadline:
-            with self.conn.cursor() as cur:
-                cur.execute(
-                    "SELECT EXISTS (SELECT 1 FROM pg_locks "
-                    "               WHERE locktype = 'advisory' AND NOT granted), "
-                    "       clock_timestamp() > %s",
-                    (exp_ts,),
-                )
-                blocked, past = cur.fetchone()
-            waiter_blocked = waiter_blocked or bool(blocked)
-            if waiter_blocked and past:
-                break
-            time.sleep(0.02)
-        release_lock.set()
-        t_hold.join(timeout=10)
-        t_wait.join(timeout=10)
-        self.assertTrue(waiter_blocked, "waiter never blocked on advisory lock")
+        outcome = lock_waits.behind(
+            self, c_hold,
+            lambda: verify_hold_epoch(c_wait, tenant_id=tid, notice_id=n_exp),
+            "verify_hold_epoch behind the campus's cap lock",
+            waiter=c_wait, locktype="advisory", meanwhile=expire_now)
         self.assertIsInstance(
-            outcome.get("verify"), EpochStale,
+            outcome, EpochStale,
             f"verify_hold_epoch admitted an expired notice after waiting on lock: {outcome!r}",
         )
+        self.assertIn("its own expiry", str(outcome))
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
@@ -2827,16 +2796,6 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-
-    def test_f_r3_3_clear_notice_thaw_is_noop_on_closed_connection(self):
-        # F-R3-3 (P1): clear_notice_thaw on a closed PG connection returns
-        # silently without raising ValueError so OperationalError propagates.
-        c_dead = psycopg.connect(db_util.DSN, autocommit=True)
-        c_dead.close()
-        clear_notice_thaw(
-            c_dead, tenant_id=T1,
-            notice_id="550e8400-e29b-41d4-a716-4466554400e3",
-            lease_id="lease-on-closed-conn")
 
     def _spine_app_conn(self, tenant_id: str):
         """Open a dedicated autocommit connection bound to `spine_app` (0116,

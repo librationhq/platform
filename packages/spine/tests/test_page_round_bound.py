@@ -33,6 +33,7 @@ hand, never computed by the product's own predicate.
 
 Fictional data only: on-call numbers under area code 617 and `555 01xx`, residents under 415.
 """
+import functools
 import os
 import pathlib
 import sys
@@ -51,6 +52,7 @@ from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa
 from packages.spine.notify.freeze import send_frozen, set_freeze  # noqa: E402
 from packages.spine.notify.provider import (  # noqa: E402
     SendAmbiguous, SendNotAttempted, SendRefused)
+from packages.spine.notify import wire_transport as transport  # noqa: E402
 from packages.spine.notify.twilio_shape import TwilioShapedSms  # noqa: E402
 from packages.spine.paging import acknowledge_page, sweep_pages  # noqa: E402
 from packages.spine.escalation import sweep_stale  # noqa: E402
@@ -77,9 +79,6 @@ APP_LOGIN, APP_PASSWORD = "page_round_946_login", "page-round-946-fictional"
 FLOOR = {"connect_seconds": QUARTER, "total_seconds": QUARTER}
 #: ANSWERED: a try that must read the provider's answer (a loopback answer takes milliseconds): ten seconds.
 ANSWERED = {"connect_seconds": 5.0, "total_seconds": 10.0}
-#: STALLED: a try that must NOT read one. The fake stalls 5 s; the adapter gives up at 2 s, 3 s before the stall
-#: could end (and a stall that ends closes unanswered: still no answer).
-STALLED = {"connect_seconds": 2.0, "total_seconds": 2.0}
 NOT_REACHED = "not attempted: the provider could not be reached"
 EMPTY = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0, "escalated": 0, "manual": 0, "failed": {}}
 
@@ -250,6 +249,39 @@ class Slowed:
             self.clock.t += self.seconds
             self.seconds = None
         return self.adapter.open_send(endpoint=endpoint, body=body, client_ref=client_ref)
+
+
+class _GivesUp(TwilioShapedSms):
+    """The adapter whose deadline passes the moment the provider has the request and has decided to stall it: the
+    request is written on the real connection, the fake's ledger is read until it says so, and the transport's own
+    "no answer" is raised. No real deadline is waited out here; that a stalled socket ends as this same
+    `Unknown(DEADLINE)` is `test_sms_adapter.py`'s
+    `test_a_STALL_before_any_byte_is_ambiguous_inside_the_total_deadline`."""
+
+    def __init__(self, fake, **kw):
+        super().__init__(**kw)
+        self._fake = fake
+
+    def _connect(self):
+        real, fake = super()._connect(), self._fake
+
+        class _Stalled:
+            def exchange(self, request):
+                before = stalled()
+                real._sock.sendall(request)
+                hang = time.monotonic() + 60
+                while stalled() == before:
+                    if time.monotonic() > hang:
+                        raise AssertionError("fixture: the provider never stalled the request")
+                    time.sleep(0.01)
+                raise transport.Unknown(transport.DEADLINE)
+
+            def close(self):
+                real.close()
+
+        def stalled():
+            return sum(r["decision"] == "stalled" for r in fake.rows())
+        return _Stalled()
 
 
 class Silent:
@@ -664,7 +696,7 @@ class RoundBound(unittest.TestCase):
             self.assertEqual(self._tries(n), [], "an untried page has no row")
 
     #: BY HAND: label -> (fake's default fate, adapter keyword changes, trips at a quarter second, S's try 1 state).
-    #: Every row's adapter is built with `ANSWERED` deadlines, the stall's with `STALLED` (issue 1563).
+    #: Every row's adapter is built with `ANSWERED` deadlines; the stall's gives up as `_GivesUp` says (issue 1563).
     ADAPTER_ROWS = {
         "2xx with its id": ({"fate": "accept"}, {}, False, "accepted"),
         "2xx without an id": ({"fate": "wrong_shape"}, {}, True, "unknown"),
@@ -678,7 +710,7 @@ class RoundBound(unittest.TestCase):
         "401, the account (20003)": ({"fate": "accept"}, {"secret": "fictional-wrong-placeholder"}, True, "refused"),
         "400, the sender (21606)": ({"fate": "accept"}, {"sender": "+12025550101"}, True, "refused"),
         "5xx": ({"fate": "server_error"}, {}, True, "unknown"),
-        "no answer within the deadline": ({"fate": "stall", "seconds": 5}, STALLED, True, "unknown"),
+        "no answer within the deadline": ({"fate": "stall", "seconds": 600}, {}, True, "unknown"),
         "a malformed answer": ({"fate": "garbage"}, {}, True, "unknown"),
     }
 
@@ -689,7 +721,8 @@ class RoundBound(unittest.TestCase):
                     self.setUp()
                     with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
                                       default=fate) as fake:
-                        adapter = TwilioShapedSms(port=fake.port, **{
+                        build = functools.partial(_GivesUp, fake) if fate["fate"] == "stall" else TwilioShapedSms
+                        adapter = build(port=fake.port, **{
                             "account": wc.ACCOUNT, "secret": wc.SECRET, "sender": wc.SENDER, **ANSWERED, **kw})
                         self._adapter_case(adapter, seconds, trips and seconds >= QUARTER, state)
 
@@ -742,9 +775,9 @@ class RoundBound(unittest.TestCase):
         conn = self.app()
         clock = VirtualClock()
         with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
-                          default={"fate": "stall", "seconds": 5}) as silent:
-            wire = Silent(TwilioShapedSms(port=silent.port, account=wc.ACCOUNT, secret=wc.SECRET,
-                                          sender=wc.SENDER, **STALLED), clock)
+                          default={"fate": "stall", "seconds": 600}) as silent:
+            wire = Silent(_GivesUp(silent, port=silent.port, account=wc.ACCOUNT, secret=wc.SECRET,
+                                   sender=wc.SENDER, **ANSWERED), clock)
             began = clock.t
             out = self.beat(conn, wire, clock)
             page_rows = [r for r in silent.rows() if r["to_number"] == EP_ONCALL]

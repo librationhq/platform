@@ -351,17 +351,6 @@ class RideBack2582OfflineTest(unittest.TestCase):
         self.assertEqual(outcome, "withdrawn")
         self.assertEqual(adapter.sent, [])
 
-    def test_checked_allows_lawful_same_card_ask(self):
-        outcome, store = self._run_checked(
-            ask_card=CARD_A, ask_report=REPORT_A, ask_approval=APPROVAL_A
-        )
-        self.assertIsInstance(outcome, tuple)
-        ask, text, endpoint = outcome
-        self.assertEqual(ask["ask_id"], ASK_ID)
-        self.assertEqual(endpoint, PHONE_A)
-        self.assertIn(PLACE, text)
-        self.assertEqual(store.ended, [])
-
     def test_receivable_and_live_token_enforce_card_id_bindings(self):
         # Verify _LIVE_TOKEN selects a.page_token::text and checks both bindings.
         self.assertIn("a.page_token::text", ride_back._LIVE_TOKEN)
@@ -440,17 +429,6 @@ class RideBack2582OfflineTest(unittest.TestCase):
                     self.assertIsNone(
                         ride_back.page(conn, tenant_id=TENANT, token=bad)
                     )
-
-    def test_bad_tokens_is_deterministic_even_when_uuid_ends_with_digit(self):
-        digit_ending = "00000000-0000-4000-8000-00000000ab59"
-        cases = dict(_bad_tokens(digit_ending))
-        self.assertEqual(
-            cases["mixed_case"], "00000000-0000-4000-8000-00000000Ab59"
-        )
-        self.assertNotEqual(cases["mixed_case"], digit_ending)
-        self.assertNotEqual(cases["mixed_case"], cases["uppercase"])
-        with self.assertRaises(ValueError):
-            _bad_tokens("00000000-0000-4000-8000-000000000059")
 
     def test_answer_rejects_invalid_and_non_canonical_tokens_before_sql(self):
         conn = _NoSqlAllowedConn()

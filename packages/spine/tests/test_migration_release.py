@@ -265,18 +265,28 @@ class _MigrationReleaseFixture(unittest.TestCase):
     def effects(self):
         return self.sql(self.db, 'SELECT id FROM spine.release_effects ORDER BY id')
 
-    def wait_for(self, predicate, description):
-        deadline = time.monotonic() + 15
-        while time.monotonic() < deadline:
+    def wait_for(self, predicate, description, running=None):
+        """`running`: the client that brings it about; one that has ended
+        without it fails at once, with its output. 90 s only ends a hang."""
+        deadline = time.monotonic() + 90
+        while True:
+            # Both read before the look, so that the last look comes after them.
+            ended = running is not None and running.poll() is not None
+            late = time.monotonic() >= deadline
             if predicate():
                 return
+            if ended:
+                out, err = running.communicate(timeout=90)
+                self.fail(f'The client ended ({running.returncode}) before {description}: {out}{err}')
+            if late:
+                self.fail('Timed out waiting for ' + description)
             time.sleep(.05)
-        self.fail('Timed out waiting for ' + description)
 
     def checkpoint(self, label):
+        [running] = [proc for proc, name in self.processes if name == label]
         self.wait_for(lambda: not self.command(self.docker, 'exec', self.container,
                       'test', '-f', '/tmp/' + label + '.ready', check=False).returncode,
-                      'psql checkpoint ' + label)
+                      'psql checkpoint ' + label, running)
 
     def resume(self, label):
         self.command(self.docker, 'exec', self.container,

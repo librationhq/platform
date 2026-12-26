@@ -48,8 +48,6 @@ import pathlib
 import re
 import socket
 import sys
-import threading
-import time
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -1396,38 +1394,29 @@ class AlertPort3388OfflineTests(unittest.TestCase):
         msg = _sample_message()
         receiver_id = "fictional-receiver-54y"
         client, server = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
-        wrapper = _SocketPairConnector(client)
 
-        def _serve_and_mutate():
-            try:
-                buf = bytearray()
-                server.settimeout(2.0)
-                while b"\n" not in buf:
-                    chunk = server.recv(4096)
-                    if not chunk:
-                        break
-                    buf.extend(chunk)
-                wire_bytes = bytes(buf.partition(b"\n")[0])
+        class _AnswersOnSend(_SocketPairConnector):
+            """The receiver's whole part, done before `sendall` returns: the
+            reply is there when the port first reads, on every run."""
+
+            def sendall(self, data):
+                super().sendall(data)
+                wire_bytes = bytes(data).partition(b"\n")[0]
                 # Mutate caller's dict AFTER wire bytes were sent — double-canonical TOCTOU!
                 msg["reason"] = "mutated_after_send"
                 msg["message_id"] = "mutated-msg-id"
-                sent_digest = hashlib.sha256(wire_bytes).hexdigest()
                 # Reply carries the EXACT digest & message_id of the sent wire bytes.
                 receipt = {
                     "boundary": alert_port.BOUNDARY,
                     "receiver_id": receiver_id,
                     "message_id": "msg-54y-fictional-1",
                     "episode_id": "ep-54y-fictional-1",
-                    "payload_sha256": sent_digest,
+                    "payload_sha256": hashlib.sha256(wire_bytes).hexdigest(),
                     "receipt_id": "rcpt-54y-single-pass",
                 }
-                frame = (json.dumps({"outcome": "accepted", "receipt": receipt}) + "\n").encode("utf-8")
-                server.sendall(frame)
-            finally:
-                server.close()
+                server.sendall((json.dumps({"outcome": "accepted", "receipt": receipt}) + "\n").encode("utf-8"))
 
-        thread = threading.Thread(target=_serve_and_mutate, daemon=True)
-        thread.start()
+        wrapper = _AnswersOnSend(client)
         real_canonical = alert_port.canonical
         canonical_calls = []
 
@@ -1436,14 +1425,14 @@ class AlertPort3388OfflineTests(unittest.TestCase):
             return real_canonical(v)
 
         try:
-            live_port = alert_port.FictionalLocalPort("/tmp/fictional-54y.sock", receiver_id, 2.0)
+            live_port = alert_port.FictionalLocalPort("/tmp/fictional-54y.sock", receiver_id, 60.0)
             with (
                 mock.patch.object(alert_port.socket, "socket", return_value=wrapper),
                 mock.patch.object(alert_port, "canonical", side_effect=_counting_canonical),
             ):
                 outcome = live_port.submit(msg)
         finally:
-            thread.join(timeout=2.0)
+            server.close()
 
         self.assertEqual(len(canonical_calls), 1, "submit() must call canonical() exactly once")
         self.assertEqual(outcome.kind, "accepted")

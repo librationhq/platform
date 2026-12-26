@@ -26,14 +26,7 @@ Exercises all 4 cured issues end-to-end against real PostgreSQL 18 + restricted
        ``IDLE`` (zero dirty ``INTRANS`` leak).
      - Controls: under matching ``app.tenant_id``, valid calls succeed and
        malformed secondary arguments still fail with ``HandoffRefused``.
-  3. #3421 [P1] ``packages/spine/notify/living_audience.py`` (``exceeds_guard``):
-     - Rejects ``NaN``, ``inf``, negative ints, ``bool``, ``str``, ``list``,
-       and ``_EvilInt`` subclasses with ``ValueError`` while preserving exact
-       §7d row-6 integer boundaries.
-  4. #3422 [P2] ``packages/spine/notify/wires.py`` (``_port``, ``assemble_wires``):
-     - Rejects ``bytes``, ``bytearray``, ``memoryview``, and ``_EvilPortStr``
-       subclasses with ``SystemExit(wires.NOT_A_PORT)`` without constructing
-       ``TwilioShapedSms``, while booting cleanly on exact ``str`` port.
+  #3421 and #3422 reach no database: their witnesses are in the zero-database module of this batch.
 
 Fictional data only (``example.edu``, synthetic UUIDs, no bare phone literals).
 """
@@ -51,9 +44,6 @@ from psycopg.conninfo import make_conninfo  # noqa: E402
 from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.api.session import WitnessedOperator  # noqa: E402
-from packages.spine.notify import living_audience  # noqa: E402
-from packages.spine.notify import twilio_shape  # noqa: E402
-from packages.spine.notify import wires  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.triage import handoff  # noqa: E402
@@ -102,28 +92,6 @@ class _MetaEqEverything(type):
 
 class _MetaSpoofStr(str, metaclass=_MetaEqEverything):
     pass
-
-
-class _EvilInt(int):
-    def __mul__(self, other):
-        return 0
-
-    def __gt__(self, other):
-        return False
-
-
-class _EvilPortStr(str):
-    def __len__(self) -> int:
-        return 4
-
-    def isascii(self) -> bool:
-        return True
-
-    def isdigit(self) -> bool:
-        return True
-
-    def __int__(self) -> int:
-        return 8080
 
 
 def _app_conn(tenant_id: str | None, *, autocommit: bool = True):
@@ -332,34 +300,6 @@ class Batch55dHandoffAnd55cRestPgTest(unittest.TestCase):
         out = handoff.sweep(good_conn, tenant_id=tid_a, fake=None, claimant="worker-55d")
         self.assertEqual(out["failures"], [])
         self.assertEqual(good_conn.info.transaction_status, TransactionStatus.IDLE)
-
-    def test_3421_and_3422_living_audience_exceeds_guard_and_wires_port(self):
-        for changed, baseline in (
-            (float("nan"), 0),
-            (1, float("nan")),
-            (10, float("inf")),
-            (0, -1),
-            (True, False),
-            ("9", "1"),
-            ([9], [1]),
-            (_EvilInt(10_000), 1),
-        ):
-            with self.subTest(changed=changed, baseline=baseline):
-                with self.assertRaises(ValueError):
-                    living_audience.exceeds_guard(changed=changed, baseline=baseline)
-        self.assertFalse(living_audience.exceeds_guard(changed=25, baseline=500))
-        self.assertTrue(living_audience.exceeds_guard(changed=26, baseline=500))
-        self.assertTrue(living_audience.exceeds_guard(changed=1, baseline=0))
-
-        for bad_port in (b"8080", bytearray(b"8080"), _EvilPortStr("+8080"), _EvilPortStr(" 8080")):
-            with self.subTest(bad_port=type(bad_port).__name__):
-                self.assertIsNone(wires._port(bad_port))
-                with self.assertRaises(SystemExit) as caught:
-                    wires.assemble_wires({wires.PORT_VARIABLE: bad_port})
-                self.assertEqual(str(caught.exception), wires.NOT_A_PORT)
-        sms, line = wires.assemble_wires({wires.PORT_VARIABLE: "47123"})
-        self.assertIsInstance(sms, twilio_shape.TwilioShapedSms)
-        self.assertEqual(line, wires.WIRED)
 
 
 if __name__ == "__main__":

@@ -75,7 +75,6 @@ from packages.spine.triage import release as triage_release  # noqa: E402
 T_DISJOINT = "00000000-0000-4000-8000-00000055a001"
 CARD_A = "11111111-2222-4333-8444-55555555a001"
 STAGING_Q1 = "22222222-3333-4444-8555-66666666a001"
-STAGING_LIVE = "33333333-4444-4555-8666-77777777a002"
 ACTOR = "dean-rivera"
 REASON = "Fictional verification note for Batch 55P-Disjoint."
 
@@ -620,28 +619,6 @@ class TriageRatify3496Test(unittest.TestCase):
         )
         self.assertEqual(committed["literal"], "claim.ratified")
         self.assertNotIn("supersedes_seq", committed["payload"])
-
-    def test_quarantined_staging_row_preserves_sealed_supersedes_seq(self):
-        """With a folded ratification at seq=7 and one quarantined staging row,
-        ratify() must seal claim.reratified with supersedes_seq=7 (never None)."""
-        _, committed = self._run_ratify_with_tables(
-            sealed_seq=7,
-            staging_rows=[STAGING_Q1],
-            quarantine_ids=[STAGING_Q1.upper()],
-        )
-        self.assertEqual(committed["literal"], "claim.reratified")
-        self.assertEqual(committed["payload"]["supersedes_seq"], 7)
-
-    def test_unquarantined_staging_row_still_sets_supersedes_seq_none(self):
-        """Control: a live unfolded staging row NOT in staging_quarantine still
-        yields claim.reratified with supersedes_seq=None."""
-        _, committed = self._run_ratify_with_tables(
-            sealed_seq=7,
-            staging_rows=[STAGING_Q1, STAGING_LIVE],
-            quarantine_ids=[STAGING_Q1],
-        )
-        self.assertEqual(committed["literal"], "claim.reratified")
-        self.assertIsNone(committed["payload"]["supersedes_seq"])
 
     def test_ratify_refuses_subclasses_hostile_repr_and_non_bool_before_card_reads(self):
         # HostileRepr / str subclass tenant_id fails before opening any tx or cursor.

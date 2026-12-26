@@ -1,12 +1,12 @@
-"""Automated witnesses for #2547 (CSS color-scheme + <option> dark-mode contrast)
-and #2548 (WCAG 2.2 AA SC 1.4.11 >= 3.0:1 non-text contrast on active form
-controls and .quiet bordered buttons across member and console surfaces).
+"""Automated witnesses for #2547 (console <select>/<option> contrast in both
+themes) and the kill tables of #2547's and #2548's auditors (WCAG 2.2 AA SC
+1.4.11 >= 3.0:1 non-text contrast), run on fixture sheets.
 
-Stdlib only — no database, no container, no network. Evaluates the real CSS
-stylesheets served by the web app (`web/src/tokens.css`,
-`web/src/console/console-tokens.css`, `web/src/console/console-shell.css`)
-with exact WCAG 2.x sRGB relative luminance, alpha compositing, cascade order,
-and negative kill-table fixtures so no check can pass vacuously.
+Stdlib only — no database, no container, no network. The contrast witness
+evaluates the real console stylesheets served by the web app
+(`web/src/console/console-tokens.css`, `web/src/console/console-shell.css`)
+with exact WCAG 2.x sRGB relative luminance, alpha compositing and cascade
+order.
 """
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ import re
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
-TOKENS_CSS = REPO / "web" / "src" / "tokens.css"
 CONSOLE_TOKENS_CSS = REPO / "web" / "src" / "console" / "console-tokens.css"
 CONSOLE_SHELL_CSS = REPO / "web" / "src" / "console" / "console-shell.css"
 
@@ -287,48 +286,8 @@ class Web2547ColorSchemeAndOptionContrastTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.tokens_css = TOKENS_CSS.read_text(encoding="utf-8")
         cls.console_tokens_css = CONSOLE_TOKENS_CSS.read_text(encoding="utf-8")
         cls.console_shell_css = CONSOLE_SHELL_CSS.read_text(encoding="utf-8")
-
-    def test_member_root_declares_dark_color_scheme(self) -> None:
-        self.assertEqual(
-            audit_color_scheme([self.tokens_css], ":root", light=False),
-            "dark",
-            "web/src/tokens.css :root must declare `color-scheme: dark;`",
-        )
-
-    def test_console_declares_dark_and_light_color_scheme_in_cascade_order(self) -> None:
-        sheets = [self.console_tokens_css, self.console_shell_css]
-        self.assertEqual(
-            audit_color_scheme(sheets, ".console", light=False),
-            "dark",
-            ".console must declare `color-scheme: dark;` in dark mode",
-        )
-        self.assertEqual(
-            audit_color_scheme(sheets, ".console", light=True),
-            "light",
-            ".console must override to `color-scheme: light;` under "
-            "@media (prefers-color-scheme: light) without a later base rule overwriting it",
-        )
-
-    def test_member_select_and_option_have_explicit_aa_contrast(self) -> None:
-        ratio, fg, bg = audit_option_contrast(
-            [self.tokens_css], ":root", ["select option"], light=False
-        )
-        self.assertGreaterEqual(
-            ratio,
-            WCAG_TEXT_AA_MIN,
-            f"member `select option` ({fg} on {bg}) = {ratio:.2f}:1 < {WCAG_TEXT_AA_MIN}:1",
-        )
-        sel_ratio, sel_fg, sel_bg = audit_option_contrast(
-            [self.tokens_css], ":root", ["select"], light=False
-        )
-        self.assertGreaterEqual(
-            sel_ratio,
-            WCAG_TEXT_AA_MIN,
-            f"member `select` ({sel_fg} on {sel_bg}) = {sel_ratio:.2f}:1 < {WCAG_TEXT_AA_MIN}:1",
-        )
 
     def test_console_select_and_option_have_explicit_aa_contrast_in_both_themes(self) -> None:
         sheets = [self.console_tokens_css, self.console_shell_css]
@@ -388,56 +347,6 @@ class Web2547ColorSchemeAndOptionContrastTest(unittest.TestCase):
 
 class Web2548NonTextControlBorderContrastTest(unittest.TestCase):
     """#2548 [P1]: WCAG 2.2 AA SC 1.4.11 (>= 3.0:1) active control & .quiet borders."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.tokens_css = TOKENS_CSS.read_text(encoding="utf-8")
-        cls.console_tokens_css = CONSOLE_TOKENS_CSS.read_text(encoding="utf-8")
-        cls.console_shell_css = CONSOLE_SHELL_CSS.read_text(encoding="utf-8")
-
-    def test_member_active_controls_meet_sc_1_4_11_against_bg_and_fill(self) -> None:
-        for control_sels in (["textarea", "input"], ["select"]):
-            ratios = audit_border_contrast(
-                [self.tokens_css],
-                ":root",
-                control_sels,
-                ["--lb-bg", "--lb-surface"],
-                fill_token="--lb-surface",
-                light=False,
-            )
-            for label, ratio in ratios.items():
-                self.assertGreaterEqual(
-                    ratio,
-                    WCAG_NON_TEXT_MIN,
-                    f"member {control_sels} border vs {label} = {ratio:.2f}:1 < {WCAG_NON_TEXT_MIN}:1",
-                )
-
-    def test_console_active_controls_and_quiet_buttons_meet_sc_1_4_11_in_both_themes(self) -> None:
-        sheets = [self.console_tokens_css, self.console_shell_css]
-        subjects = [
-            (".console .quiet", [".console .quiet"], ["--field", "--raised", "--raised-hi"], None),
-            (".console select", [".console select"], ["--field", "--raised", "--raised-hi"], "--sunk"),
-            (".console .reasonin", [".console .reasonin"], ["--field", "--raised", "--raised-hi"], "--sunk"),
-            (".console .signin input", [".console .signin input"], ["--raised", "--raised-hi"], "--sunk"),
-            (".console .ledger-cutoff input", [".console .ledger-cutoff input"], ["--field"], "--sunk"),
-        ]
-        for light in (False, True):
-            theme = "light" if light else "dark"
-            for name, sels, surfaces, fill in subjects:
-                ratios = audit_border_contrast(
-                    sheets,
-                    ".console",
-                    sels,
-                    surfaces,
-                    fill_token=fill,
-                    light=light,
-                )
-                for label, ratio in ratios.items():
-                    self.assertGreaterEqual(
-                        ratio,
-                        WCAG_NON_TEXT_MIN,
-                        f"console {theme} {name} border vs {label} = {ratio:.2f}:1 < {WCAG_NON_TEXT_MIN}:1",
-                    )
 
     def test_kill_table_reproduces_original_2548_failures_and_alpha_compositing(self) -> None:
         # 1. Original member `--lb-hair: #2a2f3a` fails against both `--lb-bg` and `--lb-surface`

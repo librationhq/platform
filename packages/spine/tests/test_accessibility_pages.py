@@ -37,12 +37,12 @@ from packages.spine.tests.accessibility_browser_fixtures import (
     COLD_RUNNER_VERSION_DEADLINE_MS,
     COMMAND_DEADLINE_VARIABLE,
     EXITS_3,
+    FICTIONAL_AUDIT_BROWSER,
     KILLED,
     LAUNCHED,
     NEVER_ANSWERS,
     NO_VERSION,
     SLOW,
-    SLOW_FICTIONAL_AUDIT_BROWSER,
     STARTED,
     VERSION_DEADLINE_VARIABLE,
     WEB,
@@ -76,8 +76,11 @@ KNOWN_MEMBER_PAGES = {
 }
 
 
-AUDIT_DEADLINE_SECONDS = 150
-TERMINATION_GRACE_SECONDS = 4
+# Ends a hang. The 80 audits usually take 15 to 37 s; 96 s was seen on a busy runner.
+AUDIT_DEADLINE_SECONDS = 300
+# What a stopped driver may take to close its browser and remove its profile: its own three waits come to 32 s. A driver
+# that is done sooner is not waited for.
+TERMINATION_GRACE_SECONDS = 60
 
 
 def _signal_process_group(pid: int, sig: int) -> None:
@@ -128,6 +131,42 @@ def _run_member_audit_driver(
         _signal_process_group(proc.pid, signal.SIGKILL)
         proc.communicate()
         raise
+
+
+def _ended(pid: int) -> bool:
+    """A killed process stays visible until init has reaped it. The limit only ends a hang."""
+    deadline = time.monotonic() + 30
+    while alive(pid):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.02)
+    return True
+
+
+def _popen_that_times_out_once(ready: pathlib.Path, limits: list) -> type:
+    """A real child whose first wait runs out at the moment `ready` exists, however long the child took to get there.
+
+    `limits` receives the limit that the first wait was given."""
+    class Popen(subprocess.Popen):
+        waited = False
+
+        def communicate(self, input=None, timeout=None):
+            if self.waited:
+                return super().communicate(input, timeout)
+            self.waited = True
+            limits.append(timeout)
+            hang = time.monotonic() + 60
+            while True:
+                try:
+                    return super().communicate(input, 0.05)
+                except subprocess.TimeoutExpired:
+                    input = None  # the first call has taken it
+                if ready.exists():
+                    raise subprocess.TimeoutExpired(self.args, timeout)
+                if time.monotonic() > hang:
+                    raise AssertionError(f"{ready.name} was never written")
+
+    return Popen
 
 
 def is_html(media_type: str | None) -> bool:
@@ -976,11 +1015,14 @@ class MemberAuditRegressionChecks(unittest.TestCase):
             pid_file = root / "browser.pid"
             browser.write_text(
                 "#!/usr/bin/env node\n"
-                "const { createReadStream, writeFileSync } = require('node:fs')\n"
+                "const { createReadStream, renameSync, writeFileSync } = require('node:fs')\n"
                 "if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }\n"
                 "process.on('SIGTERM', () => {})\n"
-                f"writeFileSync({json.dumps(str(pid_file))}, String(process.pid))\n"
-                "createReadStream(null, { fd: 3, encoding: 'utf8' }).resume()\n"
+                # Its first bytes say that the driver is past the start and waits for an answer.
+                "createReadStream(null, { fd: 3, encoding: 'utf8' }).once('data', () => {\n"
+                f"  writeFileSync({json.dumps(str(pid_file) + '.new')}, String(process.pid))\n"
+                f"  renameSync({json.dumps(str(pid_file) + '.new')}, {json.dumps(str(pid_file))})\n"
+                "}).resume()\n"
                 "setInterval(() => {}, 1000)\n",
                 encoding="utf-8",
             )
@@ -1005,7 +1047,9 @@ class MemberAuditRegressionChecks(unittest.TestCase):
                 "LIBRATION_BROWSER_SHELL": str(browser),
                 "LIBRATION_REQUIRE_BROWSER": "1",
             }
+            limits = []
             with (patch.dict(os.environ, env),
+                  patch.object(subprocess, "Popen", _popen_that_times_out_once(pid_file, limits)),
                   patch.object(
                       __import__(__name__, fromlist=["AUDIT_DEADLINE_SECONDS"]),
                       "AUDIT_DEADLINE_SECONDS",
@@ -1016,13 +1060,11 @@ class MemberAuditRegressionChecks(unittest.TestCase):
             self.assertEqual(result.errors, [])
             self.assertEqual(len(result.failures), 1)
             self.assertIn("exceeded its deadline", result.failures[0][1])
+            self.assertEqual(limits, [2], "the audit must give its driver the deadline")
             self.assertTrue(pid_file.exists(), "hanging browser should have started before outer timeout")
             browser_pid = int(pid_file.read_text(encoding="utf-8"))
-            deadline = time.monotonic() + 2.0
-            while alive(browser_pid) and time.monotonic() < deadline:
-                time.sleep(0.02)
             try:
-                self.assertFalse(alive(browser_pid), "SIGTERM cleanup must reap hanging browser process")
+                self.assertTrue(_ended(browser_pid), "SIGTERM cleanup must reap hanging browser process")
             finally:
                 if alive(browser_pid):
                     os.kill(browser_pid, signal.SIGKILL)
@@ -1030,15 +1072,22 @@ class MemberAuditRegressionChecks(unittest.TestCase):
 
             # Also verify escalation to SIGKILL if a driver ignores SIGTERM and leaves a helper in its PGID.
             stubborn_pid_file = root / "stubborn-helper.pid"
+            # The helper names itself only once it, too, ignores SIGTERM.
+            helper_script = (
+                "process.on('SIGTERM', () => {});"
+                "const { renameSync, writeFileSync } = require('node:fs');"
+                f"writeFileSync({json.dumps(str(stubborn_pid_file) + '.new')}, String(process.pid));"
+                f"renameSync({json.dumps(str(stubborn_pid_file) + '.new')}, {json.dumps(str(stubborn_pid_file))});"
+                "setInterval(() => {}, 1000)"
+            )
             stubborn_script = (
                 "const { spawn } = require('node:child_process');\n"
-                "const { writeFileSync } = require('node:fs');\n"
                 "process.on('SIGTERM', () => {});\n"
-                "const helper = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)\"], { stdio: 'ignore' });\n"
-                f"writeFileSync({json.dumps(str(stubborn_pid_file))}, String(helper.pid));\n"
+                f"spawn(process.execPath, ['-e', {json.dumps(helper_script)}], {{ stdio: 'ignore' }});\n"
                 "setInterval(() => {}, 1000);\n"
             )
-            with self.assertRaises(subprocess.TimeoutExpired):
+            with (self.assertRaises(subprocess.TimeoutExpired),
+                  patch.object(subprocess, "Popen", _popen_that_times_out_once(stubborn_pid_file, []))):
                 _run_member_audit_driver(
                     [node, "-e", stubborn_script],
                     payload="",
@@ -1048,11 +1097,8 @@ class MemberAuditRegressionChecks(unittest.TestCase):
                 )
             self.assertTrue(stubborn_pid_file.exists(), "stubborn helper should have started")
             helper_pid = int(stubborn_pid_file.read_text(encoding="utf-8"))
-            deadline = time.monotonic() + 2.0
-            while alive(helper_pid) and time.monotonic() < deadline:
-                time.sleep(0.02)
             try:
-                self.assertFalse(alive(helper_pid), "SIGKILL escalation must reap stubborn process-group helper")
+                self.assertTrue(_ended(helper_pid), "SIGKILL escalation must reap stubborn process-group helper")
             finally:
                 if alive(helper_pid):
                     os.kill(helper_pid, signal.SIGKILL)

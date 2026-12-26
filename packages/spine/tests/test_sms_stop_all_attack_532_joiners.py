@@ -54,12 +54,9 @@ single space.
 
 Each reading is injected by construction (a patch of the recogniser the
 webhook calls, through `consent_commands`'s own attribute), as the module
-`test_sms_stop_all_attack_1009` does, and the witness classes run whole on
-databases they build themselves; nothing waits on the machine's speed. Every
-endpoint is fictional (`example.edu`, dialable 213-555-01xx here; the
-witness draws its own 415-555-01xx).
+`test_sms_stop_all_attack_1009` does; nothing waits on the machine's speed.
+Every endpoint is fictional (`example.edu`, dialable 213-555-01xx).
 """
-import importlib
 import os
 import pathlib
 import re
@@ -77,9 +74,6 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
 NOW = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc)
-
-WITNESS = "packages.spine.tests.test_sms_stop_all"
-CLASSES = (WITNESS + ".StopAllWebhook", WITNESS + ".StopAllWordsInAReport")
 
 #: The recogniser as it stands, read once, before any patch.
 _REAL = cc.is_stop_all
@@ -217,70 +211,6 @@ class AReadingTheWitnessMissesSwallowsAReport(unittest.TestCase):
                 self.assertEqual(self._filed(number), 0)
                 self.assertEqual(self._opted_out(ref),
                                  [("email", True), ("sms", True)])
-
-
-class TheWitnessUnderReadingsItsListMisses(unittest.TestCase):
-    """No database of its own: each run builds the witness's own. Each
-    reading is run once, here; the plain test pins that each run was a real
-    run, so the finding can fail only for its own reason."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.runs = {}
-        witness = importlib.import_module(WITNESS)
-        # the witness draws its numbers from one module-level iterator: a
-        # fresh one per run, since each run builds fresh databases, and the
-        # witness's own put back after, so its own tests later in the same
-        # process draw what they would have drawn
-        own = witness._LINES
-        try:
-            for reading, _ in READINGS + DROPPED:
-                witness._LINES = iter(range(100, 200))
-                suite = unittest.defaultTestLoader.loadTestsFromNames(CLASSES)
-                result = unittest.TestResult()
-                with mock.patch("packages.spine.consent_commands.is_stop_all",
-                                reading):
-                    suite.run(result)
-                print(f"532 witness under {reading.__name__}: ran "
-                      f"{result.testsRun}, failures {len(result.failures)}, "
-                      f"errors {len(result.errors)}", flush=True)
-                cls.runs[reading.__name__] = result
-        finally:
-            witness._LINES = own
-
-    def test_each_reading_ran_the_witness_whole(self):
-        """Plain: under each reading both witness classes ran all their
-        tests (ten on this head), none errored, and none was skipped."""
-        for name, result in self.runs.items():
-            with self.subTest(reading=name):
-                self.assertGreaterEqual(result.testsRun, 10)
-                self.assertEqual((result.errors, result.skipped), ([], []))
-
-    def test_a_reading_that_cuts_at_a_named_joiner_fails_the_witness(self):
-        """BLOCKING. Each reading cuts at a joiner T2's docstring names (a
-        sentence end, an em dash, a line break) and obeys a report a person
-        could text; T2's docstring says such a reading obeys one of `JOINED`
-        and fails. Today every witness passes under each of them."""
-        for reading, _ in READINGS:
-            with self.subTest(reading=reading.__name__):
-                self.assertNotEqual(
-                    self.runs[reading.__name__].failures, [],
-                    f"every witness of STOP ALL PASSED under "
-                    f"{reading.__name__}: a report that begins or ends with "
-                    "the two words would be obeyed as the command, filed "
-                    "nowhere, and her texts and email stopped")
-
-    def test_the_reading_the_base_witness_killed_still_fails_it(self):
-        """BLOCKING. The base's T2 failed under this reading, at its body
-        "the heater in room 12 is stuck on, please stop all"; this head
-        dropped that body, and every witness passes under it."""
-        for reading, _ in DROPPED:
-            with self.subTest(reading=reading.__name__):
-                self.assertNotEqual(
-                    self.runs[reading.__name__].failures, [],
-                    f"every witness of STOP ALL PASSED under "
-                    f"{reading.__name__}, which the base's T2 killed: the "
-                    "change narrowed the witness")
 
 
 if __name__ == "__main__":

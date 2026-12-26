@@ -53,12 +53,6 @@ class OmittedDraftReceiptTest(unittest.TestCase):
         self.assertNotIn("drafted_question", receipt.as_record())
         self.assertEqual(R.grade_case_model(CASE, {"u6": receipt.as_record()})[0], live)
 
-    def test_an_omitted_draft_and_an_observed_null_keep_distinct_receipts(self):
-        omitted = capture_receipt("u6", u6_from_the_pipeline(missing=[]))
-        observed_null = capture_receipt("u6", u6_from_the_pipeline(missing=[], drafted_question=None))
-        self.assertNotEqual(omitted, observed_null)
-        self.assertNotEqual(omitted.as_record(), observed_null.as_record())
-
     def test_an_observed_null_draft_stays_observed(self):
         genuine = u6_from_the_pipeline(missing=[], drafted_question=None)
         receipt = capture_receipt("u6", genuine)

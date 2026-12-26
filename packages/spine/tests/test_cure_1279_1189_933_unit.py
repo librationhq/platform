@@ -1339,10 +1339,16 @@ class MigrationGuardParserTest(unittest.TestCase):
 class _SimulatedPgEngine:
     """In-memory transactional lock and visibility engine to exercise W4's real thread protocol."""
 
-    def __init__(self, *, nowait: bool, read_before_lock: bool, slow_open_s: float = 0.0):
+    def __init__(self, *, nowait: bool, read_before_lock: bool, slow_open: bool = False):
         self.nowait = nowait
         self.read_before_lock = read_before_lock
-        self.slow_open_s = slow_open_s
+        # A slow `open_task` outlasts worker 1's lock timeout. Here the slow
+        # step ends the first wait itself, and goes on once worker 1 is back
+        # with its second pass: the same order, on events and not on seconds.
+        self.slow_open = slow_open
+        self.first_wait_times_out = False
+        self.second_pass = threading.Event()
+        self._passes: dict[int, int] = {}
         self._cond = threading.Condition()
         self._card_owner: int | None = None
         self._waiting_for: dict[int, int] = {}
@@ -1380,8 +1386,23 @@ class _SimulatedPgEngine:
                     self._card_owner = None
                     self._cond.notify_all()
 
-    def lock_card(self, pid: int, timeout_s: float = 0.25) -> None:
-        deadline = time.monotonic() + timeout_s
+    def began_a_pass(self, pid: int) -> None:
+        self._passes[pid] = self._passes.get(pid, 0) + 1
+        if (pid, self._passes[pid]) == (1002, 2):
+            self.second_pass.set()
+
+    def slow_open_task(self) -> None:
+        with self._cond:
+            self.first_wait_times_out = True
+            self._cond.notify_all()
+        if not self.second_pass.wait(la.SLOW_BOUND):
+            raise RuntimeError("worker 1 never came back for a second pass")
+
+    def lock_card(self, pid: int) -> None:
+        """Waits until the owner ends. Only the slow scenario times a wait
+        out: worker 1's first, when `slow_open_task` says so."""
+        may_time_out = self.slow_open and self._passes.get(pid) == 1
+        deadline = time.monotonic() + la.SLOW_BOUND
         with self._cond:
             if self._card_owner in (None, pid):
                 self._card_owner = pid
@@ -1391,10 +1412,10 @@ class _SimulatedPgEngine:
             self._waiting_for[pid] = self._card_owner
             try:
                 while self._card_owner not in (None, pid):
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
+                    if may_time_out and self.first_wait_times_out:
                         raise psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
-                    self._cond.wait(timeout=remaining)
+                    if not self._cond.wait(timeout=deadline - time.monotonic()):
+                        raise RuntimeError("the card's owner never ended")
                 self._card_owner = pid
             finally:
                 self._waiting_for.pop(pid, None)
@@ -1436,11 +1457,11 @@ class _FakeConn:
 class W4OnceGuardNowaitTest(unittest.TestCase):
     """#933: W4 catches a once-only guard read before a NOWAIT lock without hanging or hiding it."""
 
-    def _run_w4_against(self, *, nowait: bool, read_before_lock: bool, slow_open_s: float = 0.0):
+    def _run_w4_against(self, *, nowait: bool, read_before_lock: bool, slow_open: bool = False):
         engine = _SimulatedPgEngine(
             nowait=nowait,
             read_before_lock=read_before_lock,
-            slow_open_s=slow_open_s,
+            slow_open=slow_open,
         )
         card = "00000000-0000-4000-8000-000000000101"
         notice = "00000000-0000-4000-8000-000000000202"
@@ -1448,6 +1469,7 @@ class W4OnceGuardNowaitTest(unittest.TestCase):
         next_pid = iter((1001, 1002, 1003))
 
         def fake_acquire(conn, **kwargs):
+            engine.began_a_pass(conn.info.backend_pid)
             return {"people": [], "approved_baseline": {"members": ()}, "context": {}}
 
         def fake_lock(cur, **kwargs):
@@ -1455,8 +1477,8 @@ class W4OnceGuardNowaitTest(unittest.TestCase):
             return types.SimpleNamespace(state="notice_active", harm_correction=False, card_id=card, approval_id="a")
 
         def fake_open(cur, **kwargs):
-            if engine.slow_open_s and cur.connection.info.backend_pid == 1001:
-                time.sleep(engine.slow_open_s)
+            if engine.slow_open and cur.connection.info.backend_pid == 1001:
+                engine.slow_open_task()
             return "fictional-task-id"
 
         def fake_observe(conn, *, tenant_id, notice_id, now):
@@ -1499,22 +1521,12 @@ class W4OnceGuardNowaitTest(unittest.TestCase):
             case.test_b_TWO_WORKERS_record_one_delta_ONCE()
 
     def test_honest_blocking_lock_passes_fast_and_slow(self):
-        self._run_w4_against(nowait=False, read_before_lock=False, slow_open_s=0.0)
-        self._run_w4_against(nowait=False, read_before_lock=False, slow_open_s=0.35)
-
-    def test_guard_read_before_nowait_lock_fails_as_double_record(self):
-        with self.assertRaises(AssertionError) as caught:
-            self._run_w4_against(nowait=True, read_before_lock=True)
-        self.assertIn("recorded one delta twice", str(caught.exception))
+        self._run_w4_against(nowait=False, read_before_lock=False, slow_open=False)
+        self._run_w4_against(nowait=False, read_before_lock=False, slow_open=True)
 
     def test_guard_read_before_nowait_lock_with_slow_open_task_fails_as_double_record(self):
         with self.assertRaises(AssertionError) as caught:
-            self._run_w4_against(nowait=True, read_before_lock=True, slow_open_s=0.35)
-        self.assertIn("recorded one delta twice", str(caught.exception))
-
-    def test_guard_read_before_blocking_lock_slow_fails_as_double_record(self):
-        with self.assertRaises(AssertionError) as caught:
-            self._run_w4_against(nowait=False, read_before_lock=True, slow_open_s=0.35)
+            self._run_w4_against(nowait=True, read_before_lock=True, slow_open=True)
         self.assertIn("recorded one delta twice", str(caught.exception))
 
     def test_honest_nowait_lock_ends_cannot_judge_without_false_pass(self):

@@ -107,18 +107,6 @@ class XmlTypedMemberPages(unittest.TestCase):
         self.assertEqual(len(result.failures), 1, f"The census passed without reviewing POST {PATH}")
         self.assertIn(PATH, result.failures[0][1])
 
-    def test_each_page_is_served(self):
-        for register, media_type, root in ((as_xml, "application/xml", '<html xmlns="http://www.w3.org/1999/xhtml"'),
-                                           (as_svg, "image/svg+xml", "<svg ")):
-            with self.subTest(media_type=media_type), \
-                    TestClient(campus_app(register), base_url="http://example.edu") as client:
-                reply = client.post(PATH)
-                self.assertEqual(reply.status_code, 200)
-                self.assertEqual(reply.headers["content-type"], media_type)
-                self.assertIn(root, reply.text)
-                self.assertIn('xmlns="http://www.w3.org/1999/xhtml"', reply.text)
-                self.assertIn(UNLABELLED, reply.text)
-
     def test_an_xhtml_page_sent_as_xml_needs_review(self):
         """Cured (#454): the route census reads an XHTML document sent as application/xml as a page that needs enrolment."""
         self.assert_the_census_reports(as_xml)

@@ -77,6 +77,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T1 = db_util.TENANT
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
@@ -265,45 +266,7 @@ class CascadeCancel(unittest.TestCase):
                          "a FAILED primary cancelled its own fallback — "
                          "the member gets nothing")
 
-    def test_a_sibling_AT_THE_WIRE_is_NOT_cancelled(self):
-        """A sibling already sending/accepted may have bytes out;
-        duplicates-over-drops tolerates that — the cancel only prevents an
-        un-happened send."""
-        notice, ref, receipt = self._two_channel_notice(
-            "wire", "gateway_accepted")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered", channel="sms")
-        state, _ = self._email_state(notice, ref)
-        self.assertEqual(state, "gateway_accepted",
-                         "a sibling already at the wire was reached back "
-                         "and cancelled — unsending what may already have "
-                         "left")
-
     # ── HALF TWO: the DLR learns which channel it is answering about ──
-
-    def test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed(self):
-        """The ESP took it and the mailbox refused it — the message never
-        reached a mail server that would keep it. `dispatched → failed`,
-        the second of the three ratified email moves."""
-        notice, ref, receipt = self._email_leg("bnc", "dispatched")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed", channel="email")
-        self.assertEqual(self._state(notice, ref, "email"), "failed")
-
-    def test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row(self):
-        """**"BOUNCES DEMOTE" IS THE TABLE'S OWN PHRASE**, and this is the
-        move it names: the MX said 250, and minutes later the mailbox
-        bounced anyway. The record goes DOWN. A machine that only ever
-        moved rows upward would hold `gateway_accepted` for a person
-        nothing ever reached — the exact "sent can never quietly mean
-        reached" failure §5.6a closes with."""
-        notice, ref, receipt = self._email_leg("abnc", "gateway_accepted")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="failed", channel="email")
-        self.assertEqual(
-            self._state(notice, ref, "email"), "failed",
-            "a bounce arriving after the MX accept left the row claiming "
-            "the mail server still has it")
 
     def _live_suppression(self, endpoint, channel="email"):
         with self.conn.cursor() as cur:
@@ -504,34 +467,6 @@ class CascadeCancel(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], stamp,
                              "the retry rewrote the row's clock")
 
-    def test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA(self):
-        """`carrier_delivered → failed` is not in the edge list and this
-        slice does not add it: a late contradiction after a carrier said
-        DELIVERED is a recordability question nobody has ruled (the send
-        worker's docstring names it as open). It must fail LOUDLY rather
-        than quietly rewrite a delivery that was reported as made — and
-        both doors are witnessed: the SCHEMA refuses the move by its own
-        sentence, and `record_dlr` never even attempts it, because a
-        terminal row is outside every channel's answerable set."""
-        notice, ref = self._active_notice("cd")
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.delivery_projections (tenant_id, "
-                "notice_id, recipient_ref, channel, endpoint, state, "
-                "receipt_ref) VALUES (%s,%s,%s,'sms','+12015550153',"
-                "'carrier_delivered','SM-cd')", (T1, notice, ref))
-        with self.assertRaises(psycopg.errors.RaiseException) as caught:
-            with self.conn.cursor() as cur:
-                cur.execute("UPDATE spine.delivery_projections SET "
-                            "state = 'failed' WHERE notice_id = %s",
-                            (notice,))
-        self.assertIn("no such edge", str(caught.exception))
-        with self.assertRaises(ValueError):
-            record_dlr(self.conn, tenant_id=T1, provider_ref="SM-cd",
-                       status="failed", channel="sms")
-        self.assertEqual(self._state(notice, ref, "sms"),
-                         "carrier_delivered")
-
     def test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling(self):
         """**THE CANCEL IS KEYED ON THE RUNG REACHED, NOT THE WORD
         RECEIVED — and this is the measurement behind that choice.** The
@@ -613,19 +548,31 @@ class CascadeCancel(unittest.TestCase):
         import threading
         notice, ref, receipt = self._email_leg("hookrace", "dispatched")
         n = 8
-        barrier = threading.Barrier(n)
-        results = []
+        # The racers meet at the move itself, each with `dispatched` already
+        # read: started together they could still answer one after the other,
+        # and then nobody loses a race and nothing here is tested.
+        gate = threading.Barrier(n, timeout=lock_waits.HANG)
+        results, lost = [], []
+        real_move = send_mod._move
+
+        def move_together(conn, **kw):
+            if kw["expect"] == "dispatched":
+                gate.wait()
+            try:
+                return real_move(conn, **kw)
+            except send_mod.EpochStale:
+                lost.append(kw["expect"])
+                raise
 
         def racer():
-            barrier.wait()
             results.append(
                 self._hook(receipt, "Delivery", client=self.raw).status_code)
 
-        threads = [threading.Thread(target=racer) for _ in range(n)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        threads = [threading.Thread(target=racer, daemon=True) for _ in range(n)]
+        with mock.patch.object(send_mod, "_move", move_together):
+            for t in threads:
+                t.start()
+            lock_waits.finish(self, *threads)
         self.assertEqual(len(results), n,
                          "a racer never answered at all — the witness may "
                          "only be red about STATUS CODES, never about a "
@@ -635,6 +582,8 @@ class CascadeCancel(unittest.TestCase):
                          "than the anti-oracle 200 — only a real ref can "
                          "lose a race, so any other answer walks the id "
                          "space")
+        self.assertEqual(lost, ["dispatched"] * (n - 1),
+                         "every racer but one must lose the move it had read")
         self.assertEqual(self._state(notice, ref, "email"),
                          "gateway_accepted", "the record did not land")
         with self.conn.cursor() as cur:

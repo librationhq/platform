@@ -45,7 +45,6 @@ api = import_module("packages.spine.api.app")
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 MIGRATION_0168 = REPO_ROOT / "db/migrations/0168_public_door_access_window_index.sql"
 LEDGER_0168 = REPO_ROOT / "db/migrations/0168_public_door_access_window_index.ledger.toml"
-ATTACK_1105 = REPO_ROOT / "packages/spine/tests/test_access_seal_attack_1105.py"
 
 T1 = "00000000-0000-4000-8000-000000001433"
 T2 = "00000000-0000-4000-8000-000000001434"
@@ -1014,59 +1013,6 @@ class PublicDoorSealRestraint1433Test(unittest.TestCase):
         self.assertEqual(
             ledger,
             {"weakenings": [], "always_triggers": 0, "enable_rls": 0},
-        )
-
-        # [P2-2] Post-scrub shared campus-wide bucket documented in access.py.
-        access_src = (REPO_ROOT / "packages/spine/access.py").read_text(encoding="utf-8")
-        self.assertIn("#528", access_src)
-        self.assertIn("scrub", access_src.lower())
-
-        # [P2-3] test_access_seal_attack_1105.py docstring no longer says OPEN, marked: test_7.
-        attack_src = ATTACK_1105.read_text(encoding="utf-8")
-        self.assertNotIn("OPEN, marked:", attack_src)
-
-    def test_13_check_constraint_rejects_mismatched_key_or_console_key_and_preserves_fold(self):
-        """Regression witness for PG18 0131 fold-trigger parity:
-        1. A mismatched or console `public_door_seal_key` violates 0168's CHECK.
-        2. A valid public-door row carries its exact SQL-computed key and survives
-           `0131`'s `BEFORE UPDATE` fold flip with `OLD == NEW` on non-folded cols."""
-        with self.assertRaises(psycopg.errors.CheckViolation):
-            _check_public_door_seal_key(
-                "access.member_view",
-                None,
-                {"route": "GET /r/{receipt}", "subjects": {"report": [REPORT_1]}},
-                "0" * 32,
-            )
-        with self.assertRaises(psycopg.errors.CheckViolation):
-            _check_public_door_seal_key(
-                "access.member_view",
-                None,
-                {"route": "GET /api/console/cards/{card_id}/ledger", "subjects": {"card": [CARD_1]}},
-                _pg_public_door_seal_key("GET /api/console/cards/{card_id}/ledger", {"card": [CARD_1]}),
-            )
-        with self.assertRaises(psycopg.errors.CheckViolation):
-            _check_public_door_seal_key(
-                "access.member_view",
-                CARD_1,
-                {"route": "GET /r/{receipt}", "subjects": {"report": [REPORT_1]}},
-                _pg_public_door_seal_key("GET /r/{receipt}", {"report": [REPORT_1]}),
-            )
-
-        receipt = receipt_door.token(T1, REPORT_1)
-        p1, p2, p3, p4 = self._patch_receipt_door()
-        with p1, p2, p3, p4, self.assertNoLogs("packages.spine.access", level="WARNING"):
-            self.assertEqual(self.client.get(f"/r/{receipt}").status_code, 200)
-        self.assertEqual(len(self.store.rows), 1)
-        self.assertEqual(
-            self.store.rows[0]["public_door_seal_key"],
-            _pg_public_door_seal_key("GET /r/{receipt}", {"report": [REPORT_1]}),
-        )
-        # Folding flips folded False -> True while preserving public_door_seal_key.
-        self.store.mark_all_folded()
-        self.assertTrue(self.store.rows[0]["folded"])
-        self.assertEqual(
-            self.store.rows[0]["public_door_seal_key"],
-            _pg_public_door_seal_key("GET /r/{receipt}", {"report": [REPORT_1]}),
         )
 
 

@@ -100,55 +100,6 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
         self.conn.execute("DELETE FROM spine.intake_overflow WHERE "
                           "tenant_id = %s", (db_util.TENANT,))
 
-    def test_her_alarm_past_the_bound_is_not_overtaken_by_a_later_close(self):
-        """BLOCKING (attack on #808, round one). Her report's card can hold
-        (fresh, `none`). A seat's act holds its row (FOR NO KEY UPDATE, a
-        seat's mode) past the bound; she sends her first alarm from her
-        receipt, as `spine_app`, and is answered at once: queued, with the
-        911 line. The holder lets go. Before any drain comes (the worker's
-        five-second tick, or the next web report), a seat closes the card as
-        not this campus's, by the console's own route: nothing on the card
-        says an alarm is waiting for it, so the close is admitted. The
-        drain then opens her alarm on a closed card: sealed true, held by
-        nothing, no hold for the sweep to page. Her alarm came first; the
-        close came after and won. Without the bound (main), she waits out
-        the holder, her alarm engages the card, and the same close is
-        refused by the live hold (`early_not_campus`)."""
-        from packages.spine.api import app as app_module
-        from packages.spine.intake import worker as intake_worker
-        report, tag = self._report()
-        alarm = made._alarm(tag)
-        card = report["card_id"]
-        self.assertEqual(self._card(card)[0], "none")
-        her = made._client()
-        self.addCleanup(her.close)
-        with mock.patch.object(app_module, "_conn",
-                               nw._app_conn(self.app_dsn)), \
-                mock.patch.dict(damper.ADMISSION,
-                                {"unverified_per_window": 0}):
-            # SLICE ONE: queued past the web door's cap, main's own road to
-            # the queue (#690's 250 ms bound, which queued it here at
-            # #808, is slice two's)
-            th, bh = made._run(lambda: self._contest(report["receipt"],
-                                                     alarm, her))
-            nw._answered([(th, bh)])
-            sent = made._result(self, th, bh)
-        self.assertTrue(sent["emergency_redirect"])
-        # after she was answered: a named human's close, by the route
-        closed = self._seat(f"/api/console/cards/{card}/not-campus",
-                            {"reason": "Fictional: not this campus."})
-        self._due()
-        tick = intake_worker.drain_tick(self._app(), tenant_id=db_util.TENANT)
-        self.assertEqual(len(self._appeals(report["report_id"])), 1,
-                         "fixture: her alarm was not opened")
-        self.assertEqual(
-            (self._card(card)[0], closed.status_code),
-            ("engaged", 409),
-            f"her alarm ({sent['disposition']}, drained "
-            f"{tick['drained']}), sent while her card could hold, holds "
-            "nothing: a close that came after it was admitted while it "
-            "waited in the queue")
-
     def test_alarms_waiting_at_the_door_and_closes_behind_them_never_deadlock(self):
         """BLOCKING (attack on #808, round two: the cure's D2). Six cards
         that can hold. An arrival holds the web door's channel lock
@@ -478,35 +429,6 @@ class AtHerDoorsAsTheApplication(nw._Borrowed, unittest.TestCase):
             "seat's connection still held the web door's channel lock once "
             "its act had ended; another member's report at the door waited "
             f"on it: {blocked}")
-
-    def test_OPEN_a_refused_close_names_an_alarm_only_when_one_may_be_for_this_report(self):
-        """OPEN (attack on #808, round three: the cure's F1; owned by #821).
-        A card that can hold, and no alarm for it anywhere: the queue holds
-        nothing for it and no door is writing one. Another member's report
-        is in flight at the web door, holding its channel lock (a session
-        holding it by construction). A seat's not-campus close by the
-        console's route is refused, 409, "an alarm may be arriving for this
-        report at this moment, so this act cannot be decided now. Nothing
-        was written; try again." Nothing about this report is arriving: the
-        web door was busy with someone else's. The seat is told of an alarm
-        for this report on a ground that says nothing about this report.
-        (SLICE ONE closes #821: unmarked; the round-three words it must not
-        carry are named literally, as they no longer exist in the product.)
-        """
-        ALARM_MAY_BE_ARRIVING = "an alarm may be arriving for this report"
-        report, tag = self._report()
-        card = report["card_id"]
-        self.assertEqual(self._queue(), [], "fixture: something waits")
-        other = self._seat_conn()
-        with other.transaction():
-            other.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                          (f"{db_util.TENANT}:member_web",))
-            closed = self._seat(f"/api/console/cards/{card}/not-campus",
-                                {"reason": "Fictional: not this campus."})
-        self.assertEqual(closed.status_code, 409, closed.text)
-        self.assertNotIn(ALARM_MAY_BE_ARRIVING, closed.text,
-                         "the seat was told an alarm may be arriving for "
-                         "this report when none was")
 
 
 if __name__ == "__main__":

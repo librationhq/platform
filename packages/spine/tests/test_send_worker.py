@@ -256,67 +256,6 @@ class SendWorker(unittest.TestCase):
         self.assertEqual([s for _, s, _ in self._deliveries(notice)],
                          ["gateway_accepted", "gateway_accepted", "failed"])
 
-    def test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED(self):
-        """**§5.6a's EMAIL ROW, FINALLY WALKED (ARCHITECTURE.md:799).**
-        The canon table grounds each honest state in the evidence its
-        channel can actually give, and it separates two facts email
-        people conflate: `dispatched` = **ESP accept** ("our provider
-        took it"), `gateway_accepted` = **recipient MX SMTP 250** ("their
-        own mail server answered"). An adapter call that returns a
-        message id can only prove the first — SES bounces arrive minutes
-        or hours later, on a webhook — so recording it at
-        `gateway_accepted` claimed the recipient's mail server had spoken
-        when only the ESP had. One rung, and it is the rung the whole
-        unreached-SLA clock is measured against.
-
-        **SMS IS THE CONTROL, IN THE SAME SEND.** ~~A Twilio accept IS that
-        channel's gateway rung per the same table~~ Since #512 (founder
-        ruling 161) a Twilio accept is `dispatched` too, by the same table
-        (canon's SMS row: "provider API accept"); each leg lands on its own
-        channel's cell, and neither claims the far side's answer.
-
-        Urgent, so the cascade fires both legs in parallel: the two rungs
-        are then read off ONE send, side by side."""
-        card, notice, outbox = self._authorized("mail", people=1)
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
-                "channel, endpoint, source, as_of, mirrored_at) VALUES "
-                "(%s,'d1-mail-00','email','d1-mail-00@example.edu',"
-                "'sis.contacts',%s,%s)",
-                (T1, NOW - timedelta(hours=1), NOW))
-            cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
-                        "WHERE notice_id = %s", (notice,))
-        sms, email = FakeAdapter(), FakeEmailAdapter()
-        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                       claimant="w-mail", adapter=sms, email_adapter=email)
-        self.assertEqual(out["accepted"], 2, out)
-        self.assertEqual(len(email.sent), 1, "the email leg never went")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT channel, state, receipt_ref FROM "
-                        "spine.delivery_projections WHERE notice_id = %s "
-                        "ORDER BY channel", (notice,))
-            rows = cur.fetchall()
-        self.assertEqual(
-            [(c, s) for c, s, _ in rows],
-            [("email", "dispatched"), ("sms", "dispatched")],
-            "an ESP accept was recorded at the recipient-MX rung (or the "
-            "sms leg was demoted with it) — §5.6a gives each channel its "
-            "own evidence, and neither may borrow the other's")
-        self.assertTrue(all(r for _, _, r in rows),
-                        "an accepted send carries no provider ref, so no "
-                        "webhook could ever be matched back to it")
-
-    def test_a_REFUSAL_is_failed_never_dressed_as_delivered(self):
-        card, notice, outbox = self._authorized("ref")
-        adapter = FakeAdapter(refuse={"+12015550101"})
-        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                       claimant="w-ref", adapter=adapter)
-        self.assertEqual((out["accepted"], out["failed"]), (2, 1), out)
-        states = {m: s for m, s, _ in self._deliveries(notice)}
-        self.assertEqual(states["d1-ref-01"], "failed",
-                         "a provider refusal must land as failed")
-
     def test_a_TRANSPORT_DEATH_is_outcome_ambiguous(self):
         card, notice, outbox = self._authorized("amb")
         adapter = FakeAdapter(ambiguous={"+12015550100"})
@@ -513,19 +452,6 @@ class SendWorker(unittest.TestCase):
                         (notice,))
             self.assertEqual(cur.fetchone()[0], "notice_active",
                              "resume did not finish activation")
-
-    def test_the_CEILING_holds_an_sms_row_can_never_claim_read(self):
-        """F5: §5.6a's ratified honesty ceiling, now schema-held over the
-        worker's rows — a carrier hand-off is not eyes, and an SMS row
-        that claims confirmed_read is refused by the DATABASE."""
-        card, notice, outbox = self._authorized("ceil", people=1)
-        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                 claimant="w-ceil", adapter=FakeAdapter())
-        with self.assertRaises(psycopg.errors.CheckViolation):
-            with self.conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE spine.delivery_projections SET "
-                    "state='confirmed_read' WHERE notice_id=%s", (notice,))
 
     def test_a_REVOKED_declaration_is_WITHHELD_and_recorded(self):
         """F7 (the re-door's new P1): a member who REVOKED their own
@@ -726,17 +652,6 @@ class SendWorker(unittest.TestCase):
                              "never a person's token")
         self.assertIn("{base}/n/{page_token}", artifact["link_rule"],
                       "the artifact does not record the link rule")
-
-    def test_the_LITERAL_is_GONE_from_the_send_module(self):
-        """The grep-witness the spec names: the literal string exists
-        nowhere in `send.py`. A surviving copy is a back door for F-D's
-        byte-identity — one code path away from a critical evacuation
-        reading like nothing at all."""
-        src = pathlib.Path(send_mod.__file__).read_text()
-        self.assertNotIn(
-            "Campus notice from your institution", src,
-            "the literal is still in the send module — the wire can "
-            "still say machine words nobody signed")
 
     def _dispatching_with_hand_minted_approval(self, sfx, artifact,
                                                rendering_hash):

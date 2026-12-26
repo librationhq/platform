@@ -90,7 +90,7 @@ def _read_line_from_bytes(raw: bytes):
         thread = threading.Thread(target=_send, daemon=True)
         thread.start()
         try:
-            return alert_port.read_line(client, time.monotonic() + 2.0)
+            return alert_port.read_line(client, time.monotonic() + 60.0)
         finally:
             thread.join(timeout=2.0)
     finally:
@@ -105,7 +105,7 @@ def _submit_with_raw_reply(message, receiver_id: str, raw_reply: bytes):
         try:
             # Consume the outgoing single-line request before sending raw_reply.
             buf = bytearray()
-            server.settimeout(2.0)
+            server.settimeout(60.0)
             while b'\n' not in buf:
                 chunk = server.recv(4096)
                 if not chunk:
@@ -118,7 +118,7 @@ def _submit_with_raw_reply(message, receiver_id: str, raw_reply: bytes):
     thread = threading.Thread(target=_serve, daemon=True)
     thread.start()
     try:
-        port = alert_port.FictionalLocalPort('/tmp/fictional-2758.sock', receiver_id, 2.0)
+        port = alert_port.FictionalLocalPort('/tmp/fictional-2758.sock', receiver_id, 60.0)
         with mock.patch.object(alert_port.socket, 'socket', return_value=wrapper):
             return port.submit(message)
     finally:

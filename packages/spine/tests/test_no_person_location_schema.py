@@ -40,11 +40,11 @@ import pathlib
 import re
 import sys
 import tempfile
-import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.tests import work_count  # noqa: E402
 from packages.spine.tests.sql_migration_lexer import (  # noqa: E402
     MigrationLexError,
     Token,
@@ -1836,14 +1836,23 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
     def test_all_landed_migrations_pass_within_budget(self) -> None:
         sql_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
         self.assertGreaterEqual(len(sql_files), 157)
-        t0 = time.process_time()
-        results = audit_migration_sequence(
-            (p.name, p.read_text(encoding="utf-8")) for p in sql_files
-        )
-        cpu = time.process_time() - t0
+        migrations = [(p.name, p.read_text(encoding="utf-8")) for p in sql_files]
+        # The alarm ends a regex that explodes, which the count of lines below cannot see (the whole corpus costs 0.7 s).
+        with work_count.cpu_alarm(30):
+            results = audit_migration_sequence(migrations)
         failures = [f"{fn}: {vs[:3]}" for fn, vs in results.items() if vs]
         self.assertEqual(failures, [], "Landed migration false positives:\n" + "\n".join(failures))
-        self.assertLess(cpu, 3.0, f"Guard took {cpu:.3f}s CPU (must be < 3.0s)")
+        # What the guard costs: lines of Python for each character of the longest migration (measured: about 21). A
+        # clock turned red on a slow machine and with each migration added; a guard whose cost grows with the square
+        # of the text passes this limit many times over.
+        name, sql = max(migrations, key=lambda migration: len(migration[1]))
+        with work_count.lines(100 * len(sql)) as alone:
+            audit_sql(name, sql, prior_state=SchemaAuditState.empty())
+        # And it must not grow with the number of migrations before it: against the state that all of them leave behind
+        # the same text costs 47 lines more in 3,000,000. One look through its tables at every token is 9 %.
+        _cached_schema_state(str(MIGRATIONS_DIR))
+        with work_count.lines(alone.count + alone.count // 100):
+            audit_sql(name, sql)
 
     def test_all_pinned_migrations_exist_and_match_sha256(self) -> None:
         for fn, (expected, _) in PINNED_MIGRATIONS.items():

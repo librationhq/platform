@@ -23,6 +23,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Escalations, HOLD_MS } from './Escalations'
 import type { Escalation, Seat } from './Escalations'
+import { fullHold, pass, testClock } from '../testClock.fixture'
+
+testClock()
 
 const NOTICE = 'dddddddd-0000-4000-8000-0000000000aa'
 const SECOND = 'dddddddd-0000-4000-8000-0000000000ab'
@@ -182,14 +185,15 @@ describe('issue 1043: each close control names the follow-up it closes', () => {
     expect((button as HTMLButtonElement).disabled).toBe(false)
     button.focus()
     fireEvent.keyDown(button, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    await pass(HOLD_MS + 120)
     expect(view.calls.filter((c) => c.url.includes('/resolve'))).toHaveLength(0)
     fireEvent.keyDown(button, { key: ' ' })
+    await fullHold(HOLD_MS)
     const post = await waitFor(() => {
       const c = view.calls.find((x) => x.url.includes('/resolve'))
       expect(c).toBeTruthy()
       return c!
-    }, { timeout: HOLD_MS * 3 })
+    })
     expect(post.url).toBe(`/api/console/escalations/${d.task_id}/resolve`)
     expect(JSON.parse(String(post.init!.body)))
       .toEqual({ reason: 'called his desk line' })

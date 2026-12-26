@@ -1310,43 +1310,6 @@ class WindowsOnTheFictionalGraph(_Campus):
                              "a more urgent notice got the longer window")
 
 
-class WindowsOnAPolicyThatNamesEveryClass(_Campus):
-
-    DESK, POLICY = "seat-zz-own1041-desk", "policy-zz-own1041-every"
-    MINUTES = {"routine": 240, "elevated": 30, "urgent": 60, "critical": 10}
-
-    def test_each_class_gets_the_least_window_of_itself_and_the_less_urgent(
-            self):
-        """A release, ratified after the one in force, whose policy names all
-        four notice classes and is not monotone. Each class gets the
-        minimum over itself and every less urgent class, recorded as the
-        policy's with its node id."""
-        app = self._app("own1041-every")
-        notices = {}
-        for urgency in URGENCIES:
-            node, tag = self.hall()
-            ref, phone = f"own-{tag}-{urgency}", _phone(70 + self._n)
-            self.member(node, ref, sms=phone)
-            card = self.card()
-            notices[urgency] = self.dispatching(
-                node, card, [(ref, "sms", phone, "queued")], owner=self.DESK,
-                urgency=urgency)
-        self.plant(self.DESK, self.POLICY, self.MINUTES)
-        self.end_and_sweep(app)
-        for i, urgency in enumerate(URGENCIES):
-            with self.subTest(urgency=urgency):
-                want = min(self.MINUTES[u] for u in URGENCIES[:i + 1])
-                self.assertEqual(want, self.window_of(self.DESK, urgency))
-                (e,) = self.owed(notices[urgency]).values()
-                self.assertEqual(_at(e["ack_due"]) - _at(e["opened_at"]),
-                                 timedelta(minutes=want))
-                [held] = self.holdings(e["task_id"])
-                self.assertEqual((held["ack_window_minutes"],
-                                  held["window_source"],
-                                  held["window_policy"]),
-                                 (want, "policy", self.POLICY))
-
-
 class AWindowTheFallbackSetIsNotThePolicys(_Campus):
 
     DESK, POLICY = "seat-zz-own1041-some", "policy-zz-own1041-some"

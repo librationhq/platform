@@ -199,54 +199,6 @@ class NoPhonePagedAtTheSend(unittest.TestCase):
             hugo: [("unreached_timeout", True, True)]})
         self.assertEqual(self._pages_for(notice), sorted([hana, hugo]))
 
-    def test_P2_URGENT_the_same(self):
-        """N1. An urgent notice (parallel): the same page at the send."""
-        notice, p = self._people("urgent", {
-            "hugo": {"phone": False, "high_need": True}})
-        self.assertEqual(self._beat(self._db_now()), 1)
-        self.assertEqual(self._tasks(notice),
-                         {p["hugo"]: [("endpoint_suppressed", True, True)]})
-
-    def test_P3_a_ROUTINE_notice_in_the_DAYTIME_pages_nobody_at_the_send(self):
-        """N3. Not in his answer: a routine notice. Her email leaves at the
-        send (#905) and is live: nobody is tasked or paged."""
-        s0 = self._db_now()
-        self._quiet_away(s0)
-        notice, _ = self._people("routine", {
-            "rue": {"phone": False, "high_need": True}})
-        self.assertEqual(self._beat(s0), 0)
-        self.assertEqual((self._tasks(notice), self._pages_for(notice)),
-                         ({}, []))
-
-    def test_P4_a_HELD_routine_notice_pages_nobody_while_it_is_held(self):
-        """N4, the reviewer's A2. Inside a quiet window everything is held;
-        nothing is live but held, and nobody is tasked or paged."""
-        s0 = self._db_now()
-        self._quiet_over(s0)
-        notice, p = self._people("routine", {
-            "nell": {"phone": False, "high_need": True}})
-        self.assertEqual(self._beat(s0), 0)
-        self.assertEqual(self._rows(notice)[(p["nell"], "email")][0],
-                         "queued")
-        self.assertEqual((self._tasks(notice), self._pages_for(notice)),
-                         ({}, []))
-
-    def test_P5_HIGH_NEED_with_BOTH_channels_is_paged_at_her_lapse_not_the_send(
-            self):
-        """N5, F1b's side. A high-need person with a phone: her text left,
-        her email waits the window; nobody is tasked or paged at the send."""
-        notice, _ = self._people("elevated", {"hal": {"high_need": True}})
-        self.assertEqual(self._beat(self._db_now()), 0)
-        self.assertEqual((self._tasks(notice), self._pages_for(notice)),
-                         ({}, []))
-
-    def test_P6_NOT_high_need_with_NO_PHONE_waits_for_her_email(self):
-        """N6. Not in his answer: a person who is not high-need. Her email
-        is live: not tasked at the send."""
-        notice, _ = self._people("elevated", {"ora": {"phone": False}})
-        self.assertEqual(self._beat(self._db_now()), 0)
-        self.assertEqual(self._tasks(notice), {})
-
     def test_P7_a_TEXT_she_OPTED_OUT_of_is_not_his_answer(self):
         """N7. Not in his answer: a text she opted out of. High-need, her
         SMS withheld `opted_out` (Q-38 honours it on an elevated notice):

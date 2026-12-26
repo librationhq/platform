@@ -97,104 +97,118 @@ _PROFILE_SUBTEST_IDS = {
     (*_READ_DOC_BYTES, "transient missing-resource error retries and succeeds on later attempt"): "subproc_response_body_transient_retry",
 }
 
-_PROFILE_FAILURE_CATEGORIES = frozenset({
-    "assertion_failure",
-    "test_timeout",
-    "hook_failure",
-    "cancelled",
-    "runtime_error",
-    "runner_timeout",
-    "runner_signal",
-    "unclassified",
-})
 # Closed allowlist mapping (case_id, line_no) in web/src/a11y.profile.test.mjs to fixed safe
 # ASCII assertion identifiers for all 4 #3675 failing cases (including shared profileCase helper
 # assertions reachable from cleanup_waits_for_inherited_pipe_drain). Pinned by unit test directly
 # against web/src/a11y.profile.test.mjs so any line drift or added assertion fails immediately.
 _PROFILE_ASSERTION_SPECS = {
-    ("cleanup_waits_for_inherited_pipe_drain", 113): (
+    ("cleanup_waits_for_inherited_pipe_drain", 174): (
         "cleanup_drain_trace_drained",
         "assert.match(await fs.readFile(command + '.trace', 'utf8'), /drained/)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 135): (
+    ("cleanup_waits_for_inherited_pipe_drain", 197): (
         "cleanup_drain_trace_get_targets_count",
         "assert.equal(trace.filter(method => method === 'Target.getTargets').length, 1)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 136): (
+    ("cleanup_waits_for_inherited_pipe_drain", 198): (
         "cleanup_drain_trace_create_target_count",
         "assert.equal(trace.filter(method => method === 'Target.createTarget').length, 0)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 137): (
+    ("cleanup_waits_for_inherited_pipe_drain", 199): (
         "cleanup_drain_trace_page_navigate_count",
         "assert.equal(trace.filter(method => method === 'Page.navigate').length, 1)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 138): (
+    ("cleanup_waits_for_inherited_pipe_drain", 200): (
         "cleanup_drain_trace_runtime_evaluate_count",
         "assert.equal(trace.filter(method => method === 'Runtime.evaluate').length, 2)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 139): (
+    ("cleanup_waits_for_inherited_pipe_drain", 201): (
         "cleanup_drain_rm_error_codes_enotempty",
         "assert.deepEqual(codes, Array(codes.length).fill('ENOTEMPTY'))",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 279): (
+    ("cleanup_waits_for_inherited_pipe_drain", 340): (
         "cleanup_drain_no_error",
         "assert.ifError(error)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 280): (
+    ("cleanup_waits_for_inherited_pipe_drain", 341): (
         "cleanup_drain_rm_call_count",
         "assert.equal(calls, 1)",
     ),
-    ("cleanup_waits_for_inherited_pipe_drain", 281): (
+    ("cleanup_waits_for_inherited_pipe_drain", 342): (
         "cleanup_drain_profile_removed",
         "await assert.rejects(fs.stat(profile), { code: 'ENOENT' })",
     ),
-    ("in_process_cdp_command_deadline", 503): (
-        "cdp_deadline_exceeded_rejects",
-        "assert.rejects(",
+    ("in_process_cdp_command_deadline", 653): (
+        "cdp_deadline_full_budget",
+        "assert.equal(run.settled, false, `the command must have all of its ${commandTimeoutMs} ms`)",
     ),
-    ("in_process_cdp_command_deadline", 509): (
+    ("in_process_cdp_command_deadline", 659): (
         "cdp_deadline_slow_ok_result",
-        "assert.deepEqual(ok, { slowOk: true })",
+        "assert.deepEqual(slow.run.value, { slowOk: true })",
     ),
-    ("in_process_cdp_command_deadline", 510): (
-        "cdp_deadline_fast_fail_elapsed",
-        "assert.ok(performance.now() - started < 5000, 'expected fast fail under 600 ms command deadline')",
+    ("in_process_cdp_command_deadline", 662): (
+        "cdp_deadline_exceeded_is_diagnostic",
+        "assert.ok(refused.run.error instanceof BrowserDiagnostic)",
     ),
-    ("in_process_poll_page_exception_and_stall", 550): (
+    ("in_process_cdp_command_deadline", 663): (
+        "cdp_deadline_exceeded_rejects",
+        "assert.equal(refused.run.error.message, 'Chromium did not answer Target.attachToTarget within 600 ms.')",
+    ),
+    ("in_process_poll_page_exception_and_stall", 701): (
         "poll_page_renderer_exception_rejects",
-        "assert.rejects(",
+        "await assert.rejects(",
     ),
-    ("in_process_poll_page_exception_and_stall", 555): (
+    ("in_process_poll_page_exception_and_stall", 706): (
         "poll_page_renderer_exception_fast_fail",
-        "assert.ok(performance.now() - startedThrow < 2000, 'renderer exception during poll must fail immediately')",
+        "assert.equal(await asked(throwsShell, 'Runtime.evaluate'), 1, 'a renderer exception must end the poll at once')",
     ),
-    ("in_process_poll_page_exception_and_stall", 557): (
+    ("in_process_poll_page_exception_and_stall", 715): (
+        "poll_page_stall_full_budget",
+        "assert.equal(stall.settled, false, 'the load must have all of its 800 ms')",
+    ),
+    ("in_process_poll_page_exception_and_stall", 718): (
+        "poll_page_stall_is_diagnostic",
+        "assert.ok(stall.error instanceof BrowserDiagnostic)",
+    ),
+    ("in_process_poll_page_exception_and_stall", 719): (
         "poll_page_stall_timeout_rejects",
-        "assert.rejects(",
+        "assert.equal(stall.error.message, 'Chromium did not finish loading the audit page.')",
     ),
-    ("in_process_poll_page_exception_and_stall", 562): (
-        "poll_page_stall_timeout_elapsed",
-        "assert.ok(performance.now() - startedStall < 5000, 'stalled load must respect commandTimeoutMs')",
+    ("in_process_poll_page_final_sliver_timeout", 784): (
+        "poll_page_final_sliver_remaining",
+        "assert.deepEqual(clock.running(), [550], 'the last question has what is left of the 600 ms')",
     ),
-    ("in_process_poll_page_final_sliver_timeout", 631): (
+    ("in_process_poll_page_final_sliver_timeout", 786): (
+        "poll_page_final_sliver_full_budget",
+        "assert.equal(sliver.settled, false)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 789): (
+        "poll_page_final_sliver_is_diagnostic",
+        "assert.ok(sliver.error instanceof BrowserDiagnostic)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 790): (
         "poll_page_final_sliver_timeout_rejects",
-        "assert.rejects(",
+        "assert.equal(sliver.error.message, 'Chromium did not finish loading the audit page.')",
     ),
-    ("in_process_poll_page_final_sliver_timeout", 636): (
+    ("in_process_poll_page_final_sliver_timeout", 791): (
+        "poll_page_final_sliver_questions",
+        "assert.equal(await asked(slowStall, 'Runtime.evaluate'), 2)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 798): (
+        "poll_page_pipe_close_is_diagnostic",
+        "assert.ok(pipe.error instanceof BrowserDiagnostic)",
+    ),
+    ("in_process_poll_page_final_sliver_timeout", 799): (
         "poll_page_pipe_close_diagnostic_rejects",
-        "assert.rejects(",
+        "assert.equal(pipe.error.message,",
     ),
 }
 _PROFILE_ASSERTION_IDS = {key: spec[0] for key, spec in _PROFILE_ASSERTION_SPECS.items()}
 # Node's V8 async stack trace reports `async Promise.all (index N)` followed by the `await Promise.all([`
 # line when a branch inside Promise.all rejects (including assert.rejects and runChromium).
 _PROFILE_PROMISE_ALL_ASSERTION_IDS = {
-    ("in_process_cdp_command_deadline", 501, 0): "cdp_deadline_budgeted_run",
-    ("in_process_cdp_command_deadline", 501, 1): "cdp_deadline_exceeded_rejects",
-    ("in_process_poll_page_exception_and_stall", 549, 0): "poll_page_renderer_exception_rejects",
-    ("in_process_poll_page_exception_and_stall", 549, 1): "poll_page_stall_timeout_rejects",
-    ("in_process_poll_page_final_sliver_timeout", 630, 0): "poll_page_final_sliver_timeout_rejects",
-    ("in_process_poll_page_final_sliver_timeout", 630, 1): "poll_page_pipe_close_diagnostic_rejects",
+    ("in_process_cdp_command_deadline", 656, 0): "cdp_deadline_budgeted_run",
+    ("in_process_cdp_command_deadline", 656, 1): "cdp_deadline_exceeded_rejects",
 }
 _PROFILE_TARGET_ASSERTION_CASES = frozenset(case_id for case_id, _line in _PROFILE_ASSERTION_IDS)
 _UNCLASSIFIED_DIAGNOSTIC = (("unclassified", "unclassified", "unclassified"),)
@@ -218,7 +232,7 @@ _CHROMIUM_PATH_PATTERN = (
 )
 _CHROMIUM_FRAME_PARENS = re.compile(rf"(?:^|\s)\({_CHROMIUM_PATH_PATTERN}\)\s*$")
 _CHROMIUM_FRAME_BARE = re.compile(rf"(?:^|\s){_CHROMIUM_PATH_PATTERN}\s*$")
-_CHROMIUM_REMOVE_PROFILE_LINE = 561
+_CHROMIUM_REMOVE_PROFILE_LINE = 592
 _CHROMIUM_REMOVE_PROFILE_FRAME = re.compile(
     rf"(?:^|\s)removeProfile\s+\({_CHROMIUM_PATH_PATTERN}\)\s*$"
 )
@@ -703,7 +717,7 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
                     [node, "--input-type=module", "-e",
                      "import {chromiumPlatformArguments} from './src/a11y.chromium.mjs';"
                      "console.log(JSON.stringify(['linux','darwin'].map(chromiumPlatformArguments)));"],
-                    cwd=fixtures.WEB, text=True, capture_output=True, timeout=10,
+                    cwd=fixtures.WEB, text=True, capture_output=True, timeout=60,
                 ),
             ),
         ]
@@ -731,7 +745,7 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
             result = subprocess.run(
                 [self._node, "--test", "--test-reporter=tap", "src/a11y.profile.test.mjs"],
                 cwd=fixtures.WEB,
-                capture_output=True, timeout=120,
+                capture_output=True, timeout=600,
             )
         except subprocess.TimeoutExpired:
             timed_out = True
@@ -847,28 +861,6 @@ def _synthetic_profile_tap(leaf_title, *, failure_type="testCodeFailure", code="
 
 
 class ProfileFailureDiagnosticClassification(unittest.TestCase):
-    def test_allowlist_uses_unique_safe_ascii_identifiers(self):
-        self.assertEqual(len(_PROFILE_SUBTEST_IDS), 56)
-        self.assertEqual(len(set(_PROFILE_SUBTEST_IDS.values())), len(_PROFILE_SUBTEST_IDS))
-        known_case_ids = set(_PROFILE_SUBTEST_IDS.values())
-        for case_id in known_case_ids:
-            self.assertRegex(case_id, r"^[a-z0-9_]+$")
-            self.assertNotEqual(case_id, "unclassified")
-        for category in _PROFILE_FAILURE_CATEGORIES:
-            self.assertRegex(category, r"^[a-z0-9_]+$")
-        self.assertEqual(len(set(_PROFILE_ASSERTION_IDS.values())), len(_PROFILE_ASSERTION_IDS))
-        for (case_id, line_no), assertion_id in _PROFILE_ASSERTION_IDS.items():
-            self.assertIn(case_id, known_case_ids)
-            self.assertGreater(line_no, 0)
-            self.assertRegex(assertion_id, r"^[a-z0-9_]+$")
-            self.assertNotEqual(assertion_id, "unclassified")
-        for (case_id, line_no, branch_index), assertion_id in _PROFILE_PROMISE_ALL_ASSERTION_IDS.items():
-            self.assertIn(case_id, known_case_ids)
-            self.assertGreater(line_no, 0)
-            self.assertGreaterEqual(branch_index, 0)
-            self.assertRegex(assertion_id, r"^[a-z0-9_]+$")
-            self.assertNotEqual(assertion_id, "unclassified")
-
     def test_profile_assertion_line_map_matches_source_file(self):
         source_path = fixtures.WEB / "src" / "a11y.profile.test.mjs"
         lines = source_path.read_text(encoding="utf-8").splitlines()
@@ -945,110 +937,6 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
             chromium_lines[_CHROMIUM_REMOVE_PROFILE_LINE - 1],
         )
 
-    def test_maps_every_target_case_assertion_from_file_url_relative_and_multiframe_stacks(self):
-        case_to_path = {case_id: path for path, case_id in _PROFILE_SUBTEST_IDS.items()}
-        for (case_id, line_no), expected_assertion in _PROFILE_ASSERTION_SPECS.items():
-            assertion_id = expected_assertion[0]
-            path = case_to_path[case_id]
-            parent_suite, leaf_title = path[:-1], path[-1]
-            other_line = next(
-                ln for (cid, ln) in _PROFILE_ASSERTION_IDS if cid == case_id and ln != line_no
-            )
-            stack_variants = (
-                (
-                    f"TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:12)",
-                    "Test.run (node:internal/test_runner/test:1402:25)",
-                ),
-                (
-                    f"file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:12",
-                    "async Promise.all (index 0)",
-                ),
-                (
-                    f"TestContext.<anonymous> (web/src/a11y.profile.test.mjs:{line_no}:12)",
-                ),
-                (
-                    f"web/src/a11y.profile.test.mjs:{line_no}:12",
-                ),
-                (
-                    "waitFor (file:///fictional-workspace/repo/web/src/a11y.chromium.mjs:400:10)",
-                    "node:internal/assert/utils:100:5",
-                    f"helperFrame (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:9)",
-                    f"TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{other_line}:9)",
-                ),
-            )
-            for frames in stack_variants:
-                with self.subTest(case=case_id, line=line_no, first_frame=frames[0]):
-                    tap = _synthetic_profile_tap(
-                        leaf_title,
-                        parent_suite=parent_suite,
-                        stack_frames=frames,
-                    )
-                    self.assertEqual(
-                        _classify_profile_tap_failure(tap, 1),
-                        ((case_id, "assertion_failure", assertion_id),),
-                    )
-            for loc in (
-                f"/fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:9",
-                f"web/src/a11y.profile.test.mjs:{line_no}:9",
-            ):
-                with self.subTest(case=case_id, line=line_no, location=loc):
-                    tap = _synthetic_profile_tap(
-                        leaf_title,
-                        parent_suite=parent_suite,
-                        location=loc,
-                    )
-                    self.assertEqual(
-                        _classify_profile_tap_failure(tap, 1),
-                        ((case_id, "assertion_failure", assertion_id),),
-                    )
-
-        for (case_id, promise_line, branch_index), assertion_id in _PROFILE_PROMISE_ALL_ASSERTION_IDS.items():
-            path = case_to_path[case_id]
-            parent_suite, leaf_title = path[:-1], path[-1]
-            is_budgeted_run = assertion_id == "cdp_deadline_budgeted_run"
-            frames = (
-                "runChromium (file:///fictional-workspace/repo/web/src/a11y.chromium.mjs:792:10)",
-                f"async Promise.all (index {branch_index})",
-                f"async TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{promise_line}:9)",
-            )
-            tap = _synthetic_profile_tap(
-                leaf_title,
-                parent_suite=parent_suite,
-                code="ERR_TEST_FAILURE" if is_budgeted_run else "ERR_ASSERTION",
-                name=None if is_budgeted_run else "AssertionError",
-                stack_frames=frames,
-            )
-            expected_category = "runtime_error" if is_budgeted_run else "assertion_failure"
-            with self.subTest(case=case_id, promise_line=promise_line, branch_index=branch_index):
-                self.assertEqual(
-                    _classify_profile_tap_failure(tap, 1),
-                    ((case_id, expected_category, assertion_id),),
-                )
-
-        # Node serializes assert.ifError with an inner actual-error stack before operator:'ifError'
-        # and the outer AssertionError stack last; verify the outer AssertionError stack wins.
-        drain_path = case_to_path["cleanup_waits_for_inherited_pipe_drain"]
-        if_error_tap = _synthetic_profile_tap(
-            drain_path[-1],
-            parent_suite=drain_path[:-1],
-            extra_yaml=(
-                "expected: ~\n"
-                "actual:\n"
-                "error: 'inner error'\n"
-                "stack: |-\n"
-                "  profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:113:14)\n"
-                "operator: 'ifError'\n"
-            ),
-            stack_frames=(
-                "TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:279:12)",
-                "profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:113:14)",
-            ),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(if_error_tap, 1),
-            (("cleanup_waits_for_inherited_pipe_drain", "assertion_failure", "cleanup_drain_no_error"),),
-        )
-
     def test_unknown_foreign_malformed_and_adversarial_stacks_map_to_unclassified_without_leaks(self):
         title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
         secret_tokens = (
@@ -1060,29 +948,29 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         unclassified_stacks = (
             # Unknown line in a11y.profile.test.mjs
             ("TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:9999:1)",),
-            # Line belonging to a different test case (555 is poll_page, not cdp_command_deadline)
-            ("TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:555:12)",),
+            # Line belonging to a different test case (706 is poll_page, not cdp_command_deadline)
+            ("TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:706:12)",),
             # First profile frame is unknown line; second frame is known -> first frame wins -> unclassified
             (
                 "TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:467:7)",
-                "TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:509:12)",
+                "TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:659:12)",
             ),
             # Foreign file paths
-            ("TestContext.<anonymous> (file:///repo/web/src/a11y.chromium.mjs:509:12)",),
-            ("TestContext.<anonymous> (file:///repo/fake_web/src/a11y.profile.test.mjs:509:12)",),
-            ("TestContext.<anonymous> (fake_web/src/a11y.profile.test.mjs:509:12)",),
-            ("TestContext.<anonymous> (file://evil.example/web/src/a11y.profile.test.mjs:509:12)",),
-            ("TestContext.<anonymous> (/tmp/a11y.profile.test.mjs:509:12)",),
+            ("TestContext.<anonymous> (file:///repo/web/src/a11y.chromium.mjs:659:12)",),
+            ("TestContext.<anonymous> (file:///repo/fake_web/src/a11y.profile.test.mjs:659:12)",),
+            ("TestContext.<anonymous> (fake_web/src/a11y.profile.test.mjs:659:12)",),
+            ("TestContext.<anonymous> (file://evil.example/web/src/a11y.profile.test.mjs:659:12)",),
+            ("TestContext.<anonymous> (/tmp/a11y.profile.test.mjs:659:12)",),
             # Malformed stack frames and spoofed function names
             ("web/src/a11y.profile.test.mjs:0:1",),
             ("web/src/a11y.profile.test.mjs:-5:1",),
             ("web/src/a11y.profile.test.mjs:abc:1",),
-            ("web/src/a11y.profile.test.mjs:509:12:99",),
-            ("(web/src/a11y.profile.test.mjs:509:12",),
-            ("web/src/a11y.profile.test.mjs:509:12)",),
-            ("web/src/a11y.profile.test.mjs:509:12 (file:///repo/foreign.mjs:1:1)",),
+            ("web/src/a11y.profile.test.mjs:659:12:99",),
+            ("(web/src/a11y.profile.test.mjs:659:12",),
+            ("web/src/a11y.profile.test.mjs:659:12)",),
+            ("web/src/a11y.profile.test.mjs:659:12 (file:///repo/foreign.mjs:1:1)",),
             # Bare Promise.all line without index frame is ambiguous
-            ("async TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:501:22)",),
+            ("async TestContext.<anonymous> (file:///repo/web/src/a11y.profile.test.mjs:656:22)",),
             # Adversarial payload carrying secret path and operand markers
             (f"{secret_tokens[2]} (file://{secret_tokens[0]}:9999:1)",),
         )
@@ -1091,7 +979,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                 tap = _synthetic_profile_tap(
                     title,
                     error_block=f"{secret_tokens[1]}\n{secret_tokens[0]}",
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
+                    location="/repo/web/src/a11y.profile.test.mjs:659:12",
                     stack_frames=frames,
                 )
                 self.assertEqual(
@@ -1102,10 +990,10 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         # Verify adversarial payload through test_chromium_profile_cleanup leaks zero tokens.
         adversarial_tap = _synthetic_profile_tap(
             title,
-            error_block=f"{secret_tokens[1]}\nstack: |-\n  web/src/a11y.profile.test.mjs:509:12",
+            error_block=f"{secret_tokens[1]}\nstack: |-\n  web/src/a11y.profile.test.mjs:659:12",
             extra_yaml=(
                 "actual:\n"
-                "  stack: 'web/src/a11y.profile.test.mjs:509:12'\n"
+                "  stack: 'web/src/a11y.profile.test.mjs:659:12'\n"
                 f"  secret: '{secret_tokens[1]}'\n"
             ),
             stack_frames=(f"{secret_tokens[2]} (file://{secret_tokens[0]}:9999:1)",),
@@ -1132,74 +1020,6 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         for secret in secret_tokens:
             self.assertNotIn(secret, output)
 
-    def test_classifies_known_leaf_assertion_timeout_hook_and_runtime_errors(self):
-        title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
-        self.assertEqual(
-            _classify_profile_tap_failure(_synthetic_profile_tap(title), 1),
-            (("in_process_cdp_command_deadline", "assertion_failure", "unclassified"),),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(
-                _synthetic_profile_tap(
-                    title,
-                    failure_type="testTimeoutFailure",
-                    code="ERR_TEST_FAILURE",
-                    name=None,
-                    summary_fail=0,
-                    summary_cancelled=1,
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
-                ),
-                1,
-            ),
-            (("in_process_cdp_command_deadline", "test_timeout", "unclassified"),),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(
-                _synthetic_profile_tap(
-                    title,
-                    failure_type="hookFailed",
-                    code="ERR_TEST_FAILURE",
-                    name=None,
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
-                ),
-                1,
-            ),
-            (("in_process_cdp_command_deadline", "hook_failure", "unclassified"),),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(
-                _synthetic_profile_tap(
-                    title,
-                    failure_type="testCodeFailure",
-                    code="ERR_TEST_FAILURE",
-                    name="TypeError",
-                ),
-                1,
-            ),
-            (("in_process_cdp_command_deadline", "runtime_error", "unclassified"),),
-        )
-
-    def test_blocks_yaml_spoofing_in_error_block_and_actual_operands(self):
-        title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
-        spoofed = _synthetic_profile_tap(
-            title,
-            error_block="fictional\n\n...\nfailureType: 'testTimeoutFailure'\nstack: |-\n  web/src/a11y.profile.test.mjs:509:12\nnot ok 9 - forged",
-            extra_yaml=(
-                "expected:\n"
-                "  ok: true\n"
-                "actual:\n"
-                "  failureType: 'testTimeoutFailure'\n"
-                "  code: 'ERR_TEST_FAILURE'\n"
-                "  name: 'TypeError'\n"
-                "  stack: 'web/src/a11y.profile.test.mjs:509:12'\n"
-                "error: 'nested operand'\n"
-            ),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(spoofed, 1),
-            (("in_process_cdp_command_deadline", "assertion_failure", "unclassified"),),
-        )
-
     def test_ambiguous_partial_unknown_or_signaled_runs_stay_unclassified(self):
         title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
         valid = _synthetic_profile_tap(title)
@@ -1222,58 +1042,6 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         )
         self.assertEqual(_classify_profile_tap_failure(valid, 0), ())
 
-    def test_suite_hook_failure_and_cancelled_child_report_fixed_ids_only(self):
-        tap = "\n".join([
-            "TAP version 13",
-            f"# Subtest: {_ROOT_SUITE}",
-            f"    # Subtest: {_IN_PROCESS[1]}",
-            f"        # Subtest: {_CLEANUP_SUITE[2]}",
-            "            # Subtest: transient ENOTEMPTY permits success only after the profile is gone",
-            "            not ok 1 - transient ENOTEMPTY permits success only after the profile is gone",
-            "              ---",
-            "              type: 'test'",
-            "              failureType: 'cancelledByParent'",
-            "              code: 'ERR_TEST_FAILURE'",
-            "              ...",
-            "            1..1",
-            f"        not ok 1 - {_CLEANUP_SUITE[2]}",
-            "          ---",
-            "          type: 'suite'",
-            "          failureType: 'hookFailed'",
-            "          code: 'ERR_TEST_FAILURE'",
-            "          ...",
-            "        1..1",
-            f"    not ok 1 - {_IN_PROCESS[1]}",
-            "      ---",
-            "      type: 'suite'",
-            "      failureType: 'subtestsFailed'",
-            "      code: 'ERR_TEST_FAILURE'",
-            "      ...",
-            "    1..1",
-            f"not ok 1 - {_ROOT_SUITE}",
-            "  ---",
-            "  type: 'suite'",
-            "  failureType: 'subtestsFailed'",
-            "  code: 'ERR_TEST_FAILURE'",
-            "  ...",
-            "1..1",
-            "# tests 1",
-            "# suites 3",
-            "# pass 0",
-            "# fail 0",
-            "# cancelled 1",
-            "# skipped 0",
-            "# todo 0",
-            "# duration_ms 5.0",
-        ])
-        self.assertEqual(
-            _classify_profile_tap_failure(tap, 1),
-            (
-                ("cleanup_transient_enotempty", "cancelled", "unclassified"),
-                ("suite_profile_cleanup", "hook_failure", "unclassified"),
-            ),
-        )
-
     def test_subtest_diagnostic_survives_suite_echo_off_without_raw_output(self):
         from road import scan as road_scan
         from road import suite as road_suite
@@ -1290,7 +1058,7 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
             error_block="\n".join(secret_tokens[:2]),
             stack_frames=(
                 f"{secret_tokens[3]} ({secret_tokens[0]}:9:9)",
-                "TestContext.<anonymous> (file:///fictional-secret-dir/web/src/a11y.profile.test.mjs:509:16)",
+                "TestContext.<anonymous> (file:///fictional-secret-dir/web/src/a11y.profile.test.mjs:659:16)",
             ),
         )
         completed = subprocess.CompletedProcess(

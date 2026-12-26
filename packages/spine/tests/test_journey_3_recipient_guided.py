@@ -39,7 +39,7 @@ write the schema refuses.
 | ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
 | ⑤ the unknown (J-3.delivery, AC-10) | Tam's row is `outcome_ambiguous`, and inside the 15-minute window, with no provider message list, the beat neither reconciles nor resends it — no resend seal, and the row's attempt count still 1 | a move above an accept rung (`→ carrier_delivered`) is refused by the schema (0130's edge list) |
 | ⑥ one channel (ruling 116, R1) | Okafor texts STOP; a named human names her and Nadia harmed; the apology flies to Okafor's email — carrying ruling 116's opt-out link, which opens — and to no phone; the stopped channels open a last inch for each of them | a body naming the correction's human is 422; a harmed set that is not a list is 422 |
-| ⑦ the clock (J-3.stale-approval) | an apology with a three-second expiry, held on a campus with no wire (T0), is not sent once its clock has passed, and stays `approved` | the beat's refusal names the EXPIRY |
+| ⑦ the clock (J-3.stale-approval) | an apology held on a campus with no wire (T0) is not sent once its expiry has passed, and stays `approved` | the beat's refusal names the EXPIRY |
 | ⑧ the second tap | counted, and the page says a fetch is no claim anyone read it; her row does not move | — |
 | ⑨ the stranger (J-3, J-all.privacy) | GREEN in its own process; from the bundle alone — this card's story in order; every human act on the card is the reporter's or the seat's, counted by name; each wire answer with its channel and `wire: fake`; each withheld leg by person, channel and why (Okafor's apology withheld on SMS only); the page fetch sealed with its band and nothing about who fetched | a cookieless export is 401 (C2-3); Wren's `failed` rewritten as `gateway_accepted` is RED [canonical] |
 
@@ -189,7 +189,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 from packages.spine.tests import stranger_capture as capture
@@ -297,6 +296,13 @@ class RecipientGuided(unittest.TestCase):
             return (datetime.now(timezone.utc)
                     + timedelta(**delta)).isoformat()
 
+        def fetch_window(seconds):
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.send_policy SET value = %s "
+                            "WHERE policy_key = 'page_fetch_suppression'",
+                            (json.dumps({"seconds": seconds}),))
+                self.assertEqual(cur.rowcount, 1)
+
         # ── ① A NAMED HUMAN AUTHORIZES WHAT THE RESIDENTS WILL READ. The
         # beat understands the report and drafts, and stops there; the seat
         # is shown the words before signing, and the signature binds them.
@@ -330,6 +336,16 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual((bound["source"], bound["body"]),
                          ("signed_artifact", shown["body"]),
                          "the signature bound words the seat was not shown")
+
+        # The window in which a fetch is not counted ships at ten seconds.
+        # Her first tap (③) falls inside it and her second (⑧) after it
+        # whatever the machine's pace: the policy moves, never the accept
+        # (`test_notice_page.py`'s `_window` does the same).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy "
+                        "WHERE policy_key = 'page_fetch_suppression'")
+            self.assertEqual(cur.fetchall(), [({"seconds": 10},)])
+        fetch_window(86400)
 
         # ── ② THE WIRE — one beat, four residents, four fates.
         phones = Phones(refuse={EP[WREN]}, lose={EP[TAM]})
@@ -513,20 +529,25 @@ class RecipientGuided(unittest.TestCase):
              {OKAFOR: ("dispatched", None),
               NADIA: ("endpoint_suppressed", "opted_out")}))
 
-        # ── ⑦ THE CLOCK. A second apology, with a three-second expiry, waits
-        # on a campus with no wire; its clock passes; the next beat with a
-        # wire refuses it by name, and it stays `approved`.
+        # ── ⑦ THE CLOCK. A second apology waits on a campus with no wire;
+        # its expiry passes (moved to the database's own instant: only the
+        # words and the approval of a signed notice are frozen, 0106); the
+        # next beat with a wire refuses it by name, and it stays `approved`.
         self.assertEqual(post(corrections, {
             **harm, "reason": "a second resident took the same stair",
             "harmed_recipients": [TAM]}).status_code, 200)
         beat()
         second = sealed("correction.issued")[1]
         self.assertEqual(post(confess, {"correction_event_id": second,
-                                        "expiry": later(seconds=3)}
+                                        "expiry": later(days=2)}
                               ).status_code, 200)
         late, _ = self._notice_of(card, harm=True)
         self.assertIn("unconfigured", beat()["dispatch"])
-        time.sleep(4)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND expiry > clock_timestamp()", (T1, late))
+            self.assertEqual(cur.rowcount, 1)
         phones = Phones()
         refused = beat(phones)["dispatch"]["refused"]
         self.assertEqual(phones.sent, [],
@@ -537,15 +558,7 @@ class RecipientGuided(unittest.TestCase):
 
         # ── ⑧ THE SECOND TAP, once the ruled window has passed since the
         # accept: counted, never a read, and her row does not move.
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT extract(epoch FROM d.accepted_at + make_interval("
-                "secs => (p.value->>'seconds')::numeric) - now()) "
-                "FROM spine.delivery_projections d JOIN spine.send_policy p "
-                "ON p.policy_key = 'page_fetch_suppression' "
-                "WHERE d.tenant_id = %s AND d.delivery_id = %s",
-                (T1, rows[OKAFOR][1]))
-            time.sleep(max(0.0, float(cur.fetchone()[0])) + 0.5)
+        fetch_window(0)
         self.client.cookies.clear()
         tap = self.client.get(tapped)
         self.assertIn("Opening this page was counted as a page fetch on this "

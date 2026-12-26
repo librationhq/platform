@@ -40,8 +40,6 @@ import os
 import pathlib
 import re
 import sys
-import threading
-import time
 import unittest
 import uuid
 from unittest import mock
@@ -60,6 +58,7 @@ from packages.spine.notify.freeze import (  # noqa: E402
     StaleFreezeLift, review_freeze_reason, set_freeze)
 from packages.spine.notify.send import _move  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T1 = db_util.TENANT
 #: The seeded sandbox password (migration 0092, documented there in the open).
@@ -830,6 +829,19 @@ class FreezeRoute(unittest.TestCase):
                         "VALUES (%s, %s, 'replaced', %s, 'forged review')",
                         (T1, target_ep, SEAT))
 
+    def _campus_conn(self, tenant, *, autocommit=True):
+        conn = psycopg.connect(db_util.DSN, autocommit=autocommit)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+        return conn
+
+    def _holding_the_switch(self):
+        """A colleague's open transaction that holds the campus's freeze row."""
+        conn = self._campus_conn(T1, autocommit=False)
+        conn.execute("SELECT frozen FROM spine.tenant_send_freeze "
+                     "WHERE tenant_id = %s FOR UPDATE", (T1,))
+        return conn
+
     def test_CONCURRENT_lift_race_serialized_under_row_lock(self):
         """Real two-connection PostgreSQL concurrency test: conn1 holds FOR
         UPDATE while lifting freeze 1 and throwing freeze 2; conn2's concurrent
@@ -838,55 +850,28 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(self._sign_in().status_code, 200)
         ep1 = self._throw(reason="concurrent freeze one").json()["campus_episode"]
 
-        locked = threading.Event()
-        proceed = threading.Event()
-        errors: list[Exception] = []
+        # The row lock is taken here, before the stale lift starts, and the
+        # colleague acts only once that lift is seen waiting for it.
+        c1 = self._holding_the_switch()
+        c2 = self._campus_conn(T1)
 
         def colleague_replace():
-            with psycopg.connect(db_util.DSN, autocommit=False) as c1:
-                with c1.cursor() as cur:
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                                (T1,))
-                    cur.execute(
-                        "SELECT frozen FROM spine.tenant_send_freeze "
-                        "WHERE tenant_id = %s FOR UPDATE", (T1,))
-                locked.set()
-                proceed.wait(timeout=5)
-                set_freeze(c1, actor_ref=OTHER_SEAT, reason="colleague lift",
-                           frozen=False, tenant_id=T1,
-                           expected_episode_id=ep1)
-                set_freeze(c1, actor_ref=OTHER_SEAT,
-                           reason="colleague freeze two",
-                           frozen=True, tenant_id=T1)
-                c1.commit()
+            set_freeze(c1, actor_ref=OTHER_SEAT, reason="colleague lift",
+                       frozen=False, tenant_id=T1,
+                       expected_episode_id=ep1)
+            set_freeze(c1, actor_ref=OTHER_SEAT,
+                       reason="colleague freeze two",
+                       frozen=True, tenant_id=T1)
 
-        t = threading.Thread(target=colleague_replace)
-        t.start()
-        self.assertTrue(locked.wait(timeout=5))
-
-        def stale_operator_lift():
-            try:
-                with psycopg.connect(db_util.DSN, autocommit=True) as c2:
-                    with c2.cursor() as cur:
-                        cur.execute(
-                            "SELECT set_config('app.tenant_id', %s, false)",
-                            (T1,))
-                    set_freeze(c2, actor_ref=SEAT, reason="my stale lift",
+        refused = lock_waits.behind(
+            self, c1,
+            lambda: set_freeze(c2, actor_ref=SEAT, reason="my stale lift",
                                frozen=False, tenant_id=T1,
-                               expected_episode_id=ep1)
-            except Exception as exc:  # noqa: BLE001
-                errors.append(exc)
+                               expected_episode_id=ep1),
+            "the stale lift", waiter=c2, meanwhile=colleague_replace)
 
-        t2 = threading.Thread(target=stale_operator_lift)
-        t2.start()
-        time.sleep(0.15)
-        proceed.set()
-        t.join(timeout=10)
-        t2.join(timeout=10)
-
-        self.assertEqual(len(errors), 1, f"expected StaleFreezeLift, got {errors}")
-        self.assertIsInstance(errors[0], StaleFreezeLift)
-        self.assertEqual(errors[0].reason, "colleague freeze two")
+        self.assertIsInstance(refused, StaleFreezeLift, repr(refused))
+        self.assertEqual(refused.reason, "colleague freeze two")
         self.assertTrue(self._frozen(), "concurrent stale lift opened sending!")
 
     def test_D2_CONCURRENT_stop_during_lift_blocks_on_row_lock_and_SUCCEEDS_200(self):
@@ -898,47 +883,18 @@ class FreezeRoute(unittest.TestCase):
         self.assertEqual(self._sign_in(handle=SEAT).status_code, 200)
         ep1 = self._throw(reason="d2 initial freeze").json()["campus_episode"]
 
-        locked = threading.Event()
-        proceed = threading.Event()
-        responses: list = []
-
-        def colleague_lift():
-            with psycopg.connect(db_util.DSN, autocommit=False) as c1:
-                with c1.cursor() as cur:
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                                (T1,))
-                    cur.execute(
-                        "SELECT frozen FROM spine.tenant_send_freeze "
-                        "WHERE tenant_id = %s FOR UPDATE", (T1,))
-                locked.set()
-                proceed.wait(timeout=5)
-                set_freeze(c1, actor_ref=OTHER_SEAT,
-                           reason="colleague lifting freeze 1",
-                           frozen=False, tenant_id=T1,
-                           expected_episode_id=ep1)
-                c1.commit()
-
-        t1 = threading.Thread(target=colleague_lift)
-        t1.start()
-        self.assertTrue(locked.wait(timeout=5))
-
-        def emergency_stop():
-            responses.append(
-                self._throw(reason="emergency stop during concurrent lift"))
-
-        t2 = threading.Thread(target=emergency_stop)
-        t2.start()
-        time.sleep(0.15)
-        self.assertTrue(
-            t2.is_alive(),
-            "emergency STOP returned prematurely (TOCTOU 409) instead of "
-            "blocking on FOR UPDATE while concurrent lift held the row lock")
-        proceed.set()
-        t1.join(timeout=10)
-        t2.join(timeout=10)
-
-        self.assertEqual(len(responses), 1)
-        r = responses[0]
+        # The STOP goes through the route, on a connection the route opens: any
+        # session seen waiting behind the lift is the STOP. One that ends
+        # before that was answered from an unlocked read (the TOCTOU 409).
+        c1 = self._holding_the_switch()
+        r = lock_waits.behind(
+            self, c1,
+            lambda: self._throw(reason="emergency stop during concurrent lift"),
+            "the emergency STOP during a concurrent lift",
+            meanwhile=lambda: set_freeze(
+                c1, actor_ref=OTHER_SEAT, reason="colleague lifting freeze 1",
+                frozen=False, tenant_id=T1, expected_episode_id=ep1))
+        self.assertNotIsInstance(r, BaseException, repr(r))
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
         self.assertFalse(body["sends_open"])
@@ -1114,61 +1070,29 @@ class FreezeRoute(unittest.TestCase):
                 "synthetic) VALUES (%s, %s, %s, true)",
                 (fresh_campus, f"adv-{fresh_campus[:8]}", "D6 First Freeze"))
 
-        locked = threading.Event()
-        proceed = threading.Event()
-        errors: list[Exception] = []
-
-        def first_holder():
-            with psycopg.connect(db_util.DSN, autocommit=False) as c1:
-                with c1.cursor() as cur:
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                                (fresh_campus,))
-                    cur.execute(
-                        "SELECT pg_advisory_xact_lock("
-                        "hashtextextended('send_freeze:' || %s, 0))",
-                        (fresh_campus,))
-                locked.set()
-                proceed.wait(timeout=5)
-                set_freeze(c1, actor_ref=OTHER_SEAT,
-                           reason="winner first freeze",
-                           frozen=True, tenant_id=fresh_campus)
-                c1.commit()
-
-        t1 = threading.Thread(target=first_holder)
-        t1.start()
-        self.assertTrue(locked.wait(timeout=5))
-
-        def second_caller():
-            try:
-                with psycopg.connect(db_util.DSN, autocommit=True) as c2:
-                    with c2.cursor() as cur:
-                        cur.execute(
-                            "SELECT set_config('app.tenant_id', %s, false)",
-                            (fresh_campus,))
-                    set_freeze(c2, actor_ref=SEAT,
+        from packages.spine.notify.freeze import FreezeAlreadyAtState
+        # This session holds the first-freeze lock and nothing else, so a wait
+        # behind it is that lock.
+        c1 = self._campus_conn(fresh_campus, autocommit=False)
+        c1.execute("SELECT pg_advisory_xact_lock("
+                   "hashtextextended('send_freeze:' || %s, 0))", (fresh_campus,))
+        c2 = self._campus_conn(fresh_campus)
+        refused = lock_waits.behind(
+            self, c1,
+            lambda: set_freeze(c2, actor_ref=SEAT,
                                reason="second concurrent first freeze",
                                frozen=True, tenant_id=fresh_campus,
                                check_seen_episode=False,
-                               report_already_at_state=True)
-            except Exception as exc:  # noqa: BLE001
-                errors.append(exc)
+                               report_already_at_state=True),
+            "set_freeze(frozen=True, check_seen_episode=False) on a rowless campus",
+            waiter=c2,
+            meanwhile=lambda: set_freeze(
+                c1, actor_ref=OTHER_SEAT, reason="winner first freeze",
+                frozen=True, tenant_id=fresh_campus))
 
-        t2 = threading.Thread(target=second_caller)
-        t2.start()
-        time.sleep(0.15)
-        self.assertTrue(
-            t2.is_alive(),
-            "set_freeze(frozen=True, check_seen_episode=False) on a rowless "
-            "campus did NOT acquire the first-freeze advisory lock")
-        proceed.set()
-        t1.join(timeout=10)
-        t2.join(timeout=10)
-
-        from packages.spine.notify.freeze import FreezeAlreadyAtState
-        self.assertEqual(len(errors), 1, f"expected FreezeAlreadyAtState, got {errors}")
-        self.assertIsInstance(errors[0], FreezeAlreadyAtState)
-        self.assertEqual(errors[0].actor_ref, OTHER_SEAT)
-        self.assertEqual(errors[0].reason, "winner first freeze")
+        self.assertIsInstance(refused, FreezeAlreadyAtState, repr(refused))
+        self.assertEqual(refused.actor_ref, OTHER_SEAT)
+        self.assertEqual(refused.reason, "winner first freeze")
 
     def test_D6_MALFORMED_seen_episode_on_STOP_never_422s_and_marks_situation_changed(self):
         """Issue #1180 D6: emergency STOP must NEVER return 422 on a malformed

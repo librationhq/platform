@@ -7,18 +7,45 @@ Non-dialable or international phone spellings are assembled at runtime via
 """
 from __future__ import annotations
 
-import gc
 import random
 import time
 import unicodedata
 import unittest
+from unittest import mock
 
 from packages.spine import subject_access_text_keys as tk
+from packages.spine.tests import work_count
 
 
 def _asm(*parts: str) -> str:
     """Assemble test phone spellings at runtime to keep source lint-clean."""
     return "".join(parts)
+
+
+#: Lines of Python an extractor may run for each character of a hostile address (measured: 9 to 90).
+_LINES_PER_CHAR = 200
+
+
+def _uri_work(raw: str) -> tuple[tuple[frozenset, frozenset], int, int]:
+    """`extract_uri_keys(raw)`, how often it parsed a phone number, and how many characters it folded or unquoted."""
+    parsed, characters = [], []
+
+    def spy(name: str, log):
+        real = getattr(tk, name)
+
+        def counted(*args, **kwargs):
+            log(args)
+            return real(*args, **kwargs)
+
+        return mock.patch.object(tk, name, counted)
+
+    with (
+        spy("_add_phone_uri", lambda args: parsed.append(1)),
+        spy("_fold_str", lambda args: characters.append(len(args[0]))),
+        spy("_unquote_normalized_bounded", lambda args: characters.append(len(args[0]))),
+    ):
+        keys = tk.extract_uri_keys(raw)
+    return keys, len(parsed), sum(characters)
 
 
 class _HostileStr(str):
@@ -1307,7 +1334,7 @@ class W63PrecedenceFuzzAndScalingTests(unittest.TestCase):
             # Validates exact types, non-empty stripped values, zero control/invisible chars, strict <= loose.
             tk.IdentityKeySet.from_key_pairs([pair])
 
-    def test_redos_linear_scaling_4x200kb_under_2s(self) -> None:
+    def test_redos_linear_scaling_4x200kb(self) -> None:
         # Four distinct 200 KB adversarial payloads targeting percent-sep chains,
         # hash confusables, obfuscated email brackets, and URI query delimiters.
         payloads = [
@@ -1316,29 +1343,50 @@ class W63PrecedenceFuzzAndScalingTests(unittest.TestCase):
             ("a " + "[dot] " * 33000 + "example.org"),
             ("tg://resolve?" + ("foo=1%25%CC%8123&" * 12500) + "domain=alice_ops"),
         ]
+        # Four times the text may run at most five times the lines of Python (measured: 4.1 at most). A second look at
+        # the rest of the text from every hundredth character is red here.
+        for n, p in enumerate(payloads):
+            with self.subTest(payload=n):
+                with work_count.lines(_LINES_PER_CHAR * 5_000) as short:
+                    tk.extract_identity_keys(p[:5_000])
+                with work_count.lines(5 * short.count + 1_000):
+                    tk.extract_identity_keys(p[:20_000])
         # Ensure each payload is ~200 KB (within MAX_TEXT_BYTES).
         payloads = [p[:200_000] for p in payloads]
-        gc.collect()
-        t0 = time.process_time()
+        # Time inside a regex shows in no line: this is the thread's own CPU time (one thread, no wait).
+        t0 = time.thread_time()
         for p in payloads:
             s_keys, l_keys = tk.extract_identity_keys(p)
             self.assertLessEqual(s_keys, l_keys)
-        elapsed = time.process_time() - t0
-        self.assertLess(elapsed, 2.0, f"4x200KB ReDoS pass took {elapsed:.3f}s (>= 2.0s)")
+        elapsed = time.thread_time() - t0
+        self.assertLess(elapsed, 3.0, f"4x200KB ReDoS pass took {elapsed:.3f}s of CPU (>= 3.0s)")
 
     def test_p1_1_tel_phone_context_quadratic_dos_guard(self) -> None:
-        # [P1-1] Adversarial tel: ;phone-context= payload MUST stay strictly linear O(N) (< 0.1s CPU).
-        dos_long_num = "tel:" + ("\uff11" * 30_000) + (";phone-context=+1" * 5000)
-        dos_dup_ctx = _asm("tel:", "201", "555", "0142") + (";phone-context=+1" * 5000)
-        gc.collect()
-        t0 = time.process_time()
-        s1, l1 = tk.extract_uri_keys(dos_long_num)
-        s2, l2 = tk.extract_uri_keys(dos_dup_ctx)
-        elapsed = time.process_time() - t0
-        self.assertEqual(s1, frozenset())
-        self.assertEqual(s2, frozenset())
-        self.assertIn(("phone_e164", "12015550142"), l2)
-        self.assertLess(elapsed, 0.1, f"tel phone-context DoS took {elapsed:.3f}s (>= 0.1s)")
+        # [P1-1] Adversarial tel: ;phone-context= payload MUST stay strictly linear O(N): the number is not parsed
+        # again for a context already seen, nor for any context when it is too long to be one.
+        number = _asm("tel:", "201", "555", "0142")
+        for repeats in (50, 5000):
+            with self.subTest(repeats=repeats):
+                (strict, loose), parses, characters = _uri_work(number + ";phone-context=+1" * repeats)
+                self.assertEqual(strict, frozenset())
+                self.assertIn(("phone_e164", "12015550142"), loose)
+                self.assertLessEqual(parses, 2, "a repeated context parsed the number again")
+        for label, contexts in (
+            ("one context", ";phone-context=+1" * 5000),
+            ("5000 contexts", "".join(f";phone-context=+{n}" for n in range(5000))),
+        ):
+            with self.subTest(long_number=label):
+                raw = "tel:" + "\uff11" * 30_000 + contexts
+                # Time inside a regex or a `str` method shows in no count: this is the thread's own CPU time, for one
+                # thread that never waits. A right pass takes some hundredths of a second.
+                t0 = time.thread_time()
+                (strict, _), parses, characters = _uri_work(raw)
+                elapsed = time.thread_time() - t0
+                self.assertEqual(strict, frozenset())
+                self.assertEqual(parses, _uri_work("tel:" + "\uff11" * 30_000)[1],
+                                 "a number too long to be one was parsed again with a context")
+                self.assertLessEqual(characters, 8 * len(raw))
+                self.assertLess(elapsed, 1.0, f"tel phone-context DoS took {elapsed:.3f}s of CPU (>= 1.0s)")
 
 
 class SideKickRound1RegressionTests(unittest.TestCase):
@@ -1768,21 +1816,32 @@ class SideKickRound2RegressionTests(unittest.TestCase):
         self.assertEqual(uc_s, frozenset())
         tk.IdentityKeySet.from_key_pairs([(uc_s, uc_l)])
 
-        # Linear-time DoS witness for nested CFWS and large quoted mailto: payloads (< 0.05s).
+        # Linear-time DoS witness for nested CFWS and large quoted mailto: payloads. Lines of Python run for each
+        # character, which no busy machine changes. Time inside a regex shows in no line, so the thread's own CPU
+        # time bounds that as well (one thread, no wait).
         dos_cfws = "(" * 200 + "a" + ")" * 200 + " alice@example.edu"
         dos_unclosed_cfws = "alice@example.edu " + "(" * 480
-        dos_quoted_mailto = 'mailto:"' + ("a?b#c," * 5000) + '"@example.org,bob@example.org'
-        gc.collect()
-        t0 = time.process_time()
-        cs, cl = tk.extract_email_keys(dos_cfws)
-        tk.extract_email_keys(dos_unclosed_cfws)
-        ms, ml = tk.extract_uri_keys(dos_quoted_mailto)
-        elapsed = time.process_time() - t0
+        with work_count.lines(_LINES_PER_CHAR * len(dos_cfws) + 1000):
+            cs, cl = tk.extract_email_keys(dos_cfws)
         self.assertEqual(cs, frozenset())
         self.assertEqual(cl, expected)
+        with work_count.lines(_LINES_PER_CHAR * len(dos_unclosed_cfws) + 1000):
+            tk.extract_email_keys(dos_unclosed_cfws)
+        # Longer text than an address can be is refused before its comments are read, so their own loop is asked here.
+        self.assertEqual(tk.extract_email_keys("(" * 300 + "a" + ")" * 300 + " alice@example.edu"),
+                         (frozenset(), frozenset()))
+        for comments in ("(" * 5000 + "a" + ")" * 5000, "alice " + "(" * 10_000):
+            with work_count.lines(_LINES_PER_CHAR * len(comments) + 1000):
+                tk._strip_rfc5322_comments(comments)
+        dos_quoted_mailto = 'mailto:"' + ("a?b#c," * 5000) + '"@example.org,bob@example.org'
+        with work_count.lines(_LINES_PER_CHAR * len(dos_quoted_mailto) + 1000):
+            ms, ml = tk.extract_uri_keys(dos_quoted_mailto)
         self.assertEqual(ms, frozenset())
         self.assertIn(("email", "bob@example.org"), ml)
-        self.assertLess(elapsed, 0.05, f"CFWS/quoted-mailto DoS guard took {elapsed:.4f}s (>= 0.05s)")
+        t0 = time.thread_time()
+        tk.extract_uri_keys('mailto:"' + ("a?b#d," * 20_000) + '"@example.org,bob@example.org')
+        elapsed = time.thread_time() - t0
+        self.assertLess(elapsed, 1.0, f"quoted-mailto DoS guard took {elapsed:.4f}s of CPU (>= 1.0s)")
 
     def test_p1_4_mixed_script_non_ascii_idna_demoted_from_strict(self) -> None:
         # Cyrillic 'а' + Latin 'é' and Cyrillic 'п' + Greek 'α' MUST NOT enter strict_keys.

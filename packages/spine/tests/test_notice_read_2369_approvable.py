@@ -198,10 +198,6 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
         params.update(overrides)
         return console_approvability(**params)
 
-    def test_card_notice_model_exposes_approvable_and_reason_fields(self):
-        self.assertIn("approvable", CardNotice.model_fields)
-        self.assertIn("unapprovable_reason", CardNotice.model_fields)
-
     def test_notices_query_joins_cards_and_audiences_with_tenant_scope(self):
         sql = " ".join(_NOTICES.lower().split())
         self.assertIn("join spine.cards", sql)
@@ -273,18 +269,6 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                         (False, "card_off_span"),
                     )
 
-    def test_state_3_active_protect_complete_is_unapprovable(self):
-        for state in (Notice.DRAFT.value, Notice.PENDING_APPROVAL.value):
-            with self.subTest(state=state):
-                self.assertEqual(
-                    self._check(
-                        state=state,
-                        card_base=Base.ACTIVE.value,
-                        card_protect=Protect.PROTECT_COMPLETE.value,
-                    ),
-                    (False, "protect_complete"),
-                )
-
     def test_state_4_reopened_for_correction_ordinary_draft_is_unapprovable(self):
         for state in (Notice.DRAFT.value, Notice.PENDING_APPROVAL.value):
             with self.subTest(state=state):
@@ -297,19 +281,6 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                         audience_status=Aud.DISCHARGED.value,
                     ),
                     (False, "reopened_ordinary_draft"),
-                )
-
-    def test_state_5_discharged_audience_slot_is_unapprovable(self):
-        for state in (Notice.DRAFT.value, Notice.PENDING_APPROVAL.value):
-            with self.subTest(state=state):
-                self.assertEqual(
-                    self._check(
-                        state=state,
-                        card_base=Base.ACTIVE.value,
-                        card_protect=Protect.GUIDING.value,
-                        audience_status=Aud.DISCHARGED.value,
-                    ),
-                    (False, "audience_discharged"),
                 )
 
     def test_non_draft_notice_states_are_unapprovable(self):

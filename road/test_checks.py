@@ -5537,6 +5537,7 @@ class Fast(Tmp):
             self.assertIn("check-fast: PASS", text)
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
+        self.enterContext(patch.dict(os.environ, {"GITHUB_EVENT_NAME": "push"}))  # an event that leaves no line to another job
         tree = self.made_tree()
         every = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
@@ -5912,6 +5913,60 @@ class Sample(unittest.TestCase):
         self.assertNotIn("road tests", checks)
         shutil.rmtree(tree)
 
+    def test_a_merge_group_leaves_the_tests_line_to_its_suite_jobs_and_nothing_else_does(self):
+        """The suite's jobs run every module of the `tests` line. The line may stand aside only when the plan of the same
+        run is certain to start them, whose verdict then needs them green; everything else runs the tests here."""
+        test, prose = ("M", f"{suite.TESTS}/test_plain.py"), ("M", "docs/note.md")
+        for changes in ([test], [prose, test], [("D", "packages/spine/walk.py")], [("A", "no/rule/names/this.bin")]):
+            self.assertTrue(fast.suite_runs_these_tests(changes, event_name="merge_group"), changes)
+            for named in (None, tier.UNREADABLE):  # whatever else the plan reads, it starts the suite too
+                flags = tier.compute(changes, tier.load_map(), None, named)["needs"]
+                for mode in decide.MODES:
+                    self.assertTrue(decide.plan("merge_group", mode, flags)["suite"], (changes, mode))
+            for event in ("pull_request", "push", "schedule", "workflow_dispatch", "", " merge_group", "MERGE_GROUP"):
+                self.assertFalse(fast.suite_runs_these_tests(changes, event_name=event), (changes, event))
+            with patch.dict(os.environ):
+                os.environ.pop("GITHUB_EVENT_NAME", None)
+                self.assertFalse(fast.suite_runs_these_tests(changes), changes)
+        for unsure in ([prose], [], None, "M", RuntimeError("no base"), [test, None], [("M",)]):
+            self.assertFalse(fast.suite_runs_these_tests(unsure, event_name="merge_group"), repr(unsure))
+        self.assertFalse(fast.suite_runs_these_tests([test], event_name="merge_group", tree=os.path.join(self.dir, "none")))
+
+        tree = self.made_tree()  # a red module that reaches no database: this job says who runs it, or fails on it
+        put(tree, f"{suite.TESTS}/test_plain.py",
+            "import unittest\nclass T(unittest.TestCase):\n    def test_no(self): self.fail('x')\n")
+        git(tree, "add", "-A"); git(tree, "commit", "-qm", "the merge group's own commit")
+        for event, verdict in (("merge_group", "note"), ("push", "FAIL"), ("pull_request", "FAIL")):
+            with self.subTest(event=event), patch.dict(os.environ, {"GITHUB_EVENT_NAME": event}):
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual((checks["tests"], code), (verdict, int(verdict == "FAIL")), checks)
+                self.assertEqual(checks["pii-lint"], "ok")
+
+    def test_a_merge_group_runs_the_tests_here_when_the_plan_does_not_see_what_check_fast_sees(self):
+        """A submodule marked `ignore = all`: its new pointer is in check-fast's list and not in the plan's, so the plan
+        starts no suite. The tests stood aside all the same, and a red one passed (the attacker's finding A-1)."""
+        tree = self.made_tree()
+        first = git(tree, "rev-parse", "HEAD")
+        git(tree, "update-index", "--add", "--cacheinfo", f"160000,{first},vendor/lib")
+        os.makedirs(os.path.join(tree, "vendor", "lib"))
+        put(tree, ".gitmodules", '[submodule "vendor/lib"]\n\tpath = vendor/lib\n\turl = https://example.edu/lib.git\n\tignore = all\n')
+        put(tree, f"{suite.TESTS}/test_plain.py",
+            "import glob, unittest\nclass T(unittest.TestCase):\n    def test_every_brief_is_short(self):\n"
+            "        for p in glob.glob('briefs/*.md'):\n            self.assertLess(len(open(p).read()), 4, p)\n")
+        put(tree, "briefs/zq.md", "x\n")
+        git(tree, "add", ".gitmodules", f"{suite.TESTS}/test_plain.py", "briefs/zq.md"); git(tree, "commit", "-qm", "main")
+        base = git(tree, "rev-parse", "HEAD")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(tree, "update-index", "--cacheinfo", f"160000,{base},vendor/lib")
+        put(tree, "briefs/zq.md", "x\n" * 9)
+        git(tree, "add", "briefs/zq.md"); git(tree, "commit", "-qm", "a new pointer, and a brief that is too long")
+        self.assertIn(("M", "vendor/lib"), fast.change(tree, base)[1])
+        self.assertEqual(tier.read_changes_git(base, "HEAD", tree), [("M", "briefs/zq.md")])
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "merge_group"}):
+            code, checks, _ = self.run_fast(tree)
+        self.assertEqual((checks["tests"], code), ("FAIL", 1), checks)
+        self.assertIsNone(fast.planned_changes("no-such-commit", tree))
+
     def test_run_road_tests_executes_modules_concurrently_with_multiple_workers(self):
         tree = os.path.join(self.dir, "barrier")
         ready_a = os.path.join(self.dir, "a.ready")
@@ -5967,6 +6022,7 @@ class Sample(unittest.TestCase):
         self.assertEqual(fast.road_workers(1), 1)
         self.assertEqual(fast.road_workers(2), 2)
         self.assertGreater(fast.road_workers(10), 2)
+        self.assertEqual([fast.road_workers(n, alone=True) for n in (1, 2, 4, 64)], [1, 2, 4, 6])
         self.assertLess(fast.road_workers(10), 10)
 
         tree = self.made_tree()
