@@ -395,7 +395,7 @@ class AuthorizationEpoch(unittest.TestCase):
         inside a caller's transaction and F4's failure came back
         **through the check written to prevent it**: the `EpochStale`
         rolls back with the caller's block and the fail-closed release
-        is erased, leaving a claim no reaper will return. A door also
+        is erased, leaving a claim that waits out its lease. A door also
         showed the other direction — a provider call raising after a
         successful `proceed_to_wire` rolls the `executed` transition
         back and the send re-queues.

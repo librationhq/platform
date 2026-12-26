@@ -864,8 +864,9 @@ def complete_recalls(conn, *, tenant_id: str) -> int:
     ponytail: `dead_letter` is 0002's only never-delivered word, so a
     recalled item shares it with a failing one until the §8.1 page surface
     needs them apart (a `superseded` state is a migration); a claim whose
-    dispatcher died is never released (dispatch.py's named no-reaper gap),
-    so its recall stays in flight and says so."""
+    dispatcher died is put back by the next beat that dispatches
+    (`dispatch.return_expired_claims`), so on a campus with no send seam its
+    recall stays in flight and says so."""
     tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
     _inspect_conn_status(conn)
     with conn.transaction(), conn.cursor() as cur:

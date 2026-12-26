@@ -3481,6 +3481,7 @@ def order_pending_outbox_items(
         _outbox_notice_uuid,
         is_two_human_approval,
     )
+    from packages.spine.notify.dispatch import OUTBOX_TURN
 
     tid = _validate_uuid(tenant_id, name="tenant_id")
     _require_idle_autocommit_connection(
@@ -3511,7 +3512,8 @@ def order_pending_outbox_items(
             "             AND o_sib.state <> 'dead_letter' "
             f"             AND {_outbox_notice_uuid('o_sib')} = n.notice_id "
             f"             AND {_outbox_cap_held_sql('o_sib')}"
-            "       ) AS sibling_cap_held "
+            "       ) AS sibling_cap_held, "
+            f"       {OUTBOX_TURN} AS turn "
             "FROM spine.outbox o "
             "JOIN spine.notices n "
             "  ON n.tenant_id = o.tenant_id "
@@ -3615,7 +3617,9 @@ def order_pending_outbox_items(
         NoticeScheduleItem(
             notice_id=str(row[2]),
             outbox_id=str(row[0]),
-            created_at=row[1],
+            # Its TURN, not its age: a tried item goes behind younger ones
+            # here too, before the beat's ordinary places are given out.
+            created_at=row[11] if len(row) >= 12 else row[1],
             urgency=row[3],
             safety_adjacent=bool(row[4]),
             harm_correction=bool(row[5]),

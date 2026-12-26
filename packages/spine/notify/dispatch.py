@@ -45,19 +45,19 @@ door counted it. Of the five obligations:
     before a second is required. Inventing it would be fabricating a
     floor.
 
-**AND TWO MORE OF §5.7's OWN PARAGRAPH ARE UNBUILT, NEITHER PREVIOUSLY
-DECLARED — a door found them in the sentence this module quotes.** It
-says *"an expired claim returns to the queue, a repeatedly-failing item
-dead-letters VISIBLY on the §8.1 page list, never silently."*
+**AND TWO MORE OF §5.7's OWN PARAGRAPH WERE UNBUILT, NEITHER PREVIOUSLY
+DECLARED — a door found them in the sentence this module quotes; the
+first is built since 2026-12-25.** It says *"an expired claim returns to
+the queue, a repeatedly-failing item dead-letters VISIBLY on the §8.1
+page list, never silently."*
 
-  * **NO REAPER.** `claim_for_send` only accepts a `pending` row, so a
-    claim whose lease expired sits in `claimed` forever — no code in
-    this repo returns it to the queue. The fence now REFUSES an expired
-    claim (§5.7's "with expiry" was decorative before), which turns a
-    wrong send into a stuck one; **a stuck notification is still a
-    notification that silently never goes out**, and §5.6a is explicit
-    that *"an indefinite visible hold is a drop with a dashboard entry,
-    and this machine does not take that trade for anyone."*
+  * **AN EXPIRED CLAIM RETURNS (2026-12-25): `return_expired_claims`**, at
+    the head of every dispatch pass, until it has cost five workers. Before
+    that a claim whose worker died sat in `claimed` forever, and §5.6a is
+    explicit that *"an indefinite visible hold is a drop with a dashboard
+    entry, and this machine does not take that trade for anyone."* The end
+    after five is that trade, for one notice instead of a campus's worker:
+    the page for it is part of the dead-letter below.
   * **NO DEAD-LETTER.** `attempt_count` increments and ~~nothing ever
     writes `dead_letter` or `dead_lettered_at`~~ **nothing dead-letters a
     FAILING item (2026-09-26, ruling 118: the one writer of `dead_letter`
@@ -67,8 +67,8 @@ dead-letters VISIBLY on the §8.1 page list, never silently."*
     fail-closed cycles and watched the counter climb with no ceiling
     and no page.
 
-Both are mechanism, not ratified values, so they are mine to build —
-they are named here rather than built because they belong with the
+The dead-letter is mechanism, not a ratified value, so it is mine to
+build — it is named here rather than built because it belongs with the
 §8.1 page surface, ~~which does not exist either~~ — which exists since
 2026-08-28 for its RULED triggers (the page lane, the seam: open
 escalation tasks and fold quarantines); these dead-letter and
@@ -151,6 +151,7 @@ from packages.spine.notify.aggregate_cap import (
     _SNAPSHOT_UUID,
     _canonical_uuid,
     _collect_members,
+    _outbox_notice_uuid,
     _require_aware_utc,
     _require_exact_bool,
     _validate_lease_id,
@@ -232,7 +233,7 @@ def _assert_connection_contract(conn) -> None:
       check-then-hope again, one layer down.**
     * **Without autocommit**, the fail-closed `_release` write is inside
       the caller's transaction, so an ordinary `except → rollback()`
-      erases it and the item stays claimed forever.
+      erases it and the item stays claimed until its lease has run out.
 
     Every test used autocommit at READ COMMITTED, so the suite
     structurally could not see either. The contract is now refused
@@ -244,7 +245,7 @@ def _assert_connection_contract(conn) -> None:
     # PASSED inside a caller's transaction, and F4's second failure mode
     # came back verbatim THROUGH THE CHECK WRITTEN TO PREVENT IT: the
     # `EpochStale` rolls back with the caller's block and the
-    # fail-closed release is erased, leaving the item claimed forever.
+    # fail-closed release is erased: the item waits out its lease.
     # A door also showed the other direction — a caller whose provider
     # call raises after a successful `proceed_to_wire` rolls the
     # `executed` transition back and the send re-queues, which is F5's
@@ -273,7 +274,7 @@ def _assert_connection_contract(conn) -> None:
             f"transaction that may not exist): its "
             "fail-closed release has to be durable independently of the "
             "caller, and inside a caller's transaction a rollback erases "
-            "it — leaving a claim no reaper will ever return. See the "
+            "it — leaving a claim that waits out its lease. See the "
             "ATOMICITY note in this module's header for why that is a "
             "constraint and not an inconvenience")
     with conn.cursor() as cur:
@@ -2497,6 +2498,12 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     return now_epoch
 
 
+_BACK_TO_PENDING = (
+    "state = 'pending', claimant = NULL, "
+    "claimed_at = NULL, lease_expires_at = NULL, "
+    "claimed_epoch = NULL, attempt_count = attempt_count + 1")
+
+
 def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
     """Fail CLOSED — §5.7's *"back to re-validation before the wire"*.
 
@@ -2506,9 +2513,7 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
     """
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE spine.outbox SET state = 'pending', claimant = NULL, "
-            "claimed_at = NULL, lease_expires_at = NULL, "
-            "claimed_epoch = NULL, attempt_count = attempt_count + 1 "
+            f"UPDATE spine.outbox SET {_BACK_TO_PENDING} "
             # **`AND state = 'claimed'` — a door un-executed a
             # COMMITTED send without it.** Two `proceed_to_wire` calls
             # under one claimant: the winner committed `executed`, the
@@ -2520,6 +2525,78 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             "WHERE tenant_id = %s AND outbox_id = %s AND claimant = %s "
             "AND state = 'claimed'",
             (tenant_id, outbox_id, claimant))
+
+
+#: PROVISIONAL, all five (ruling 72). The 30 s, the count of 3 and the 30
+#: minutes are PS-5's lease grace, count and 1,800 s; the longest wait and
+#: the five workers are not yet registered (the register of provisional
+#: settings is the founder's).
+CLAIM_GRACE_SECONDS = 30
+CLAIM_GRACE_LONGEST_SECONDS = 300
+CLAIMS_LOST_BEFORE_LAST = 3
+CLAIMS_LOST_AT_MOST = 5
+TRIED_BEHIND_MINUTES = 30
+
+#: How many workers died holding item `o`. Kept apart from `attempt_count`,
+#: which refusals raise too: a refused notice harms nobody else.
+CLAIMS_LOST = (
+    "(CASE WHEN jsonb_typeof(o.payload_ref->'claims_lost') = 'number' "
+    "THEN (o.payload_ref->>'claims_lost')::numeric ELSE 0 END)")
+
+#: An item's place within its rank: its age, less a minute for each try. A
+#: tried item lets younger ones go first and never loses more than
+#: `TRIED_BEHIND_MINUTES`, so it cannot wait for good.
+OUTBOX_TURN = (f"(o.created_at + LEAST(o.attempt_count, "
+               f"{TRIED_BEHIND_MINUTES}) * interval '1 minute')")
+
+
+def return_expired_claims(conn, *, tenant_id: str) -> list[str]:
+    """§5.7: *"an expired claim returns to the queue"*. Puts back each notice
+    whose worker claimed it and has let its lease run out, and returns the
+    outbox ids. One statement; the caller's connection is autocommit.
+
+    **NOBODY IS TEXTED TWICE.** While an item is `claimed` nothing has left:
+    `run_send` calls the provider only after `executed` has committed. An
+    owner that still lives cannot reach that any more, because the fence asks
+    for `claimed`, its own name and a running lease in one UPDATE; and one
+    that is inside that transaction holds the row, which is skipped here and
+    not waited for.
+
+    The wait after the lease doubles with each worker lost, up to
+    `CLAIM_GRACE_LONGEST_SECONDS`: an item that ends its worker each time
+    must not do so every minute and a half.
+
+    **AND IT ENDS.** A notice that has cost `CLAIMS_LOST_AT_MOST` workers
+    stays `claimed`, as every lost claim did before this return: one notice
+    must not stop a campus's worker for ever. The worker's log names it
+    before that last try (`worker._dispatch_held_back`). A person has the way
+    out: once the approval it was claimed under no longer stands, the claim
+    comes back, so a withdrawal completes and a fresh signature is tried."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            f"UPDATE spine.outbox o SET {_BACK_TO_PENDING}, "
+            "payload_ref = o.payload_ref || "
+            f"  jsonb_build_object('claims_lost', {CLAIMS_LOST} + 1) "
+            # `ANY(ARRAY(...))`, not `IN`: the rail is read once, not twice.
+            "WHERE o.tenant_id = %(t)s AND o.outbox_id = ANY(ARRAY("
+            "  SELECT o.outbox_id FROM spine.outbox o "
+            "  WHERE o.tenant_id = %(t)s AND o.state = 'claimed' "
+            "    AND o.side_effect_type = 'notice.dispatch' "
+            "    AND o.lease_expires_at <= clock_timestamp() - "
+            "      make_interval(secs => LEAST(%(longest)s, %(grace)s * "
+            f"        power(2, LEAST({CLAIMS_LOST}, 10)))::double precision) "
+            f"    AND ({CLAIMS_LOST} + 1 < %(most)s OR NOT EXISTS ("
+            "      SELECT 1 FROM spine.notices n WHERE n.tenant_id = %(t)s "
+            f"      AND n.notice_id = {_outbox_notice_uuid('o')} "
+            "      AND n.approval_id::text = "
+            "        o.claimed_epoch->'approval'->>'approval_id')) "
+            "  FOR UPDATE SKIP LOCKED)) "
+            "RETURNING o.outbox_id::text",
+            {"t": tenant_id, "grace": CLAIM_GRACE_SECONDS,
+             "longest": CLAIM_GRACE_LONGEST_SECONDS,
+             "most": CLAIMS_LOST_AT_MOST})
+        return sorted(row[0] for row in cur.fetchall())
 
 
 def verify_epoch_on_cursor(
