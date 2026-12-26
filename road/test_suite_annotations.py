@@ -6,6 +6,7 @@ import json
 import os
 import random
 import re
+import select
 import string
 import subprocess
 import sys
@@ -24,6 +25,7 @@ else:
 
 CLI = Path(__file__).with_name("suite_annotations.py")
 PACKAGE = "packages.spine.tests"
+HANG = 60  # seconds that end a runner which hangs; no answer depends on them
 
 
 class SuiteAnnotations(unittest.TestCase):
@@ -196,20 +198,30 @@ class SuiteAnnotations(unittest.TestCase):
         self.assertEqual((third["state"], third["exit"]), ("invalid", None))
 
     def test_live_checkpoint_preserves_the_later_green_result(self):
-        release = self.root / "release"
+        # The worker says when its set-up runs and stays in it until it is told to go on: two named pipes, no wait
+        # that a slow machine can outlast. This process holds both ends of each, so neither side waits to open one.
+        arrived, release = str(self.root / "arrived"), str(self.root / "release")
+        for pipe in (arrived, release):
+            os.mkfifo(pipe)
+        arrived_fd, release_fd = (os.open(pipe, os.O_RDWR) for pipe in (arrived, release))
+        self.addCleanup(os.close, arrived_fd)
+        self.addCleanup(os.close, release_fd)
         (self.root / self.source).write_text('''import os
-from pathlib import Path
-import time
+import signal
 import unittest
 
+TOLD = []
+
 def setUpModule():
-    deadline = time.monotonic() + 10
-    while not Path(os.environ["RELEASE"]).exists() and time.monotonic() < deadline:
-        time.sleep(0.02)
+    signal.alarm(240)  # ends a worker whose test has gone; no part of the proof
+    with open(os.environ["ARRIVED"], "wb", buffering=0) as end:
+        end.write(b"in")
+    with open(os.environ["RELEASE"], "rb", buffering=0) as end:
+        TOLD.append(end.read(2))
 
 class Example(unittest.TestCase):
     def test_green_after_checkpoint(self):
-        self.assertTrue(Path(os.environ["RELEASE"]).is_file())
+        self.assertEqual(TOLD, [b"go"])
 ''', encoding="ascii")
         self.git("add", self.source)
         self.git("-c", "user.name=Example", "-c", "user.email=example@example.edu", "commit", "--quiet",
@@ -219,14 +231,12 @@ class Example(unittest.TestCase):
         cli = CLI.with_name("suite.py")
         with subprocess.Popen([sys.executable, str(cli), "run", "--tree", str(self.root),
                                "--receipt-dir", str(receipts)], text=True, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, env=dict(os.environ, RELEASE=str(release))) as work:
+                              stderr=subprocess.PIPE, env=dict(os.environ, ARRIVED=arrived, RELEASE=release)) as work:
             try:
-                spool = receipts / "worker-1.jsonl"
-                until = time.monotonic() + 5
-                while time.monotonic() < until:
-                    if spool.exists() and '"phase": "module_setup"' in spool.read_text():
-                        break
-                    time.sleep(0.02)
+                hung = time.monotonic() + HANG
+                while not select.select([arrived_fd], [], [], 1)[0]:
+                    self.assertIsNone(work.poll(), "the run ended before its worker reached the set-up")
+                    self.assertLess(time.monotonic(), hung, "the worker never reached the set-up")
                 checkpoint = self.api_shape(self.command("checkpoint", "--tree", str(self.root),
                                                          "--receipt-dir", str(receipts), "--after", "0"))
                 pending = self.read(checkpoint, code=1)
@@ -237,8 +247,8 @@ class Example(unittest.TestCase):
                 self.assertGreater(pending["checkpoint"]["observed_at"], 0)
                 self.assertIsNone(work.poll())
             finally:
-                release.touch()
-            stdout, stderr = work.communicate(timeout=12)
+                os.write(release_fd, b"go")
+            stdout, stderr = work.communicate(timeout=HANG)
             self.assertEqual(work.returncode, 0, stdout + stderr)
         final = self.api_shape(self.command("publish", "--tree", str(self.root), "--receipt-dir", str(receipts)))
         report = self.read([checkpoint, final])
@@ -266,7 +276,7 @@ class Example(unittest.TestCase):
             with self.subTest(receipts=bool(extra)):
                 result = subprocess.run(
                     [sys.executable, str(cli), "run", "--tree", str(self.root), *extra],
-                    capture_output=True, text=True, timeout=15,
+                    capture_output=True, text=True, timeout=HANG,
                 )
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn("[1] test_report_loads", result.stdout)
@@ -290,7 +300,7 @@ class Example(unittest.TestCase):
                 if directory is not None:
                     env["SPINE_TEST_RECEIPT_DIR"] = str(directory)
                 result = subprocess.run([sys.executable, str(runner)], cwd=self.root,
-                                        env=env, capture_output=True, text=True, timeout=15)
+                                        env=env, capture_output=True, text=True, timeout=HANG)
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn("FAIL: test_work_order_is_closed", result.stdout)
                 if directory is not None:
@@ -485,7 +495,7 @@ class Tamper(unittest.TestCase):
                 ran = subprocess.run(
                     [sys.executable, str(suite_cli), "run", "--tree", str(tree), "--job", "1/1",
                      "--workers", "1", "--receipt-dir", str(receipts)],
-                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=HANG,
                 )
                 self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
                 self.assertIn(expected_error, ran.stdout + ran.stderr)
@@ -505,7 +515,7 @@ class Tamper(unittest.TestCase):
                 )
                 ran = subprocess.run(
                     [sys.executable, str(shards_cli)],
-                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=HANG,
                 )
                 self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
                 self.assertIn(expected_error, ran.stdout + ran.stderr)
@@ -566,7 +576,7 @@ class Tamper(unittest.TestCase):
                 ran = subprocess.run(
                     [sys.executable, str(suite_cli), "run", "--tree", str(tree), "--job", "1/1",
                      "--workers", "1", "--receipt-dir", str(receipts)],
-                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=HANG,
                 )
                 self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
                 self.assertIn("ERROR: receipt rejected", ran.stdout + ran.stderr)
@@ -585,7 +595,7 @@ class Tamper(unittest.TestCase):
                 )
                 ran = subprocess.run(
                     [sys.executable, str(shards_cli)],
-                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=HANG,
                 )
                 self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)
                 self.assertIn("ERROR: receipt rejected", ran.stdout + ran.stderr)
@@ -657,7 +667,7 @@ class Tamper(unittest.TestCase):
         suite_run = subprocess.run(
             [sys.executable, str(suite_cli), "run", "--tree", str(tree), "--job", "1/1",
              "--workers", "1", "--receipt-dir", str(dangling_link)],
-            cwd=tree, env=base_env, capture_output=True, text=True, timeout=20,
+            cwd=tree, env=base_env, capture_output=True, text=True, timeout=HANG,
         )
         self.assertNotEqual(suite_run.returncode, 0)
         self.assertFalse(dangling_target.exists())
@@ -671,7 +681,7 @@ class Tamper(unittest.TestCase):
         )
         oracle_run = subprocess.run(
             [sys.executable, str(shards_cli)],
-            cwd=tree, env=oracle_env, capture_output=True, text=True, timeout=20,
+            cwd=tree, env=oracle_env, capture_output=True, text=True, timeout=HANG,
         )
         self.assertNotEqual(oracle_run.returncode, 0)
         self.assertFalse(dangling_target.exists())
@@ -693,7 +703,7 @@ class Tamper(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, str(CLI), "publish", "--commit", commit,
              "--tree", str(repo), "--receipt-dir", str(receipts)],
-            capture_output=True, text=True, timeout=20,
+            capture_output=True, text=True, timeout=HANG,
         )
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("could not validate the publishing inputs", result.stderr)
@@ -893,7 +903,7 @@ class Case(unittest.TestCase):
                 )
                 ran = subprocess.run(
                     [sys.executable, str(shards_cli)],
-                    cwd=tree, env=env, capture_output=True, text=True, timeout=20,
+                    cwd=tree, env=env, capture_output=True, text=True, timeout=HANG,
                 )
                 self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
                 self.assertNotIn("GREEN", ran.stdout)

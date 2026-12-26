@@ -11,12 +11,12 @@ itself could read near nothing (47 DB modules weighed 0.5 s or less on head 404f
 298-825 s on checks run 46634713187).
 
 Now cured in road/suite.py by timing each module at its real unittest boundary in the worker process. The test holds
-its state by construction: an injected wait in a set-up that then prints the helper's line."""
+its state by construction: a wait in a set-up that then prints the helper's line, on a clock only that wait moves."""
 import os, sys, tempfile, textwrap, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import suite  # noqa: E402
+import clocks, suite  # noqa: E402
 
 SETUP = 1.0  # seconds the second module's class set-up takes before it prints, as the helper does
 
@@ -42,6 +42,7 @@ class SetUpSecondsBelongToTheirModule(unittest.TestCase):
     def test_a_set_up_that_prints_a_line_is_timed_to_its_own_module(self):
         """Regression guard: road/suite.py's run_group must time a module's class set-up to that module even when
         the set-up prints a line that names no module."""
+        self.enterContext(clocks.stepped_worker())
         with tempfile.TemporaryDirectory() as tree:
             folder = os.path.join(tree, *suite.TESTS.split("/"))
             os.makedirs(folder)
@@ -50,10 +51,8 @@ class SetUpSecondsBelongToTheirModule(unittest.TestCase):
                     fh.write(textwrap.dedent(text))
             code, ran, per, _kept = suite.run_group(tree, ["test_first", "test_second"], echo=None)
         self.assertEqual((code, ran), (0, 2))
-        self.assertGreaterEqual(per["test_second"][0], SETUP * 0.9,
-                                f"test_second's own set-up of {SETUP} s was written down as {per['test_second'][0]:.2f} s "
-                                f"and test_first's as {per['test_first'][0]:.2f} s")
-        self.assertLess(per["test_first"][0], per["test_second"][0], "test_first was given test_second's set-up")
+        self.assertEqual((per["test_first"][0], per["test_second"][0]), (0.0, SETUP),
+                         f"test_second's own set-up of {SETUP} s must be written down as its own, and none as test_first's")
 
 
 if __name__ == "__main__":

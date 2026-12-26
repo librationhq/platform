@@ -46,6 +46,7 @@ class Watch(unittest.TestCase):
         self.root = self.fixture.folder
         scoped = self.root / "scoped-api"
         scoped.write_text(f"#!{sys.executable}\n" + """
+from email.utils import formatdate
 import json, os, sys
 from pathlib import Path
 root=Path(__file__).parent
@@ -61,7 +62,7 @@ for token in ["timelineItems(last:2,itemTypes:", "CLOSED_EVENT", "REOPENED_EVENT
 record=json.loads((root/"responses").read_text())["graphql"]
 with (root/"seen").open("a") as stream: print("graphql",file=stream)
 print("HTTP/2.0 200 OK")
-print("Date: " + record["date"])
+print("Date: " + (record["date"] or formatdate(usegmt=True)))
 print()
 print(json.dumps(record["body"]))
 """)
@@ -94,15 +95,19 @@ print(json.dumps(record["body"]))
         self.event["action"] = action
         self.source["display_title"] = f"availability-v1 7 {action} {self.at} {HEAD}"
 
-    def invoke(self, *, inventory=False, observer_attempt=1, wrapper=None, extra_env=None, graph_override=None):
+    def invoke(self, *, inventory=False, observer_attempt=1, wrapper=None, extra_env=None, graph_override=None, now=None):
         date = self.receipts[collection.RUN]["date"]
         lifecycle_body = graph_result(self.timeline) if graph_override is None else graph_override
         for path, body in [(PR, self.pr), (LIFECYCLE, lifecycle_body),
                            (LIST, {"total_count": len(self.sources), "workflow_runs": self.sources})]:
             self.receipts[path] = dict(date=date, body=body)
-        (self.root / "responses").write_text(json.dumps(self.receipts))
+        sent = self.receipts
+        if now == "real":  # the packaged command itself on the machine's clock, each response dated as it is sent
+            sent = {path: dict(record, date=None) for path, record in sent.items()}
+        (self.root / "responses").write_text(json.dumps(sent))
         (self.root / "event").write_text(json.dumps(self.event))
-        args = [sys.executable, "-I", str(ENTRY), "--gh-app", str(wrapper or self.fixture.app),
+        command = [sys.executable, "-I", str(ENTRY)] if now == "real" else collection.held(self.fixture.now, ENTRY)
+        args = [*command, "--gh-app", str(wrapper or self.fixture.app),
                 "--policy", str(self.policy_file), "--caller", str(self.caller)]
         if inventory:
             args += ["--inventory-app", str(self.fixture.app)]
@@ -115,7 +120,7 @@ print(json.dumps(record["body"]))
                    PR_HEAD_SHA=HEAD, GITHUB_BASE_REF="main", OPERATOR_SHA="a"*40)
         if extra_env:
             env.update(extra_env)
-        result = subprocess.run(args, cwd=self.root, env=env, capture_output=True, text=True, timeout=50)
+        result = subprocess.run(args, cwd=self.root, env=env, capture_output=True, text=True, timeout=300)  # ends a hang only
         self.assertNotIn("fictional body text", result.stdout + result.stderr)
         return result
 
@@ -128,6 +133,7 @@ print(json.dumps(record["body"]))
         return result.stdout
 
     def test_missing_association_can_use_approved_marker_and_admission(self):
+        self.check(1, "runner state was unknown", now="real")
         result = self.check(1, "runner state was unknown")
         self.assertIn("source=683/1", result)
         self.assertIn("::error::No runner had taken", result)
@@ -202,7 +208,7 @@ print(json.dumps(record["body"]))
         # appears and the suite is still young. The next jobs read records actual assignment.
         for job in self.receipts[collection.JOBS + collection.PAGE]["body"]["jobs"]:
             if "suite" in job["name"]:
-                job["created_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                job["created_at"] = self.fixture.now.strftime("%Y-%m-%dT%H:%M:%SZ")
         wrapper = self.root / "appearing"
         code = """
 import json, os, sys
@@ -230,7 +236,7 @@ os.execv(str(root/'scoped-api'), [str(root/'scoped-api'), *sys.argv[1:]])
         self.assertEqual((self.root / "jobs-count").read_text(), "2")
 
     def test_edit_during_wait_does_not_erase_an_unchanged_checkout(self):
-        self.pr["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.pr["updated_at"] = self.fixture.now.strftime("%Y-%m-%dT%H:%M:%SZ")
         self.check(1, "runner state was unknown")
 
     def test_full_stall_uses_at_most_30_repository_reads_and_one_late_inventory_read(self):
@@ -379,7 +385,7 @@ os.execv(str(root/'scoped-api'), [str(root/'scoped-api'), *sys.argv[1:]])
                 self.check(2, "could not be verified", extra_env=env_patch)
 
         # 4. Future PR updated_at, future lifecycle event, and spoofed fullDatabaseId are refused.
-        future = (datetime.now(timezone.utc) + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (self.fixture.now + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.pr["updated_at"] = future
         self.check(2, "could not be verified")
         self.pr["updated_at"] = self.at

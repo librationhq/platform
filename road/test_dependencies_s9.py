@@ -5,7 +5,6 @@ Standard library only; runs on Python 3.12 and Python 3.14.
 import os
 import sys
 import tempfile
-import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +12,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import clocks  # noqa: E402
 import dependencies  # noqa: E402
 
 DIGEST_A = "a" * 64
@@ -320,28 +320,30 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
                         dependencies.external_images(df)
 
     def test_linear_time_scaling_on_quoted_options_and_continuation_whitespace(self):
-        long_opt = '--flag="' + (" " * 8000) + 'x" arg'
-        started = time.monotonic()
-        parsed = dependencies._leading_options(long_opt)
-        self.assertLess(time.monotonic() - started, 0.5)
-        self.assertEqual(parsed, ['--flag="' + (" " * 8000) + 'x"'])
+        """Each text costs in proportion to its length, whole or in pieces, and little CPU (road/clocks.py)."""
+        def option(n):
+            text = '--flag="' + (" " * n) + 'x"'
+            return lambda: self.assertEqual(dependencies._leading_options(text + " arg"), [text])
 
-        long_cont = f"FROM {PYTHON_PINNED}\nRUN echo \\" + (" " * 8000) + "x\n"
-        started = time.monotonic()
-        images = dependencies.external_images(long_cont)
-        self.assertLess(time.monotonic() - started, 0.5)
-        self.assertEqual(images, [PYTHON_PINNED])
+        def images(text):
+            return lambda: self.assertEqual(dependencies.external_images(text), [PYTHON_PINNED])
 
-        long_cont_trailing = f"FROM {PYTHON_PINNED}\nRUN echo \\" + ("\x0b" * 8000) + "\n"
-        started = time.monotonic()
-        with self.assertRaises(ValueError):
-            dependencies.external_images(long_cont_trailing)
-        self.assertLess(time.monotonic() - started, 0.5)
+        def refused(text):
+            def call():
+                with self.assertRaises(ValueError):
+                    dependencies.external_images(text)
+            return call
 
-        long_directive = "# custom=x" + (" " * 20000) + "y\n" + f"FROM {PYTHON_PINNED}\n"
-        started = time.monotonic()
-        self.assertEqual(dependencies.external_images(long_directive), [PYTHON_PINNED])
-        self.assertLess(time.monotonic() - started, 0.5)
+        run = f"FROM {PYTHON_PINNED}\nRUN echo \\"
+        for name, size, work in (
+            ("quoted option", 8000, option),
+            ("continuation, then blanks and a word", 8000, lambda n: images(run + (" " * n) + "x\n")),
+            ("continuation, then trailing tabs", 8000, lambda n: images(run + ("\t" * n) + "\n")),
+            ("continuation, then vertical tabs", 8000, lambda n: refused(run + ("\x0b" * n) + "\n")),
+            ("long directive", 20000, lambda n: images("# custom=x" + (" " * n) + f"y\nFROM {PYTHON_PINNED}\n")),
+        ):
+            with self.subTest(name):
+                clocks.check_growth(self, work, size, name)
 
     def test_strict_csv_blocks_lazyquotes_desync_in_run_mount_r2(self):
         base = f"FROM {NODE_PINNED} AS console\nFROM {PYTHON_PINNED}\n"
