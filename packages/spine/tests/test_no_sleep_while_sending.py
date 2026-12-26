@@ -306,6 +306,16 @@ class TheReportMustLeaveNoDoubt(unittest.TestCase):
                 del out[name]
                 self.assertFalse(worker._stopped_mid_send(out))
 
+    def test_a_beat_that_texted_NOBODY_or_reached_everybody_is_followed_by_the_pause(self):
+        """(1), (2) The budget can run out before the first text, on checks alone: nothing is in doubt, and nobody was
+        reached. A page or a code that was taken is no progress of the notice."""
+        out = self.report()
+        out["dispatch"]["dispatched"][0]["accepted"] = 0
+        self.assertFalse(worker._stopped_mid_send(out))
+        out = self.report()
+        out["dispatch"]["over_budget"] = out["dispatch"]["dispatched"][0]["over_budget"] = 0
+        self.assertFalse(worker._stopped_mid_send(out))
+
 
 if __name__ == "__main__":
     unittest.main()
