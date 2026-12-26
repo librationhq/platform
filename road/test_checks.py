@@ -2,14 +2,14 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, functools, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from pathlib import Path
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+import attack_status, codeowners, decide, reach, scan, suite, tier, weekly  # noqa: E402
 from test_suite_annotations import ReceiptHardening, SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
@@ -5966,6 +5966,294 @@ class Sample(unittest.TestCase):
             code, checks, _ = self.run_fast(tree)
         self.assertEqual((checks["tests"], code), ("FAIL", 1), checks)
         self.assertIsNone(fast.planned_changes("no-such-commit", tree))
+
+    QUEUED = {"GITHUB_EVENT_NAME": "pull_request", "ROAD_MODE": "QUEUE"}
+
+    def test_a_pull_request_names_the_slow_modules_it_does_not_reach_and_still_fails_on_one_it_does(self):
+        tree = self.made_tree()
+        put(tree, "packages/spine/walk.py", "VALUE = 1\n"); put(tree, "packages/spine/deep.py", "")
+        put(tree, f"{suite.TESTS}/walker.py", "from .. import walk\n")
+        put(tree, f"{suite.TESTS}/test_slow.py", "import unittest\nfrom packages.spine.tests import walker\n"
+            "class T(unittest.TestCase):\n    def test_no(self): self.fail('x')\n")
+        git(tree, "add", "-A"); git(tree, "commit", "-qm", "main, with a slow module that is red")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.enterContext(patch.dict(os.environ, self.QUEUED))
+        self.enterContext(patch.object(suite, "read_weights", lambda: {"test_slow": 50.0, "test_plain": 0.1}))
+        put(tree, "packages/spine/deep.py", "VALUE = 2\n")  # nothing the slow module imports
+        code, checks, lines = self.run_fast_lines(tree)
+        self.assertEqual((code, checks["tests"]), (0, "ok"), lines)
+        said = next(line for line in lines if "  tests: " in line)
+        self.assertIn("1 modules that reach no database, 1 tests, 1 processes; 1 slow modules this change does not reach, "
+                      "left to the merge group: test_slow", said)
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "merge_group"}):  # the same tree in a group that starts no suite
+            self.assertEqual(self.run_fast(tree)[1]["tests"], "FAIL")
+        os.remove(os.path.join(tree, "packages/spine/walk.py"))  # deleted: a file two imports away from the slow module
+        code, checks, lines = self.run_fast_lines(tree)
+        self.assertEqual((code, checks["tests"]), (1, "FAIL"), lines)
+        self.assertFalse(any("left to the merge group" in line for line in lines))
+
+    def test_only_a_queued_pull_request_without_road_tests_leaves_a_module_out(self):
+        """Every other run may be the last one before main. The merge group above all: while a pull request leaves modules
+        to it, nothing there may choose (road/suite.py's jobs deal every module, held by the test of the deal above)."""
+        tree, slow = self.made_tree(), ["test_plain", "test_slow"]
+        put(tree, f"{suite.TESTS}/test_slow.py", "")
+        self.enterContext(patch.object(suite, "read_weights", lambda: {"test_slow": 50.0}))
+
+        def left(changes, road=False, **env):
+            with patch.dict(os.environ):
+                os.environ.pop("GITHUB_EVENT_NAME", None); os.environ.pop("ROAD_MODE", None)
+                os.environ.update({name: value for name, value in {**self.QUEUED, **env}.items() if value is not None})
+                run, out = fast.tests_to_run(tree, changes, slow, road)
+            self.assertEqual(sorted(run + out), slow)
+            return out
+        product = [("M", "packages/spine/walk.py")]
+        self.assertEqual(left(product), ["test_slow"])
+        for event in ("push", "merge_group", "schedule", "workflow_dispatch", "", " pull_request ", "PULL_REQUEST", None):
+            self.assertEqual(left(product, GITHUB_EVENT_NAME=event), [], event)
+            self.assertEqual(left([("M", "docs/note.md")], GITHUB_EVENT_NAME=event), [], event)
+        for mode in ("NO-QUEUE", "queue", "", None):
+            self.assertEqual(left(product, ROAD_MODE=mode), [], mode)
+        self.assertEqual(left(product, road=True), [])
+        for path in (".github/x.yml", "web/package.json", "web/package-lock.json", "packages/spine/requirements-runtime.txt",
+                     "tools/suite_weights.tsv", f"{suite.TESTS}/db_util.py", "road/reach.py"):
+            self.assertEqual(left([*product, ("M", path)]), [], path)
+        with patch.dict(os.environ, self.QUEUED):
+            for path in ("road/x.py", "evals/x.py", "3_Engineering.md"):  # these start the road tests, so nothing is left out
+                self.assertTrue(fast.needs_road_tests([("M", path)], tree=tree), path)
+                self.assertFalse(reach.every_module_runs([("M", path)]), path)  # so whoever asks this asks both
+
+    def test_a_slow_module_runs_when_the_change_touches_anything_it_is_known_to_read(self):
+        tree = os.path.join(self.dir, "reach")
+        for path, text in {
+                "packages/__init__.py": "", "packages/spine/__init__.py": "", f"{suite.TESTS}/__init__.py": "",
+                f"{suite.TESTS}/test_far.py": "from packages.spine.tests import helper\n",
+                f"{suite.TESTS}/helper.py": "def f():\n    from ..notify import send as s\n    __import__('late')\n",
+                "packages/spine/notify/__init__.py": "",
+                "packages/spine/notify/send.py": "import importlib\nimportlib.import_module('packages.spine.wire')\n",
+                "packages/spine/wire.py": "", "tools/late.py": "HERE = 'tools'\nDATA = HERE + '/' + 'rows.toml'\n",
+                f"{suite.TESTS}/test_names.py":
+                    "PAGE = 'pages/Queue.tsx'\nTOOL = 'count.py'\nCODE = 'import packages.spine.wire as w'\nWHY = 'see RULES.md'\n",
+                "tools/count.py": "import counted\n", "tools/counted.py": "",
+                f"{suite.TESTS}/test_lists.py": "import pathlib\nLISTED = sorted(pathlib.Path('design').glob('*'))\n",
+                f"{suite.TESTS}/test_lister.py": "from packages.spine.tests import lister\n",
+                f"{suite.TESTS}/lister.py": "import os\nLISTED = os.listdir('design')\n",
+                f"{suite.TESTS}/test_alone.py": "import ast\nNODES = list(ast.walk(ast.parse('')))\n"}.items():
+            put(tree, path, text)
+        weights = dict.fromkeys(("test_alone", "test_far", "test_lister", "test_lists", "test_names"), 5.0)
+        modules = [*weights, "test_light", "test_new"]
+        weights["test_light"] = 4.9
+
+        def runs(*paths, status="M"):
+            run, left = reach.choose(tree, [(status, p) for p in paths], modules, weights)
+            self.assertEqual((sorted(run + left), run), (sorted(modules), [m for m in modules if m in run]))
+            return set(run) - {"test_light", "test_new", "test_lists"}  # these three run for every change
+        self.enterContext(patch.dict(reach.FOLDERS, {f"{suite.TESTS}/lister.py": ("design/",)}))
+        self.assertEqual(reach.choose(tree, [("M", "docs/x.md")], modules, weights)[0], ["test_lists", "test_light", "test_new"])
+        for path, module in ((f"{suite.TESTS}/test_far.py", "test_far"), (f"{suite.TESTS}/helper.py", "test_far"),
+                             ("packages/spine/notify/__init__.py", "test_far"), ("packages/spine/notify/send.py", "test_far"),
+                             ("tools/late.py", "test_far"), ("tools/rows.toml", "test_far"), ("web/src/Queue.tsx", "test_names"),
+                             ("docs/RULES.md", "test_names"), ("tools/count.py", "test_names"), ("tools/counted.py", "test_names"),
+                             ("design/console/DESIGN.md", "test_lister")):
+            self.assertEqual(runs(path), {module}, path)
+            if not path.startswith(suite.TESTS):  # deleted, and renamed: the old name is gone from the tree
+                kept = os.path.join(tree, path)
+                here = os.path.exists(kept) and shutil.move(kept, os.path.join(self.dir, "kept"))
+                self.assertEqual(runs(path, status="D"), {module}, path)
+                self.assertEqual(reach.choose(tree, [("D", path), ("A", "docs/new.md")], [module], weights)[0], [module], path)
+                if here:
+                    shutil.move(here, kept)
+        self.assertEqual(runs("packages/spine/wire.py"), {"test_far", "test_names"})
+        for unreadable in (None, [], "M", ["ab"], [("M",)], [("M", "")], [("M", None)], [("M", "docs/x.md"), None], RuntimeError("x")):
+            self.assertEqual(reach.choose(tree, unreadable, modules, weights), (modules, []), repr(unreadable))
+        self.assertEqual(reach.choose(tree, [("M", "docs/x.md")], ["test_alone"], weights), (["test_alone"], []))  # not nothing
+        put(tree, "tools/counted.py", "def (\n")
+        self.assertEqual(reach.choose(tree, [("M", "docs/x.md")], modules, weights), (modules, []))
+
+    def reach_runs(self, files, *changed):
+        """Whether the slow module test_x of a small tree of `files` runs for a change to these paths."""
+        tree = tempfile.mkdtemp(dir=self.dir)
+        for path, text in {f"{suite.TESTS}/test_other.py": "", **files}.items():
+            put(tree, path, text)
+        changes, weights = [("M", path) for path in changed], {"test_x": 50.0, "test_other": 0.1}
+        return "test_x" in reach.choose(tree, changes, list(weights), weights)[0]
+
+    def test_a_slow_module_that_reads_a_folder_runs_for_every_change_until_the_table_says_which(self):
+        """Each way of reading one that road/reach.py knows by name. The module may read anything: nobody has written it down."""
+        slow = f"{suite.TESTS}/test_x.py"
+        for call in ("glob.glob('web/src/*')", "list(glob.iglob('web/src/*'))", "list(REPO.rglob('*'))", "list(REPO.iterdir())",
+                     "os.listdir('web')", "list(os.scandir('web'))", "list(os.walk('web'))", "list(os.fwalk('web'))",
+                     "shutil.copytree(REPO / 'web' / 'src', 'x')", "list(pkgutil.iter_modules(['web']))",
+                     "list(pkgutil.walk_packages(['web']))", "run(['git', 'ls-files'])", "run(['git', 'ls-tree', 'HEAD'])",
+                     "run(['git', 'grep', '-n', 'word'])", "run('git -C web grep word', shell=True)",
+                     "run(['grep', '-r', 'word', 'web'])", "run('grep -r word web', shell=True)", "run(['node', 'x.mjs'])",
+                     "run(['/usr/bin/node', 'x.mjs'])", "run(['npm', 'run', 'x'])", "run(['npx', 'tsc'])",
+                     "run([REPO / 'web/node_modules/.bin/tsc'])", "run([REPO / 'web' / 'node_modules' / '.bin' / 'tsc'])",
+                     "run('web/node_modules/.bin/tsc --noEmit', shell=True)"):
+            with self.subTest(call=call):
+                self.assertTrue(self.reach_runs({slow: call + "\n"}, "web/src/Page.tsx"))
+        for call in ("ast.walk(tree)", "print('a node of the graph: no program, no folder')", "run(['git', 'status'])"):
+            with self.subTest(call=call):
+                self.assertFalse(self.reach_runs({slow: call + "\n"}, "web/src/Page.tsx"))
+
+    def test_a_slow_module_runs_when_product_code_it_imports_lists_a_folder(self):
+        self.assertTrue(self.reach_runs({
+            f"{suite.TESTS}/test_x.py": "from packages.spine import loader\n",
+            "packages/spine/loader.py": "import pathlib\nW = sorted(pathlib.Path(__file__).with_name('words').glob('*.toml'))\n",
+        }, "packages/spine/words/en.toml"))
+
+    def test_a_slow_module_reaches_what_the_text_of_a_program_imports_from_a_package(self):
+        for code in ("from packages.spine import worker", "from packages.spine import other, worker as w\\nw.run()",
+                     "from packages.spine import (\\n    other,\\n    worker,\\n)"):
+            files = {f"{suite.TESTS}/test_x.py": f"CODE = '{code}'\n", "packages/spine/apart.py": "",
+                     "packages/spine/worker.py": "from packages.spine import wire\n", "packages/spine/wire.py": ""}
+            for name, runs in (("worker", True), ("wire", True), ("apart", False)):
+                with self.subTest(code=code, name=name):
+                    self.assertEqual(self.reach_runs(files, f"packages/spine/{name}.py"), runs)
+
+    def program_runs(self, source):
+        """Whether a change to packages/spine/worker.py runs the slow module that holds this line, a program's text."""
+        return self.reach_runs({f"{suite.TESTS}/test_x.py": source + "\n", "packages/spine/other.py": "",
+                                "packages/spine/worker.py": ""}, "packages/spine/worker.py")
+
+    def test_the_text_of_a_program_the_second_of_two_import_lines(self):
+        for code in ("from packages.spine import other\nfrom packages.spine import worker\n",
+                     "import sys\nfrom packages.spine.other import run\nfrom packages.spine import worker\n",
+                     "from packages.spine import other; from packages.spine import worker"):
+            with self.subTest(code=code):
+                self.assertTrue(self.program_runs(f"CODE = {code!r}"))
+        self.assertFalse(self.program_runs("CODE = 'from packages.spine import other\\nworker = 1'"))
+
+    def test_the_text_of_a_program_an_import_in_brackets_with_a_comment(self):
+        for code in ("from packages.spine import (\n    other,  # why\n    worker,\n)\n",
+                     "from packages.spine import (  # a) this\n    # (b) that\n    other, worker)\n"):
+            with self.subTest(code=code):
+                self.assertTrue(self.program_runs(f"CODE = {code!r}"))
+
+    def test_the_text_of_a_program_an_import_that_goes_on_after_a_backslash(self):
+        for code in ("from packages.spine import other, \\\n    worker\n", "from packages.spine \\\n    import worker\n",
+                     "from packages.spine import \\\r\n    worker\r\n", "from packages.spine import \\\n    (other,\n    worker)\n"):
+            with self.subTest(code=code):
+                self.assertTrue(self.program_runs(f"CODE = {code!r}"))
+
+    def test_the_text_of_a_program_that_is_not_python_until_it_is_filled_in(self):
+        inner = "run(['-c', 'from packages.spine.other import run\\nfrom packages.spine import worker'])"
+        for source in (r"CODE = '{setup}\nfrom packages.spine import other\nfrom packages.spine import worker\n{rest}'",
+                       "CODE = 'from packages.spine import {names}, worker'",
+                       "CODE = f'from packages.spine import {names}, worker'",
+                       r"CODE = f'from packages.spine import (\n    {names},\n    worker,\n)'",
+                       r"CODE = 'from packages.spine import (\n    other,\n    worker'",
+                       "CODE = b'from packages.spine import worker'", f"CODE = {inner!r}"):
+            with self.subTest(source=source):
+                self.assertTrue(self.program_runs(source))
+
+    def test_a_slow_module_runs_when_any_file_it_reaches_lists_a_folder_wherever_that_file_lies(self):
+        for path in ("tools/late.py", "evals/late.py", "evals/rows/late.py", "road/late.py", "db/late.py",
+                     f"{suite.TESTS}/late.py", "packages/spine/late.py"):
+            for reads in ("os.listdir('x')", "run(['git', 'ls-files'])"):
+                for how in (f"import {path[:-3].replace('/', '.')}", f"run(['python3', '{path}'])"):
+                    files = {f"{suite.TESTS}/test_x.py": how + "\n", path: reads + "\n"}
+                    with self.subTest(path=path, reads=reads, how=how):
+                        self.assertTrue(self.reach_runs(files, "web/src/Page.tsx"))
+                        self.assertFalse(self.reach_runs({**files, path: ""}, "web/src/Page.tsx"))
+
+    def test_a_slow_module_reaches_the_init_file_of_every_package_on_the_way_and_what_that_imports(self):
+        own = {f"{suite.TESTS}/test_x.py": "", "packages/__init__.py": "", "packages/spine/start.py": "",
+               "packages/spine/__init__.py": "from packages.spine import start\n"}
+        deep = {f"{suite.TESTS}/test_x.py": "from packages.spine.notify.mail.send import run\n",
+                "packages/spine/notify/__init__.py": "from . import hook\n", "packages/spine/notify/hook.py": "",
+                "packages/spine/notify/mail/__init__.py": "", "packages/spine/notify/mail/send.py": ""}
+        for files in (own, deep):  # the packages the test itself lies in, which it need not import, and those of an import
+            for path in files:
+                with self.subTest(path=path, deep=files is deep):
+                    self.assertTrue(self.reach_runs(files, path))
+            self.assertFalse(self.reach_runs({**files, "packages/spine/apart.py": ""}, "packages/spine/apart.py"))
+
+    def test_a_slow_module_runs_for_a_data_file_that_only_a_helper_names_whatever_the_name_looks_like(self):
+        for path in (".dockerignore", "infra/run-once", "docs/NOTICE", "design/a page (2).html", "tools/rows.toml"):
+            name = os.path.basename(path)
+            for said in (f"REPO / '{name}'", f"'{path}'", f"f'{{REPO}}/{name}'"):
+                files = {f"{suite.TESTS}/test_x.py": "import tools.late\n", "tools/late.py": f"DATA = {said}\n"}
+                with self.subTest(path=path, said=said):
+                    self.assertTrue(self.reach_runs(files, path))
+                    self.assertFalse(self.reach_runs(files, "docs/other"))
+
+    def test_a_slow_module_reaches_a_file_that_is_imported_by_its_bare_name(self):
+        for folder in ("road", "tools", "evals", "db", suite.TESTS):  # some tests and tools put these on sys.path
+            for how in ("import late", "importlib.import_module('late')", "__import__('late')", "runpy.run_module('late')"):
+                files = {f"{suite.TESTS}/test_x.py": "import packages.spine.start\n", "packages/spine/start.py": how + "\n",
+                         f"{folder}/late.py": ""}
+                with self.subTest(folder=folder, how=how):
+                    self.assertTrue(self.reach_runs(files, f"{folder}/late.py"))
+
+    def test_every_line_of_the_table_is_what_its_file_reads(self):
+        """Each file of the table as a stub that lists a folder, and a slow module that imports it: the module runs for a
+        change to each thing the line names, and is left out for another. A line that is emptied, removed or new fails."""
+        tests, page = suite.TESTS, "web/src/console/Page.tsx"
+        reads = {
+            "evals/statespec_shards.py": [f"{tests}/test_new.py"], "evals/tranche/grade_private_twin.py": ["evals/rows/x.json"],
+            "packages/spine/notify/living_candidate.py": [], "packages/spine/triage/handoff_fake.py": [],
+            "road/suite.py": [f"{tests}/test_new.py"], f"{tests}/corpus_harness.py": ["evals/rows/x.json", f"{tests}/corpus/x.json"],
+            f"{tests}/db_util.py": ["db/migrations/0999_x.sql"], f"{tests}/test_accessibility_pages.py": [page],
+            f"{tests}/test_accessibility_route_census.py": [],
+            f"{tests}/test_console_panel_sentences.py": [page, "design/console/x.md"],
+            f"{tests}/test_console_panel_sentences_attack_1175_r2.py": [page, "design/console/x.md"],
+            f"{tests}/test_gate_shards.py": [f"{tests}/test_new.py", "db/bootstrap.py"],
+            f"{tests}/test_keyboard_reach_590_browser.py": [page], f"{tests}/test_no_silent_training_audit.py": ["evals/rows/x.json"],
+            f"{tests}/test_sms_adapter.py": [], f"{tests}/web_marks.py": [page]}
+        self.assertEqual(sorted(reads), sorted(reach.FOLDERS))
+        for path, touched in reads.items():
+            files = {path: "import os\nos.listdir('x')\n", f"{tests}/test_x.py": f"import {path[:-3].replace('/', '.')}\n"}
+            with self.subTest(path=path):
+                self.assertEqual([p for p in ["docs/note.md", *touched] if self.reach_runs(files, p)], touched)
+
+    def test_the_paths_alone_say_that_every_module_runs_and_choose_agrees(self):
+        """road/reach.py's answer for a job that has the list of changed paths and no file of the product."""
+        tree = os.path.join(self.dir, "paths")
+        put(tree, f"{suite.TESTS}/test_x.py", "")
+        for changes, every in [
+                *(([("M", "docs/x.md"), (status, path)], True) for status, path in (
+                    ("M", "Dockerfile"), ("M", "packages/spine/pyproject.toml"), ("M", "packages/spine/requirements-runtime.txt"),
+                    ("M", f"{suite.TESTS}/__init__.py"), ("M", f"{suite.TESTS}/db_util.py"), ("M", "road/check-fast"),
+                    ("M", "road/reach.py"), ("M", "road/requirements.txt"), ("M", "road/suite.py"), ("M", "road/unittest_receipt.py"),
+                    ("M", "tools/suite_weights.tsv"), ("M", "web/package-lock.json"), ("D", "web/package.json"),
+                    ("A", ".github/x.yml"), ("M", ""), ("M", " "), ("M", None))),
+                *((unreadable, True) for unreadable in (
+                    None, [], (), "M", ["ab"], [("M",)], [("M", "a", "b")], [None], RuntimeError("x"))),
+                ([("M", "docs/x.md")], False), ([["A", "packages/spine/new.py"], ("D", "web/src/App.tsx")], False)]:
+            with self.subTest(changes=repr(changes)):
+                with patch("builtins.open", side_effect=AssertionError("a file is read")), patch.object(reach, "os", None):
+                    self.assertIs(reach.every_module_runs(changes), every)
+                run, left = reach.choose(tree, changes, ["test_x", "test_light"], {"test_x": 50.0})
+                self.assertEqual((run, left), (["test_x", "test_light"], []) if every else (["test_light"], ["test_x"]))
+
+    def test_what_the_real_tree_leaves_out(self):
+        """Every line of the table names a file, and folders or files, of the tree. A document reaches almost nothing: the
+        slow modules that read the whole tree run for it all the same, and none is lost between the two lists. And the
+        modules that really failed on a pull request, and that an earlier draft of the rule left out, run."""
+        self.enterContext(patch.object(reach, "_facts", functools.cache(reach._facts)))  # each file is read once
+        for path, folders in reach.FOLDERS.items():
+            # A pull request that deletes a product file runs none of these tests: its stale line must not stop the queue.
+            product = path.startswith("packages/") and not path.startswith(suite.TESTS)
+            self.assertTrue(product or os.path.isfile(os.path.join(ROOT, path)), path)
+            for folder in folders:
+                there = os.path.isdir if folder.endswith("/") else os.path.isfile
+                self.assertTrue(there(os.path.join(ROOT, folder)), (path, folder))
+        self.assertEqual([p for p in reach.EVERY if not os.path.isfile(os.path.join(ROOT, p))], [])
+        modules = suite.no_database(ROOT)
+        run, left = reach.choose(ROOT, [("M", "docs/note.md")], modules, suite.read_weights())
+        self.assertEqual((sorted(run + left), len(left) > 0), (modules, True))
+        self.assertLessEqual({"test_dialable_fictional_numbers", "test_prelive_readiness", "test_suite_integrity"}, set(run))
+        for path in ("packages/__init__.py", "packages/spine/__init__.py"):  # every test lies in these packages
+            self.assertEqual(reach.choose(ROOT, [("M", path)], modules, suite.read_weights()), (modules, []), path)
+        access = [f"packages/spine/{name}.py" for name in (
+            "access", "api/app", "api/ask_door", "api/console_api", "api/record_requests_api", "appeal", "console/ledger",
+            "notify/restore_reach", "record_requests", "store/fold")]  # the product files of 3d0a31a8ba and 5d9163ccdf
+        for paths, failed in ((["web/src/App.tsx"], ["test_accessibility_pages", "test_web_marks"]),
+                              (["db/migrations/0999_x.sql"], ["test_migrations"]),
+                              (access, ["test_ac5_collector", "test_ac5_observed_provider_conditions", "test_ac5_provider_silence",
+                                        "test_accessibility_pages"])):
+            run, left = reach.choose(ROOT, [("M", p) for p in paths], [*failed, "test_light"], dict.fromkeys(failed, 50.0))
+            self.assertEqual((run, left), ([*failed, "test_light"], []), paths)
 
     def test_run_road_tests_executes_modules_concurrently_with_multiple_workers(self):
         tree = os.path.join(self.dir, "barrier")
