@@ -257,7 +257,7 @@ from packages.spine.assign.store import (
 from packages.spine.assign.store import acknowledge as acknowledge_assignment
 from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
 from packages.spine.console.escalation_read import (
-    OpenEscalations, read_escalations)
+    OpenEscalations, OpenEscalationsPage, read_escalations)
 from packages.spine.console.holds import CardHolds, read_holds
 from packages.spine.console.disposition_read import (
     DispositionFacts, read_disposition_facts)
@@ -1063,7 +1063,7 @@ def console_beat_alarm(
         return read_beat_alarm(conn, tenant_id=tenant_id)
 
 
-@router.get("/escalations", response_model=OpenEscalations, response_model_exclude_unset=True,
+@router.get("/escalations", response_model=OpenEscalationsPage | OpenEscalations,
             dependencies=[Depends(_require_non_shield_operator)])
 def console_escalations(
     operator: WitnessedOperator = Depends(require_operator),

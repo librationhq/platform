@@ -266,8 +266,7 @@ class Escalation(BaseModel):
 
 
 class OpenEscalations(BaseModel):
-    """The open last-inch queue for this seat: the whole of it, or the page
-    `page` describes. An EMPTY list with nothing before it is not a
+    """The whole open last-inch queue for this seat. An EMPTY list is not a
     miss and never a 404 — it is §7.1's best state, the calm near-dark page
     that says no one is unreached. The surface renders it as a sentence, and
     the distinction between empty-because-empty and empty-because-the-read-
@@ -277,8 +276,13 @@ class OpenEscalations(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     escalations: list[Escalation]
-    #: Set only when a page was asked for (`response_model_exclude_unset`).
-    page: ListPage | None = None
+
+
+class OpenEscalationsPage(OpenEscalations):
+    """The page of that queue which was asked for. Its list may be empty while
+    others are unreached: only `page.total` of 0 says that no one is."""
+
+    page: ListPage
 
 
 def read_escalations(conn, *, tenant_id: str,
@@ -311,16 +315,15 @@ def read_escalations(conn, *, tenant_id: str,
                 "tenant_id must be a valid UUID "
                 "(hyphenated, 32-hex, or braced)"
             ) from None
-        page = {}
         if after is None:
             cur.execute(_OPEN, {"t": tenant_id})
-            rows = cur.fetchall()
+            rows, page = cur.fetchall(), None
         else:
-            rows, page["page"] = read_page(
+            rows, page = read_page(
                 cur, open_rows=_OPEN_PLACES,
                 body=_ROW + " AND t.task_id = cut.id",
                 params={"t": tenant_id}, after=after)
-    return OpenEscalations(**page, escalations=[
+    tasks = [
         Escalation(
             task_id=str(task_id),
             member_ref=member_ref, notice_id=str(notice_id), reason=reason,
@@ -332,4 +335,7 @@ def read_escalations(conn, *, tenant_id: str,
             ack_due=ack_due)
         for (task_id, member_ref, notice_id, reason, high_need, opened_at,
              owner_ref, urgency, harm_correction, state, holding_id, held_by,
-             basis, held_since, ack_due) in rows])
+             basis, held_since, ack_due) in rows]
+    if page is None:
+        return OpenEscalations(escalations=tasks)
+    return OpenEscalationsPage(escalations=tasks, page=page)
