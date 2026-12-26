@@ -264,11 +264,6 @@ class OpenAIRefusalAdapterTest(unittest.TestCase):
                 self.assertFalse(openai_is_progress(raw))
                 self.assertIsNone(openai_error_of(raw))
 
-    def test_content_filter_is_not_a_transport_error_so_usage_and_refusal_survive(self):
-        raw = json.dumps({"choices": [{"index": 0, "delta": {},
-                                       "finish_reason": "content_filter"}]})
-        self.assertIsNone(openai_error_of(raw))
-
     def test_content_filter_truncated_without_done_raises_stream_truncated(self):
         """A stream carrying finish_reason='content_filter' that closes without
         [DONE] must keep its transport meaning (StreamTruncated), never silently

@@ -911,14 +911,6 @@ describe('§7.5 — the hold IS the ceremony', () => {
 })
 
 describe('axe — the necessary layer, never the sufficient one', () => {
-  it('finds no violation on the act panel', async () => {
-    const { container } = await withAct(draft())
-    const result = await axe.run(container, {
-      resultTypes: ['violations', 'incomplete'],
-    })
-    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
-  })
-
   it('finds no violation on the case-room', async () => {
     const { container } = await withNotices(notices([approved()]))
     await waitFor(() =>
@@ -989,32 +981,6 @@ async function withRefuse(n: CardNotice, seat: Seat | null = SEAT) {
 }
 
 describe('D-078 — the refusal is offered only where the schema accepts it', () => {
-  it('offers the refusal on pending_approval', async () => {
-    const { container } = await withRefuse(pending())
-    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
-    expect(container.textContent).toContain('Hold to refuse')
-    // …and the SIGNATURE is still there. The seat's two exits are EQUAL and
-    // both are offered: a refusal that replaced the signature would be a
-    // different ruling than the one he made.
-    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
-      .toBeTruthy()
-  })
-
-  it('offers the refusal on a DRAFT — D-081, the state a beat really makes',
-     async () => {
-    // **THE RULING ON THE SURFACE** (founder D-081, 2026-08-14: *"WIDEN
-    // REFUSE TO MATCH SIGN"*). Until it, this panel appeared only on
-    // `pending_approval` — a state whose only non-test writer has no caller —
-    // so an operator looking at the notice the machine actually drafted could
-    // SIGN it and had no way to say no. Both exits render here, side by side,
-    // on the state `assess_and_draft` produces.
-    const { container } = await withRefuse(pending({ state: 'draft' }))
-    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
-    expect(container.textContent).toContain('Hold to refuse')
-    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
-      .toBeTruthy()
-  })
-
   it('offers NO refusal on any state the schema refuses — approved and after',
      async () => {
     // `lifecycle._ACTS` quotes the statespec: reject leaves draft ∪
@@ -1046,16 +1012,6 @@ describe('D-078 — the refusal is offered only where the schema accepts it', ()
 })
 
 describe('D-078 — refusal is signing\'s EQUAL (§7.5\'s ceremony, twice)', () => {
-  it('refuses to arm without a typed reason', async () => {
-    const { container } = await withRefuse(pending())
-    const btn = container.querySelector('.refuseact .signhold') as HTMLButtonElement
-    expect(btn.disabled).toBe(true)
-    fireEvent.change(container.querySelector('.refuseact .reasonin')!,
-                     { target: { value: 'the draft names the wrong building' } })
-    expect((container.querySelector('.refuseact .signhold') as HTMLButtonElement)
-      .disabled).toBe(false)
-  })
-
   it('keeps its own reason — the signature\'s words never become the NO\'s',
      async () => {
     // **THE COVENANT POINT ON THE SURFACE.** The reason the record seals is

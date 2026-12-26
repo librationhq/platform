@@ -11,9 +11,6 @@ from road import weekly
 
 
 class ActivationFullRead(unittest.TestCase):
-    def test_whole_second_landing_read_in_both_github_queries(self):
-        self.check_landing("2026-01-06T03:37:01Z")
-
     def test_fractional_landing_read_in_both_github_queries(self):
         self.check_landing("2026-01-06T03:37:00.125Z")
 

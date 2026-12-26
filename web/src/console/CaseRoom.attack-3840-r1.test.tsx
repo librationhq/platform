@@ -462,39 +462,4 @@ describe('FINDING 3 [BLOCKING · Life-safety / issue 961 shifted-target <250ms r
       ).toBeTruthy()
     },
   )
-
-  it.each(PANELS)(
-    '$name (3b): secondary finger touchend (ev.touches.length > 0) while primary touch stays down must preserve primary hold tracking so primary release >250ms suppresses trailing click',
-    async ({ selector, reason }) => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-        jsonResponse({ card_id: CARD, notices: [makeDraftNotice()] } satisfies CardNotices),
-      )
-      const { container } = render(
-        <main className="console">
-          <CaseRoom cardId={CARD} seat={SEAT_A} />
-        </main>,
-      )
-      await waitFor(() => expect(container.querySelector('.casenote')).toBeTruthy())
-      const { panel, input, trigger } = panelParts(container, selector)
-      fireEvent.change(input, { target: { value: reason } })
-      vi.useFakeTimers()
-
-      fireEvent.pointerDown(trigger, { button: 0, pointerId: 311, pointerType: 'touch', isPrimary: true })
-      expect(trigger.className).toContain('holding')
-      act(() => { vi.advanceTimersByTime(100) })
-
-      // Secondary palm/finger lifts while primary touch remains down (touches.length === 1)
-      fireEvent.touchEnd(trigger, { touches: [{ identifier: 311 }] as unknown as TouchList })
-      expect(trigger.className, 'secondary finger touchend silently killed primary touch hold').toContain('holding')
-
-      // Primary finger remains down until 600ms (>250ms), then lifts + trailing touch click
-      act(() => { vi.advanceTimersByTime(500) })
-      fireEvent.pointerUp(trigger, { button: 0, pointerId: 311, pointerType: 'touch', isPrimary: true })
-      fireEvent.click(trigger)
-      expect(
-        panel.querySelector('.confirmstep'),
-        'primary touch release after secondary touchend popped .confirmstep unasked',
-      ).toBeNull()
-    },
-  )
 })

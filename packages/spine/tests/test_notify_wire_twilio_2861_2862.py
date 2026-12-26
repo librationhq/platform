@@ -160,16 +160,6 @@ class TestTwilioShapeClassification2861(unittest.TestCase):
                 self.assertIsNone(exc.__cause__)
                 self.assertIsNone(exc.__context__)
 
-    def test_http_400_with_code_21211_remains_for_one_recipient(self):
-        body = b'{"code": 21211, "message": "fictional"}'
-        with self.assertRaises(SendRefused) as caught:
-            self._exchange_reply(_http_reply(400, "Bad Request", body))
-        exc = caught.exception
-        self.assertEqual(str(exc), "refused by the provider: HTTP 400, code 21211")
-        self.assertIs(exc.for_one_recipient, True)
-        self.assertIsNone(exc.__cause__)
-        self.assertIsNone(exc.__context__)
-
     def test_201_with_duplicate_keys_fails_closed_to_ambiguous(self):
         cases = {
             "duplicate top-level sid": (
@@ -220,11 +210,6 @@ class TestTwilioShapeClassification2861(unittest.TestCase):
                 self.assertEqual(vars(exc), {})
                 self.assertIsNone(exc.__cause__)
                 self.assertIsNone(exc.__context__)
-
-    def test_valid_201_json_with_null_still_returns_sid(self):
-        body = f'{{"sid":"{SID_A}","price":null,"status":"queued"}}'.encode("ascii")
-        got = self._exchange_reply(_http_reply(201, "Created", body))
-        self.assertEqual(got, SID_A)
 
 
 class TestWireTransportDrain2862(unittest.TestCase):

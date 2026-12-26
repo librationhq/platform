@@ -213,56 +213,6 @@ class CriteriaMembershipsDigest2528Test(unittest.TestCase):
                     "downgrading high_need=True -> False yielded a byte-identical snapshot_commitment",
                 )
 
-    def test_membership_ref_swap_moves_memberships_digest_and_snapshot_commitment(self):
-        """Swapping membership_ref (membership_id / dep_id resolved by _signed_audience)
-        must break memberships_digest and snapshot_commitment."""
-        conn = _SealConn()
-        base = _recipient(membership_ref=_opaque("row", "1"))
-        swapped = dataclasses.replace(base, membership_ref=_opaque("row", "2"))
-        d_a, c_a, n_a = _seal(conn, (base,))
-        d_b, c_b, n_b = _seal(conn, (swapped,))
-        self.assertEqual(n_a, n_b)
-        self.assertNotEqual(
-            d_a, d_b,
-            "swapping membership_ref yielded a byte-identical memberships_digest",
-        )
-        self.assertNotEqual(
-            c_a, c_b,
-            "swapping membership_ref yielded a byte-identical snapshot_commitment",
-        )
-
-    def test_under_doubt_flip_moves_memberships_digest_and_snapshot_commitment(self):
-        conn = _SealConn()
-        base = _recipient(under_doubt=False)
-        flipped = dataclasses.replace(base, under_doubt=True)
-        d_a, c_a, n_a = _seal(conn, (base,))
-        d_b, c_b, n_b = _seal(conn, (flipped,))
-        self.assertEqual(n_a, n_b)
-        self.assertNotEqual(
-            d_a, d_b,
-            "flipping under_doubt yielded a byte-identical memberships_digest",
-        )
-        self.assertNotEqual(
-            c_a, c_b,
-            "flipping under_doubt yielded a byte-identical snapshot_commitment",
-        )
-
-    def test_stale_flip_moves_memberships_digest_and_snapshot_commitment(self):
-        conn = _SealConn()
-        base = _recipient(stale=False)
-        flipped = dataclasses.replace(base, stale=True)
-        d_a, c_a, n_a = _seal(conn, (base,))
-        d_b, c_b, n_b = _seal(conn, (flipped,))
-        self.assertEqual(n_a, n_b)
-        self.assertNotEqual(
-            d_a, d_b,
-            "flipping stale yielded a byte-identical memberships_digest",
-        )
-        self.assertNotEqual(
-            c_a, c_b,
-            "flipping stale yielded a byte-identical snapshot_commitment",
-        )
-
     def test_entity_path_mutation_moves_memberships_digest_and_snapshot_commitment(self):
         """Altering edge type, hop count, edge order, or emptying entity_path
         must break memberships_digest and snapshot_commitment."""

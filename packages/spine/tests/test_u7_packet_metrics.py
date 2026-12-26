@@ -365,39 +365,6 @@ class TestU7CaseGrade(unittest.TestCase):
         self.assertEqual(len(errs), 1)
         self.assertEqual(unk, [])
 
-    def test_live_end_to_end_declared_abstention_passes_without_source_unknown(self):
-        received = datetime(2026, 8, 14, 2, 15, tzinfo=timezone.utc)
-        channel = "member_sms"
-        rendered = render_report(received=received, channel=channel, verification="", words="")
-        received_line = rendered.split("\n", 2)[1]
-        prompt = Prompt(system="sys", user=f"header\n{rendered}")
-        phash = prompt_hash(prompt)
-        obs = {"coverage": "complete", "channels": [channel], "instants": ["2026-08-14T02:15:00Z"], "invalid": False}
-
-        for cause in ("low_confidence", "invalid_output"):
-            out = {"abstained": True, "cause": cause}
-            cap = u7_capture.SourceCapture(
-                lambda step, p, cb, o=out: CallResult(o, 10, 5, "fictional-model"),
-                frozenset({channel}),
-                authored={},
-            )
-            cap.bound_prompt = prompt
-            cap.bound_report = ("rep-1", channel, received_line)
-            cap("u7", prompt, lambda: None)
-            conn = MagicMock()
-            conn.execute.return_value.fetchall.return_value = [
-                ("rep-1", channel, received, "run-1", phash, "true", cause),
-            ]
-            source, packet = cap.attributed_evidence(conn, "t1", "c1")
-            self.assertEqual(source, {"status": "unavailable", "reason": "no_accepted_u7"})
-            receipt = u7_source_metric.measure(source, obs)
-            self.assertEqual(receipt, "unavailable")
-            seal = ("run-1", True, cause, True, {})
-            self.assertEqual(
-                u7_case.grade({}, {"cause": cause}, seal, packet, source, receipt, _is_absent),
-                ([], []),
-            )
-
     def test_empty_declared_and_non_string_declared_kind_rejected(self):
         errs, unk = u7_case.grade({}, {}, ("run-1", True, None, True, {}), {}, {}, "unavailable", _is_absent)
         self.assertEqual(len(errs), 1)

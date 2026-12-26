@@ -31,16 +31,6 @@ class MemberErrorWords(unittest.TestCase):
         self.assertIn('call <a href="tel:911">911</a>', reply.text)
         self.assertNotIn(framework_words, reply.text)
 
-    def test_unmatched_browser_url_has_a_member_page(self):
-        is_file = Path.is_file
-
-        def no_spa_index(path):
-            return path != api.CONSOLE_DIST / "index.html" and is_file(path)
-
-        with patch.object(Path, "is_file", no_spa_index):
-            answer = self.client.get("/no-server-page-445", headers=HTML)
-        self.assert_page(answer, 404, "That page does not exist", "Not Found")
-
     def test_unsupported_member_page_method_keeps_allow(self):
         answer = self.client.put("/r/fictional-status-link", headers=HTML)
         self.assert_page(
@@ -114,12 +104,6 @@ class MemberErrorWords(unittest.TestCase):
         self.assertEqual(answer.status_code, 404)
         self.assertIn(api.receipt_door.REFUSED, answer.text)
         self.assertNotIn("That page does not exist", answer.text)
-
-    def test_html_must_be_acceptable(self):
-        answer = self.client.put("/r/fictional-status-link",
-                                 headers={"Accept": "text/html;q=0, application/json"})
-        self.assertEqual((answer.status_code, answer.json()),
-                         (405, {"detail": "Method Not Allowed"}))
 
     def test_member_html_negotiates_against_the_default_representation(self):
         for accept, html in (

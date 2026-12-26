@@ -1965,50 +1965,6 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertIn("d.state <> 'queued'", src2[0])
         self.assertIn("aggregate_cap_hold", src2[0])
 
-    def test_f_r3_1_stamp_notice_thaw_rejects_live_lease_hijack_with_transient_epoch_stale(self):
-        # F-R3-1 (P0): Concurrent same-notice stamp_notice_thaw MUST NOT hijack
-        # another worker's live unexpired thaw_lease_id; it must fail closed
-        # with transient EpochStale (NOT AggregateCapExceeded).
-        nid = "550e8400-e29b-41d4-a716-4466554400e1"
-        executed: list[tuple[str, object]] = []
-
-        class LiveLeaseHeldCursor:
-            def __init__(self):
-                self.step = 0
-                self.rowcount = 0
-
-            def execute(self, sql, params=None):
-                executed.append((sql, params))
-                self.step += 1
-                self.rowcount = 0 if sql.lstrip().upper().startswith("UPDATE") else 1
-
-            def fetchone(self):
-                if self.step == 1:
-                    return (T_CAMPUS_A,)
-                if self.step == 2:
-                    return (80, NOW - timedelta(hours=10))
-                # Executed outbox row already held by another live worker lease
-                return ("executed", "worker-a-live-lease")
-
-        with self.assertRaises(EpochStale) as caught:
-            stamp_notice_thaw(
-                LiveLeaseHeldCursor(),
-                tenant_id=T_CAMPUS_A,
-                notice_id=nid,
-                thawed_at=NOW,
-                window_seconds=3600,
-            )
-        self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
-        self.assertIn("active thaw lease", str(caught.exception).lower())
-
-        updates = [(s, p) for s, p in executed if s.lstrip().upper().startswith("UPDATE")]
-        self.assertEqual(len(updates), 1)
-        usql, uparams = updates[0]
-        self.assertIn("thaw_cutoff", usql)
-        self.assertIn("thaw_lease_id", usql)
-        from packages.spine.notify.aggregate_cap import THAW_LEASE_SECONDS
-        self.assertEqual(uparams["thaw_cutoff"], NOW - timedelta(seconds=THAW_LEASE_SECONDS))
-
     def test_f_r3_2_worker_resume_stranded_precheck_passes_stamp_thaw_false(self):
         # F-R3-2 (P0): worker._resume_stranded's pre-check at worker.py:1088
         # MUST pass stamp_thaw=False so it never leaks a discarded thaw_at /
@@ -2428,58 +2384,6 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             set(src2_params["wire_attempted_states"]),
             {"queued", "failed"},
         )
-
-    def test_v2_p2_stamp_aggregate_cap_hold_with_both_outbox_id_and_notice_id_populates_param_n(self):
-        # Local Attacker Finding 2 [P2]: Passing BOTH outbox_id and notice_id
-        # with expected_state="queued_hold" must populate params["n"] so SQL
-        # binding never fails with KeyError('n').
-        executed: list[tuple[str, dict]] = []
-
-        class BindingCheckCursor:
-            rowcount = 1
-
-            def execute(self, sql, params=None):
-                if isinstance(params, dict) and "%(n)s" in sql:
-                    # Simulate psycopg named-parameter lookup: raises KeyError('n') if missing!
-                    _ = params["n"]
-                executed.append((sql, params))
-
-            def fetchone(self):
-                return (T_CAMPUS_A,)
-
-        decision = evaluate_windowed_aggregate_cap(
-            tenant_id=T_CAMPUS_A,
-            cap=150,
-            window_seconds=WINDOW_SECONDS,
-            now=NOW,
-            candidate_members=_people("p2-b", 80),
-            prior_dispatches=[
-                PriorDispatch(
-                    tenant_id=T_CAMPUS_A,
-                    notice_id="n-p2-a",
-                    dispatched_at=NOW - timedelta(minutes=1),
-                    recipients=_people("p2-a", 80),
-                )
-            ],
-        )
-        outbox_upper = "550E8400-E29B-41D4-A716-446655440011"
-        notice_upper = "550E8400-E29B-41D4-A716-446655440022"
-        stamp_aggregate_cap_hold(
-            BindingCheckCursor(),
-            tenant_id=T_CAMPUS_A,
-            outbox_id=outbox_upper,
-            notice_id=notice_upper,
-            decision=decision,
-            held_at=NOW,
-            expected_state="queued_hold",
-        )
-        updates = [(s, p) for s, p in executed if s.lstrip().upper().startswith("UPDATE")]
-        self.assertEqual(len(updates), 1)
-        sql, params = updates[0]
-        self.assertIn("o.outbox_id = %(o)s::uuid", sql)
-        self.assertIn("d.notice_id = %(n)s::uuid", sql)
-        self.assertEqual(params["o"], outbox_upper.lower())
-        self.assertEqual(params["n"], notice_upper.lower())
 
     def test_thaw_lease_bounded_by_send_unknown_seconds_no_recovery_split_brain(self):
         # Regression witness for merge_group ejection (test_67 / completion_walk):

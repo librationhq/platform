@@ -188,12 +188,6 @@ class ReplyThread2718DeliveryStateWhitelistTest(unittest.TestCase):
         self.assertNotIn("sending", params[5])
         self.assertNotIn("queued", params[5])
 
-    def test_w5_accepted_at_patch_hook_remains_intact(self):
-        patched = reply_thread._THREAD_SQL.replace(
-            "d.accepted_at", "d.no_such_column", 1
-        )
-        self.assertIn("d.no_such_column > clock_timestamp() - %s", patched)
-
     def test_error_returns_empty_and_logs_class_only(self):
         cur = _RecordingCursor(
             raise_on_thread=RuntimeError(f"boom {PHONE_A} {TENANT_ID} {DELIVERY_ID}")

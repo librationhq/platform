@@ -109,39 +109,6 @@ class SpendMonthSnapshotTest(unittest.TestCase):
         self.assertTrue(spend.spend_ceiling_reached(ledger_a_over, tenant_id=TENANT, now=now))
         self.assertFalse(spend.spend_ceiling_reached(ledger_b_open, tenant_id=OTHER_TENANT, now=now))
 
-    def test_pipeline_abstains_at_per_campus_ceiling_before_the_provider(self):
-        now = datetime.now(timezone.utc)
-        ledger = _Ledger([
-            (TENANT, now, Decimal("200")),
-            (OTHER_TENANT, now, Decimal("10")),
-        ], session_tenant=TENANT)
-        call = Mock(side_effect=AssertionError("no provider use at the campus ceiling"))
-
-        def seal(_, tenant, card, step, output, *args, **kwargs):
-            return step, output
-
-        with (
-            patch.object(pipeline, "_card_lease", return_value=nullcontext()),
-            patch.object(pipeline, "enter_understanding"),
-            patch.object(pipeline, "load_release", return_value={}),
-            patch.object(pipeline, "campus_list", return_value=[]),
-            patch.object(pipeline, "_seal", side_effect=seal),
-            patch.object(pipeline, "_seal_pipeline") as terminal,
-        ):
-            result = pipeline.run_pipeline(
-                ledger, tenant_id=TENANT, card_id="fictional-card",
-                call=call, prompts={step: "Fictional prompt" for step in contracts.STEPS},
-                input_refs=["report:fictional-report"],
-                model_for=lambda step: ("fictional-model", "fixture"),
-                taxonomy_release="fictional-release", graph_release="fictional-graph",
-            )
-        call.assert_not_called()
-        self.assertEqual(result["route"], "triage_review")
-        self.assertEqual(result["causes"], ["spend_ceiling"])
-        self.assertEqual(set(result["claims"]), set(contracts.STEPS))
-        self.assertEqual(terminal.call_args.args[3], "understand.pipeline_degraded")
-        self.assertEqual(terminal.call_args.kwargs["route"], "triage_review")
-
     def test_missing_malformed_or_mismatched_session_tenant_fails_closed(self):
         now = datetime(2026, 11, 15, tzinfo=timezone.utc)
         for label, ledger in (

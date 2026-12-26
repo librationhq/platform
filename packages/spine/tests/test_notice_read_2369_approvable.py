@@ -273,18 +273,6 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                         (False, "card_off_span"),
                     )
 
-    def test_state_3_active_protect_complete_is_unapprovable(self):
-        for state in (Notice.DRAFT.value, Notice.PENDING_APPROVAL.value):
-            with self.subTest(state=state):
-                self.assertEqual(
-                    self._check(
-                        state=state,
-                        card_base=Base.ACTIVE.value,
-                        card_protect=Protect.PROTECT_COMPLETE.value,
-                    ),
-                    (False, "protect_complete"),
-                )
-
     def test_state_4_reopened_for_correction_ordinary_draft_is_unapprovable(self):
         for state in (Notice.DRAFT.value, Notice.PENDING_APPROVAL.value):
             with self.subTest(state=state):

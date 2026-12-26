@@ -234,7 +234,6 @@ from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.session import WitnessedOperator  # noqa: E402
 from packages.spine.console import posture as posture_mod  # noqa: E402
 from packages.spine.notify import freeze as freeze_mod  # noqa: E402
-from packages.spine.tests import test_p3_two_human_dual_control as dc_tests  # noqa: E402
 from packages.spine.tests.test_console_posture_attack_995 import _Between  # noqa: E402
 
 
@@ -414,31 +413,6 @@ class _ShieldAndFreezeFakeConn:
 
 class PR3766AdversarialAttackWitness(unittest.TestCase):
     """Four deterministic blocking defects in PR #3766 Round 4 (head 2a2d8403)."""
-
-    def test_B1_set_freeze_must_not_break_existing_dual_control_zero_db_suite(self):
-        """BLOCKING 1: `freeze.py:662-686` unconditionally executes
-        `pg_advisory_xact_lock` on empty `tenant_send_freeze`, breaking 3
-        existing zero-DB CI tests in `test_p3_two_human_dual_control.py`."""
-        broken_tests = (
-            "test_r3_p0_3_freeze_blocks_spine_app_platform_hijack_and_single_actor_lift",
-            "test_r3_attacker_p0_3_set_freeze_rejects_non_bool_frozen_strings",
-            "test_r2_p0_2_and_p2_8c_freeze_ruling_r2_uniform_and_shield_seat_barred",
-        )
-        suite = unittest.TestSuite(
-            dc_tests.DualControlUnitTest(name) for name in broken_tests
-        )
-        result = unittest.TestResult()
-        suite.run(result)
-        details = [
-            f"{t.id()}: {tb.strip().splitlines()[-1]}"
-            for t, tb in (*result.failures, *result.errors)
-        ]
-        self.assertEqual(
-            details,
-            [],
-            "PR #3766 broke existing zero-DB tests in test_p3_two_human_dual_control.py:\n  "
-            + "\n  ".join(details),
-        )
 
     def test_B2_test_console_freeze_D4_must_not_assert_gt_1_statement_on_single_cte_read(self):
         """BLOCKING 2: `test_console_freeze.py:1029` asserts

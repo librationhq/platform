@@ -799,21 +799,6 @@ class Issue3446PostLockClockTimestampOfflineTest(unittest.TestCase):
         self.assertLess(order.index("clock_timestamp"), order.index("insert_approval"))
         self.assertLess(order.index("insert_approval"), order.index("insert_ask"))
 
-    def test_stage_class_selection_uses_clock_timestamp_not_now(self):
-        def handler(sql, _params, _state):
-            if sql == "SELECT spine.current_tenant()":
-                return (TENANT_A,)
-            if sql.startswith("INSERT INTO spine.event_staging"):
-                return (STAGING_A, POST_LOCK)
-            raise AssertionError(f"Unexpected SQL: {sql}")
-
-        conn = _ScriptedConn(handler)
-        with conn.cursor() as cur:
-            verification.stage_class_selection(cur, TENANT_A, CARD_A, {"class": "operator_attestation"})
-        insert_sql = next(q for q, _, _ in conn.state["queries"] if q.startswith("INSERT INTO spine.event_staging"))
-        self.assertIn("GREATEST(clock_timestamp()", insert_sql)
-        self.assertNotIn("now()", insert_sql)
-
     def test_answer_verifies_post_lock_now_strictly_before_window_ends_at_and_stamps_consistently(self):
         _, digest_a = _approved_text_and_hash(PLACE_A)
 

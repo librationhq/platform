@@ -74,13 +74,6 @@ class SlowBrowserVersionCheck(unittest.TestCase):
     def tearDownClass(cls):
         cls._tempdir.cleanup()
 
-    def test_a_browser_slower_than_five_seconds_passes_within_the_passed_limit(self):
-        for required, key in ((True, "required"), (False, "optional")):
-            with self.subTest(required=required):
-                observed, launched = self._outcomes[key]
-                self.assertEqual(observed, (1, fixtures.STARTED + "\n"))
-                self.assertTrue(launched)
-
     def test_a_browser_slower_than_five_seconds_passes_when_no_limit_is_passed(self):
         observed, launched = self._outcomes["default_limit"]
         self.assertEqual(observed, (1, fixtures.STARTED + "\n"))

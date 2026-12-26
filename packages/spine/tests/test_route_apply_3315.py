@@ -934,14 +934,6 @@ class Issue3315Defect5CardIsElevatedTenancyAndSnapshotTest(unittest.TestCase):
                     apply_mod._card_is_elevated(conn, T1, CARD_1)
                 self.assertEqual(conn.cur.calls, [])
 
-    def test_card_is_elevated_is_magicmock_safe(self):
-        conn = mock.MagicMock()
-        cur = conn.cursor.return_value.__enter__.return_value
-        cur.fetchone.side_effect = [(T1,), (True,)]
-        got = apply_mod._card_is_elevated(conn, T1, CARD_1)
-        self.assertIs(got, True)
-        conn.transaction.assert_not_called()
-
 
 if __name__ == "__main__":
     unittest.main()

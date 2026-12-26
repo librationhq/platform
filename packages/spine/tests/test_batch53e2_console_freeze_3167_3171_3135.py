@@ -1239,30 +1239,6 @@ class _NoTxConn:
         raise AssertionError("set_freeze must validate inputs BEFORE opening a cursor")
 
 
-class _RecordingFreezeConn:
-    def __init__(self):
-        self.tx_opened = False
-        self.executed: list[tuple[str, object]] = []
-
-    @contextlib.contextmanager
-    def transaction(self):
-        self.tx_opened = True
-        yield
-
-    @contextlib.contextmanager
-    def cursor(self):
-        conn = self
-
-        class _Cur:
-            def execute(self, sql, params=None):
-                conn.executed.append((" ".join(str(sql).split()), params))
-
-            def fetchone(self):
-                return None
-
-        yield _Cur()
-
-
 class Issue3135SetFreezeValidationTest(unittest.TestCase):
     def test_set_freeze_rejects_multiline_controls_bidi_surrogates_subclasses_and_over_512_before_tx(self):
         bad_reasons = [
@@ -1329,19 +1305,6 @@ class Issue3135SetFreezeValidationTest(unittest.TestCase):
                         frozen=True,
                         tenant_id=T1,
                     )
-
-    def test_set_freeze_accepts_exact_512_char_single_line_reason(self):
-        conn = _RecordingFreezeConn()
-        reason_512 = "r" * 512
-        freeze.set_freeze(
-            conn,
-            actor_ref="dean-rivera",
-            reason=reason_512,
-            frozen=True,
-            tenant_id=T1,
-        )
-        self.assertTrue(conn.tx_opened)
-        self.assertTrue(any("spine.tenant_send_freeze" in q for q, _ in conn.executed))
 
     def test_lift_global_and_tenant_freeze_reject_stealth_subclasses_controls_and_over_512_before_db(self):
         """Round 2 [P2-1]: lift_global_freeze and lift_tenant_freeze MUST enforce

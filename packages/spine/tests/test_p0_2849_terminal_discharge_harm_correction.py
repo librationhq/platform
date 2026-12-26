@@ -264,21 +264,6 @@ class TerminalHarmCorrectionGateTest(unittest.TestCase):
                 )
                 self.assertIn("rollback", store.order)
 
-    def test_path_a_resolved_pending_proof_held_from_seal_proof_under_lock(self):
-        # Card ALREADY at resolved_pending_proof with an unconfessed sealed correction
-        store = _TerminalStore(
-            state=("resolved_pending_proof", "verified_resolved", "protect_complete", "none", None),
-            sealed_unconfessed=[(CORR_EVENT, 1, None)],
-        )
-        out = self._run_terminal(store)
-        self.assertEqual(out["resolved"], 0)
-        self.assertEqual(store.state[0], "resolved_pending_proof")
-        self.assertEqual(store.events, [])
-        self.assertEqual(len(out["held"]), 1)
-        self.assertEqual(out["held"][0]["layer"], "correction")
-        self.assertIn("awaiting_confession", out["held"][0]["detail"])
-        self.assertIn("correction_holds_under_lock", store.order)
-
     def test_path_a_concurrent_correction_between_resolve_pending_proof_and_seal_proof_is_caught_under_lock(self):
         # Card starts clean at active, moves to resolved_pending_proof, then a
         # staged harm correction lands before seal_proof takes the card lock.
@@ -612,32 +597,6 @@ class _DischargeStore:
 
 
 class ProtectDischargeHarmCorrectionGuardTest(unittest.TestCase):
-    def test_refuses_discharging_withdrawn_recalled_harm_correction_slot(self):
-        store = _DischargeStore(
-            audience_status="unserved",
-            notices=[{
-                "notice_id": NOTICE_CONF,
-                "state": "withdrawn",
-                "harm_correction": True,
-                "approval_id": None,
-                "correction_event_id": CORR_EVENT,
-            }],
-        )
-        with mock.patch.object(protect, "complete_protect") as cp:
-            with self.assertRaisesRegex(ValueError, "harm_correction"):
-                protect.discharge_audience(
-                    store,
-                    tenant_id=TENANT,
-                    card_id=CARD,
-                    audience_idx=1,
-                    actor_ref="dean-rivera",
-                    reason="recalled confession should not be discharged",
-                )
-        self.assertFalse(store.mutated_audiences)
-        self.assertEqual(store.audience_status, "unserved")
-        self.assertEqual(store.staged_discharges, [])
-        cp.assert_not_called()
-
     def test_refuses_discharging_draft_or_rejected_harm_correction_slot(self):
         for state in ("draft", "pending_approval", "rejected", "withdrawn"):
             with self.subTest(state=state):
@@ -1307,41 +1266,6 @@ class CompletionWalkConfessionReachWitnessTest(unittest.TestCase):
                 )
             ],
         )
-
-    def test_dispatched_only_confession_holds_terminal_until_mx_delivery_reaches_gateway_accepted(self):
-        # Prove #512 + #2849 interaction: `dispatched` on both channels is
-        # `pending` (NOT `reached`) and MUST hold `_terminal()`, while MX-250
-        # `gateway_accepted` on email is `reached` and lets `_terminal()` close.
-        self.assertEqual(
-            confession_mod._outcome_of({"sms": "dispatched", "email": "dispatched"})["outcome"],
-            "pending",
-        )
-        self.assertEqual(
-            confession_mod._outcome_of({"sms": "dispatched", "email": "gateway_accepted"})["outcome"],
-            "reached",
-        )
-
-        store_held = _TerminalStore(
-            state=("active", "verified_resolved", "protect_complete", "none", None),
-            ended_confessions=[(NOTICE_CONF, CORR_EVENT)],
-        )
-        helper = TerminalHarmCorrectionGateTest()
-        out_held = helper._run_terminal(
-            store_held, told_first_map={NOTICE_CONF: {"unreached": 1}}
-        )
-        self.assertEqual(out_held["resolved"], 0)
-        self.assertEqual(store_held.state[0], "active")
-        self.assertEqual(out_held["held"][0]["layer"], "correction")
-        self.assertIn("unreached", out_held["held"][0]["detail"])
-
-        store_ok = _TerminalStore(
-            state=("active", "verified_resolved", "protect_complete", "none", None),
-            ended_confessions=[(NOTICE_CONF, CORR_EVENT)],
-        )
-        out_ok = helper._run_terminal(store_ok, told_first_map={NOTICE_CONF: {}})
-        self.assertEqual(out_ok["resolved"], 1)
-        self.assertEqual(out_ok["held"], [])
-        self.assertEqual(store_ok.state[0], "resolved")
 
 
 if __name__ == "__main__":

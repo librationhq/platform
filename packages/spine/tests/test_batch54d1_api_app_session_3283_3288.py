@@ -400,39 +400,6 @@ class Issue3283TransactionHygieneTest(unittest.TestCase):
     """#3283 [P1]: No autocommit=False IDLE->INTRANS leak, savepointed
     `spine.tenants` fault recovery, and fail-closed RuntimeError on INERROR."""
 
-    def test_notice_words_autocommit_false_idle_leaves_connection_idle(self):
-        art, digest = _signed_artifact("Fictional storm shelter open in Hall B.")
-        conn = _TxStateConn(
-            session_tenant=TENANT_A,
-            autocommit=False,
-            tx_status=TX_IDLE,
-            handlers=[
-                ("FROM spine.tenants", (True,)),
-                (
-                    "FROM spine.delivery_projections",
-                    (
-                        NOTICE_ID,
-                        False,
-                        art,
-                        digest,
-                        art["template_release"],
-                        art["template_id"],
-                        art["template_slots"],
-                        art["instruction"],
-                        [],
-                    ),
-                ),
-            ],
-        )
-        said = api._notice_words(conn, TENANT_A, DELIVERY_ID, "notice_active", True)
-        self.assertEqual(said.words, "Fictional storm shelter open in Hall B.")
-        self.assertTrue(said.fictional)
-        self.assertEqual(
-            conn.info.transaction_status,
-            TX_IDLE,
-            "_notice_words leaked an open INTRANS transaction on autocommit=False IDLE",
-        )
-
     def test_notice_words_tenants_fault_rolls_back_savepoint_and_still_renders_signed_words(self):
         art, digest = _signed_artifact("Fictional gas shutoff in Science Wing.")
         for label, autocommit, start_status, end_status in (

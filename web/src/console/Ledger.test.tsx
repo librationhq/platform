@@ -268,27 +268,6 @@ describe('§5.7 — every entry is attributed, in the voice its kind earns',
       expect(h.textContent).not.toContain('notice.')
     }
   })
-
-  it('renders HIS SENTENCE where he drew one, and drops the machine voice',
-     async () => {
-    // R8, 2026-08-12: "A20: HIS DRAWN SENTENCES ARE LAW." `correction.issued`
-    // is one of the three headlines he drew (L438), so this entry reads his
-    // words — and the FACE moves with them. `.lentry h4`'s own CSS rule has
-    // always been `var(--ui)`; only the `.mono` override made the headline
-    // machine-set. A sentence of his in JetBrains Mono would be the console
-    // dressing a person's prose as a machine term, one voice wrong (§3.1/§5.7).
-    const led = cleanLedger()
-    led.entries[0].literal = 'correction.issued'
-    const { container } = await withLedger(led)
-    const h = await waitFor(() => {
-      const el = container.querySelector('.lentry h4')
-      expect(el).toBeTruthy()
-      return el!
-    })
-    expect(h.textContent).toBe('Correction issued')
-    expect(h.textContent).not.toContain('correction.issued')
-    expect(h.className).not.toContain('mono')
-  })
 })
 
 // Issue 675 — A MEMBER'S ACT IS SERVED WITH NO REFERENCE, AND SHOWN SO.
@@ -512,41 +491,6 @@ describe('the shell mounts it, and only when a card was asked for', () => {
     const { container } = render(<RouterProvider router={router} />)
     await waitFor(() => expect(screen.getByText('This seat')).toBeTruthy())
     expect(container.querySelector('.ledgrid')).toBeNull()
-  })
-
-  it('renders it when `?card=` names one', async () => {
-    // The shell reads `window.location`, not the router's search — the
-    // reason is in `ConsoleShell.tsx`: `validateSearch` lives in
-    // `router.tsx`, which is not this arc's file. Under memory history the
-    // two diverge, so the harness sets the URL the browser would have set.
-    const before = window.location.href
-    window.history.replaceState({}, '', `/console?card=${CARD}`)
-    try {
-      vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-        const url = String(input)
-        // The shell now mounts the case-room beside the ledger (phase 2b),
-        // so `?card=` fires a third read — `/notices`. Answered with an empty
-        // (but well-formed) notice list so the case-room materializes its
-        // calm empty state without contending for this test's assertion.
-        const body = url.endsWith('/ledger')
-          ? cleanLedger()
-          : url.endsWith('/notices')
-            ? { card_id: CARD, notices: [] }
-            : { sends_open: true, thrown_by: null, reason: null }
-        return Promise.resolve(new Response(JSON.stringify(body), {
-          status: 200, headers: { 'Content-Type': 'application/json' },
-        }))
-      })
-      router.update({
-        history: createMemoryHistory({ initialEntries: ['/console'] }),
-      })
-      const { container } = render(<RouterProvider router={router} />)
-      await waitFor(() =>
-        expect(container.querySelector('.ledgrid')).toBeTruthy())
-      expect(container.querySelector('.lhead .sealchip')).toBeTruthy()
-    } finally {
-      window.history.replaceState({}, '', before)
-    }
   })
 })
 

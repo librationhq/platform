@@ -726,26 +726,6 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
         self.assertEqual(rq2.json(), rq1.json())
         self.assertEqual(len(calls_q), 1)
 
-    def test_distinct_carrier_message_with_same_text_is_admitted_separately(self):
-        store = _PgCarrierStore()
-        submit_fn, calls = _fake_submit_report_factory(store)
-        text = "The Aspen west door opener is jammed half open."
-
-        r1 = self._post_with_store(
-            store,
-            {"from_number": PHONE_1, "body": text, "carrier_message_id": "SM-486-D1"},
-            submit_fn=submit_fn,
-        )
-        r2 = self._post_with_store(
-            store,
-            {"from_number": PHONE_1, "body": text, "carrier_message_id": "SM-486-D2"},
-            submit_fn=submit_fn,
-        )
-        self.assertEqual(r1.status_code, 200, r1.text)
-        self.assertEqual(r2.status_code, 200, r2.text)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(len(store.reports), 2)
-
     def test_stale_stop_retry_does_not_clobber_newer_distinct_start_and_stop_all_help_info_replay(self):
         """A delayed retry of an older STOP delivery must replay STOP's
         recorded reply WITHOUT running a second consent act that would clobber

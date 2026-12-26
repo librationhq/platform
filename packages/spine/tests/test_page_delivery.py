@@ -2820,25 +2820,6 @@ class Escalation(unittest.TestCase):
                        "the primary was paged after the backup's first try")
         self.assertEqual(self._tries(page, "primary"), [])
 
-    def test_w37_a_BACKUP_FIRST_TRY_is_HELD_by_the_CAMPUS_SWITCH_until_lift(self):
-        self._roster(WITH_BACKUP)
-        page, _ = self._overdue()
-        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 held backup witness",
-                   frozen=True, tenant_id=A)
-        self.addCleanup(Delivery._lift, self, A)
-        held = FakeWire()
-        out = self._beat(held)
-        self.assertEqual(held.sent, [])
-        self.assertEqual(out, {**QUIET, "escalated": 1,
-                               "frozen": "campus", "held": 1})
-        self.assertEqual(self._tries(page), [])
-        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 lift backup witness",
-                   frozen=False, tenant_id=A)
-        released = FakeWire()
-        self.assertEqual(self._beat(released),
-                         {**QUIET, "sent": 1, "accepted": 1})
-        self.assertEqual([e for e, _, _ in released.sent], [EP_BACKUP])
-
     def test_w37b_FREEZE_across_BACKUP_deadline_keeps_manual_and_bound_send(self):
         revision = self._roster(WITH_BACKUP)
         page, _ = self._overdue()

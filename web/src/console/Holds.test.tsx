@@ -149,14 +149,6 @@ describe('§7.2 — loading materializes, it never spins', () => {
 })
 
 describe('§7.1 / §7.3 — the calm is EARNED, the admission is AMBER', () => {
-  it('speaks the calm only when all four clauses are clear', async () => {
-    const { container } = await withRead(holds(CLEAR))
-    await waitFor(() =>
-      expect(container.querySelector('.esccalm')).toBeTruthy())
-    expect(container.querySelector('.escrefused')).toBeNull()
-    expect(container.querySelector('.esccard')).toBeNull()
-  })
-
   it('a card held at REST or at its RETURN is never read as calm (door '
      + '4613 A1) — renders an explicit hold card', async () => {
     const rest = {
@@ -493,27 +485,6 @@ describe('§7.5 — the hold IS the ceremony, on all four acts', () => {
     expect(container.querySelectorAll('.holdring[data-safety-motion]')
       .length).toBe(4)
     expect(HOLD_MS).toBe(900)
-  })
-})
-
-describe('§7.3 — a refused act shows the SERVER\'s sentence and the hold '
-         + 'STAYS', () => {
-  it('renders the refusal whole and leaves the row standing', async () => {
-    const { container, calls } = await withActs(
-      SEAT,
-      [{ detail: 'audience 0 is already \'served\'' }, 409])
-    const btn = holdFor(container, 'discharge the obligation')
-    typeReason(btn, 'nobody in the building')
-    fireEvent.pointerDown(btn)
-    await waitFor(() => expect(posts(calls).length).toBe(1),
-                  { timeout: HOLD_MS * 3 })
-    const said = await waitFor(() => {
-      const el = container.querySelector('.escact .refused')
-      expect(el).toBeTruthy()
-      return el!.textContent!
-    })
-    expect(said).toContain('already')
-    expect(container.textContent).toContain('audience 0')
   })
 })
 

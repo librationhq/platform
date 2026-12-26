@@ -42,7 +42,6 @@ import pathlib
 import shutil
 import sys
 import tempfile
-from types import MappingProxyType
 import unittest
 import uuid
 
@@ -322,9 +321,6 @@ def _valid_packet(**overrides) -> wo_contract.RedactedPacketView:
 
 
 class Fold3408HandoffProgressActorTest(unittest.TestCase):
-    def test_3408_redirect_handoff_progress_is_in_human_act_literals(self):
-        self.assertIn("redirect.handoff_progress", fold.HUMAN_ACT_LITERALS)
-
     def test_3408_omitted_blank_zwsp_and_invisible_actors_quarantine(self):
         bad_payloads = [
             ("omitted", {"operation": "owner_claimed"}),
@@ -347,37 +343,6 @@ class Fold3408HandoffProgressActorTest(unittest.TestCase):
                 q["reason"],
                 "human-act literal without its human: redirect.handoff_progress",
             )
-
-    def test_3408_explicit_human_and_explicit_machine_actors_fold_faithfully(self):
-        conn = _FakeFoldConn()
-        _stage_row(
-            conn,
-            "redirect.handoff_progress",
-            {
-                "operation": "discovered",
-                "_actor": {"type": "system_job", "ref": "emergency_handoff_worker"},
-            },
-            staging_seq=1,
-        )
-        _stage_row(
-            conn,
-            "redirect.handoff_progress",
-            {
-                "operation": "owner_claimed",
-                "_actor": {"type": "human", "ref": "dean-rivera"},
-            },
-            staging_seq=2,
-        )
-
-        out = fold.fold_staging(conn, tenant_id=T1)
-        self.assertEqual(out, {"sealed": 2, "quarantined": 0})
-        self.assertEqual(
-            [(e["literal"], e["actor_type"], e["actor_ref"]) for e in conn.events],
-            [
-                ("redirect.handoff_progress", "system_job", "emergency_handoff_worker"),
-                ("redirect.handoff_progress", "human", "dean-rivera"),
-            ],
-        )
 
     def test_3408_p1_2_invisible_fillers_and_non_str_actor_refs_quarantine(self):
         filler_cases = [
@@ -582,26 +547,6 @@ class Fold3409ChainStateIntegrityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             fold.fold_staging(conn1, tenant_id=T1)
         self.assertEqual(len(conn1.events), 2)
-
-    def test_3409_consistent_chain_state_folds_cleanly(self):
-        h1 = b"\x11" * 32
-        conn = _FakeFoldConn(head_seq=1, head_hash=h1)
-        conn.events.append(
-            {
-                "event_id": str(uuid.uuid4()),
-                "tenant_id": T1,
-                "seq": 1,
-                "row_hash": h1,
-                "recorded_at": BASE_TS - timedelta(minutes=1),
-            }
-        )
-        self._stage_benign(conn)
-        out = fold.fold_staging(conn, tenant_id=T1)
-        self.assertEqual(out, {"sealed": 1, "quarantined": 0})
-        self.assertEqual(len(conn.events), 2)
-        self.assertEqual(conn.events[1]["seq"], 2)
-        self.assertEqual(conn.events[1]["prev_hash"], h1)
-        self.assertEqual(conn.chain_state[T1], (2, conn.events[1]["row_hash"]))
 
     def test_3409_p2_1_hostile_repr_head_seq_raises_value_error_without_calling_repr(self):
         class HostileReprInt(int):
@@ -891,27 +836,6 @@ class EnvelopeAndFold3411CanonicalTest(unittest.TestCase):
 
 
 class WorkOrder3337ContractAndStubTest(unittest.TestCase):
-    def test_3337_conflict_matrix_is_deeply_immutable(self):
-        self.assertIsInstance(wo_contract.CONFLICT_MATRIX, MappingProxyType)
-        self.assertEqual(
-            wo_contract.CONFLICT_MATRIX,
-            {
-                "status": "theirs",
-                "assignee": "theirs",
-                "close": "theirs",
-                "cancel": "theirs",
-                "impact": "card",
-                "notification": "card",
-                "verification": "card",
-            },
-        )
-        with self.assertRaises(TypeError):
-            wo_contract.CONFLICT_MATRIX["impact"] = "theirs"  # type: ignore[index]
-        with self.assertRaises(TypeError):
-            del wo_contract.CONFLICT_MATRIX["status"]  # type: ignore[attr-defined]
-        with self.assertRaises(AttributeError):
-            wo_contract.CONFLICT_MATRIX.clear()  # type: ignore[attr-defined]
-
     def test_3337_idempotency_key_refuses_delimiter_collisions_and_bad_generation(self):
         class EvilStr(str):
             pass

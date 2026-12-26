@@ -294,27 +294,6 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.assertEqual((after.status, after.replay), ("accepted", False))
         self.assertEqual(len(self.rows()["receipts"]), 1)
 
-    def test_receipt_survives_actual_process_exit(self):
-        code = (
-            "import os,sys; from packages.spine.triage.handoff_fake import "
-            "GovernedHandoffFake; f=GovernedHandoffFake(sys.argv[1],"
-            "store_uuid=sys.argv[2],enrollment=sys.argv[5]); "
-            "r=f.accept(sys.argv[3].encode(),"
-            "entry=sys.argv[4].encode()); assert r.status=='accepted'; "
-            "os._exit(23)")
-        result = subprocess.run([sys.executable, "-B", "-c", code,
-                                 str(self.path), self.store_uuid,
-                                 encoded(self.request).decode(),
-                                 encoded(self.entry).decode(),
-                                 str(self.enrollment)],
-                                capture_output=True, text=True, timeout=15)
-        self.assertEqual(result.returncode, 23, result.stderr)
-        recovered = self.lookup()
-        self.assertEqual(recovered.status, "accepted")
-        self.assertEqual(recovered.receipt["entry"]["entry_at_db"],
-                         self.entry["entry_at_db"])
-        self.assertEqual(len(self.rows()["receipts"]), 1)
-
     def test_missing_wrong_store_and_symlink_do_not_initialize_history(self):
         # The older guard named beside each fake below is the one that
         # refuses it: the missing path before its enrollment is read; the

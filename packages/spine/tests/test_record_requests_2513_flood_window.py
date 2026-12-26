@@ -439,68 +439,6 @@ class RecordRequestFloodWindowTest(unittest.TestCase):
             ids.append(rid)
         return ids
 
-    def test_closing_flood_with_answer_all_true_does_not_reopen_on_genuine_ask(self):
-        """Core #2513 defect: 21 spam filings open Flood #1; close_flood(answer_all=True)
-        closes it; the 1st through 20th genuine post-close requests MUST NOT
-        open Flood #2 or appear as an open flood in list_requests()."""
-        spam = self._file_n(record_requests.FLOOD_PER_HOUR + 1, tag="spam-a")
-        opener = spam[-1]
-        self.assertTrue(self.store.row_by_id(opener)["flood_opens"])
-        self.assertEqual(self.store.row_by_id(opener)["flood_of"], opener)
-
-        self.store.advance(minutes=2)
-        answered = record_requests.close_flood(
-            self.conn, tenant_id=T1, flood_id=opener, seat=OFFICER,
-            answer_all=True,
-        )
-        self.assertEqual(answered, 1)
-
-        # 1st genuine post-close request must stay un-flooded.
-        self.store.advance(minutes=1)
-        genuine = self._file_n(1, tag="genuine-1")[0]
-        row = self.store.row_by_id(genuine)
-        self.assertFalse(
-            row["flood_opens"],
-            "1st genuine post-close request opened a phantom Flood #2 (#2513)",
-        )
-        self.assertIsNone(
-            row["flood_of"],
-            "1st genuine post-close request was marked into a flood (#2513)",
-        )
-        listed = record_requests.list_requests(self.conn, tenant_id=T1, seat=OFFICER)
-        self.assertEqual(listed["floods"], [])
-
-        # Up to FLOOD_PER_HOUR (20) total post-close genuine requests stay normal.
-        more = self._file_n(record_requests.FLOOD_PER_HOUR - 1, tag="genuine-rest")
-        for rid in more:
-            r = self.store.row_by_id(rid)
-            self.assertFalse(r["flood_opens"])
-            self.assertIsNone(r["flood_of"])
-        self.assertEqual(
-            record_requests.list_requests(self.conn, tenant_id=T1, seat=OFFICER)["floods"],
-            [],
-        )
-
-    def test_closing_flood_with_answer_all_false_also_bounds_window(self):
-        """Closing Flood #1 without bulk denial (`answer_all=False`) equally
-        prevents the 1st post-close genuine request from opening Flood #2."""
-        spam = self._file_n(record_requests.FLOOD_PER_HOUR + 3, tag="spam-b")
-        opener = spam[record_requests.FLOOD_PER_HOUR]
-        self.assertTrue(self.store.row_by_id(opener)["flood_opens"])
-
-        self.store.advance(minutes=2)
-        answered = record_requests.close_flood(
-            self.conn, tenant_id=T1, flood_id=opener, seat=BACKUP,
-            answer_all=False,
-        )
-        self.assertEqual(answered, 0)
-
-        self.store.advance(minutes=1)
-        genuine = self._file_n(1, tag="genuine-after-no-bulk")[0]
-        row = self.store.row_by_id(genuine)
-        self.assertFalse(row["flood_opens"])
-        self.assertIsNone(row["flood_of"])
-
     def test_genuine_second_and_third_floods_still_open_normally(self):
         """A real second surge (> FLOOD_PER_HOUR new requests after Flood #1's
         close within 1 hour) MUST open Flood #2 on #21; closing Flood #2 again

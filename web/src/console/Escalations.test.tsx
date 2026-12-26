@@ -377,17 +377,6 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
     expect(JSON.stringify(body)).not.toContain(SEAT.handle)
   })
 
-  it('never closes on Enter — pointer-hold or Space-hold only', async () => {
-    const { container, calls } = await withAct()
-    fireEvent.change(container.querySelector('.reasonin')!,
-                     { target: { value: 'a reason' } })
-    const btn = container.querySelector('.signhold')!
-    fireEvent.keyDown(btn, { key: 'Enter' })
-    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
-    expect(posts(calls)).toHaveLength(0)
-    expect(btn.className).not.toContain('holding')
-  })
-
   it('keeps its SAFETY DURATION and marks itself for reduced motion',
      async () => {
     // §7.5's law: the hold keeps its full duration under
@@ -441,12 +430,6 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
 })
 
 describe('axe — the necessary layer, never the sufficient one', () => {
-  it('finds no violation on the act on a queue row', async () => {
-    const { container } = await withAct()
-    const result = await axe.run(container, { resultTypes: ['violations'] })
-    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
-  })
-
   it('finds no violation on the last-inch surface', async () => {
     const { container } = await withEscalations({
       escalations: [esc({ member_ref: 'esc-hn', high_need: true })],

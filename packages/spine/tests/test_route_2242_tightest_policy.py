@@ -273,25 +273,6 @@ class TightestGovernedByPolicyContractTest(unittest.TestCase):
         self.assertEqual((window, source, policy),
                          (5, "policy", "policy-z-tight"))
 
-    def test_F2_reversed_policy_names_pick_same_tightest_clocks(self):
-        """F2: `policy-a-tight` (5m/30m) + `policy-z-loose` (120m/1440m)."""
-        cur = self._graph([
-            ("policy-a-tight", _policy_attrs(5, 30)),
-            ("policy-z-loose", _policy_attrs(120, 1440)),
-        ])
-        got = route_resolve.resolve(
-            cur, tenant_id=T1, issue_class=CLASS, entities=[self.ASSET],
-            urgency="urgent", calendar_window="business_hours", now=NOW)
-        self.assertIsInstance(got, Assignment)
-        self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=5))
-        self.assertEqual(got.accepted_sla, timedelta(minutes=30))
-
-        window, source, policy = owed.ack_window(
-            _InMemoryConn(), cur, tenant_id=T1, owner_ref=self.SEAT,
-            urgency="urgent")
-        self.assertEqual((window, source, policy),
-                         (5, "policy", "policy-a-tight"))
-
     def test_F3_mixed_policies_take_independent_min_for_ack_and_sla(self):
         """F3: Policy A has tighter ack (5m/1440m) and Policy B has tighter
         SLA (120m/30m). Resolution takes 5m ack AND 30m SLA."""

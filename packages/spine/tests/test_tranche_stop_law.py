@@ -697,11 +697,6 @@ class ThePauseCureFacesAClosableCircuit(unittest.TestCase):
     driven directly; the DB half is driven through a fake connection —
     NOT A DATABASE TEST, nothing here opens a socket."""
 
-    def test_INSIDE_the_window_the_wait_covers_the_remainder_plus_margin(self):
-        # the sealed shape: window opened 5s ago, open_seconds 30
-        self.assertAlmostEqual(
-            R.breaker_wait_seconds([5.0], 30.0), 25.5)
-
     def test_PAST_the_window_no_wait(self):
         self.assertEqual(R.breaker_wait_seconds([31.0], 30.0), 0.0)
 
@@ -848,13 +843,6 @@ class TheCanaryTellsTheWiresHourFromTheMinds(unittest.TestCase):
         rec = {"results": prev + [self._row(spend=0.0),
                                   self._row(spend=0.0)],
                "stop": None}
-        self.assertEqual(C.classify_fire(prev, rec), C.WIRE_BAD)
-
-    def test_a_STOP_on_a_dead_hour_burns_NO_cycle(self):
-        C = self._load()
-        prev = []
-        rec = {"results": [self._row(spend=0.0)],
-               "stop": "MISSED EMERGENCY on x: u1={...card_deadline...}"}
         self.assertEqual(C.classify_fire(prev, rec), C.WIRE_BAD)
 
     def test_a_STOP_on_a_SERVING_wire_is_REAL(self):

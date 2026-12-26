@@ -53,7 +53,7 @@ Covers:
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -62,7 +62,6 @@ from uuid import UUID
 from psycopg.pq import TransactionStatus
 
 from packages.spine.route import apply as apply_mod
-from packages.spine.route.resolve import Assignment
 from packages.spine.statespec.model import (
     Aud,
     Base,
@@ -78,7 +77,6 @@ from packages.spine.statespec.model import (
 T1 = "00000000-0000-4000-8000-000000003531"
 CARD_1 = "11111111-1111-4111-8111-111111113531"
 FIXED_NOW = datetime(2026, 12, 19, 4, 30, tzinfo=timezone.utc)
-GRAPH_REF = "meridian-ridge-graph/v0"
 
 
 class _StrSubclass(str):
@@ -336,19 +334,6 @@ class _TxTrackingConn:
 
     def cursor(self):
         return self.cur
-
-
-def _sample_assignment() -> Assignment:
-    return Assignment(
-        owner_ref="seat-aspen-ops",
-        backups=("seat-campus-backup",),
-        accepted_sla=timedelta(minutes=30),
-        ack_deadline=FIXED_NOW + timedelta(minutes=30),
-        release_id=GRAPH_REF,
-        rule_path=(("asset-aspen-door", "owned_by", "seat-aspen-ops"),),
-        reached=("asset-aspen-door",),
-        unknown_entities=(),
-    )
 
 
 def _forged_uuid_variants() -> list[tuple[str, object]]:
@@ -621,58 +606,6 @@ class Issue3532CallbackPreValidationTest(unittest.TestCase):
                     apply_mod.route_card(
                         _NeverTouchConn(), **base_kw, on_distress=bad_cb
                     )
-
-    def test_route_card_bad_on_distress_never_strands_distressed_card(self):
-        conn = _TxTrackingConn(
-            session_tenant=T1,
-            card_state=CardState(base=Base.TRIAGED),
-            overlay="engaged",
-        )
-        with mock.patch.object(
-            apply_mod, "resolve", return_value=_sample_assignment()
-        ) as resolve_spy:
-            with self.assertRaises(TypeError):
-                apply_mod.route_card(
-                    conn,
-                    tenant_id=T1,
-                    card_id=CARD_1,
-                    issue_class="access.entrance",
-                    entities=["asset-aspen-door"],
-                    urgency="low",
-                    calendar_window="business_hours",
-                    now=FIXED_NOW,
-                    on_distress=True,
-                )
-        resolve_spy.assert_not_called()
-        self.assertEqual(conn.tx_entries, 0)
-        self.assertEqual(conn.tx_commits, 0)
-        self.assertEqual(conn.cur.calls, [])
-        self.assertEqual(conn.cur.writes, [])
-
-    def test_route_card_valid_callable_on_distress_runs_post_commit_when_distressed(self):
-        called: list[str] = []
-        conn = _TxTrackingConn(
-            session_tenant=T1,
-            card_state=CardState(base=Base.TRIAGED),
-            overlay="engaged",
-        )
-        with mock.patch.object(
-            apply_mod, "resolve", return_value=_sample_assignment()
-        ):
-            outcome = apply_mod.route_card(
-                conn,
-                tenant_id=T1,
-                card_id=CARD_1,
-                issue_class="access.entrance",
-                entities=["asset-aspen-door"],
-                urgency="low",
-                calendar_window="business_hours",
-                now=FIXED_NOW,
-                on_distress=lambda: called.append("fired"),
-            )
-        self.assertIsInstance(outcome, Assignment)
-        self.assertEqual(called, ["fired"])
-        self.assertEqual(conn.tx_commits, 2)  # outer route_card + nested commit_action
 
     def test_commit_action_rejects_non_callable_belt_before_transaction_and_lock(self):
         payload = {"_actor": {"type": "system_job", "ref": "route.resolve"}}

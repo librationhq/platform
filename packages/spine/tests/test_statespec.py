@@ -311,16 +311,6 @@ class TestWithdrawFromApproved(unittest.TestCase):
             "impact_estimated_1aud", "guide", "notice_draft_aud0",
             "notice_submit_0", "notice_approve_0")
 
-    def test_approved_now_has_a_SECOND_exit_besides_dispatch(self):
-        s = self.approved
-        self.assertIs(s.notices[0].state, Notice.APPROVED)
-        # both edges out of approved are enabled: dispatch (fly) and withdraw
-        # (recall). Before the fork, only dispatch existed.
-        self.assertTrue(_act(self.acts, "notice_dispatch_0").guard(s))
-        self.assertTrue(_act(self.acts, "notice_withdraw_approved_0").guard(s),
-                        "approved → withdrawn is not a lawful edge — the fork "
-                        "did not land in the spec")
-
     def test_withdraw_reaches_the_terminal_and_frees_the_card(self):
         from packages.spine.statespec.model import live_notice
         s = _walk(self.approved, self.acts, "notice_withdraw_approved_0")

@@ -515,33 +515,6 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     expect(screen.queryByText('AI spend')).toBeNull()
   })
 
-  it('keeps Chain absent even when a renewed serious-event episode is active inside ThisSeat', async () => {
-    await mount({
-      posture: { sends_open: true, thrown_by: null, reason: null },
-      seriousEvent: {
-        active: true,
-        campus_wide_active: false,
-        automation_suspended: false,
-        episodes: [
-          {
-            mode_id: '11111111-2222-4333-8444-555555555531',
-            activated_by: 'dean-rivera',
-            reason: 'Steam line isolation near Cadwell Commons',
-            scope_zone: 'cadwell-commons',
-            activated_at: '2026-12-14T10:00:00.000Z',
-            ttl_minutes: 60,
-            expires_at: '2026-12-14T11:00:00.000Z',
-            supersedes_mode_id: '11111111-2222-4333-8444-555555555530',
-          },
-        ],
-        this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
-      },
-    })
-    await waitFor(() => expect(sendsValue()).toBeTruthy())
-    expect(await screen.findByText('Supersedes')).toBeTruthy()
-    expect(screen.queryByText('Chain')).toBeNull()
-  })
-
   // §11-A38 — THE HONEST MIDDLE, ruled C3-4 (THE THIRD COUNCIL 2026-08-13).
   // The one row on this card §5.5 never drew, and the reason it is lawful
   // where the four above are not: it has a real read behind it

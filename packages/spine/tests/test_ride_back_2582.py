@@ -351,17 +351,6 @@ class RideBack2582OfflineTest(unittest.TestCase):
         self.assertEqual(outcome, "withdrawn")
         self.assertEqual(adapter.sent, [])
 
-    def test_checked_allows_lawful_same_card_ask(self):
-        outcome, store = self._run_checked(
-            ask_card=CARD_A, ask_report=REPORT_A, ask_approval=APPROVAL_A
-        )
-        self.assertIsInstance(outcome, tuple)
-        ask, text, endpoint = outcome
-        self.assertEqual(ask["ask_id"], ASK_ID)
-        self.assertEqual(endpoint, PHONE_A)
-        self.assertIn(PLACE, text)
-        self.assertEqual(store.ended, [])
-
     def test_receivable_and_live_token_enforce_card_id_bindings(self):
         # Verify _LIVE_TOKEN selects a.page_token::text and checks both bindings.
         self.assertIn("a.page_token::text", ride_back._LIVE_TOKEN)

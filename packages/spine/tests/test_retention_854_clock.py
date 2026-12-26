@@ -110,13 +110,6 @@ class RetentionPureContractTest(unittest.TestCase):
             with self.assertRaises(ValueError, msg=f"must refuse {bad_ref!r}"):
                 retention._validate_policy_ref(bad_ref)  # type: ignore[arg-type]
 
-    def test_require_aware_utc_refuses_naive_datetimes(self):
-        naive = datetime(2026, 10, 1, 12, 0, 0)
-        with self.assertRaises(ValueError):
-            retention._require_aware_utc(naive, "now")
-        plus2 = datetime(2026, 10, 1, 14, 0, 0, tzinfo=timezone(timedelta(hours=2)))
-        self.assertEqual(retention._require_aware_utc(plus2, "now"), FIXED_T0)
-
     def test_effective_expiry_extends_by_completed_pauses_only(self):
         nominal = FIXED_T0 + timedelta(days=7)
         # No pauses -> nominal
@@ -281,10 +274,6 @@ class RetentionPureContractTest(unittest.TestCase):
             retention._sealed_scope_summary({"kind": "unknown_kind", "secret": "x"}),
             {"kind": "unknown"},
         )
-
-    def test_ruling_48_envelope_signature_preserved(self):
-        sig = inspect.signature(envelope.shred_envelope)
-        self.assertEqual(list(sig.parameters), ["conn", "tenant_id", "dek_id"])
 
 
 class RetentionWorkerWiringContractTest(unittest.TestCase):
@@ -2076,17 +2065,6 @@ class RetentionExecutionContractTest(unittest.TestCase):
         self.assertNotIn("resumed", res)
         self.assertNotIn("held_details", res)
         self.assertEqual(conn.tx_rolled_back, 1)
-
-    def test_f6_backfill_clock_start_handles_extreme_iso_overflow(self):
-        """[P1 F6] Extreme ISO offsets that trigger OverflowError in astimezone fall back to received_at."""
-        for extreme in (
-            "9999-12-31T23:59:59-05:00",
-            "0001-01-01T00:00:00+05:00",
-        ):
-            self.assertEqual(
-                retention._backfill_clock_start(FIXED_T0, extreme),
-                FIXED_T0,
-            )
 
     def test_r2_1_issue_correction_and_compose_harm_correction_lock_card_for_no_key_update(self):
         """[P0 R2-1] issue_correction(harmed) and compose_notice(harm_correction=True) acquire

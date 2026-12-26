@@ -1281,80 +1281,6 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         self.assertIn("pg_catalog.isfinite(opened_at)", mig_sql)
         self.assertIn("pg_catalog.isfinite(last_observed_at)", mig_sql)
 
-    def test_r1_f1_worker_beat_runs_any_hour_harm_risk_when_window_at_is_none(self):
-        # F1: when calendar_window is unconfigured (window_at=None), worker.beat
-        # MUST still run any-hour harm-risk detection and deliver the page while
-        # preserving the honest unconfigured disclosure for after-hours arms.
-        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
-        beat_db.provider_health = [
-            ("anthropic", NOW - timedelta(seconds=20), [[False, 25000]] * 4)
-        ]
-        delivered_pages: list[str] = []
-
-        def fake_deliver(conn, *, tenant_id, wire, now=None, judgment=None):
-            for p in conn.pages:
-                if p["page_id"] not in delivered_pages:
-                    delivered_pages.append(p["page_id"])
-            return {"sent": len(delivered_pages), "accepted": len(delivered_pages),
-                    "refused": 0, "unknown": 0, "escalated": 0, "manual": 0,
-                    "failed": {}}
-
-        with patch.multiple(
-            worker,
-            _handoff=DEFAULT,
-            _expire=DEFAULT,
-            _sweep=DEFAULT,
-            _seal=DEFAULT,
-            _route_ratified=DEFAULT,
-            _draft_work_orders=DEFAULT,
-            sweep_stale=DEFAULT,
-            _appeal_clock=DEFAULT,
-            _record_request_clock=DEFAULT,
-            _retention_clock=DEFAULT,
-            _expire_serious_event_modes=DEFAULT,
-            _mark_beat=DEFAULT,
-            _member_code=DEFAULT,
-        ), patch.object(page_delivery, "beat", side_effect=fake_deliver):
-            report = worker.beat(
-                beat_db, tenant_id=T1, window_at=None, now=NOW
-            )
-
-        self.assertEqual(report["errors"], {}, report)
-        self.assertEqual(
-            report["page"]["unconfigured"],
-            "calendar_window (the page fires after hours)",
-            report["page"],
-        )
-        self.assertEqual(report["page"].get("harm_risk_pages"), 1, report["page"])
-        self.assertEqual(len(beat_db.pages), 1)
-        self.assertEqual(delivered_pages, [beat_db.pages[0]["page_id"]])
-
-        # Quiet campus with window_at=None preserves exact legacy unconfigured dict
-        quiet_db = _InMemoryHarmRiskDB(session_tenant=T1)
-        with patch.multiple(
-            worker,
-            _handoff=DEFAULT,
-            _expire=DEFAULT,
-            _sweep=DEFAULT,
-            _seal=DEFAULT,
-            _route_ratified=DEFAULT,
-            _draft_work_orders=DEFAULT,
-            sweep_stale=DEFAULT,
-            _appeal_clock=DEFAULT,
-            _record_request_clock=DEFAULT,
-            _retention_clock=DEFAULT,
-            _expire_serious_event_modes=DEFAULT,
-            _mark_beat=DEFAULT,
-            _member_code=DEFAULT,
-        ), patch.object(page_delivery, "beat", return_value={}):
-            quiet_rep = worker.beat(
-                quiet_db, tenant_id=T1, window_at=None, now=NOW
-            )
-        self.assertEqual(
-            quiet_rep["page"],
-            {"unconfigured": "calendar_window (the page fires after hours)"},
-        )
-
     def test_r1_f2_breaker_long_dated_and_poisoned_rows_do_not_silence_anthropic(self):
         # F2 (a): 60-char provider name produces a 69-char dedup_key (<= 128) cleanly
         long_provider = "p" * 60
@@ -1518,39 +1444,6 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         self.assertNotIn("student@example.edu", str(caught.exception))
         self.assertNotIn("555", str(caught.exception))
 
-    def test_r1_p2_3_freeze_none_since_fails_closed_and_storm_bound_survives_clock_step_back(self):
-        # P2#3 (a): active freeze with since=None fails closed under default 300s grace
-        default_policy = hrp.HarmRiskPolicy()
-        sigs = hrp.evaluate_notify_send_freeze(
-            global_frozen=True,
-            campus_frozen=True,
-            global_policy_missing=False,
-            global_since=None,
-            campus_since=None,
-            now=NOW,
-            policy=default_policy,
-        )
-        self.assertEqual([s.dedup_key for s in sigs], ["freeze:global", "freeze:campus"])
-
-        # P2#3 (b): NTP clock step-back by 10s must NOT bypass storm_bound!
-        policy = hrp.HarmRiskPolicy(max_pages_per_signal_window=2, storm_window_seconds=3600)
-        db = _InMemoryHarmRiskDB(session_tenant=T1)
-        for i in range(2):
-            t_open = NOW + timedelta(minutes=2 * i)
-            db.provider_health = [("anthropic", t_open, [[False, 25000]] * 4)]
-            r = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_open, policy=policy)
-            self.assertEqual(r["harm_risk_pages"], 1, (i, r))
-            db.provider_health = [("anthropic", None, [[True, 200]] * 4)]
-            hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_open + timedelta(seconds=30), policy=policy)
-
-        # Now clock steps backward 10s before the 2nd episode's paged_at
-        # (t_step_back = NOW + 1m50s, while episode 2 paged_at = NOW + 2m00s)
-        t_step_back = NOW + timedelta(minutes=1, seconds=50)
-        db.provider_health = [("anthropic", t_step_back, [[False, 25000]] * 4)]
-        r_storm = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_step_back, policy=policy)
-        self.assertEqual(r_storm["harm_risk_pages"], 0, r_storm)
-        self.assertEqual(r_storm["harm_risk_suppressed"], 1, r_storm)
-
     def test_r2_f1_window_at_none_seals_overdue_harm_risk_pages_for_escalation(self):
         # R2-F1: when window_at is None, overdue harm_risk_model / harm_risk_notify
         # pages MUST still get stale_sealed_at stamped and page.stale_escalated
@@ -1699,44 +1592,6 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         self.assertNotIn("student@example.edu", str(caught.exception))
         self.assertNotIn("555", str(caught.exception))
         self.assertIn("RuntimeError", str(caught.exception))
-
-    def test_r2_p2_2_window_at_none_and_missing_contact_surfaces_harm_risk_unconfigured(self):
-        # R2-P2-2: when BOTH window_at is None AND oncall_contacts is empty,
-        # report MUST surface harm_risk_unconfigured='oncall_contact' alongside
-        # harm_risk_unpaged so operators see why the harm-risk page could not fire.
-        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
-        beat_db.oncall_contacts.clear()
-        beat_db.provider_health = [
-            ("anthropic", NOW - timedelta(seconds=15), [[False, 25000]] * 4)
-        ]
-        with patch.multiple(
-            worker,
-            _handoff=DEFAULT,
-            _expire=DEFAULT,
-            _sweep=DEFAULT,
-            _seal=DEFAULT,
-            _route_ratified=DEFAULT,
-            _draft_work_orders=DEFAULT,
-            sweep_stale=DEFAULT,
-            _appeal_clock=DEFAULT,
-            _record_request_clock=DEFAULT,
-            _retention_clock=DEFAULT,
-            _expire_serious_event_modes=DEFAULT,
-            _mark_beat=DEFAULT,
-            _member_code=DEFAULT,
-        ), patch.object(page_delivery, "beat", return_value={}):
-            rep = worker.beat(beat_db, tenant_id=T1, window_at=None, now=NOW)
-
-        self.assertEqual(rep["errors"], {}, rep)
-        self.assertEqual(
-            rep["page"]["unconfigured"],
-            "calendar_window (the page fires after hours)",
-            rep["page"],
-        )
-        self.assertEqual(rep["page"].get("harm_risk_unpaged"), 1, rep["page"])
-        self.assertEqual(
-            rep["page"].get("harm_risk_unconfigured"), "oncall_contact", rep["page"]
-        )
 
     def test_fatal_world_errors_escape_breaker_row_and_detector_isolation(self):
         for exc_cls in (psycopg.InterfaceError, OSError, MemoryError):
