@@ -1,14 +1,16 @@
 """The standing worker does not sleep while people wait for their text.
 
 A beat stops handing rows to the wire once `SEND_BUDGET_SECONDS` are spent. `run_forever` then slept the whole interval
-with the rest of the audience `queued`. It now starts the next beat at once, if the wire took somebody's message on the
-beat that stopped. The ways that can fail, each a witness below:
+with the rest of the audience `queued`. The budget such a beat spent now counts towards the interval, if the wire took
+somebody's message and gave no unsure answer. The ways that can fail, each a witness below:
 
   (1) it still sleeps with a tail waiting, or it never sleeps again once the tail is gone;
   (2) a wire that is down, or that refuses, turns the loop into a busy one;
-  (3) a beat that was not slept after was a short one;
+  (3) a beat starts sooner than the interval after the last one did, so what is bounded per beat (serious-event mode's
+      two ordinary notices above all) goes out faster than on a quiet day;
   (4) a stop is not read before the next beat starts;
-  (5) the reconnect backoff is skipped.
+  (5) the reconnect backoff is skipped;
+  (6) a provider that throttles gets no pause.
 
 The loop is the real `run_forever` over a real database. Time is virtual: a text, a connect and a sleep move it, and
 nothing else does. Fictional data only.
@@ -27,7 +29,7 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa: E402
-from packages.spine.notify.provider import SendNotAttempted, SendRefused  # noqa: E402
+from packages.spine.notify.provider import SendAmbiguous, SendNotAttempted, SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import wired_campus as wc  # noqa: E402
 
@@ -46,12 +48,13 @@ class TheStandingLoop(unittest.TestCase):
         self.conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(self.conn.close)
         self.ontology = wc.open_release(self.conn)
-        self.t, self.sent, self.log = 0.0, [], []
+        self.t, self.sent, self.log, self.starts = 0.0, [], [], []
         start = wc.db_now(self.conn)
         real = worker.beat
 
         def beat(*a, **kw):
             began = self.t
+            self.starts.append(began)
             out = real(*a, **kw)
             self.log.append(("beat", self.t - began))
             return out
@@ -64,7 +67,10 @@ class TheStandingLoop(unittest.TestCase):
         self.addCleanup(setattr, worker, "_STOPPING", False)
 
     def sleep(self, seconds):
-        """`_sleep_unless_stopped`, on the virtual clock. The run ends at its `self.sleeps`-th sleep."""
+        """`_sleep_unless_stopped`, on the virtual clock: nothing left to wait is no sleep. The run ends at its
+        `self.sleeps`-th sleep."""
+        if seconds <= 0:
+            return worker._stop_requested()
         self.log.append(("sleep", seconds))
         self.t += seconds
         return worker._stop_requested() or [k for k, _ in self.log].count("sleep") >= self.sleeps
@@ -74,9 +80,9 @@ class TheStandingLoop(unittest.TestCase):
         wc.approve(self.client, notice)
         return notice
 
-    def run_the_worker(self, wire, *, sleeps):
+    def run_the_worker(self, wire, *, sleeps, **kw):
         self.sleeps = sleeps
-        return worker.run_forever(db_util.DSN, tenant_id=T1, adapter=wire)
+        return worker.run_forever(db_util.DSN, tenant_id=T1, adapter=wire, **kw)
 
     def states(self, notice):
         return sorted(r[0] for r in wc.rows(self.conn, notice).values())
@@ -96,7 +102,7 @@ class TheStandingLoop(unittest.TestCase):
         return Wire()
 
     def test_the_whole_audience_is_texted_before_the_first_sleep(self):
-        """(1), (3)"""
+        """(1)"""
         notice = self.approved(8)
         self.run_the_worker(self.wire(10.0), sleeps=2)
         self.assertEqual(self.states(notice), ["dispatched"] * 8)
@@ -125,6 +131,38 @@ class TheStandingLoop(unittest.TestCase):
                 self.run_the_worker(wire, sleeps=3)
                 self.assertEqual([k for k, _ in self.log], ["beat", "sleep"] * 3, self.log)
                 self.assertGreaterEqual(self.log[0][1], SEND_BUDGET_SECONDS)  # the budget did run out
+
+    def test_no_beat_starts_sooner_than_the_interval_after_the_last_one(self):
+        """(3) At the shipped interval, and at a longer one: the budget is counted towards it, never past it."""
+        for interval, pauses in ((worker.BEAT_SECONDS, []), (50, [20.0, 20.0])):
+            with self.subTest(interval=interval):
+                notice = self.approved(8)
+                self.log.clear()
+                self.starts.clear()
+                self.run_the_worker(self.wire(10.0), sleeps=len(pauses) + 1, interval=interval)
+                self.assertEqual(self.states(notice), ["dispatched"] * 8)
+                self.assertEqual([s for k, s in self.log if k == "sleep"], [*pauses, interval])
+                gaps = [b - a for a, b in zip(self.starts, self.starts[1:])]
+                self.assertEqual(len(gaps), 2)
+                self.assertGreaterEqual(min(gaps), interval)
+
+    def test_a_wire_that_THROTTLES_gets_its_pause(self):
+        """(6) One answer in the beat is unsure, as a 429 is, and two texts are taken: the loop sleeps, then sends
+        the rest."""
+        notice = self.approved(5)
+        wire = self.wire(10.0)
+        real = wire.send
+
+        def send(**kw):
+            ref = real(**kw)
+            if len(self.sent) == 2:
+                raise SendAmbiguous("throttled by the provider, outcome not certain: HTTP 429")
+            return ref
+        wire.send = send
+        self.run_the_worker(wire, sleeps=2)
+        self.assertEqual(self.log, [("beat", 30.0), ("sleep", worker.BEAT_SECONDS),
+                                    ("beat", 20.0), ("sleep", worker.BEAT_SECONDS)])
+        self.assertEqual(self.states(notice), ["dispatched"] * 4 + ["outcome_ambiguous"])
 
     def test_a_stop_asked_while_sending_starts_no_further_beat(self):
         """(4)"""
