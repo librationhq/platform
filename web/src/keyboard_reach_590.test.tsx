@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { KEYBOARD_REACH_IDS, createKeyboardReachHarness } from './keyboard_reach_590.fixture'
 import { router } from './router'
+import './console/ConsoleShell' // before the first test: /console loads it on demand
 
 const originalFetch = window.fetch
 

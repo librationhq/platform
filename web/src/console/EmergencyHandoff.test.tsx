@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 import {
   EmergencyHandoff,
   HOLD_MS,

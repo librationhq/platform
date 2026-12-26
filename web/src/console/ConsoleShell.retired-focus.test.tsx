@@ -5,6 +5,7 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { at, deferred, response } from '../FrontDoor.fixture'
+import './ConsoleShell' // before the first test: /console loads it on demand
 import { CARD, CARD_NOTICE, CARD_REPORT, CONSOLE_READS, SELECTED_CONSOLE_READS } from '../a11y.fixtures'
 import { router } from '../router'
 

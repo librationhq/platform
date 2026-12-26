@@ -11,6 +11,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 import { Appeals, HOLD_MS, type OpenAppeal } from './Appeals'
 import { Drafts, SessionEnds, useSeatMemory } from './session'
 

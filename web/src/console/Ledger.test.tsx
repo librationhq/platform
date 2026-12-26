@@ -29,6 +29,7 @@ import { Ledger } from './Ledger'
 import type { CardLedger } from './Ledger'
 import { sentence } from './lexicon'
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 
 const CARD = '11111111-2222-4333-8444-555555555555'
 const E1 = 'aaaaaaaa-0000-4000-8000-000000000001'

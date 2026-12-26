@@ -44,6 +44,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import served from '../index.html?raw'
 import { router } from './router'
+import './console/ConsoleShell' // before the first test: /console loads it on demand
 
 const CAMPUS_SAFETY = '555-0199'
 

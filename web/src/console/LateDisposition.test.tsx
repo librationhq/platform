@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LateDisposition } from './LateDisposition'
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 
 const SESSION = { at: 'in' as const, who: { operator_id: 'fictional-operator',
   tenant_id: 'fictional-campus', handle: 'dean-rivera' } }

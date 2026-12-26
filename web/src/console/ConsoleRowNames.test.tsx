@@ -71,6 +71,7 @@ import { HOLD_MS, Holds } from './Holds'
 import type { CardHolds } from './Holds'
 import type { Quarantined } from './Quarantine'
 import { router } from '../router'
+import './ConsoleShell' // before the first test: /console loads it on demand
 
 const NOW = new Date('2026-11-30T12:00:00.000Z')
 const AT = '2026-11-30T11:00:00.000Z'
