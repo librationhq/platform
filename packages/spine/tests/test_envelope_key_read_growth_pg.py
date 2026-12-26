@@ -10,7 +10,7 @@ The failures, named first:
 
   * the look-up visits keys of other cards, so its cost follows the campus's age;
   * the same on a connection that lives long, as the worker's does: the server
-    then keeps one plan for all values, which `db_util.planned` cannot see;
+    then keeps one plan for all values, which `read_cost.planned` cannot see;
   * a key that has no card is not found again.
 
 Fictional data only.
@@ -20,7 +20,6 @@ from __future__ import annotations
 import pathlib
 import sys
 import unittest
-import uuid
 
 import psycopg
 
@@ -29,6 +28,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine.intake.damper import submit_report  # noqa: E402
 from packages.spine.store.envelope import ensure_envelope  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.read_cost import planned  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
 
@@ -127,7 +127,7 @@ class EnvelopeKeyReadGrowthPgTest(unittest.TestCase):
         for more, place in ((0, PLACES[1]), (1500, PLACES[2])):
             if more:
                 self._history(more)
-            card, reads = db_util.planned(
+            card, reads = planned(
                 lambda: self._file_and_retell(conn, place), KEYS)
             self.assertEqual(self._keys_of(card), [
                 ("anonymous", "ai_prose"), ("anonymous", "report_content")])

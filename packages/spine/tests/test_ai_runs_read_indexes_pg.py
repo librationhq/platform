@@ -36,6 +36,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from packages.spine.api.app import app  # noqa: E402
 from packages.spine.harm_risk_paging import sweep_harm_risk_pages  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.read_cost import planned  # noqa: E402
 from packages.spine.understand.pipeline import NO_INPUT_KIND  # noqa: E402
 from packages.spine.understand.spend import month_spend  # noqa: E402
 
@@ -145,7 +146,7 @@ class AiRunsReadIndexesPgTest(unittest.TestCase):
         conn = self._app()
 
         def one(relation, read):
-            answer, seen = db_util.planned(read, relation, "ai_runs")
+            answer, seen = planned(read, relation, "ai_runs")
             self.assertEqual(len(seen), 1, f"expected one read of {relation}")
             return answer, *seen[0]
 
