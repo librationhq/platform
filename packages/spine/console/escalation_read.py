@@ -162,15 +162,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.console.pages import ListPage, Place, read_page
 from packages.spine.notify.owed import SEAT_HOLDS
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
-# THE OPEN QUEUE, HIGH-NEED FIRST. The founder's page mark sorts to the top
-# (`high_need DESC`), then the person waiting longest (`opened_at ASC`) — the
-# most-at-risk, longest-unreached person is the first thing the seat meets.
-# `member_ref` is the stable final tiebreak so two reads render one order.
-_OPEN = """
+_ROW = """
 SELECT t.task_id, t.member_ref, t.notice_id, t.reason, t.high_need,
        t.opened_at,
        n.owner_ref, n.urgency, n.harm_correction, n.state,
@@ -184,9 +181,24 @@ LEFT JOIN spine.notices n
 LEFT JOIN spine.last_inch_holders h
        ON h.tenant_id = t.tenant_id AND h.task_id = t.task_id
       AND h.ended_at IS NULL
-WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
+WHERE t.tenant_id = %(t)s"""
+
+# THE OPEN QUEUE, HIGH-NEED FIRST. The founder's page mark sorts to the top
+# (`high_need DESC`), then the person waiting longest (`opened_at ASC`) — the
+# most-at-risk, longest-unreached person is the first thing the seat meets.
+# `member_ref` is the stable final tiebreak so two reads render one order.
+_OPEN = _ROW + """ AND t.resolved_at IS NULL
 ORDER BY t.high_need DESC, t.opened_at ASC, t.member_ref
 """
+
+# THE SAME ORDER FOR A PAGE, but the final tiebreak is the task's id: a page's
+# place travels in a URL and names no person.
+_OPEN_PLACES = """
+SELECT CASE WHEN t.high_need THEN 0 ELSE 1 END AS rank,
+       (extract(epoch FROM t.opened_at) * 1000000)::bigint AS moment,
+       t.task_id AS id
+FROM spine.restore_reach_tasks t
+WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL"""
 
 
 class Escalation(BaseModel):
@@ -266,10 +278,19 @@ class OpenEscalations(BaseModel):
     escalations: list[Escalation]
 
 
-def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
+class OpenEscalationsPage(OpenEscalations):
+    """The page of that queue which was asked for. Its list may be empty while
+    others are unreached: only `page.total` of 0 says that no one is."""
+
+    page: ListPage
+
+
+def read_escalations(conn, *, tenant_id: str,
+                     after: Place | None = None) -> OpenEscalations:
     """The open restore-reach tasks a named human must work, high-need first.
 
-    Read-only; opens no transaction. Returns every OPEN task for the tenant —
+    Read-only; opens no transaction. Returns every OPEN task for the tenant,
+    or the one page of them that starts after the place `after` —
     a RESOLVED task has been worked and drops out, which is what makes this
     the live queue rather than a history. Never raises `LookupError`: this is
     a seat-scoped read like `read_send_posture`, and its empty answer is a
@@ -294,9 +315,15 @@ def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
                 "tenant_id must be a valid UUID "
                 "(hyphenated, 32-hex, or braced)"
             ) from None
-        cur.execute(_OPEN, {"t": tenant_id})
-        rows = cur.fetchall()
-    return OpenEscalations(escalations=[
+        if after is None:
+            cur.execute(_OPEN, {"t": tenant_id})
+            rows, page = cur.fetchall(), None
+        else:
+            rows, page = read_page(
+                cur, open_rows=_OPEN_PLACES,
+                body=_ROW + " AND t.task_id = cut.id",
+                params={"t": tenant_id}, after=after)
+    tasks = [
         Escalation(
             task_id=str(task_id),
             member_ref=member_ref, notice_id=str(notice_id), reason=reason,
@@ -308,4 +335,7 @@ def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
             ack_due=ack_due)
         for (task_id, member_ref, notice_id, reason, high_need, opened_at,
              owner_ref, urgency, harm_correction, state, holding_id, held_by,
-             basis, held_since, ack_due) in rows])
+             basis, held_since, ack_due) in rows]
+    if page is None:
+        return OpenEscalations(escalations=tasks)
+    return OpenEscalationsPage(escalations=tasks, page=page)
