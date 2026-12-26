@@ -31,6 +31,7 @@ from packages.spine.route.apply import override
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as loop
 from packages.spine.triage.ratify import ratify
+from packages.spine.understand import pipeline
 
 T1 = loop.T1
 NOW = loop.NOW
@@ -485,6 +486,71 @@ class TheQuestion(Campus, unittest.TestCase):
             for t in threads:
                 t.join(120)
 
+    def test_a_worker_that_still_thinks_holds_up_no_draft(self):
+        """The pass of the older worker goes on after its card has landed with
+        a person (D-137). She carries the card on, and the newer worker routes
+        it: the draft is there at that pass, not when the thinking ends."""
+        thinking, go_on = threading.Event(), threading.Event()
+        self.addCleanup(go_on.set)
+        mind = self._understanding()
+
+        def slow(step, *how):
+            if step == "u7":
+                thinking.set()
+                go_on.wait(900)     # held open by the test, not by time
+            return mind.call(step, *how)
+        card = self._report("No power, and a slow mind.")
+        newer = self._worker()
+        older = threading.Thread(
+            target=worker._understand, args=(self.worker,),
+            kwargs={"tenant_id": T1, "now": NOW,
+                    "understanding": mind._replace(call=slow)})
+        with mock.patch.dict(pipeline.BUDGETS, {
+                "card_landing_seconds": 3, "first_progress_seconds": 900,
+                "hard_timeout_seconds": 900}):
+            older.start()
+            self.assertTrue(thinking.wait(300))
+            for _ in range(900):
+                if self._axes(card)[0] == "triage_review":
+                    break
+                time.sleep(.2)
+            ratify(self.conn, tenant_id=T1, card_id=card,
+                   issue_class="utility.electric_power", entity_ref=loop.HALL,
+                   urgency="critical", safety_adjacent=True, actor_ref=SEAT,
+                   reason="the hall is dark")
+            out, still = self._pass(newer), older.is_alive()
+            during = self._drafts(card)
+            go_on.set()
+            older.join(300)
+        self._pass(newer)
+        self.assertTrue(still)
+        self.assertEqual(during, [("draft", "critical", True, loop.DESK, 0)],
+                         out["ratified"])
+        self.assertEqual(self._drafts(card), during)
+
+    def test_a_session_that_dies_while_it_drafts_frees_the_card(self):
+        card, dying, other = self._routed(), self._worker(), self._worker()
+        meanwhile = []
+
+        def dies(conn, **how):
+            if conn is dying:
+                meanwhile.append(self._redraft(other))
+                conn.pgconn.finish()    # no unlock can be sent any more
+                raise Killed("the process is gone")
+            return real(conn, **how)
+        real = worker.assess_and_draft
+        with mock.patch.object(worker, "assess_and_draft", dies):
+            with contextlib.suppress(BaseException):
+                self._redraft(dying)
+            self.assertEqual([[f["card_id"] for f in out["failures"]]
+                              for out in meanwhile], [[card]])
+            self.assertEqual(self._drafts(card), [])
+            for _ in range(100):    # the server notices it on its own time
+                if self._redraft(other)["drafted"]:
+                    break
+                time.sleep(.1)
+        self.assertEqual(len(self._drafts(card)), 1)
+
     # ── the class of the lost draft ────────────────────────────────────
     def test_distress_raises_the_class_as_the_first_try_would(self):
         sealed = self._routed(intake_distress=True)
@@ -620,12 +686,13 @@ class TheQuestion(Campus, unittest.TestCase):
     def test_a_seated_card_with_nobody_left_is_recorded_once_and_left(self):
         card = self._lost_after_its_seat()
         lost = worker._lost_draft
-        with mock.patch.object(worker, "_lost_draft", lambda conn, **how: {
-                **lost(conn, **how), "entities": [loop.ANNEX]}):
-            for _ in range(3):
-                self.assertEqual(self._redraft(),
-                                 {"drafted": 0, "failures": []})
-        self._left_alone(card, looks=2)
+        with mock.patch.object(worker, "OWED_DRAFT_REST_S", 0):
+            with mock.patch.object(worker, "_lost_draft", lambda conn, **how: {
+                    **lost(conn, **how), "entities": [loop.ANNEX]}):
+                for _ in range(3):
+                    self.assertEqual(self._redraft(),
+                                     {"drafted": 0, "failures": []})
+            self._left_alone(card, looks=2)
 
     def test_a_day_of_failing_seals_little(self):
         """24 hours on a moved clock, a pass every minute, after two hours
@@ -711,14 +778,56 @@ class TheQuestion(Campus, unittest.TestCase):
                          0)
 
     def test_a_card_that_ends_the_worker_ends_it_seldom(self):
-        """Nothing is written when a try kills the process, so a card without
-        a trace waits until the process has proved itself."""
-        old, young = self._routed(ago=3600), self._routed(ago=60)
-        for lived, owed in ((5, (False, False)), (100, (False, True)),
-                            (500, (False, True)), (700, (True, True))):
-            with self.subTest(lived=lived), mock.patch.object(
-                    worker, "_undisturbed_since", time.monotonic() - lived):
-                self.assertEqual((self._owed(old), self._owed(young)), owed)
+        """Nothing is written when a try kills the process, so a card waits
+        until the process has proved itself, whatever earlier tries wrote."""
+        for tries in (0, 1, 13):
+            old, young = [self._routed(ago=ago, tries=tries, tried_ago=5000)
+                          for ago in (3600, 60)]
+            for lived, owed in ((5, (False, False)), (100, (False, True)),
+                                (500, (False, True)), (700, (True, True))):
+                with self.subTest(tries=tries, lived=lived), \
+                        self._lived(lived):
+                    self.assertEqual(
+                        (self._owed(old), self._owed(young)), owed)
+
+    def _lived(self, seconds):
+        return mock.patch.object(worker, "_undisturbed_since",
+                                 time.monotonic() - seconds)
+
+    def test_a_card_that_ends_each_worker_costs_the_others_nothing(self):
+        """Its audience was sealed once; each later try ends the process
+        before it has written anything. Three starts of the worker."""
+        bad = self._routed(ago=3600, tries=1, tried_ago=3500)
+        real = worker._draft_again
+
+        def ends(conn, *, card_id, **how):
+            if card_id == bad:
+                raise Killed("the process is gone")
+            return real(conn, card_id=card_id, **how)
+
+        def mark():
+            return self._sql("SELECT last_beat_at FROM spine.tenants "
+                             "WHERE tenant_id = %s", T1)[0][0]
+        with mock.patch.object(worker, "_draft_again", ends):
+            for start in range(3):
+                with self.subTest(start=start):
+                    self.worker.close()
+                    self.worker = self._worker()
+                    before, lost = mark(), self._routed(ago=60, tries=1)
+                    with self._lived(5):
+                        new = self._report(f"No power, call {start}.")
+                        out = self._pass()
+                    self.assertEqual(
+                        (out["errors"], out["understanding"]["drafted"],
+                         "owed_draft" in out), ({}, 1, False))
+                    self.assertNotEqual(mark(), before)
+                    with self._lived(100):
+                        self.assertEqual(self._pass()["owed_draft"],
+                                         {"drafted": 1, "failures": []})
+                    with self._lived(700), self.assertRaises(Killed):
+                        self._pass()
+                    self.assertEqual([len(self._drafts(c)) for c in
+                                      (new, lost, bad)], [1, 1, 0])
 
     def test_a_card_that_ends_the_beat_ends_it_seldom(self):
         """An error of the world leaves the beat, and `run_forever` starts

@@ -785,9 +785,10 @@ def _draft_once(conn, *, tenant_id: str, card_id: str, draft=None, **how) -> dic
     first. `assess_and_draft` drafts again when it is called again, and since
     `_redraft_owed` a second worker (two overlap at every deploy) can be on a
     card this one has just routed. So each caller drafts under the card's lease
-    and asks the record first; a card already drafted answers like a card with
-    nobody to tell: no notice from this call. `draft` drafts in its place."""
-    with _card_lease(conn, tenant_id, card_id):
+    for drafting and asks the record first; a card already drafted answers like
+    a card with nobody to tell: no notice from this call. `draft` drafts in its
+    place."""
+    with _card_lease(conn, tenant_id, card_id, "draft"):
         with conn.cursor() as cur:
             cur.execute("SELECT " + _DRAFTED_SINCE + " FROM (SELECT "
                         "%s::uuid AS tenant_id, %s::uuid AS card_id) c "
@@ -2254,9 +2255,9 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
 #: one at every try: at most 33 on the first day, 23 on each later one.
 OWED_DRAFT_REST_S = 60
 #: A try that ends the worker, or the beat, before the snapshot leaves no trace
-#: on the record. So a card without a trace is tried only when this process has
-#: gone on undisturbed for half as long as the card is routed, or this long:
-#: such a card ends the worker every ten minutes at worst, not at every beat.
+#: on the record. So a card is tried only when this process has gone on
+#: undisturbed for half as long as the card is routed, or this long: a card
+#: that ends the worker does so every ten minutes at worst, not at every beat.
 OWED_DRAFT_PROOF_S = 600
 _undisturbed_since = time.monotonic()
 
@@ -2289,11 +2290,11 @@ _OWED_DRAFTS = (
     "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
     "AND a.audience_idx = 0 AND (a.status = 'discharged' "
     "OR a.status = 'unserved' AND c.resolve = 'verified_resolved')) "
-    "AND CASE WHEN n.tries = 0 THEN %(lived)s >= LEAST(%(proof)s, "
+    "AND %(lived)s >= LEAST(%(proof)s, "
     "extract(epoch FROM now() - r.created_at) / 2) "
-    "ELSE n.tries = 1 OR now() - n.last >= make_interval(secs => "
+    "AND (n.tries < 2 OR now() - n.last >= make_interval(secs => "
     "%(rest)s * 2 ^ LEAST(n.tries - 2, "
-    "CASE WHEN n.tries > 12 THEN 6 ELSE 4 END)) END "
+    "CASE WHEN n.tries > 12 THEN 6 ELSE 4 END))) "
     "ORDER BY random() LIMIT %(limit)s")
 
 

@@ -1247,7 +1247,7 @@ def _gated(claims: dict) -> bool:
 
 
 @contextlib.contextmanager
-def _card_lease(conn, tenant_id: str, card_id: str):
+def _card_lease(conn, tenant_id: str, card_id: str, act: str = "understand"):
     """§5.3's create LEASE, applied to the understand pass: **one writer
     per card, ACROSS CONNECTIONS.**
 
@@ -1292,6 +1292,11 @@ def _card_lease(conn, tenant_id: str, card_id: str):
 
     Sequential re-runs are unaffected: the lease excludes CONCURRENT
     passes only, so a degraded run followed by a re-run still works.
+
+    2026-12-27: `act` names what is leased, and two acts do not exclude each
+    other. Drafting (`worker.py::_draft_once`) has a lease of its own: a pass
+    holds this one until its last model call has ended, long after its card
+    has landed with a person (D-137), who may have carried it on by then.
     """
     # **AUTOCOMMIT IS A PRECONDITION, ENFORCED AT THE DOOR.** A door
     # measured what happens without it, on psycopg3's DEFAULT
@@ -1348,13 +1353,13 @@ def _card_lease(conn, tenant_id: str, card_id: str):
             "caller opened makes the card LEASE unreleasable on error — "
             "the lock would survive and refuse every later pass on this "
             "card until the connection is closed")
-    key = f"understand:{tenant_id}:{card_id}"
+    key = f"{act}:{tenant_id}:{card_id}"
     with conn.cursor() as cur:
         cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
                     (key,))
         if not cur.fetchone()[0]:
             raise ValueError(
-                f"an understand pass is already running on card {card_id!r} "
+                f"another {act} pass is already running on card {card_id!r} "
                 "— §5.3's create LEASE is one writer per card, ever; a "
                 "second concurrent pass would seal a second outcome into a "
                 "store that cannot repair it")
