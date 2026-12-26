@@ -1,15 +1,15 @@
-"""An approved notice does not wait for the beat's reports to be read.
+"""An approved URGENT notice does not wait for the beat's reports to be read.
 
 One beat is one thread, and understanding reads up to `CARDS_PER_BEAT` reports, each three model rounds, so a notice a
-human approved waited for all of them. The beat's two sending organs (the expiry, then the dispatch) now also run
-before the first card and between cards. The ways that can fail, each a witness below:
+human approved waited for all of them. The dispatch now also runs before the first card and between cards, for harm
+corrections and life-safety notices alone. The ways that can fail, each a witness below:
 
   (1) the notice still waits: approved before the beat, or while a report is read;
   (2) a later pass keeps the first pass's send clock or budget, and a second worker steals its live calls;
   (3) several passes together send for longer than one did, and the pages and the reports behind them wait;
   (4) a long fan-out begun early leaves nothing for an urgent notice approved while the reports were read;
-  (5) an early pass FAILS rows past the not-attempted bound which this same beat still has seconds to send;
-  (6) something is sent on a pass whose expiry did not run first;
+  (5) an early pass FAILS rows past the not-attempted bound which this same beat still has seconds, or a wire, to send;
+  (6) an early pass takes a notice whose own clock has run out, or the expiry's work stands before the reading;
   (7) a freeze is sealed once per pass, or its lifting is not met on the same beat;
   (8) a beat with nothing to read does the work twice;
   (9) one failure is told once per pass, or the two reports do not read as one;
@@ -18,7 +18,10 @@ before the first card and between cards. The ways that can fail, each a witness 
  (12) what a pass reads before its first text is taken from the next pass too, and on a slow campus nobody is texted for
       as long as reports keep coming;
  (13) what is counted once a beat is counted once a pass: the two ordinary notices a live serious event lets through for
-      its zone, the ride-back asks, the provider's lookup of an unknown send.
+      its zone, the ride-back asks, the provider's lookup of an unknown send;
+ (14) an early pass arms, claims or sends an ORDINARY notice (what that costs an urgent one, and what a broken send does
+      to the reading: `test_notice_before_understanding_attack_r1.py`);
+ (15) a notice whose row or card another session holds keeps the reports from being read.
 
 Every act is `worker.beat` or a console route. The model and the wire are in-process stubs, and time is virtual: it moves
 only when a model round or a text says it took time, so no witness depends on how fast this machine is. Fictional data only.
@@ -37,6 +40,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.notify import provider  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.budget import (EARLY_SEND_SECONDS, SEND_BUDGET_SECONDS,  # noqa: E402
                                           SendBudget)
@@ -59,6 +63,7 @@ class ReadingAndSending(unittest.TestCase):
         """A fresh campus for each witness: a beat meets every notice and every report on the desk."""
         self.addCleanup(db_util.stop_db)
         db_util.start_db()
+        self.addCleanup(worker._SEND_CUT.clear)
         self.enterContext(mock.patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN, SPINE_TENANT_ID=T1,
                                           SPINE_SESSION_SECRET="test-session-secret"))
         from fastapi.testclient import TestClient
@@ -195,7 +200,7 @@ class ReadingAndSending(unittest.TestCase):
 
     # ── (3), (4) the budget over every pass ────────────────────────────
     def test_every_pass_together_sends_no_longer_than_ONE_did_and_an_urgent_notice_keeps_its_share(self):
-        big, _ = self.approved(130, urgency="elevated")
+        big, _ = self.approved(130)
         urgent, phones = self.drafted(3, urgency="critical")
         self.reports(3)
         self.on_call[CARD_CALLS + 1] = lambda: wc.approve(self.client, urgent)
@@ -298,7 +303,7 @@ class ReadingAndSending(unittest.TestCase):
         before, began = len(self.sent), self.calls
         with mock.patch.object(worker, "_dispatch", wraps=worker._dispatch) as dispatch:
             out = self.beat()
-        self.assertEqual(dispatch.call_count, 4)
+        self.assertEqual(dispatch.call_count, 3)
         self.assertEqual(out["understanding"]["understood"], 3)
         at = {to: calls - began for to, _, calls in self.sent[before:]}
 
@@ -345,16 +350,53 @@ class ReadingAndSending(unittest.TestCase):
         self.assertEqual(len({to for to, _, _ in self.sent}), 60, "somebody was texted twice")
         self.assertEqual(len(self.sent), 60)
 
-    # ── (6) the expiry before every send ───────────────────────────────
-    def test_the_expiry_runs_before_the_dispatch_on_EVERY_pass(self):
-        notice, _ = self.drafted(1)
-        self.reports(3)
-        self.on_call[1] = lambda: wc.approve(self.client, notice)
-        order = []
-        with mock.patch.object(worker, "_expire", side_effect=lambda *a, **k: order.append("expire") or {}), \
-                mock.patch.object(worker, "_dispatch", side_effect=lambda *a, **k: order.append("dispatch") or {}):
-            self.beat()
-        self.assertEqual(order, ["expire", "dispatch"] * 3)
+    def test_an_early_pass_never_fails_a_row_because_the_wire_is_down_this_beat_asks_it_again(self):
+        """Three people have waited past the bound. The wire is still down when the beat begins, and back when the first
+        report is read."""
+        case, down = self, [True]
+
+        class Wire:
+            wire = "fake"
+
+            def send(self, **kwargs):
+                return case.send(**kwargs)
+
+            def open_send(self, **kwargs):
+                if down:
+                    raise provider.SendNotAttempted("the wire cannot be reached")
+                return provider._Later(case, kwargs)
+        notice, _ = self.approved(3)
+        beat = functools.partial(worker.beat, self.conn, tenant_id=T1, adapter=Wire(), understanding=self.mind)
+        beat()
+        self.assertEqual(self.states(notice), ["queued"] * 3)
+        self.t += send_mod.NOT_ATTEMPTED_BOUND.total_seconds() + 60
+        self.reports(1)
+        self.on_call[1] = down.clear
+        out = beat()
+        self.assertEqual(self.states(notice), ["dispatched"] * 3)
+        self.assertNotIn("dispatch", out["errors"])
+
+    # ── (6) the notice's own clock ─────────────────────────────────────
+    def test_an_early_pass_takes_no_notice_past_its_clock_and_the_expiry_runs_ONCE_before_the_last(self):
+        self.send_s = 1.0
+        over, _ = self.approved(40)
+        self.beat()
+        self.assertEqual(self.states(over).count("queued"), 10)
+        self.conn.execute("UPDATE spine.notices SET expiry = clock_timestamp() WHERE tenant_id = %s AND notice_id = %s",
+                          (T1, over))
+        self.approved(1)
+        self.reports(2)
+        order, began, texts = [], self.calls, len(self.sent)
+
+        def seen(name, real):
+            return lambda *a, **kw: order.append((name, self.calls - began)) or real(*a, **kw)
+        with mock.patch.object(worker, "_expire", seen("expire", worker._expire)), \
+                mock.patch.object(worker, "_dispatch", seen("dispatch", worker._dispatch)):
+            out = self.beat()
+        self.assertEqual(order, [("dispatch", 0), ("expire", 2 * CARD_CALLS), ("dispatch", 2 * CARD_CALLS)])
+        self.assertEqual([calls - began for _, _, calls in self.sent[texts:]], [0])
+        self.assertEqual(out["lifecycle"]["expired"], 1)
+        self.assertEqual(self._refusals(over), 0, "a pass before the expiry met it and sealed a refusal")
 
     def test_a_notice_whose_clock_runs_out_while_a_report_is_read_reaches_nobody_after_it(self):
         self.send_s = 1.0
@@ -382,7 +424,9 @@ class ReadingAndSending(unittest.TestCase):
         self.freeze(True)
         self.reports(2)
         before = len(self.sent)
-        out = self.beat()
+        with mock.patch.object(worker, "_dispatch", wraps=worker._dispatch) as dispatch:
+            out = self.beat()
+        self.assertEqual(dispatch.call_count, 2, "a refused notice was tried again before the last pass")
         self.assertEqual(len(self.sent), before, "a pass sent under a freeze")
         self.assertEqual(self._refusals(half), 1)
         self.assertEqual(len(out["dispatch"]["refused"]), 1)
@@ -398,33 +442,103 @@ class ReadingAndSending(unittest.TestCase):
         notice, _ = self.approved(1)
         with mock.patch.object(worker, "_dispatch", wraps=worker._dispatch) as dispatch, \
                 mock.patch.object(worker, "_expire", wraps=worker._expire) as expire, \
-                mock.patch.object(worker, "_approved_notices", wraps=worker._approved_notices) as look:
+                mock.patch.object(worker, "_urgent_waiting", wraps=worker._urgent_waiting) as look:
             self.beat()
         self.assertEqual((dispatch.call_count, expire.call_count, look.call_count), (1, 1, 0))
         self.assertEqual(self.states(notice), ["dispatched"])
 
-    def test_reports_with_nothing_approved_cost_ONE_more_pass_however_many_they_are(self):
+    def test_reports_with_nothing_URGENT_approved_cost_no_further_pass(self):
+        notice, _ = self.approved(1, urgency="elevated")
         self.reports(4)
         with mock.patch.object(worker, "_dispatch", wraps=worker._dispatch) as dispatch:
             self.beat()
-        self.assertEqual(dispatch.call_count, 2)
+        self.assertEqual(dispatch.call_count, 1)
+        self.assertEqual(self.states(notice), ["dispatched"])
+
+    # ── (14) an ordinary notice ────────────────────────────────────────
+    def test_an_early_pass_leaves_every_ORDINARY_notice_as_it_found_it(self):
+        """One has people left over from an earlier beat, one was armed under a freeze and is refused since, one is new.
+        An urgent notice goes out before the first report; when that report is read the three stand as they stood."""
+        self.send_s = 1.0
+        over, _ = self.approved(33, urgency="elevated")
+        self.beat()
+        self.assertEqual(self.states(over).count("queued"), 3)
+        self.freeze(True)
+        armed, _ = self.approved(1, urgency="elevated")
+        self.beat()
+        self.freeze(False)
+        new, _ = self.approved(1, urgency="elevated")
+        urgent, _ = self.approved(1, urgency="critical")
+        self.reports(1)
+
+        def stand():
+            return self.conn.execute(
+                "SELECT n.notice_id::text, n.state, n.expiry, (SELECT json_agg(o ORDER BY o.outbox_id) FROM spine.outbox o "
+                "WHERE o.tenant_id = n.tenant_id AND o.payload_ref->>'notice_id' = n.notice_id::text), "
+                "(SELECT json_agg(d ORDER BY d.delivery_id) FROM spine.delivery_projections d "
+                "WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id) FROM spine.notices n "
+                "WHERE n.tenant_id = %s AND n.notice_id = ANY(%s::uuid[]) ORDER BY 1", (T1, [over, armed, new])).fetchall()
+        before, then = stand(), []
+        self.on_call[self.calls + 1] = lambda: then.append((self.states(urgent), stand()))
+        self.beat()
+        self.assertEqual(then[0][0], ["dispatched"])
+        self.assertEqual(then[0][1], before)
+        self.assertEqual(self.states(over) + self.states(armed) + self.states(new), ["dispatched"] * 35)
+
+    # ── (15) a row somebody else holds ─────────────────────────────────
+    def test_a_notice_another_session_HOLDS_does_not_keep_the_reports_from_being_read(self):
+        """Its row, then its card, held from before the beat until the first report is being read."""
+        self.conn.execute("SET lock_timeout = '3s'")  # red instead of a hang
+        for table, key in (("notices", "notice_id"), ("cards", "card_id")):
+            with self.subTest(held=table):
+                notice, _ = self.approved(1)
+                row = self.conn.execute(f"SELECT {key} FROM spine.notices WHERE tenant_id = %s AND notice_id = %s",
+                                        (T1, notice)).fetchone()[0]
+                other = psycopg.connect(db_util.DSN)
+                self.addCleanup(other.close)
+                other.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                other.execute(f"SELECT 1 FROM spine.{table} WHERE tenant_id = %s AND {key} = %s FOR UPDATE", (T1, row))
+                self.reports(3)
+                began, texts = self.calls, len(self.sent)
+                self.on_call[began + 1] = other.rollback
+                out = self.beat()
+                self.assertEqual(out["understanding"]["understood"], 3)
+                self.assertEqual([calls - began for _, _, calls in self.sent[texts:]], [CARD_CALLS],
+                                 "it did not go out as soon as it was free")
 
     # ── (9) one report, one error ──────────────────────────────────────
     def test_a_pass_that_fails_the_same_way_is_told_once_and_the_reading_goes_on(self):
         self.reports(2)
         with mock.patch.object(worker, "_dispatch", side_effect=RuntimeError("the drive broke")), \
-                mock.patch.object(worker, "_approved_notices", side_effect=RuntimeError("the look broke")):
+                mock.patch.object(worker, "_urgent_waiting", side_effect=RuntimeError("the look broke")):
             out = worker.beat(self.conn, tenant_id=T1, adapter=self, understanding=self.mind)
         self.assertEqual(out["understanding"]["understood"], 2)
         self.assertEqual(out["errors"]["dispatch"],
-                         "approved notices: RuntimeError: the look broke; RuntimeError: the drive broke")
+                         "urgent notices: RuntimeError: the look broke; RuntimeError: the drive broke")
+
+    def test_an_early_pass_that_fails_is_told_once_beside_the_last_one_and_the_reading_goes_on(self):
+        self.approved(1)
+        self.reports(2)
+        with mock.patch.object(worker, "_dispatch", side_effect=RuntimeError("the drive broke")) as dispatch:
+            out = worker.beat(self.conn, tenant_id=T1, adapter=self, understanding=self.mind)
+        self.assertEqual((dispatch.call_count, out["understanding"]["understood"]), (2, 2))
+        self.assertEqual(out["errors"]["dispatch"], "RuntimeError: the drive broke")
 
     def test_a_connection_that_dies_in_an_early_pass_leaves_the_beat(self):
+        self.approved(1)
         self.reports(1)
         with mock.patch.object(worker, "_dispatch", side_effect=psycopg.InterfaceError("gone")):
             with self.assertRaises(psycopg.InterfaceError):
                 worker.beat(self.conn, tenant_id=T1, adapter=self, understanding=self.mind)
         self.assertEqual(self.calls, 0)
+        # the next beat reads first; it comes back, so the one after it sends first again
+        for at in (CARD_CALLS, 0):
+            if at == 0:
+                self.approved(1)
+                self.reports(1)
+            began = self.calls
+            self.beat()
+            self.assertEqual(self.sent[-1][2] - began, at)
 
     # ── (10) a stop ────────────────────────────────────────────────────
     def test_a_stop_asked_while_a_report_is_read_sends_nothing_more(self):

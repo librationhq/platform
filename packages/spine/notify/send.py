@@ -893,6 +893,12 @@ def _budget_stopped(budget) -> bool:
     return callable(stopped_fn) and bool(stopped_fn())
 
 
+def _yields(budget) -> bool:
+    """True iff a later pass of the same beat follows (`SendBudget.yields`)."""
+    ask = getattr(budget, "yields", None)
+    return callable(ask) and ask() is True
+
+
 def _handing_over(budget) -> None:
     """Tell `budget` that a row goes to the wire now (`SendBudget.sending`);
     a budget of another make is told nothing."""
@@ -2145,7 +2151,6 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     notice_id=str(notice_id),
                     lease_id=thaw_lease_id,
                     **({"fictional_only": True} if fictional_only else {}))
-            _handing_over(budget)
             try:
                 wire_open = opened(seam, **kwargs)
             except SendRefused as exc:
@@ -2153,7 +2158,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             except SendNotAttempted as exc:
                 unreachable = str(exc)
         if wire_open is None and refused is None:
-            if due_since + NOT_ATTEMPTED_BOUND <= send_clock:
+            if (due_since + NOT_ATTEMPTED_BOUND <= send_clock
+                    and not _yields(budget)):
                 # PAST THE BOUND: a queued row holds an ordinary person's
                 # follow-up open for as long as it waits (restore_reach.py),
                 # so a wire that stays unreachable fails it, by the edges the
@@ -2198,6 +2204,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         try:
             if refused is not None:
                 raise SendRefused(refused)
+            _handing_over(budget)
             ref = wire_open.send()
         except SendRefused as exc:
             counts["failed"] += 1
