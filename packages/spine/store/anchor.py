@@ -1243,6 +1243,30 @@ def _refuse_if_signed(mismatched, ca_path: str | None) -> None:
             "checkpoint is signed over it")
 
 
+#: Signed rows with no token that one owed row names in the log, at most.
+_NAMED = 100
+
+
+def _name_rows_without_a_token(cur, tenant_id: str, unmatched: list) -> None:
+    """Log the signed rows with no token at all, as the whole reading does:
+    the first `_NAMED` by id, the rest by number. The server knows them by the
+    token's length and opens none. `_with_tokens` names those over no root of
+    the chain itself; a token that is broken is named only there."""
+    cur.execute("SELECT checkpoint_id::text, seq_from, seq_to, tsa1_ref, "
+                "count(*) OVER () FROM spine.checkpoints WHERE tenant_id = %s "
+                "AND coalesce(octet_length(tsa1_ref), 0) = 0 "
+                "AND checkpoint_id <> ALL(%s::uuid[]) "
+                "ORDER BY seq_to DESC, seq_from, checkpoint_id LIMIT %s",
+                (tenant_id, [row[0] for row in unmatched], _NAMED))
+    rows = cur.fetchall()
+    for checkpoint_id, seq_from, seq_to, token, _all in rows:
+        log.warning("ignoring malformed checkpoint %r over seq %r..%r: %s",
+                    checkpoint_id, seq_from, seq_to, _decode_token(token)[1])
+    if rows and rows[0][-1] > len(rows):
+        log.warning("ignoring %d more malformed checkpoints with no token",
+                    rows[0][-1] - len(rows))
+
+
 def _with_tokens(cur, tenant_id: str, rows: list):
     """`Chain.unmatched`'s rows with their tokens, read a hundred at a time;
     a malformed one is logged and left out."""
@@ -1452,8 +1476,10 @@ def checkpoint_tenant(
                         _ca_path=ca_path):
                     return None  # the head is already under a verified tenant row
                 if chain is not None:
-                    _refuse_if_signed(_with_tokens(
-                        cur, tenant_id, chain.unmatched()), ca_path)
+                    unmatched = chain.unmatched()
+                    _name_rows_without_a_token(cur, tenant_id, unmatched)
+                    _refuse_if_signed(
+                        _with_tokens(cur, tenant_id, unmatched), ca_path)
                 else:
                     _signed_rows_still_match(
                         cur, tenant_id, rows, trusted_ca_pem=trusted_ca_pem,

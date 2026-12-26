@@ -13,11 +13,13 @@ snapshot the new rows are read in, the server hashes the columns this module
 has read (each event's seq, row_hash and card; each signed row's range and
 root) up to where we stand, and sends 32 bytes. They are the hash of what we
 read, or the memory is thrown away and the chain is read from its start again
-in the same beat, as every beat did before this module. So a rewrite at rest is
-refused in the same beat and in the same words, however it was made: nothing
-here asks whether a trigger, a function or a counter was touched. And in the
-same statement it counts the events with no bound at all: as many as were read,
-or a row is on no page, and nothing is signed.
+in the same beat, as every beat did before this module. Each column goes into
+the hash behind its own length, and a missing one behind a length no column
+has (`_fields`), so two different histories never give the same bytes. So a
+rewrite at rest is refused in the same beat and in the same words, however it
+was made: nothing here asks whether a trigger, a function or a counter was
+touched. And in the same statement it counts the events with no bound at all:
+as many as were read, or a row is on no page, and nothing is signed.
 
 Signatures are not remembered: a row over no root of the chain is asked for
 its token again on every call that owes one, as before.
@@ -48,7 +50,7 @@ from packages.spine.tenancy import assert_session_tenant
 #: Events in one page of a reading, signed rows in one fetch.
 PAGE = 5000
 #: Events in one block of a `ReadHash`: the most the server gathers before it
-#: hashes (3 MB here), however long the history is.
+#: hashes (3.4 MB here), however long the history is.
 BLOCK = 50_000
 LOWEST = -(2 ** 63)
 
@@ -81,22 +83,37 @@ class ReadHash:
         return done.digest()
 
 
+def _fields(*columns: bytes | None) -> bytes:
+    """The bytes of a row under a hash: each column behind its own length, -1
+    for one that is missing. So the bytes of many rows, one after the other,
+    can be cut back into rows and columns in one way only. `_sql_fields`
+    writes the same."""
+    return b"".join((-1 if c is None else len(c)).to_bytes(4, "big", signed=True)
+                    + (c or b"") for c in columns)
+
+
+def _sql_fields(*columns: str) -> str:
+    return " || ".join(f"int4send(coalesce(octet_length({c}), -1)) || "
+                       f"coalesce({c}, ''::bytea)" for c in columns)
+
+
 #: What `ReadHash.digest` is, over `_told`'s bytes of the rows as they stand
 #: now. Its parameters: `ReadHash.ranges()`, the tenant.
 _EVENTS_HASH = (
     "SELECT sha256(string_agg(h, ''::bytea ORDER BY lo)) FROM "
     "unnest(%s::bigint[], %s::bigint[]) AS b(lo, hi) CROSS JOIN LATERAL "
-    "(SELECT sha256(string_agg(int8send(seq) || "
-    "int4send(octet_length(row_hash)) || row_hash || "
-    "coalesce(uuid_send(card_id), ''::bytea), ''::bytea ORDER BY seq)) AS h "
+    "(SELECT sha256(coalesce(string_agg("
+    + _sql_fields("int8send(seq)", "row_hash", "uuid_send(card_id)") +
+    ", ''::bytea ORDER BY seq), ''::bytea)) AS h "
     "FROM spine.events WHERE tenant_id = %s AND seq >= lo AND seq <= hi) AS x")
 #: Ordered by the id's bytes, which no index is: by the id itself the planner
 #: walks its index and fetches a page for every row.
 _SIGNED_HASH = (
-    "SELECT sha256(coalesce(string_agg(uuid_send(checkpoint_id) || "
-    "int8send(seq_from) || int8send(seq_to) || root_hash, ''::bytea ORDER BY "
-    "uuid_send(checkpoint_id)), ''::bytea)) FROM spine.checkpoints WHERE "
-    "tenant_id = %s")
+    "SELECT sha256(coalesce(string_agg("
+    + _sql_fields("uuid_send(checkpoint_id)", "int8send(seq_from)",
+                  "int8send(seq_to)", "root_hash") +
+    ", ''::bytea ORDER BY uuid_send(checkpoint_id)), ''::bytea)) FROM "
+    "spine.checkpoints WHERE tenant_id = %s")
 #: (the oldest transaction still running, the events we read as they stand
 #: now, every signed row as it stands now, the number of events with no bound:
 #: as many as were read, or a row was on no page)
@@ -145,8 +162,8 @@ def _root(front: list, node) -> bytes:
 
 def _told(seq: int, row_hash: bytes, card) -> bytes:
     """One event as `_EVENTS_HASH` hashes it."""
-    return (seq.to_bytes(8, "big", signed=True) + len(row_hash).to_bytes(4, "big")
-            + row_hash + (b"" if card is None else uuid.UUID(str(card)).bytes))
+    return _fields(seq.to_bytes(8, "big", signed=True), row_hash,
+                   None if card is None else uuid.UUID(str(card)).bytes)
 
 
 class Chain:
@@ -304,7 +321,8 @@ def look(conn, tenant_id: str) -> Chain | None:
     with conn.transaction(), conn.cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         # before the snapshot: a table emptied or rewritten between the
-        # question and the reading would read as an empty one
+        # question and the reading would read as an empty one. Events first,
+        # as the migrations that changed both tables took them
         cur.execute("LOCK TABLE spine.events, spine.checkpoints IN ACCESS "
                     "SHARE MODE")
         assert_session_tenant(cur, tenant_id)

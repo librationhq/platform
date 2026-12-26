@@ -10,6 +10,10 @@ its whole history, and still refuses to sign over a rewritten one.
     restart, and signing goes on once it is repaired;
   * and it is refused while other cards move, in every beat until it is
     repaired: the rows are asked, whatever the change left behind;
+  * the server and the worker hash the same bytes, different histories have
+    different hashes, and what the reading of the whole history refuses, the
+    step refuses too;
+  * a signed row with no token is named in the log by a step that owes a row;
   * a row at the lowest or the highest seq or id is read like any other, and a
     row that is on no page stops the signing;
   * a row another worker signed late is told from a rewrite;
@@ -26,6 +30,7 @@ import sys
 import tempfile
 import unittest
 import uuid
+from contextlib import nullcontext
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -37,6 +42,8 @@ from packages.spine.store import anchor  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_chain_step_history_has_one_reading import (  # noqa: E402
+    i4, i8, pairs)
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 
@@ -334,6 +341,167 @@ class TheChainStepReadsWhatIsNew(unittest.TestCase):
             self._at_rest("events", "UPDATE spine.events SET row_hash = %s WHERE "
                           "tenant_id = %s AND seq = 2", old, self.tenant)
             self.assertEqual(self._seal()[0]["tenant_anchored"], 1)
+
+    # ── different histories, different hashes ─────────────────────────────
+    def _named_card(self, name):
+        self.su.execute("INSERT INTO spine.cards (tenant_id, card_id, base) VALUES "
+                        "(%s,%s,'triaged') ON CONFLICT DO NOTHING", (self.tenant, name))
+
+    def _event(self, seq, row_hash, card):
+        """A row of the chain with a hash of our own choice."""
+        if card is not None:
+            self._named_card(card)
+        self.su.execute(
+            "INSERT INTO spine.events (tenant_id, seq, card_id, literal, actor_type, "
+            "actor_ref, payload, canonical_bytes, row_hash) VALUES (%s,%s,%s,"
+            "'access.member_view','system_job','nobody','{\"scope\": \"tenant\"}','x',%s)",
+            (self.tenant, seq, card, row_hash))
+
+    def _refused_on_both_roads(self, row=""):
+        """The reading of the whole history (a caller's own transaction) refuses
+        these rows, and so does the worker's; neither asks for a signature."""
+        def never(_query):
+            self.fail("a signature was asked for over a rewritten history")
+        for road in (self.conn.transaction, nullcontext):
+            with self.assertRaisesRegex(ValueError, "^" + REFUSED.split(": ")[1]
+                                        + row), road():
+                anchor.checkpoint_tenant(self.conn, tenant_id=self.tenant,
+                                         sign=never, trusted_ca_pem=self.ca)
+
+    def test_the_server_tells_histories_apart_as_the_worker_does(self):
+        from packages.spine.store import chain_memory
+
+        def asked(rows):
+            """(the server's hash over these rows as stored, the worker's)"""
+            self._at_rest("events", "DELETE FROM spine.events WHERE tenant_id = %s",
+                          self.tenant)
+            mine = chain_memory.ReadHash()
+            for seq, row_hash, card in rows:
+                self._event(seq, row_hash, card)
+                mine.add(seq, chain_memory._told(seq, row_hash, card))
+            told = self.conn.execute(f"SELECT ({chain_memory._EVENTS_HASH})", (
+                *mine.ranges(), self.tenant)).fetchone()[0]
+            return bytes(told), mine.digest()
+        for seed in range(4):
+            rnd = random.Random(8800 + seed)
+            with mock.patch.object(chain_memory, "BLOCK", (1, 2, 3, 50_000)[seed]):
+                for one, other in pairs(rnd, 3):
+                    (a, mine_a), (b, mine_b) = asked(one), asked(other)
+                    self.assertNotEqual(a, b, f"seed {seed}: {one} and {other}")
+                    self.assertEqual((a, b), (mine_a, mine_b), f"seed {seed}")
+
+    def test_other_signed_rows_have_another_hash(self):
+        from packages.spine.store import chain_memory
+
+        def asked(rows):
+            self._at_rest("checkpoints", "DELETE FROM spine.checkpoints WHERE "
+                          "tenant_id = %s", self.tenant)
+            for row in rows:
+                self.su.execute(
+                    "INSERT INTO spine.checkpoints (tenant_id, checkpoint_id, "
+                    "seq_from, seq_to, root_hash) VALUES (%s,%s,%s,%s,%s)",
+                    (self.tenant, *row))
+            return bytes(self.conn.execute(
+                chain_memory._SIGNED_HASH, (self.tenant,)).fetchone()[0])
+        rnd = random.Random(9900)
+        for rows in (2, 3, 5):
+            names = sorted((rnd.randbytes(16) for _ in range(rows)))
+            apart = [(uuid.UUID(bytes=n), rnd.randint(1, 9), rnd.randint(9, 99),
+                      rnd.randbytes(32)) for n in names]
+            whole = asked(apart)
+            for k in range(rows - 1):
+                (n, lo, hi, root), (n2, lo2, hi2, root2) = apart[k:k + 2]
+                for longer in (
+                        root + n2.bytes + i8(lo2) + i8(hi2) + root2,
+                        root + b"".join(i4(len(c)) + c for c in (
+                            n2.bytes, i8(lo2), i8(hi2), root2))):
+                    self.assertNotEqual(whole, asked(
+                        [*apart[:k], (n, lo, hi, longer), *apart[k + 2:]]))
+            self.assertEqual(whole, hashlib.sha256(b"".join(
+                i4(len(c)) + c for n, lo, hi, root in apart
+                for c in (n.bytes, i8(lo), i8(hi), root))).digest())
+
+    def test_what_the_whole_reading_refuses_the_step_refuses(self):
+        self._stage(None)
+        fold_staging(self.su, tenant_id=self.tenant)
+        card, four, rest = str(uuid.uuid4()), b"\xaa\xbb\xcc\xdd", bytes(range(16))
+        self._event(2, hashlib.sha256(b"2").digest(), None)
+        self._event(3, four + i8(3) + i4(32) + rest, card)
+        self._event(4, hashlib.sha256(b"4").digest(), card)
+        self._after_damage()
+        self.assertEqual(self._seal()[0]["tenant_anchored"], 1)
+        campus_row = self.su.execute(
+            "SELECT checkpoint_id::text FROM spine.checkpoints WHERE tenant_id = %s "
+            "AND seq_from = 1 AND seq_to = 4", (self.tenant,)).fetchone()[0]
+        other = str(uuid.UUID(bytes=i8(3) + i4(32) + four))
+        self._named_card(other)
+        self._at_rest("events", "UPDATE spine.events SET card_id = %s WHERE "
+                      "tenant_id = %s AND seq = 2", other, self.tenant)
+        self._at_rest("events", "UPDATE spine.events SET card_id = NULL, row_hash = "
+                      "%s WHERE tenant_id = %s AND seq = 3",
+                      rest + uuid.UUID(card).bytes, self.tenant)
+        self.su.execute(
+            "INSERT INTO spine.card_merkle (tenant_id, card_id, event_id, leaf_hash) "
+            "SELECT tenant_id, card_id, event_id, %s FROM spine.events WHERE "
+            "tenant_id = %s AND seq = 2",
+            (leaf_hash(hashlib.sha256(b"2").digest()), self.tenant))
+        self._refused_on_both_roads(campus_row)
+        for _ in range(2):
+            self._stage(None)
+            self.assertIn(REFUSED + campus_row, self._seal()[0])
+
+    def test_signed_rows_changed_and_put_back_are_read_again(self):
+        from packages.spine.store import chain_memory
+        for _ in range(2):
+            self._stage(None, 2)
+            self.assertEqual(self._seal()[0]["tenant_anchored"], 1)
+        (a, lo, hi, root, _t), (b, *rest) = self.su.execute(
+            "SELECT checkpoint_id, seq_from, seq_to, root_hash, tsa1_ref FROM "
+            "spine.checkpoints WHERE tenant_id = %s ORDER BY uuid_send(checkpoint_id)",
+            (self.tenant,)).fetchall()
+        chain_memory.look(self.conn, self.tenant)
+        longer = root + b.bytes + i8(rest[0]) + i8(rest[1]) + rest[2]
+        self._at_rest("checkpoints", "UPDATE spine.checkpoints SET root_hash = %s "
+                      "WHERE checkpoint_id = %s", longer, a)
+        self._at_rest("checkpoints", "DELETE FROM spine.checkpoints WHERE "
+                      "checkpoint_id = %s", b)
+        self._at_rest("events", "UPDATE spine.events SET row_hash = sha256(row_hash) "
+                      "WHERE tenant_id = %s AND seq = 2", self.tenant)
+        chain_memory.look(self.conn, self.tenant)  # a beat that signs nothing
+        self._at_rest("checkpoints", "UPDATE spine.checkpoints SET root_hash = %s "
+                      "WHERE checkpoint_id = %s", root, a)
+        self.su.execute(
+            "INSERT INTO spine.checkpoints (checkpoint_id, tenant_id, seq_from, "
+            "seq_to, root_hash, tsa1_ref) VALUES (%s,%s,%s,%s,%s,%s)",
+            (b, self.tenant, *rest))
+        self._refused_on_both_roads()
+        for _ in range(2):
+            self._stage(None)
+            self.assertIn(REFUSED, self._seal()[0])
+
+    def test_a_signed_row_with_no_token_is_named_when_a_row_is_owed(self):
+        def named():
+            """What a step that owes a row logs of the rows it leaves out."""
+            self._stage(None)
+            with self.assertLogs(anchor.log, "WARNING") as said:
+                self.assertEqual(self._seal()[0]["tenant_anchored"], 1)
+            return [line.split("ignoring ")[1] for line in said.output]
+        self._stage(None, 3)
+        self._seal()
+        rows = [self.su.execute(
+            "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, root_hash, "
+            "tsa1_ref) SELECT tenant_id, seq_from, seq_to, coalesce(%s, root_hash), "
+            "%s FROM spine.checkpoints WHERE tenant_id = %s ORDER BY issued_at LIMIT 1 "
+            "RETURNING checkpoint_id::text", (root, token, self.tenant)).fetchone()[0]
+            for root, token in ((None, None), (None, ""), (b"\1" * 32, None))]
+        want = sorted(f"malformed checkpoint {row!r} over seq 1..3: [tsa1_ref] {why}"
+                      for row, why in zip(rows, ("null", "empty or not text", "null")))
+        for _ in range(2):
+            self.assertEqual(want, sorted(named()))
+        with mock.patch.object(anchor, "_NAMED", 1):
+            said = named()
+        self.assertEqual(len(said), 3)
+        self.assertIn("1 more malformed checkpoints with no token", said)
 
     def test_a_leaf_deleted_at_rest_is_written_again(self):
         self._card(events=3)
