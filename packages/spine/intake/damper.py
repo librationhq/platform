@@ -2289,10 +2289,9 @@ def _open_queued_appeal(conn, tenant_id: str, payload: dict,
     door read from her receipt before it queued, the receipt itself never
     queued) (`appeal.submit_appeal`) — opened at the
     drain by the appeal organ (imported here, late: `appeal.py` imports
-    this module). ponytail: a
-    POISONED appeal row takes the queue's dead-letter path like a report's,
-    and a re-admission would file it as a report; an appeal-aware readmit
-    when one is ever quarantined."""
+    this module). A POISONED appeal row takes the queue's dead-letter path
+    like a report's, and a re-admission opens it as this appeal
+    (`appeal.readmit_appeal`)."""
     from packages.spine import appeal
     said = payload["appeal"]
     return appeal.open_appeal(
@@ -2732,7 +2731,16 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     404 and never leak "exists but already handled" for an id this seat has
     no business knowing about.
 
-    **ONLY REPORT-SHAPED ROWS.** `store/fold.py` quarantines an UNFOLDABLE
+    **AN APPEAL COMES BACK AS THAT APPEAL.** A queued appeal is
+    dead-lettered by the same drain, its payload carrying `appeal`. It goes
+    through `appeal.readmit_appeal`: the drain's own `open_appeal` where the
+    window has room (`appealed`), the queue again where it has none
+    (`overflowed`). The copy is cut when the appeal opened holds its words,
+    never when it folded into her open one; the seal names the appeal and
+    stands on its card. What cannot be opened is a `ValueError` and the row
+    stays open.
+
+    **ONLY QUEUE-SHAPED ROWS.** `store/fold.py` quarantines an UNFOLDABLE
     STAGED EVENT — `{staging_id, card_id, literal, payload}`, no `source`
     key — which is not a report and never was. Pushing one through intake
     would FABRICATE a report out of an event, so it is refused with a
@@ -2751,7 +2759,9 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     Returns: `quarantine_id`, `disposition` (`admitted` or `overflowed` —
     `submit_report`'s own word, never smoothed), `readmitted_by`,
     `readmitted_at`, plus whichever of `card_id`/`report_id`/`overflow_id`
-    the disposition earned.
+    the disposition earned. An appeal answers `appealed` with its
+    `appeal_id`, or `overflowed` with its `overflow_id`, and nothing else:
+    the report she contests may be one this seat may not see (W6-3).
     """
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     if not conn.autocommit:
@@ -2838,7 +2848,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "unfoldable staged EVENT, and pushing it through intake would "
                 "fabricate a report out of something that never was one")
         payload = row_.get("payload")
-        if not isinstance(payload, dict):
+        if (not isinstance(payload, dict)
+                or not isinstance(payload.get("appeal", {}), dict)):
             raise ValueError(
                 f"quarantined row {quarantine_id!r} carries no payload object "
                 "to re-admit — the envelope is a shape this repo did not "
@@ -2867,14 +2878,35 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                     f"quarantined row {quarantine_id!r} names a reserved "
                     "report id that is not an id, so it cannot be filed "
                     "under the id it was given") from None
-        out = submit_report(
-            conn, tenant_id=tenant_id,
-            source_channel=payload.get("source_channel"),
-            reporter_ref=payload.get("reporter_ref"),
-            verification_tier=payload.get("verification_tier"),
-            content_text=payload.get("content_text"),
-            provenance=provenance,
-            occurred_at=payload.get("occurred_at"), report_id=reserved)
+        is_appeal = "appeal" in payload
+        if is_appeal:
+            from packages.spine import appeal   # late: it imports this module
+            try:
+                entered = appeal.readmit_appeal(
+                    conn, tenant_id=tenant_id, payload=payload,
+                    provenance=provenance)
+            except appeal.NotYours as exc:
+                # a conflict about the payload, not a miss on this row
+                raise ValueError(str(exc)) from None
+            card_id = entered.get("card_id")
+            # folded into her open appeal, which keeps none of these words
+            words_kept = entered.get("collapsed") is False
+            out = ({"disposition": "appealed",
+                    "appeal_id": entered["appeal_id"]}
+                   if entered["disposition"] == "appealed" else
+                   {"disposition": "overflowed",
+                    "overflow_id": entered["overflow_id"]})
+        else:
+            out = submit_report(
+                conn, tenant_id=tenant_id,
+                source_channel=payload.get("source_channel"),
+                reporter_ref=payload.get("reporter_ref"),
+                verification_tier=payload.get("verification_tier"),
+                content_text=payload.get("content_text"),
+                provenance=provenance,
+                occurred_at=payload.get("occurred_at"), report_id=reserved)
+            card_id = out.get("card_id")
+            words_kept = out.get("disposition") == "admitted"
         # ── RULING 174 · THE COPY IS CUT ONCE THE REPORT EXISTS (#517) ───
         # Ruling 160's principle one table over: the row is kept and
         # marked, and her words and contact leave it in the transaction
@@ -2884,8 +2916,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         # It runs before the seal, so a failing seal is seen to undo it.
         # An `overflowed` re-entry made no report, so its copy is the only
         # recoverable one and stays whole (the cut at the drain is not
-        # this slice).
-        if out.get("disposition") == "admitted":
+        # this slice). So too an appeal that was queued again or folded.
+        if words_kept:
             with conn.cursor() as cur:
                 cur.execute(
                     "UPDATE spine.staging_quarantine SET staging_row = "
@@ -2918,7 +2950,6 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         # machinery it was recording. So that branch stays on the row (0101)
         # exactly as before, and 0102's header flags the two rulings that
         # could close it. Nothing here invents either.
-        card_id = out.get("card_id")
         if card_id:
             with conn.cursor() as cur:
                 cur.execute(
@@ -2936,7 +2967,10 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         "reason": destroyed_reason,
                         "readmitted_by": operator_ref.strip(),
                         "readmitted_reason": reason.strip(),
-                        "report_id": out.get("report_id"),
+                        # an appeal's seal names the appeal; the report she
+                        # contests was never the thing destroyed
+                        **({"appeal_id": out["appeal_id"]} if is_appeal
+                           else {"report_id": out.get("report_id")}),
                         # A HUMAN, and the handle the session witnessed —
                         # never `system_job`, and never the REPORTER, who is
                         # `report.received`'s actor one row over. That
