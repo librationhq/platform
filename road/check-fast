@@ -15,6 +15,7 @@ One line per check with its seconds; exit 0 when none failed, else 1.
 
   object inventory  compare local object IDs with the restricted inventory when provisioned
   twin canary     optional SHA-256 watch for a held-out canary GUID in changed names, bytes, and commit messages
+  splits          each part that tools/suite_weights.tsv declares stands in its test module's source (road/suite.py)
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
                   file cannot see, for two names in the tree after it that a file system folding letter case
@@ -691,6 +692,20 @@ def tests(tree, modules, workers):
     return "ok", said
 
 
+def check_splits(tree):
+    path = os.path.join(tree, "tools", "suite_weights.tsv")
+    if not os.path.exists(path):
+        return "note", "the tree has no tools/suite_weights.tsv, so no module is split"
+    try:
+        weights = suite.read_weights(path)
+        splits, faults = suite.declared(weights), suite.split_faults(tree, weights)
+    except SystemExit as e:  # a row that is neither a module nor a part
+        return "FAIL", str(e)
+    if faults:
+        return "FAIL", "\n      ".join(faults)
+    return "ok", f"{sum(map(len, splits.values()))} parts of {len(splits)} modules stand in their sources"
+
+
 def _is_git_repo(path):
     if not path:
         return False
@@ -1002,6 +1017,7 @@ def main(argv=None, *, _allow_execve=False):
         with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
             tests_began = time.monotonic()
             running = None if idle else pool.submit(tests, tree, mine, cpus)
+            once("splits", lambda: check_splits(tree))
             once("tier", lambda: check_tier(found))
             once("scan", lambda: check_scan(tree, found, history, names))
             once("expected failures", lambda: check_expected_failures(tree, found, history, base_tests))

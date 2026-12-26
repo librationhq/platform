@@ -13,7 +13,8 @@ escalates within the ratified 15-minute window". 1,000 = 5 kill points ×
 2 channels × 100. **The twelve durable boundaries are SEALED — PENDING**
 (the five are a subset of them by the ratified text): `BOUNDARIES` below is
 the list this harness walks, the five as its default, and a boundary added
-to it needs its own injection in `Plan` and its own test method.
+to it needs its own injection in `Plan` and its own test method per channel
+(`TheFloorIsWalkedWhole` is red until it has them).
 
 **THE TWO GOVERNED CHANNELS, FROM THE CODE:** `notify/send.py`'s
 `_ACCEPT_STATE = {"sms": "dispatched", "email": "dispatched"}` (since #512,
@@ -113,6 +114,8 @@ twelve name them, they join `BOUNDARIES` with their own injection.
 lowers it for a smoke run only, and the run then says so on stdout; the
 default is never lowered silently.
 """
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -149,6 +152,8 @@ SEED = 20261011
 CHANNELS = ("sms", "email")
 BOUNDARIES = ("before_claim", "after_claim_before_call", "call_in_flight",
               "accepted_before_record", "record_before_ack")
+#: The floor's pieces, in the order the trials are counted.
+PIECES = tuple((b, c) for b in BOUNDARIES for c in CHANNELS)
 TRIALS = int(os.environ.get("SPINE_AC10_TRIALS", "100"))
 if TRIALS < 1:
     # door 5075's A7: zero trials made all five kill points pass with
@@ -626,39 +631,188 @@ class CrashReplay(unittest.TestCase):
                            "FAILED" + (f" ({label})" if label else "")))
         return failures
 
-    def _boundary(self, boundary):
-        self.assertIn(boundary, BOUNDARIES)
+    def _boundary(self, boundary, channel):
+        """One piece of the floor: one kill point on one channel. Each piece
+        may run in a process of its own (`road/suite.py` deals them so), and
+        its trials keep their campuses: the count of trials starts where the
+        pieces before it, in `PIECES` order, would have left it."""
+        self.assertIn((boundary, channel), PIECES)
+        type(self)._trial_counter = PIECES.index((boundary, channel)) * TRIALS
         failures, runs = [], 0
-        for channel in CHANNELS:
-            for n in range(TRIALS):
+        for n in range(TRIALS):
+            try:
                 failures += self._trial(boundary, channel, n)
-                runs += 1
-        self.assertEqual(runs, len(CHANNELS) * TRIALS)
-        self.assertGreaterEqual(runs, len(CHANNELS),
+            except unittest.SkipTest as skip:
+                self.fail(f"trial {n} was skipped, not walked: {skip}")
+            runs += 1
+        self.assertEqual(runs, TRIALS)
+        self.assertGreaterEqual(runs, 1,
                                 "no trial was walked at this kill point")
         self.assertEqual(
             failures, [],
-            f"{len(failures)} failures over {runs} trials at {boundary}; "
-            f"the first: {failures[:5]}")
+            f"{len(failures)} failures over {runs} trials at {boundary} on "
+            f"{channel}; the first: {failures[:5]}")
 
-    # ── the five kill points (BOUNDARIES' default) ───────────────────
+    # ── the kill points (BOUNDARIES' default), one method per channel ─
     # acceptance-floor: AC-10 functional
-    def test_K1_killed_BEFORE_the_durable_claim(self):
-        self._boundary(BOUNDARIES[0])
+    def test_K1_killed_BEFORE_the_durable_claim_sms(self):
+        self._boundary(BOUNDARIES[0], "sms")
 
-    def test_K2_killed_AFTER_the_claim_BEFORE_the_call(self):
-        self._boundary(BOUNDARIES[1])
+    # acceptance-floor: AC-10 functional
+    def test_K1_killed_BEFORE_the_durable_claim_email(self):
+        self._boundary(BOUNDARIES[0], "email")
 
-    def test_K3_killed_with_the_provider_call_IN_FLIGHT(self):
-        self._boundary(BOUNDARIES[2])
+    # acceptance-floor: AC-10 functional
+    def test_K2_killed_AFTER_the_claim_BEFORE_the_call_sms(self):
+        self._boundary(BOUNDARIES[1], "sms")
 
-    def test_K4_killed_after_the_provider_ACCEPTED_before_the_local_record(
+    # acceptance-floor: AC-10 functional
+    def test_K2_killed_AFTER_the_claim_BEFORE_the_call_email(self):
+        self._boundary(BOUNDARIES[1], "email")
+
+    # acceptance-floor: AC-10 functional
+    def test_K3_killed_with_the_provider_call_IN_FLIGHT_sms(self):
+        self._boundary(BOUNDARIES[2], "sms")
+
+    # acceptance-floor: AC-10 functional
+    def test_K3_killed_with_the_provider_call_IN_FLIGHT_email(self):
+        self._boundary(BOUNDARIES[2], "email")
+
+    # acceptance-floor: AC-10 functional
+    def test_K4_killed_after_the_provider_ACCEPTED_before_the_local_record_sms(
             self):
-        self._boundary(BOUNDARIES[3])
+        self._boundary(BOUNDARIES[3], "sms")
 
-    def test_K5_killed_after_the_local_record_before_the_ACKNOWLEDGEMENT(
+    # acceptance-floor: AC-10 functional
+    def test_K4_killed_after_the_provider_ACCEPTED_before_the_local_record_email(
             self):
-        self._boundary(BOUNDARIES[4])
+        self._boundary(BOUNDARIES[3], "email")
+
+    # acceptance-floor: AC-10 functional
+    def test_K5_killed_after_the_local_record_before_the_ACKNOWLEDGEMENT_sms(
+            self):
+        self._boundary(BOUNDARIES[4], "sms")
+
+    # acceptance-floor: AC-10 functional
+    def test_K5_killed_after_the_local_record_before_the_ACKNOWLEDGEMENT_email(
+            self):
+        self._boundary(BOUNDARIES[4], "email")
+
+
+class TheFloorIsWalkedWhole(unittest.TestCase):
+    """The kill methods together walk every kill point on every channel, each
+    trial once: a method deleted, doubled, skipped or pointed at another piece
+    would otherwise drop trials in silence. unittest runs the class here as it
+    does in the suite, its set-up included, so what skips a kill method there
+    skips it here; only the trial and the database are stand-ins."""
+
+    def _walk(self, failures=()):
+        """-> (the result, {method: its trials}) of the whole class, where
+        each trial gives these failures."""
+        walked, result = {}, unittest.TestResult()
+
+        class Recorded(CrashReplay):
+            def _trial(self, boundary, channel, n):
+                walked.setdefault(self._testMethodName, []).append(
+                    (type(self)._trial_counter + n, boundary, channel, n))
+                return list(failures)
+
+        with mock.patch.multiple(db_util, start_db=mock.DEFAULT,
+                                 stop_db=mock.DEFAULT), \
+                mock.patch.object(sys.modules[__name__], "_connect"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            unittest.TestLoader().loadTestsFromTestCase(Recorded).run(result)
+        return result, walked
+
+    def test_the_kill_methods_are_exactly_BOUNDARIES_x_CHANNELS(self):
+        result, by_method = self._walk()
+        self.assertEqual((result.skipped, result.expectedFailures), ([], []),
+                         "a kill method that is skipped or may fail")
+        self.assertEqual((result.errors, result.failures,
+                          result.unexpectedSuccesses), ([], [], []))
+        walked = []
+        for name in unittest.TestLoader().getTestCaseNames(CrashReplay):
+            rows = by_method.get(name, [])
+            self.assertEqual(len({row[1:3] for row in rows}), 1,
+                             f"{name} is not one kill point on one channel")
+            walked += rows
+        pieces = [(b, c) for b in BOUNDARIES for c in CHANNELS]
+        self.assertEqual(len(set(pieces)), len(pieces))
+        self.assertEqual(
+            sorted(walked),
+            [(i, b, c, n) for i, (b, c, n) in enumerate(
+                (b, c, n) for b, c in pieces for n in range(TRIALS))],
+            "the pieces are not BOUNDARIES x CHANNELS x TRIALS, each once")
+
+    def test_a_failed_trial_turns_its_kill_method_red(self):
+        result, by_method = self._walk(failures=["fictional"])
+        self.assertEqual(
+            sorted(case._testMethodName for case, _ in result.failures),
+            sorted(by_method))
+        self.assertEqual(len(by_method), len(PIECES))
+
+    def test_one_failed_or_skipped_trial_is_enough(self):
+        def fails(case, boundary, channel, n):
+            return ["fictional"] if n == TRIALS - 1 else []
+
+        def skips(case, boundary, channel, n):
+            return case.skipTest("fictional") if n == TRIALS - 1 else []
+
+        for trial in (fails, skips):
+            with self.subTest(trial.__name__), \
+                    mock.patch.object(CrashReplay, "_trial", trial), \
+                    mock.patch.multiple(db_util, start_db=mock.DEFAULT,
+                                        stop_db=mock.DEFAULT), \
+                    mock.patch.object(sys.modules[__name__], "_connect"), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                result = unittest.TestResult()
+                unittest.TestLoader().loadTestsFromTestCase(
+                    CrashReplay).run(result)
+                self.assertEqual((len(result.failures), result.errors,
+                                  result.skipped), (len(PIECES), [], []))
+
+    def test_the_floor_is_five_kill_points_two_channels_100_trials(self):
+        self.assertEqual((len(BOUNDARIES), len(set(BOUNDARIES))), (5, 5))
+        self.assertEqual(CHANNELS, ("sms", "email"))
+        # a smoke run by hand may ask for fewer trials; a run on GitHub may not
+        if ("SPINE_AC10_TRIALS" not in os.environ
+                or os.environ.get("GITHUB_ACTIONS")):
+            self.assertGreaterEqual(TRIALS, 100)
+
+    def test_a_kill_method_that_is_skipped_does_not_count_as_walked(self):
+        one = "test_K1_killed_BEFORE_the_durable_claim_email"
+        two = ("test_K5_killed_after_the_local_record_before_the_"
+               "ACKNOWLEDGEMENT_sms")
+        marked = "test_K1_killed_BEFORE_the_durable_claim_sms"
+
+        def skip(case):
+            case.skipTest("fictional")
+
+        def raises(cls):
+            raise unittest.SkipTest("fictional")
+
+        def red():
+            result = unittest.TestResult()
+            type(self)("test_the_kill_methods_are_exactly_BOUNDARIES_"
+                       "x_CHANNELS").run(result)
+            self.assertEqual((result.testsRun, result.skipped), (1, []))
+            return bool(result.failures or result.errors)
+
+        self.assertFalse(red())  # undamaged
+        kept = {name: getattr(CrashReplay, name) for name in (one, two, marked)}
+        for label, damage in (
+                ("@skip", {one: unittest.skip("fictional")(kept[one])}),
+                ("@skip on K5", {two: unittest.skip("fictional")(kept[two])}),
+                ("skipTest", {one: skip}), ("skipTest on K5", {two: skip}),
+                ("a skip and a method that walks nothing",
+                 {one: skip, two: lambda case: None}),
+                ("a skip on the first piece", {marked: skip}),
+                ("a skipped class", {"__unittest_skip__": True}),
+                ("setUpClass", {"setUpClass": classmethod(raises)}),
+                ("setUp", {"setUp": skip})):
+            with self.subTest(label), mock.patch.multiple(
+                    CrashReplay, create=True, **damage):
+                self.assertTrue(red())
 
 
 class Lost(Provider):

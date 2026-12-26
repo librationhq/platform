@@ -8,7 +8,7 @@ a module start may enclose teardown of the preceding module. A module_end
 closes its matching start. A result or exit closes all activity.
 """
 from collections import deque
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 import errno
 import json
 import os
@@ -255,9 +255,48 @@ def command(path, unittest_args, *, active_fd=None, timing_fd=None):
     return [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve()), str(path), *opts, *unittest_args]
 
 
+@contextmanager
+def _seconds_per_test(result, unit, stream):
+    """Write each outer test's seconds, and the seconds before each class's first test (its set-up, the import, the
+    tear-down of the class before). Names only: nothing a test printed is here."""
+    start, stop = result.startTest, result.stopTest
+    last, began, current = time.monotonic(), 0.0, None
+
+    def write(cls, test, seconds):
+        stream.write(json.dumps({"unit": unit, "class": f"{cls.__module__}.{cls.__qualname__}", "test": test,
+                                 "seconds": round(seconds, 3)}) + "\n")
+        stream.flush()
+
+    def start_test(test):
+        nonlocal began, current
+        began = time.monotonic()
+        if type(test) is not current:
+            current = type(test)
+            write(current, None, began - last)
+        start(test)
+
+    def stop_test(test):
+        nonlocal last
+        stop(test)
+        last = time.monotonic()
+        write(type(test), getattr(test, "_testMethodName", None) or "", last - began)
+
+    result.startTest, result.stopTest = start_test, stop_test
+    try:
+        yield
+    finally:
+        del result.startTest, result.stopTest
+
+
+def _reds(result):
+    """How many times the result was told of something that makes it not successful."""
+    return len(result.failures) + len(result.errors) + len(result.unexpectedSuccesses)
+
+
 def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
     """Build a TestSuite subclass that loads, runs, tears down, and times each target independently.
     Only a target that ran to its end gets a time: not one that an exception or `result.stop()` cut short.
+    A target with a red test is named as red by the name it was given, which an inherited test's id does not show.
     stop_at_red: start no further target once one is red, or once the job has said with SIGUSR1 that it is stopped."""
     class GroupSuite(suite_base):
         def __init__(self, names, loader, stream):
@@ -271,11 +310,17 @@ def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
                 if result.shouldStop or (stop_at_red and not result.wasSuccessful()):
                     break
                 started = time.monotonic()
-                tests_before = result.testsRun
+                tests_before, red_before = result.testsRun, _reds(result)
                 try:
-                    loaded = self._loader.loadTestsFromName(name)
-                    suite_base([loaded]).run(result, debug=debug)
+                    with _seconds_per_test(result, name, self._stream):
+                        loaded = self._loader.loadTestsFromName(name)
+                        suite_base([loaded]).run(result, debug=debug)
                 finally:
+                    if _reds(result) > red_before:
+                        self._stream.write(json.dumps({"red": name}) + "\n")
+                        self._stream.flush()
+                        with suppress(OSError):  # a line of output, for the reader looks at the times when one comes
+                            os.write(2, b"\n")
                     result._testRunEntered = False
                     result._previousTestClass = None
                     result._moduleSetUpFailed = False

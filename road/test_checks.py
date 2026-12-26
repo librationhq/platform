@@ -186,18 +186,7 @@ class Suite(Tmp):
                 self.assertEqual(fh.read(), checked_in)
             suite.cmd_weights(None, [log])
         self.assertEqual(suite.read_weights()["test_new"], 5.0)  # the mean of its two measurements
-        self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - 2 + 1)
-
-    def test_weight_refresh_preserves_a_whole_measurement_until_both_parts_are_present(self):
-        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", f"{suite.HANDOFF}\t350.0\n")
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        first = put(self.dir, "ladder.log", f"{suite.MARK}\t{suite.LADDER}\t125.2\t1\n")
-        second = put(self.dir, "rest.log", f"{suite.MARK}\t{suite.REMAINDER}\t201.3\t90\n")
-        with contextlib.redirect_stdout(io.StringIO()):
-            suite.cmd_weights(None, [first])
-            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 350.0})
-            suite.cmd_weights(None, [first, second])
-            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 326.5})
+        self.assertEqual(len(suite.read_weights()), sum(not line.startswith("#") for line in checked_in.splitlines()) + 1)
 
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
         self.enterContext(clocks.stepped_worker())
@@ -378,19 +367,20 @@ class Suite(Tmp):
                     def test_two(self): pass
                 """,
             **{
-                suite.HANDOFF: f"""
+                "test_split": """
                     import time, unittest
-                    class {suite.LADDER_CLASS}(unittest.TestCase):
+                    class Ladder(unittest.TestCase):
                         @classmethod
                         def setUpClass(cls):
                             time.sleep(0.25)
                             print("db_util: remainder setup", flush=True)
-                        def {suite.LADDER_METHOD}(self): pass
+                        def test_step(self): pass
                         def test_other(self): pass
                     """
             },
         )
-        # Path 3: receipt_dir without REMAINDER
+        rest, splits = "test_split" + suite.REST, {"test_split": ["Ladder.test_step"]}
+        # Path 3: receipt_dir without a split
         rdir1 = Path(self.dir) / "r_plain"
         with unittest_receipt.prepare(
             rdir1, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.test_slow_setup"])], 1000
@@ -403,25 +393,25 @@ class Suite(Tmp):
         self.assertEqual(per["test_fast"][0], 0.0)
         self.assertAlmostEqual(per["test_slow_setup"][0], 0.30)
 
-        # Path 2: REMAINDER without receipt_dir
-        code, ran, per, _kept = suite.run_group(tree, ["test_fast", suite.REMAINDER], worker=1, echo=None)
+        # Path 2: the rest of a split module without receipt_dir
+        code, ran, per, _kept = suite.run_group(tree, ["test_fast", rest], worker=1, echo=None, splits=splits)
         self.assertEqual((code, ran), (0, 2))
-        self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
+        self.assertEqual((per["test_fast"][1], per[rest][1]), (1, 1))
         self.assertEqual(per["test_fast"][0], 0.0)
-        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
+        self.assertAlmostEqual(per[rest][0], 0.25)
 
-        # Path 4: REMAINDER with receipt_dir
+        # Path 4: the rest with receipt_dir
         rdir2 = Path(self.dir) / "r_rem"
         with unittest_receipt.prepare(
-            rdir2, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.{suite.HANDOFF}"])], 1001
+            rdir2, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.test_split"])], 1001
         ) as pinned:
             code, ran, per, _kept = suite.run_group(
-                tree, ["test_fast", suite.REMAINDER], worker=1, echo=None, receipt_dir=pinned
+                tree, ["test_fast", rest], worker=1, echo=None, receipt_dir=pinned, splits=splits
             )
         self.assertEqual((code, ran), (0, 2))
-        self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
+        self.assertEqual((per["test_fast"][1], per[rest][1]), (1, 1))
         self.assertEqual(per["test_fast"][0], 0.0)
-        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
+        self.assertAlmostEqual(per[rest][0], 0.25)
 
     def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
         tree = self.make(
@@ -548,131 +538,12 @@ class Suite(Tmp):
         self.assertNotRegex(result.stdout, r"FICTIONAL_|Traceback")
         return result.stdout, reports
 
-    def test_long_ladder_and_cadence_run_in_distinct_jobs_without_changing_discovery(self):
-        module = "test_governed_handoff"
-        cls = "GovernedHandoffCutCDiscoveryAndLadder"
-        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
-        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
-        fixture = f"""
-            import os, unittest
-            class {cls}(unittest.TestCase):
-                def setUp(self):
-                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
-                def {ladder}(self): pass
-                def {cadence}(self): pass
-                def test_future_witness(self): pass
-        """
-        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
-                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
-                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
-        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
-            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        # Qualify the lightweight fixture for this test, just as the measured source was qualified.
-        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
-        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
-
-        def run_jobs():
-            results = []
-            for job in ("1/2", "2/2"):
-                with contextlib.redirect_stdout(io.StringIO()) as said:
-                    code = suite.cmd_run(tree, job, workers=2)
-                results.append((code, said.getvalue()))
-            return results
-
-        result = run_jobs()
-        self.assertEqual([code for code, _ in result], [0, 0])
-        self.assertNotEqual([ladder + " (" in said for _, said in result],
-                            [cadence + " (" in said for _, said in result])
-        output = "".join(said for _, said in result)
-        self.assertEqual(sum(int(m) for m in re.findall(r"ROAD-SUITE .*?modules=(\d+)", output)), 4)
-        for method in (ladder, cadence, "test_future_witness", "test_a", "test_b", "test_c"):
-            self.assertEqual(output.count(method + " ("), 1, method)
-        for method in (ladder, cadence):
-            name = f"{suite.PKG}.{module}.{cls}.{method}"
-            public = subprocess.run([sys.executable, "-m", "unittest", name], cwd=tree, capture_output=True)
-            self.assertEqual(public.returncode, 0, public.stderr)
-        for method in (ladder, "test_future_witness"):
-            with patch.dict(os.environ, FAIL_HANDOFF_CASE=method):
-                result = run_jobs()
-            self.assertEqual(sorted(code for code, _ in result), [0, 1])
-            self.assertIn("FAIL: " + method, "".join(said for _, said in result))
-
-        # A tree with an ordinary custom discovery hook or a renamed ladder keeps its whole-module deal.
-        for alternate in (fixture + "\n            def load_tests(loader, tests, pattern): return tests\n",
-                          fixture.replace(ladder, "test_renamed")):
-            self.make(**{module: alternate})
-            groups = suite.deal(suite.discover(tree), suite.read_weights(), 4)
-            got = [g for k in (1, 2) for g in suite.job_groups(suite.discover(tree), suite.read_weights(),
-                                                              k, 2, 2, tree=tree)]
-            self.assertEqual(got, groups)
-
-    def test_split_ladder_and_remainder_emit_valid_suite_receipts(self):
-        import suite_annotations
-        from pathlib import Path
-        module = "test_governed_handoff"
-        cls = "GovernedHandoffCutCDiscoveryAndLadder"
-        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
-        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
-        fixture = f"""
-            import os, unittest
-            class {cls}(unittest.TestCase):
-                def setUp(self):
-                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
-                def {ladder}(self): pass
-                def {cadence}(self): pass
-                def test_future_witness(self): pass
-        """
-        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
-                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
-                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
-        subprocess.run(["git", "-C", tree, "init", "--quiet"], check=True)
-        subprocess.run(["git", "-C", tree, "add", "."], check=True)
-        subprocess.run(["git", "-C", tree, "-c", "user.name=Example", "-c", "user.email=example@example.edu",
-                        "commit", "--quiet", "-m", "Fictional split handoff tree"], check=True)
-        commit = subprocess.check_output(["git", "-C", tree, "rev-parse", "HEAD"], text=True).strip()
-        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
-            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
-        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
-
-        for fail_case, want_codes in ((None, [0, 0]), (ladder, [0, 1]), (cadence, [0, 1])):
-            codes, outputs, receipts = [], [], []
-            env = {k: v for k, v in os.environ.items() if k != "FAIL_HANDOFF_CASE"}
-            if fail_case:
-                env["FAIL_HANDOFF_CASE"] = fail_case
-            with patch.dict(os.environ, env, clear=True):
-                for job in ("1/2", "2/2"):
-                    rdir = os.path.join(self.dir, f"receipt-{fail_case or 'ok'}-{job.replace('/', '-')}")
-                    with contextlib.redirect_stdout(io.StringIO()) as said:
-                        code = suite.cmd_run(tree, job, workers=2, receipt_dir=rdir)
-                    codes.append(code)
-                    outputs.append(said.getvalue())
-                    receipt, _ = suite_annotations.collect(Path(tree), Path(rdir), commit, None)
-                    receipts.append(receipt)
-            self.assertEqual(sorted(codes), want_codes, (fail_case, outputs))
-            states = [lane["state"] for r in receipts for lane in r["lanes"]]
-            self.assertEqual(states, ["completed"] * len(states), (fail_case, receipts))
-            total_tests = sum(lane["result"]["tests"] for r in receipts for lane in r["lanes"])
-            self.assertEqual(total_tests, 6, (fail_case, receipts))
-            failures = [f for r in receipts for lane in r["lanes"] for f in lane["failures"]]
-            if fail_case is None:
-                self.assertEqual(failures, [])
-            else:
-                self.assertEqual([f["test"] for f in failures], [f"{suite.PKG}.{module}.{cls}.{fail_case}"])
-
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         for n, workers in ((8, 2), (8, 1), (3, 4)):
-            jobs = [suite.job_groups(modules, weights, k, n, workers, tree=ROOT) for k in range(1, n + 1)]
-            selections = [m for job in jobs for group in job for m in group]
-            if suite.LADDER in selections:
-                self.assertEqual(selections.count(suite.LADDER), 1)
-                self.assertEqual(selections.count(suite.REMAINDER), 1)
-                selections.remove(suite.LADDER)
-                selections[selections.index(suite.REMAINDER)] = suite.HANDOFF
-            self.assertEqual(sorted(selections), modules, (n, workers))
+            jobs = [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]
+            dealt = [m for job in jobs for group in job for m in group]  # which test a unit holds: test_suite_units.py
+            self.assertEqual(sorted(dealt), sorted(suite.units(modules, weights, n * workers)), (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
@@ -5656,7 +5527,7 @@ class Fast(Tmp):
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         self.enterContext(patch.dict(os.environ, {"GITHUB_EVENT_NAME": "push"}))  # an event that leaves no line to another job
         tree = self.made_tree()
-        every = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["object inventory", "twin canary", "splits", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -6084,6 +5955,35 @@ class Sample(unittest.TestCase):
         self.assertEqual((checks["tests"], code), ("FAIL", 1), checks)
         self.assertIsNone(fast.planned_changes("no-such-commit", tree))
 
+    def test_who_renames_or_removes_a_part_of_a_split_module_sees_it_on_the_pull_request(self):
+        self.enterContext(patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}))
+        tree, module, rows = self.made_tree(), f"{suite.TESTS}/test_plain.py", "tools/suite_weights.tsv"
+        plain = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n    def test_two(self): pass\n"
+        split = "test_plain\t9.0\ntest_plain.T.test_ok\t5.0\ntest_plain:remaining\t4.0\n"
+        put(tree, module, plain); put(tree, rows, split)
+        put(tree, f"{suite.TESTS}/test_stays.py", plain)
+        put(tree, ".gitignore", "__pycache__/\n*.pyc\n")  # as here: the bytecode of one run is no new file to the next
+        git(tree, "add", "-A"); git(tree, "commit", "-qm", "a split"); git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        put(tree, module, plain.replace("test_two", "test_three"))
+        code, checks, _ = self.run_fast(tree)
+        self.assertEqual((code, checks["splits"], checks["road tests"]), (0, "ok", "note"))
+        for label, text, words in (("renamed", plain.replace("test_ok", "test_fine"), "test_plain.T.test_ok does not stand"),
+                                   ("its class renamed", plain.replace("class T(", "class U("), "test_plain.T.test_ok does not stand"),
+                                   ("removed", plain.replace("    def test_ok(self): pass\n", ""), "test_plain.T.test_ok does not stand"),
+                                   ("its module removed", None, "test_plain is split and the tree has no such module")):
+            with self.subTest(label):
+                put(tree, module, text) if text else os.remove(os.path.join(tree, module))
+                code, checks, lines = self.run_fast_lines(tree)
+                self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["splits"]), lines)
+                self.assertEqual(checks.get("road tests"), "note" if text else None)  # a file that goes away asks for them
+                self.assertTrue(any(line.startswith("FAIL") and words in line for line in lines), lines)
+        put(tree, module, plain)
+        for row in ("test_plain.T.more", "test_plain"):  # no part, and no number: it cannot be read, so it has not passed
+            put(tree, rows, f"{split}{row}\n" if row == "test_plain" else f"{split}{row}\t1.0\n")
+            self.assertEqual(fast.check_splits(tree)[0] if "." in row else self.run_fast(tree)[1]["splits"], "FAIL")
+        os.remove(os.path.join(tree, rows))
+        self.assertEqual(fast.check_splits(tree)[0], "note")
+
     def test_run_road_tests_executes_modules_concurrently_with_multiple_workers(self):
         tree = os.path.join(self.dir, "barrier")
         meeting = os.path.join(self.dir, "meeting")
@@ -6103,7 +6003,7 @@ with open({meeting!r}, {mode!r}) as end:
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
 
     def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
-        expected = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+        expected = ["object inventory", "twin canary", "splits", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
                     "entry files", "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
         for label, rel, body in (

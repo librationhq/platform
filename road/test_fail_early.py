@@ -120,10 +120,10 @@ class FailEarly(unittest.TestCase):
         self.assertFalse((self.files / "later").exists())
 
     def test_each_process_runs_its_group_shortest_first_and_a_module_without_a_weight_before_the_rest(self):
-        weights = {"big": 300.0, "mid": 150.0, "b": 2.0, "a": 2.0, suite.HANDOFF: 360.0}
-        want = ["new_1", "new_2", "a", "b", suite.LADDER, "mid", suite.REMAINDER, "big"]  # 120 s and 360 - 120 s
+        weights = {"big": 300.0, "mid": 150.0, "b": 2.0, "a": 2.0, "test_h": 360.0, "test_h.C.test_l": 120.0, "test_h:remaining": 240.0}
+        want = ["new_1", "new_2", "a", "b", "test_h.C.test_l", "mid", "test_h:remaining", "big"]  # a unit by its own seconds
         self.assertEqual(suite.shortest_first(want[::-1], weights), want)
-        self.assertEqual(suite.shortest_first(["big", suite.HANDOFF, "mid"], weights), ["mid", "big", suite.HANDOFF])
+        self.assertEqual(suite.shortest_first(["big", "test_h", "mid"], weights), ["mid", "big", "test_h"])
         code, said, _timed, _left = self.job(
             "order", {"test_a": 9, "test_b": 5},
             **{name: module(f"open(FILES / 'order', 'a').write({name + ' '!r})") for name in ("test_a", "test_b", "test_c")})
@@ -190,7 +190,9 @@ class FailEarly(unittest.TestCase):
 
     def test_a_test_may_interrupt_itself_and_pass_with_the_flag_as_without(self):
         # packages/spine/tests/test_stopped_beat_alarm.py does. asyncio.run cancels its coroutine only when it finds
-        # Python's own handler in place.
+        # Python's own handler in place. The worker of a job without the flag keeps what it inherits, and a shell starts a
+        # job in the background with interrupts ignored: here the worker starts with the default.
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         interrupts = "os.kill(os.getpid(), signal.SIGINT); "
         coroutine = (f"import asyncio\nasync def cancelled():\n    try: {interrupts}await asyncio.sleep(5)\n"
                      "    except asyncio.CancelledError: pass\nasyncio.run(cancelled())")
@@ -203,6 +205,12 @@ class FailEarly(unittest.TestCase):
                         test_a=module(test, "mark('next_test')"), test_b=module("mark('next_module')"))
                     self.assertEqual((code, sorted(timed), left), (0, ["test_a", "test_b"], []), said)
                     self.assertEqual(len(list(self.files.glob("next_*"))), 2)
+
+    def test_the_test_above_is_green_also_when_it_is_started_with_interrupts_ignored(self):
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.SIG_IGN))
+        result = unittest.TestResult()
+        type(self)("test_a_test_may_interrupt_itself_and_pass_with_the_flag_as_without").run(result)
+        self.assertEqual((result.testsRun, result.failures, result.errors), (1, [], []))
 
     def test_a_module_that_swallows_the_interrupt_did_not_finish_and_no_other_starts(self):
         test = "try: mark('started'); time.sleep(40)\nexcept BaseException: pass"
