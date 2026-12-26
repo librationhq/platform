@@ -264,7 +264,10 @@ class WithdrawnFallback(unittest.TestCase):
     def _quiet_over(self, instant):
         """A quiet window covering `instant` (the campus clock and the
         global policy row restored afterwards) — `test_send_clock`'s own."""
-        tz = "America/Los_Angeles"
+        # A zone without daylight saving: the window is written and read as
+        # wall-clock time, and on two days of the year Los Angeles skips or
+        # repeats an hour of it, so the same arithmetic named another moment.
+        tz = "America/Phoenix"
         with self.conn.cursor() as cur:
             cur.execute("SELECT timezone FROM spine.tenants "
                         "WHERE tenant_id = %s", (T1,))
