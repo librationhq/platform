@@ -1,4 +1,4 @@
-"""The on-call roster names only seats a page can reach (DD-017; issues #1096, #1473, #1078).
+"""The on-call roster names only seats a page can reach (DD-017; issues #1096, #1206, #1473, #1078).
 
 The failures this witnesses, named before the door changed:
 - A mistyped seat, another letter case, a seat switched off, a shield seat or another campus's operator is saved as
@@ -71,6 +71,9 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
         from fastapi.testclient import TestClient
 
         from packages.spine.api.app import app
+        from packages.spine.api.oncall_roster import _conn
+        with _conn() as conn:
+            assert conn.execute("SELECT current_user").fetchone() == ("spine_app",), "fixture: not the app's role"
         cls.app, cls.TestClient = app, TestClient
         cls.conn = _session(A)
         cls.addClassCleanup(cls.conn.close)
@@ -106,14 +109,14 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
                 self.conn.execute("SELECT * FROM spine.oncall_contacts WHERE tenant_id = %s", (A,)).fetchall())
 
     def _refused(self, r, *seats):
-        """422, naming exactly `seats` ((slot, handle), ...) and saying that nothing was saved."""
+        """422: first that nothing was saved, then exactly `seats` ((slot, handle), ...), each on its own line."""
         self.assertEqual(r.status_code, 422, r.text)
         detail = r.json()["detail"]
         self.assertEqual(detail["code"], "ROSTER_SEAT_NOT_PAGEABLE")
-        named = " and the ".join(f'{slot} seat "{handle}"' for slot, handle in seats)
-        self.assertTrue(detail["message"].startswith(f"The {named} cannot be paged."), detail)
-        self.assertTrue(detail["message"].endswith("Nothing was saved."), detail)
-        return detail["message"].replace(named, "")
+        first, *named, rule = detail["message"].split("\n")
+        self.assertEqual(first, "Nothing was saved.")
+        self.assertEqual(named, [f"{slot.capitalize()}: {handle}" for slot, handle in seats])
+        return rule
 
     # ── the refusal ──────────────────────────────────────────────────────
     def test_every_seat_no_page_reaches_is_refused_as_primary_and_as_backup_and_NOTHING_is_written(self):
@@ -130,14 +133,21 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
                                    ("primary", "rs-primray"), ("backup", LEFT)))
         self.assertEqual(self._written(), before, "a refused roster wrote")
         self.assertEqual(self.client.get(ROUTE).json(), read)
-        # One sentence for every cause: it never says that a handle is unknown, switched off or a shield seat.
+        # One sentence for every cause: it never says why, nor that a shield seat is one of the causes.
         self.assertEqual(len(said), 1, said)
+        [rule] = said
+        self.assertIn("cannot be on call on this campus", rule)
+        for hint in ("shield", "backup", "empty"):
+            self.assertNotIn(hint, rule.lower())
 
     def test_ONE_number_for_both_seats_is_refused_and_nothing_is_written(self):
         before = self._written()
         r = self.client.put(ROUTE, json={**_good(), "backup_endpoint": EP})
         self.assertEqual(r.status_code, 422, r.text)
         self.assertEqual(r.json()["detail"]["code"], "ROSTER_SAME_NUMBER")
+        self.assertEqual(r.json()["detail"]["message"].split("\n")[:3],
+                         ["Nothing was saved.", f"Primary: {PRIMARY}", f"Backup: {BACKUP}"])
+        self.assertNotIn("empty", r.text)
         self.assertNotIn(EP, r.text)
         self.assertEqual(self._written(), before)
 
