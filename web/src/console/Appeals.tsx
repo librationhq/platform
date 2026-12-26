@@ -2415,6 +2415,8 @@ export function Appeals({
   const [notices, setNotices] = useState<NoticeMap>(() =>
     store ? parseNotices(store.refusal(SAID_KEY)) : emptyNotices(),
   )
+  const nowRef = useRef(now)
+  nowRef.current = now
   const presentedRef = useRef<Map<string, string>>(new Map())
   const keptPolicySlotsRef = useRef<Set<string>>(new Set())
   const displacedGuardsRef = useRef<Map<string, DisplacedFieldGuard>>(new Map())
@@ -2452,7 +2454,18 @@ export function Appeals({
   // issue 2830a).
   useEffect(() => {
     if (!store) return
-    const follow = () => setNotices(parseNotices(store.refusal(SAID_KEY)))
+    // The store tells its subscribers of every keystroke in every console box: draw the
+    // rows again only for a changed notice, or a new minute for each row's age.
+    let toldRaw: string | null | undefined
+    let toldMinute = 0
+    const follow = () => {
+      const raw = store.refusal(SAID_KEY)
+      const minute = Math.floor(nowRef.current() / 60000)
+      if (raw === toldRaw && minute === toldMinute) return
+      toldRaw = raw
+      toldMinute = minute
+      setNotices(parseNotices(raw))
+    }
     follow()
     const unsub = store.subscribe(follow)
     return () => {
