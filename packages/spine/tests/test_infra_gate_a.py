@@ -270,8 +270,8 @@ def _whole_infra() -> str:
     unread = [p.name for p in INFRA.iterdir() if p.name.endswith(('.tofu', '.tf.json', '.tofu.json'))]
     if unread:
         raise AssertionError(f'tofu reads these files and this test does not: {unread}')
-    text = _strip_hcl_comments('\n'.join(p.read_text(encoding='utf-8') for p in sorted(INFRA.glob('*.tf'))))
-    if re.search(r'(?m)^\s*(/\*|module\b)', text):
+    text = _strip_hcl_comments('\n'.join(p.read_text(encoding='utf-8-sig') for p in sorted(INFRA.glob('*.tf'))))
+    if re.search(r'(?m)^\s*module\b', text) or '/*' in re.sub(r'"(?:\\.|[^"\\\n])*"', '', text):
         raise AssertionError('a block comment or a module hides text from this test')
     if len(re.findall(r'(?m)^\s*resource\b', text)) != len(_resources(text)):
         raise AssertionError('write a resource as: resource "kind" "name" {')
@@ -297,6 +297,9 @@ class TestGateAKeepsItsPromises(unittest.TestCase):
         """The one block of this name in all of infra/, so that an override file cannot undo it."""
         blocks = _extract_blocks(_whole_infra(), 'resource', kind, name)
         self.assertEqual(len(blocks), 1, f'{kind}.{name}')
+        for lifecycle in _extract_blocks(blocks[0], 'lifecycle'):
+            self.assertNotRegex(lifecycle, r'\b(enabled|replace_triggered_by)\s*=',
+                                f'{kind}.{name}: not made, or made again from this text')
         return blocks[0]
 
     def _is(self, block: str, name: str, value: str) -> None:
@@ -324,13 +327,18 @@ class TestGateAKeepsItsPromises(unittest.TestCase):
         self._is(alarm, 'statistic', '"Sum"')
         self._is(alarm, 'comparison_operator', '"GreaterThanOrEqualToThreshold"')
         self.assertLessEqual(self._number(alarm, 'threshold'), 5)
-        self.assertLessEqual(self._number(alarm, 'period') * self._number(alarm, 'evaluation_periods'), 300)
+        self._is(alarm, 'period', '300')
+        self._is(alarm, 'evaluation_periods', '1')  # with more, every period must be bad, one after the other
+        self._is(alarm, 'ServiceName', 'aws_apprunner_service.api.service_name')
+        self._is(alarm, 'ServiceID', 'aws_apprunner_service.api.service_id')
         self._is(alarm, 'alarm_actions', '[aws_sns_topic.alarms.arn]')
         self.assertIn(_lines(alarm, 'actions_enabled'), ([], ['true']))
 
     def test_the_beat_runs_and_its_log_is_kept(self):
         self._is(self._one('aws_ecs_service', 'heartbeat'), 'desired_count', '1')
         self.assertGreaterEqual(self._number(self._one('aws_cloudwatch_log_group', 'heartbeat'), 'retention_in_days'), 90)
+        self._is(self._one('aws_ecs_task_definition', 'heartbeat'), 'awslogs-group',
+                 'aws_cloudwatch_log_group.heartbeat.name')
 
     def test_an_apply_does_not_put_an_old_image_back(self):
         """deploy-gate-a.yml moves both images outside tofu; the text still names the first one."""
@@ -373,6 +381,7 @@ class TestGateAStandingCost(unittest.TestCase):
     PAID_OPTIONS = re.compile(
         r'\b(iops|storage_throughput|max_allocated_storage|additional_storage_volumes?|dedicated_log_volume'
         r'|performance_insights_\w+|database_insights_mode|monitoring_interval|ephemeral_storage'
+        r'|managed_ebs_volume|replica(?="?\s*\{)'
         r'|auto_scaling_configuration_arn|secondary_\w+|containerInsights)\b')
 
     def test_no_new_larger_or_repeated_item_is_billed(self):
@@ -385,6 +394,56 @@ class TestGateAStandingCost(unittest.TestCase):
             for line, value in sizes.items():
                 self.assertEqual(_lines(block, line), [value], f'{kind}.{name}: {line}')
         self.assertEqual([m.group() for m in self.PAID_OPTIONS.finditer(text)], [], 'an option with a price of its own')
+
+
+class TestThePinsSeeOrdinaryWaysOut(unittest.TestCase):
+    """One edit each, which tofu accepts, that drops or adds something the two classes above name. A pin must turn red."""
+
+    WAYS = {
+        'the server-error alarm is not made (lifecycle enabled, OpenTofu 1.11 and later)': [
+            ('cloudwatch.tf', r'(\n  ok_actions .*\n)', r'\1  lifecycle { enabled = false }\n')],
+        'the alarm fires only after five bad minutes in a row': [
+            ('cloudwatch.tf', r'(\n  period +=) 300\b', r'\1 60'), ('cloudwatch.tf', r'(\n  evaluation_periods +=) 1\b', r'\1 5')],
+        'the worker writes no log': [
+            ('fargate.tf', r'(?s)\n      logConfiguration = \{.*?\n      \}', '')],
+        'a changed task replaces the service, which starts again from the first image': [
+            ('fargate.tf', r'(\n    ignore_changes = \[task_definition\]\n)', r'\1    replace_triggered_by = [aws_ecs_task_definition.heartbeat]\n')],
+        'no backups and no deletion protection: a comment opens after code': [
+            ('rds.tf', r'(\n  publicly_accessible +=) false\n', r'\1 false /* later:\n'),
+            ('rds.tf', r'(\n  deletion_protection +=) true\n', r'\1 true\n  */\n')],
+        'a second gateway, in a file that starts with a byte order mark': [
+            ('second.tf', '', '\ufeffresource "aws_nat_gateway" "b" {\n  subnet_id = aws_subnet.public_a.id\n}\n')],
+        'the alarm names no service': [
+            ('cloudwatch.tf', r'(?s)\n  dimensions = \{.*?\n  \}', '')],
+        'a secret copied to a second region, billed as another secret': [
+            ('secrets.tf', r'(resource "aws_secretsmanager_secret" "tenant_id" \{\n)', r'\1  replica {\n    region = "us-west-2"\n  }\n')],
+        'a managed disk on the worker': [
+            ('fargate.tf', r'(resource "aws_ecs_service" "heartbeat" \{\n)',
+             r'\1  volume_configuration {\n    name = "x"\n    managed_ebs_volume {\n      size_in_gb = 500\n    }\n  }\n')],
+    }
+
+    def _every_pin_is_green(self, edits) -> bool:
+        with tempfile.TemporaryDirectory() as tmp:
+            infra = Path(tmp)
+            for tf in INFRA.glob('*.tf'):
+                (infra / tf.name).write_bytes(tf.read_bytes())
+            for name, old, new in edits:
+                path = infra / name
+                text, found = re.subn(old, new, path.read_text(encoding='utf-8') if path.exists() else '')
+                self.assertEqual(found, 1, f'{name} has changed: write this way again')
+                path.write_text(text, encoding='utf-8')
+            seen = unittest.TestResult()
+            with mock.patch.dict(globals(), INFRA=infra):
+                for pins in (TestGateAKeepsItsPromises, TestGateAStandingCost):
+                    unittest.defaultTestLoader.loadTestsFromTestCase(pins).run(seen)
+            self.assertEqual(seen.testsRun, 5)
+            return seen.wasSuccessful()
+
+    def test_each_way_turns_a_pin_red(self):
+        self.assertTrue(self._every_pin_is_green([]), 'the text as it stands')
+        for way, edits in self.WAYS.items():
+            with self.subTest(way):
+                self.assertFalse(self._every_pin_is_green(edits), 'every pin stays green')
 
 
 class TestGateAFargateArchitecture(unittest.TestCase):
