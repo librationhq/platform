@@ -1,4 +1,4 @@
-# tools/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`
+# tools/suite_weights.tsv: module, seconds on GitHub's runner. Written by `road/suite.py weights`
 # from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.
 test_reason_visible	865.2
 test_ac10_crash_replay	383.7

@@ -12,7 +12,7 @@ uses). A module has NO DATABASE when neither it nor any module of that folder it
 `db_util`, the one helper that starts the test database. Nothing is listed by hand.
 
 The deal: longest module first, each to the lightest group so far, by `tools/suite_weights.tsv` (module, seconds
-on GitHub's 2-CPU runner). A module the file does not know is dealt after the others, to the lightest group.
+on GitHub's runner). A module the file does not know is dealt after the others, to the lightest group.
 `run` deals N x W groups and job K takes the K-th W of them, one process each, each with its own database
 (SPINE_TEST_WORKER 1..W): the heaviest groups share a job, since a job lasts as long as its heaviest group.
 W is given, never read from the machine, so every job of a run cuts the same deal.
@@ -24,6 +24,10 @@ parts of a split module when both are supplied and rewrites the per-module file 
 A receipt uses a new directory with one metadata file per worker. The human log shows typed
 outer test results and failure locations, and names interrupted tests on POSIX.
 Raw test output stays out of the receipt and log.
+On Linux `run` also prints one ROAD-CPU line: the machine's CPUs, how many of them the processes asked for on average
+(all that were not idle), how many were idle with a disk wait open, and the share of the elapsed CPU time the kernel
+counted. Well below 1, the host kept time it did not report: the tests asked for that too, and `busy` holds it. No
+verdict and no deal reads the line.
 
 `image`: a job that runs database tests pulls that image once before any test. One module
 (`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
@@ -47,6 +51,7 @@ MAX_WORKERS = unittest_receipt.MAX_WORKERS
 HELPER = "db_util"
 WEIGHTS = os.path.join(os.path.dirname(HERE), "tools", "suite_weights.tsv")
 MARK = "ROAD-SECONDS"
+STAT = "/proc/stat"  # Linux's count of what the CPUs did since the machine started
 SUITE_ROW = "spine-statespec"  # the oracle's row the suite's jobs replace
 FAST_ROWS = ("canon-pins",)    # the oracle's rows road/check-fast runs
 _RAN = re.compile(r"^Ran (\d+) tests? in ")
@@ -396,6 +401,7 @@ def cmd_run(tree, text, workers=1, receipt_dir=None):
         for w, g in enumerate(mine, 1):
             label = "selections" if LADDER in g or REMAINDER in g else "modules"
             print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
+        before = cpu_ticks()
         started = time.monotonic()
         with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
             done = list(pool.map(
@@ -408,10 +414,38 @@ def cmd_run(tree, text, workers=1, receipt_dir=None):
     ran = sum(d[1] for d in done)
     ok = all(d[0] == 0 and d[1] > 0 for d in done)  # a process that ran nothing must not read as a pass
     module_count = sum(m != LADDER for group in mine for m in group)  # the remainder owns its module count
+    if used := cpu_use(before, cpu_ticks(), os.cpu_count(), time.monotonic() - started):
+        print(f"ROAD-CPU job={k}/{n} processes={len(mine)} {used} seconds={time.monotonic() - started:.0f}")
     print(f"ROAD-SUITE job={k}/{n} processes={len(mine)} modules={module_count} tests={ran} "
           f"seconds={time.monotonic() - started:.0f} exits={','.join(str(d[0]) for d in done)} {'ok' if ok else 'FAIL'}",
           flush=True)
     return 0 if ok else 1
+
+
+def cpu_ticks():
+    """The first eight counts of the kernel's line for all CPUs together: user, nice, system, idle, iowait, irq, softirq,
+    steal. The guest counts after them are already in user and nice. -> None when the line cannot be read so."""
+    try:
+        with open(STAT, encoding="ascii") as fh:
+            name, *ticks = fh.readline().split()
+        return [int(t) for t in ticks[:8]] if name == "cpu" and len(ticks) >= 8 else None
+    except (OSError, ValueError):
+        return None
+
+
+def cpu_use(before, after, cpus, seconds):
+    """What `cpus` CPUs did between two readings `seconds` apart, in CPUs. The kernel counts idle time by the clock and work
+    by its ticks, so a host that keeps time without a word lowers the work it counts and not the idle time. So busy is
+    every CPU that was not idle over the elapsed time: work done, and work that waited for the host, reported (steal) or
+    not. -> None without two readings that count forward."""
+    spent = [b - a for a, b in zip(before or [], after or [])]
+    total = sum(spent)
+    if not cpus or not total or min(spent) < 0 or seconds <= 0:
+        return None
+    idle, iowait = spent[3:5]
+    each = seconds * os.sysconf("SC_CLK_TCK")  # the ticks one CPU has in that time
+    return (f"cpus={cpus} busy={max(0, cpus - (idle + iowait) / each):.2f} iowait={iowait / each:.2f} "
+            f"counted={total / each / cpus:.2f}")
 
 
 def image(tree):
@@ -479,7 +513,7 @@ def cmd_weights(tree, files):
     if tree:
         weights = {m: s for m, s in weights.items() if m in set(discover(tree))}
     with open(WEIGHTS + ".new", "w", encoding="utf-8") as fh:
-        fh.write("# tools/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`\n"
+        fh.write("# tools/suite_weights.tsv: module, seconds on GitHub's runner. Written by `road/suite.py weights`\n"
                  "# from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.\n")
         for m in sorted(weights, key=lambda m: (-weights[m], m)):
             fh.write(f"{m}\t{weights[m]:.1f}\n")
