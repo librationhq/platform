@@ -49,6 +49,9 @@ from packages.spine.notify.correction import issue_correction  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approved_notice_seed import (  # noqa: E402
+    seed_approved_notice_cur,
+)
 from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T = db_util.TENANT
@@ -182,9 +185,12 @@ class TextBoundaryRoutes(unittest.TestCase):
         event = self._q("SELECT event_id FROM spine.events WHERE tenant_id = "
                         "%s AND card_id = %s ORDER BY seq DESC LIMIT 1",
                         T, card)[0][0]
+        with self.conn.cursor() as cur:
+            notice = seed_approved_notice_cur(cur, T, card)
         return (f"/api/console/cards/{card}/corrections",
                 {"reason": "the room range was wrong",
                  "corrects_event_id": str(event),
+                 "corrects_notice_id": notice,
                  "harmed_recipients": ["member-zoe@example.edu"]})
 
     def _sign_in(self):
@@ -414,6 +420,7 @@ class TextBoundaryRoutes(unittest.TestCase):
         path, body = self._correction()
         act = dict(tenant_id=T, card_id=path.split("/")[-2],
                    corrects_event_id=body["corrects_event_id"],
+                   corrects_notice_id=body["corrects_notice_id"],
                    reason=body["reason"], actor_ref=SEAT)
         staged = ("SELECT count(*) FROM spine.event_staging WHERE tenant_id "
                   "= %s AND literal = 'correction.issued'")

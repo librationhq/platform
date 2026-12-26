@@ -295,6 +295,27 @@ def _validate_harmed_recipients(harmed_recipients) -> list[str]:
     return harmed
 
 
+def approved_notice_snapshot(cur, *, tenant_id: str, card_id: str,
+                             notice_id: str) -> tuple | None:
+    """`(graph_release_ref, criteria_version, threshold_versions, seeds)` of
+    the snapshot a named human approved with this notice on this card, or
+    `None`: the guidance an apology is sealed against. The confession asks it
+    before it seals, and `issue_correction` before it takes a harmed name."""
+    cur.execute(
+        "SELECT s.graph_release_ref, s.criteria_version, "
+        "       s.threshold_versions, s.seeds "
+        "FROM spine.notices n "
+        "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+        "  AND a.approval_id = n.approval_id "
+        "JOIN spine.impact_snapshots s "
+        "  ON s.tenant_id = n.tenant_id "
+        "  AND s.snapshot_id = (CASE WHEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n') "
+        f"~* '{_UUID_REGEX}' THEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END) "
+        "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
+        (tenant_id, notice_id, card_id))
+    return cur.fetchone()
+
+
 def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                              corrected_notice_id: str,
                              harmed_recipients) -> str:
@@ -342,19 +363,9 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             #    DRAFT notice has a NULL `approval_id` and joins to nothing —
             #    which is the refusal, not an error. `n.card_id = %s` keeps the
             #    confession and the guidance it corrects on ONE card.
-            cur.execute(
-                "SELECT s.graph_release_ref, s.criteria_version, "
-                "       s.threshold_versions, s.seeds "
-                "FROM spine.notices n "
-                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-                "  AND a.approval_id = n.approval_id "
-                "JOIN spine.impact_snapshots s "
-                "  ON s.tenant_id = n.tenant_id "
-                "  AND s.snapshot_id = (CASE WHEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n') "
-                f"~* '{_UUID_REGEX}' THEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END) "
-                "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
-                (tenant_id, canonical_corrected_notice_id, canonical_card_id))
-            signed = cur.fetchone()
+            signed = approved_notice_snapshot(
+                cur, tenant_id=tenant_id, card_id=canonical_card_id,
+                notice_id=canonical_corrected_notice_id)
             if signed is None:
                 raise ValueError(
                     f"corrected notice {canonical_corrected_notice_id!r} has no approved "

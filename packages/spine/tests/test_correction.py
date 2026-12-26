@@ -89,11 +89,14 @@ class Correction(unittest.TestCase):
             cur.execute("SELECT row_hash FROM spine.events WHERE event_id=%s",
                         (ev,))
             before = cur.fetchone()[0]
+            cur.execute("SELECT notice_id FROM spine.notices WHERE "
+                        "card_id=%s LIMIT 1", (card,))
+            notice = str(cur.fetchone()[0])
         is_harm = issue_correction(
             self.conn, tenant_id=T, card_id=card, corrects_event_id=ev,
             reason="the room range was wrong; residents were misdirected",
             actor_ref="dean-rivera",
-            harmed_recipients=[ref])
+            harmed_recipients=[ref], corrects_notice_id=notice)
         self.assertTrue(is_harm, "naming harmed people IS the classing")
         fold_staging(self.conn, tenant_id=T)
         with self.conn.cursor() as cur:

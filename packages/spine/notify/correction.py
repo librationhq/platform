@@ -44,6 +44,7 @@ from packages.spine.notify.confession import (
     _require_open_conn,
     _require_uuid,
     _safe_label,
+    approved_notice_snapshot,
     confession_told_first,
 )
 from packages.spine.reasons import (
@@ -54,6 +55,10 @@ from packages.spine.reasons import (
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import REOPENABLE, Notice
 from packages.spine.tenancy import assert_session_tenant
+
+
+class HarmWithoutApprovedNotice(ValueError):
+    """A correction names harmed people and no approved notice on its card."""
 
 
 def issue_correction(conn, *, tenant_id: str, card_id: str,
@@ -70,12 +75,14 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     happened). The event is APPENDED — the corrected event is untouched;
     `corrects_event_id` is how the record shows the tie.
 
-    `corrects_notice_id` (optional) names the NOTICE whose guidance is
-    being corrected — required for the confession's re-notify (C1) to
-    borrow that notice's graph release, so the correction's audience is
-    sealed against the exact guidance that harmed. When given it must be
-    a real notice on this card; a correction that points at a notice
-    that never existed is refused the same way an event is.
+    `corrects_notice_id` names the NOTICE whose guidance is being
+    corrected. When given it must be a real notice on this card; a
+    correction that points at a notice that never existed is refused the
+    same way an event is. A correction that names harmed people must give
+    it, and that notice must carry an approved snapshot (ruling 265):
+    `confession.py` seals the apology against that snapshot, and nothing
+    else ends the hold the naming opens. `HarmWithoutApprovedNotice`
+    otherwise, with nothing staged.
     """
     tenant_id = _require_uuid(tenant_id, field="tenant_id")
     _require_open_conn(conn, action="issue_correction")
@@ -150,6 +157,16 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
                     "corrects_notice_id names a notice that does not "
                     "exist on this card")
             canonical_notice_id = normalize_db_uuid(notice_row[0])
+        # Read under the card lock, which a recall of the notice also takes.
+        if harmed and (canonical_notice_id is None or approved_notice_snapshot(
+                cur, tenant_id=tenant_id, card_id=canonical_card_id,
+                notice_id=canonical_notice_id) is None):
+            raise HarmWithoutApprovedNotice(
+                "a correction that names harmed people must also name, as "
+                "corrects_notice_id, the approved notice on this card whose "
+                "guidance harmed them: their apology is sealed against what "
+                "was approved, and with no such notice it could never be "
+                "sent. Nothing was recorded.")
         payload = {
             "corrects_event_id": canonical_event_id,
             "reason": reason,

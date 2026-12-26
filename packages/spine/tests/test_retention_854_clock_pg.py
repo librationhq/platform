@@ -62,6 +62,9 @@ from packages.spine.store import envelope  # noqa: E402
 from packages.spine.store.anchor import local_tsa_signer  # noqa: E402
 from packages.spine.store.envelope import content_commitment  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approved_notice_seed import (  # noqa: E402
+    seed_approved_notice_cur,
+)
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
@@ -1622,6 +1625,8 @@ class Retention854LivePgWitness(unittest.TestCase):
                     "WHERE tenant_id = %s AND card_id = %s::uuid",
                     (t6, r_hc["card_id"]),
                 )
+                signed_notice = seed_approved_notice_cur(
+                    acur, t6, r_hc["card_id"])
         is_harm = correction.issue_correction(
             app6,
             tenant_id=t6,
@@ -1630,6 +1635,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             reason="Fictional harm correction on active card.",
             actor_ref="w3-shield",
             harmed_recipients=["member-harmed-w3@example.edu"],
+            corrects_notice_id=signed_notice,
         )
         self.assertTrue(is_harm)
 
@@ -2274,6 +2280,8 @@ class Retention854LivePgWitness(unittest.TestCase):
                     "WHERE tenant_id = %s AND card_id = %s::uuid",
                     (t12, r_ic["card_id"]),
                 )
+                signed_notice = seed_approved_notice_cur(
+                    acur, t12, r_ic["card_id"])
         with conn_actor.transaction():
             is_harm = correction.issue_correction(
                 conn_actor,
@@ -2283,6 +2291,7 @@ class Retention854LivePgWitness(unittest.TestCase):
                 reason="Fictional concurrent harm correction R2-1a.",
                 actor_ref="r2-shield",
                 harmed_recipients=["member-harmed-r2-1a@example.edu"],
+                corrects_notice_id=signed_notice,
             )
             self.assertTrue(is_harm)
             res_ic_mid = retention.sweep_retention(conn_worker, tenant_id=t12, now=due)
