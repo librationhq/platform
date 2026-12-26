@@ -143,8 +143,9 @@ function RouteEffects() {
 }
 
 // The reload an operator asks for, once the page can be had: with the server away the browser would put its own error
-// page where the 911 line and the button stand. One question at a time, and it has an end: after 10 s, or with a click
-// on anything else, above all on 911 or the emergency link, which a late answer must not undo.
+// page where the 911 line and the button stand. One question at a time, and it has an end: after 10 s, with a click on
+// anything else, above all on 911 or the emergency link, or with the browser's Back or Forward. A late answer must not
+// undo any of them, nor reload a page on which nobody pressed.
 let asking = false
 function askAgain({ currentTarget: button }: { currentTarget: HTMLButtonElement }) {
   if (asking) return
@@ -153,12 +154,14 @@ function askAgain({ currentTarget: button }: { currentTarget: HTMLButtonElement 
   const limit = setTimeout(() => { question.abort() }, 10_000)
   const leave = (event: Event) => { if (event.target !== button) question.abort() }
   window.addEventListener('click', leave, true)
+  window.addEventListener('popstate', leave, true)
   fetch(window.location.href, { cache: 'no-store', signal: question.signal })
     .then((page) => { if (page.ok) window.location.reload() }, () => {})
     .finally(() => {
       asking = false
       clearTimeout(limit)
       window.removeEventListener('click', leave, true)
+      window.removeEventListener('popstate', leave, true)
     })
 }
 

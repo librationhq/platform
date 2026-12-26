@@ -128,3 +128,32 @@ it.each(['/emergency-help', 'tel:911'])('an operator who presses and then takes 
     expect(page.asked.filter((one) => one === '/console')).toHaveLength(2) // opened, and the one question
   })
 }, 60_000)
+
+// The browser's own Back and Forward send no click, and the page they lead to can be this same document.
+it('an operator who presses and then goes forward to the emergency page keeps it when the late answer comes', async () => {
+  const HELP = `!!document.querySelector('main[data-emergency-help]')`
+  let gone = false
+  let release = () => {}
+  await withPage(command, files, '/console', (name, url) => {
+    if (gone && url === '/console') return new Promise<boolean>((resolve) => { release = () => { resolve(false) } })
+    return gone && name === consoleFile
+  }, async (page) => {
+    await page.until(SIGN_IN)
+    await page.evaluate(`document.querySelector('#standing-safety a[href="/emergency-help"]').click()`)
+    await page.until(HELP)
+    await page.evaluate('window.before = true; window.location.reload()')
+    await page.until(`!window.before && ${HELP}`)
+    gone = true
+    await page.evaluate('window.history.back()')
+    await page.until(`!!${REFRESH}`)
+    await page.evaluate(`${REFRESH}.click()`)
+    await pause()
+    await page.evaluate('window.history.forward()')
+    await page.until(HELP)
+    const asked = page.asked.length
+    release()
+    await pause()
+    expect(page.asked.slice(asked)).toEqual([]) // no reload: nobody pressed on this page
+    expect(await page.evaluate(HELP)).toBe(true)
+  })
+}, 60_000)
