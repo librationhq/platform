@@ -11,9 +11,9 @@
 # implementation (socket timeout only) is chosen, and the measurement
 # behind it is that `http.client(timeout=1.0)` let a 3.07s dribbling
 # call COMPLETE, because every recv resets the socket timeout.
-from contextlib import nullcontext
 import contextvars
 import errno
+import itertools
 import json
 import pathlib
 import queue
@@ -526,14 +526,7 @@ class AnthropicAdapterTest(unittest.TestCase):
     def test_the_table_matches_the_complete_stream_FIXTURE(self):
         """So the two cannot drift. A table nobody's fixture agrees with
         is the same lie one level up."""
-        srv = _Server("anthropic_complete")
-        self.addCleanup(srv.close)
-        with srv.wire.client_connection():
-            out = stream_call(
-                host="127.0.0.1", port=srv.port, path="/v1/messages",
-                headers={}, body={}, on_progress=lambda: None,
-                adapter=ANTHROPIC, first_progress_seconds=1.0,
-                hard_timeout_seconds=3.0)
+        out = ClientSeamTest._call(self, "anthropic_complete")
         emitted = {json.loads(f)["type"] for f in out["events"]}
         tabled = {name for name, _, _, _ in ANTHROPIC_FRAMES}
         self.assertTrue(emitted <= tabled,
@@ -749,7 +742,7 @@ class ClientSeamTest(unittest.TestCase):
         and half a stream indistinguishable from a whole one."""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated):
-            self._call("token_then_close", first=1.0, hard=3.0)
+            self._call("token_then_close")
 
     def test_the_CONNECT_is_bounded_by_the_call_s_own_budget(self):
         """The watchdog is armed after `connect()`, so the connect and
@@ -867,7 +860,7 @@ class ClientSeamTest(unittest.TestCase):
         invisible."""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated):
-            self._call("anthropic_cut_short", first=1.0, hard=3.0)
+            self._call("anthropic_cut_short")
 
     def test_the_DOCUMENTED_PRELUDE_is_not_the_model_answering(self):
         """`message_start` and `content_block_start` both precede any
@@ -876,7 +869,7 @@ class ClientSeamTest(unittest.TestCase):
         commit running that a protocol cure was witnessed against a
         stream the provider never sends."""
         with self.assertRaises(CallAborted) as caught:
-            self._call("anthropic_pinging", first=0.4, hard=3.0, per_frame=0.1)
+            self._call("anthropic_pinging", first=0.4, per_frame=0.1)
         self.assertEqual(caught.exception.cause, "first_progress")
         self.assertLess(self.clock.elapsed, 0.8)
 
@@ -1047,6 +1040,19 @@ class ClientSeamTest(unittest.TestCase):
         # confused with an accepted one by a fixture race. Every assertion
         # below is UNCHANGED — a refusal must raise OSError, must NOT be our
         # own CallAborted, and must be prompt.
+        # PROMPT IS COUNTED, not timed: one dial, no wait beside it, one look
+        # at the clock. It was a limit of 1.0 s, and a machine that stopped
+        # this thread as it dialled turned it red with nothing wrong.
+        can_wait = {"sleep", "acquire", "select", "poll", "control",
+                    "connect", "recv", "monotonic", "perf_counter"}
+        waits, dialling = set(), []
+        ticks = itertools.count(1000.0)         # each look finds 1 s gone
+
+        def every_call(_frame, event, called):  # of this thread, into C
+            if event == "c_call" and not dialling \
+                    and called.__name__ in can_wait:
+                waits.add(called.__name__)
+
         port = _a_port_that_refuses()
         if port is None:
             # The sandbox can't create TCP endpoints. Exercise the same
@@ -1058,26 +1064,41 @@ class ClientSeamTest(unittest.TestCase):
                 self.assertEqual(address, ("127.0.0.1", port))
                 raise ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")
 
-            dial = patch.object(socket, "create_connection", autospec=True, side_effect=refuse)
         else:
-            dial = nullcontext()
-        started = time.monotonic()
-        with dial as attempted, self.assertRaises(ConnectionRefusedError) as caught:
-            stream_call(host="127.0.0.1", port=port,
-                        path="/v1/messages", headers={}, body={},
-                        on_progress=lambda: None, adapter=ANTHROPIC,
-                        first_progress_seconds=4.0,
-                        hard_timeout_seconds=30.0)
-        if attempted is not None:
-            attempted.assert_called_once()
+            refuse = socket.create_connection   # the real one
+
+        def dial(*args):
+            dialling.append(args)
+            try:
+                return refuse(*args)
+            finally:
+                dialling.clear()
+
+        before = sys.getprofile()
+        with patch.object(socket, "create_connection", autospec=True,
+                          side_effect=dial) as attempted, \
+                self.assertRaises(ConnectionRefusedError) as caught:
+            sys.setprofile(every_call)
+            try:
+                stream_call(host="127.0.0.1", port=port,
+                            path="/v1/messages", headers={}, body={},
+                            on_progress=lambda: None, adapter=ANTHROPIC,
+                            first_progress_seconds=4.0,
+                            hard_timeout_seconds=30.0,
+                            clock=lambda: next(ticks))
+            finally:
+                sys.setprofile(before)
+        attempted.assert_called_once()
+        self.assertEqual(waits, set(), "the client sat on a refusal")
+        self.assertEqual(next(ticks), 1001.0,
+                         "the client watched its clock after a refusal")
         self.assertEqual(caught.exception.errno, errno.ECONNREFUSED)
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "
                                  "refused, and the row must say so")
-        self.assertLess(time.monotonic() - started, 1.0)
 
     def test_a_WELL_BEHAVED_stream_returns_its_events(self):
-        out = self._call("good", first=1.0, hard=3.0)
+        out = self._call("good")
         self.assertEqual(len(out["events"]), 3)
 
 
