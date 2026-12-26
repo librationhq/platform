@@ -26,11 +26,13 @@ POLICY = [("channel_timeout_sms", {"minutes": 30}),
 class _Conn:
     """Answers the sweep's statements. `need`: notice -> its signed rows, or
     None for a notice whose signed reference is malformed. `tasks`: the rows
-    of the read before the loop."""
+    of the read before the loop, or the error it raises. `cancels`: the joint
+    read of the needs is cancelled."""
     autocommit = True
 
-    def __init__(self, need, tasks=(), dies=False):
+    def __init__(self, need, tasks=(), dies=False, cancels=False):
         self.need, self.tasks, self.dies = need, tasks, dies
+        self.cancels = cancels
         self.closed, self.asked, self.rows = False, [], []
         self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
@@ -70,14 +72,19 @@ class _Conn:
             self.rows = []
         elif "jsonb_array_elements(s.inclusion_traces)" in sql:
             if isinstance(params["n"], list):
-                self.asked.append("need of all")
+                self.asked.append(f"need of {len(params['n'])} at once")
+                if self.cancels:
+                    raise psycopg.errors.QueryCanceled(SECRET)
                 self.rows = [(n, *r) for n in params["n"]
                              for r in self._need(n)]
             else:
                 self.asked.append("need of one")
                 self.rows = self._need(params["n"])
         elif "bool_or(resolved_at IS NOT NULL)" in sql:
-            kept("tasks of all", list(self.tasks))
+            self.asked.append("tasks of all")
+            if isinstance(self.tasks, Exception):
+                raise self.tasks
+            self.rows = list(self.tasks)
         elif "FOR NO KEY UPDATE" in sql:
             kept("lock " + params[1], [(params[1],)])
         elif "INSERT INTO spine.restore_reach_tasks" in sql:
@@ -106,7 +113,7 @@ class OneReadForEveryNotice(unittest.TestCase):
         conn = _Conn({BAD: None, GOOD: [("member-2", True, True)],
                       OLD: [("member-3", False, True)]})
         errors = []
-        with self.assertLogs(LOGGER, "WARNING") as logs:
+        with self.assertLogs(LOGGER) as logs:
             out = _sweep(conn, errors)
         self.assertEqual(
             [(r["notice_id"], r["high_need"], r["opened"], bool(r["refused"]))
@@ -115,12 +122,75 @@ class OneReadForEveryNotice(unittest.TestCase):
              (OLD, False, True, False)])
         self.assertEqual(errors, [{"notice_id": BAD,
                                    "code": "high_need_unreadable"}])
-        self.assertEqual([r.levelname for r in logs.records],
-                         ["WARNING", "ERROR"])
-        self.assertIn(BAD, logs.output[1])
-        self.assertNotIn(SECRET, "".join(logs.output))
-        self.assertNotIn("member-", "".join(logs.output))
-        self.assertEqual(conn.asked[:4], ["need of all"] + ["need of one"] * 3)
+        [line] = logs.output            # as when each is read by itself
+        self.assertIn(f"need unreadable on notice {BAD}", line)
+        self.assertNotIn(SECRET, line)
+        self.assertNotIn("member-", line)
+        # found by halves; the clean two are never asked by themselves
+        self.assertEqual(conn.asked[:4], [
+            "need of 3 at once", "need of 1 at once", "need of 2 at once",
+            "need of one"])
+
+    def test_a_missing_flag_and_an_unsigned_person_are_still_refused(self):
+        """The joint read carries both facts home: neither person may come
+        back as ordinary, and the clean notice beside them is served."""
+        conn = _Conn({BAD: [("member-1", False, False)], GOOD: [],
+                      OLD: [("member-3", True, True)]})
+        with self.assertLogs(LOGGER, "ERROR") as logs:
+            out = _sweep(conn)
+        self.assertEqual(
+            [(r["notice_id"], r["high_need"], r["opened"], bool(r["refused"]))
+             for r in out],
+            [(BAD, None, False, True), (GOOD, None, False, True),
+             (OLD, True, True, False)])
+        self.assertEqual(len(logs.output), 2)
+        self.assertEqual(conn.asked[:2], ["need of 3 at once", "tasks of all"])
+
+    def test_a_campus_of_broken_records_stops_looking_for_them(self):
+        """Every record broken: the search ends after a fixed number of failed
+        statements, and each notice is still asked and refused by itself."""
+        ids = [f"00000000-0000-4000-8000-{i:012x}" for i in range(200)]
+        conn, errors = _Conn(dict.fromkeys(ids)), []
+        with self.assertLogs(LOGGER, "ERROR") as logs:
+            out = _sweep(conn, errors)
+        self.assertEqual([r["notice_id"] for r in out if r["refused"]], ids)
+        self.assertEqual([e["notice_id"] for e in errors], ids)
+        self.assertEqual(len(logs.output), 200)
+        self.assertEqual(sum(a.endswith("at once") for a in conn.asked), 24)
+        self.assertEqual(conn.asked.count("need of one"), 200)
+
+    def test_a_cancelled_joint_read_is_not_searched_for_a_broken_record(self):
+        conn = _Conn({GOOD: [("member-2", True, True)],
+                      OLD: [("member-3", False, True)]}, cancels=True)
+        errors = []
+        with self.assertLogs(LOGGER, "WARNING") as logs:
+            out = _sweep(conn, errors)
+        self.assertEqual([(r["member_ref"], r["high_need"], r["opened"])
+                          for r in out],
+                         [("member-2", True, True), ("member-3", False, True)])
+        self.assertEqual(errors, [])
+        [line] = logs.output
+        self.assertIn("2 notice(s) at once (error_type=QueryCanceled)", line)
+        self.assertNotIn(SECRET, line)
+        self.assertEqual(conn.asked[:3], ["need of 2 at once", "need of one",
+                                          "need of one"])
+
+    def test_when_the_tasks_cannot_be_read_everyone_takes_the_lock(self):
+        """The read before the loop only saves locks: without it nobody is
+        left out, and the read under the lock decides, as it always has."""
+        conn = _Conn({GOOD: [("member-2", True, True)],
+                      OLD: [("member-3", False, True)]},
+                     tasks=psycopg.errors.QueryCanceled(SECRET))
+        with self.assertLogs(LOGGER, "WARNING") as logs:
+            out = _sweep(conn)
+        self.assertEqual([(r["member_ref"], r["opened"]) for r in out],
+                         [("member-2", True), ("member-3", True)])
+        self.assertEqual(conn.asked[1:], [
+            "tasks of all", "lock " + GOOD, "open member-2", "lock " + OLD,
+            "open member-3"])
+        [line] = logs.output
+        self.assertIn("error_type=QueryCanceled", line)
+        self.assertNotIn(SECRET, line)
 
     def test_only_a_person_without_a_task_takes_the_lock(self):
         conn = _Conn({BAD: [("member-1", False, True)],
@@ -131,7 +201,7 @@ class OneReadForEveryNotice(unittest.TestCase):
         self.assertEqual([(r["member_ref"], r["opened"], r["task_id"])
                           for r in out],
                          [("member-2", False, None), ("member-3", True, TASK)])
-        self.assertEqual(conn.asked, ["need of all", "tasks of all",
+        self.assertEqual(conn.asked, ["need of 3 at once", "tasks of all",
                                       "lock " + OLD, "open member-3"])
 
     def test_a_lost_connection_is_not_a_broken_record(self):
@@ -139,7 +209,7 @@ class OneReadForEveryNotice(unittest.TestCase):
         with self.assertNoLogs(LOGGER, "WARNING"):
             with self.assertRaises(psycopg.OperationalError):
                 _sweep(conn, errors)
-        self.assertEqual((errors, conn.asked), ([], ["need of all"]))
+        self.assertEqual((errors, conn.asked), ([], ["need of 1 at once"]))
 
     def test_a_call_that_names_a_notice_asks_that_notice(self):
         conn = _Conn({GOOD: [("member-2", True, True)]})

@@ -1424,9 +1424,9 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 f"notice {nid} has an unknown suppression reason; "
                 "no task was opened")
         # a call that names one notice asks that notice, as it always has
-        need = None if notice_id is not None else _needs_at_once(
-            conn, cur, tenant_id, sorted(
-                set(owed) - set(refused) - terminal_high_need_unreadable))
+        ask = sorted(set(owed) - set(refused) - terminal_high_need_unreadable)
+        need = (dict.fromkeys(ask) if notice_id is not None else
+                _needs_at_once(conn, cur, tenant_id, ask))
         for nid, refs in sorted(owed.items()):
             if nid in refused:
                 continue
@@ -1451,8 +1451,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     "(non-boolean or missing high_need); no task was opened")
                 continue
             try:
-                high[nid] = _high_need(cur, tenant_id, nid, refs,
-                                       None if need is None else need[nid])
+                high[nid] = _high_need(cur, tenant_id, nid, refs, need[nid])
             except UnclassifiablePerson as exc:
                 if notice_id is not None:
                     raise
@@ -1596,39 +1595,61 @@ _NEED = (
     "WHERE n.tenant_id = %(t)s AND n.notice_id ")
 
 
+#: How many failed statements `_needs_at_once` spends on finding the broken
+#: records before it leaves the rest to the read of each notice by itself. One
+#: broken record among a thousand notices takes eleven.
+_NEED_FAILURES = 24
+
+
 def _needs_at_once(conn, cur, tenant_id: str,
-                   notice_ids: list[str]) -> dict[str, list[tuple]] | None:
+                   notice_ids: list[str]) -> dict[str, list[tuple] | None]:
     """`_high_need`'s rows for every notice of a sweep, in ONE statement.
 
-    None means "ask each notice by itself", which is the only place a broken
-    record can be told from a clean one: one malformed reference fails this
-    whole statement, and it may refuse nobody but its own notice (P2-2). So
-    every error here falls back, whatever it is, and the per-notice read
-    decides as it always has. Only a closed connection raises. The savepoint
-    keeps the error from failing a caller's open transaction.
+    A notice whose value is None is asked BY ITSELF, the only place a broken
+    record can be told from a clean one. One malformed reference fails the
+    whole statement, and it may refuse nobody but its own notice (P2-2): so a
+    statement that fails on its data is asked again in halves, until the
+    notice that fails it is alone. Any other failure (a cancelled statement)
+    says nothing about a record: every notice of it is asked by itself. Only
+    a closed connection raises. Nothing is refused here. The savepoint keeps
+    an error from failing a caller's open transaction.
 
     Every signed person of a notice comes back, not only the unreached: a
     missing `high_need` on ANY of them refuses the notice."""
-    found: dict[str, list[tuple]] = {nid: [] for nid in notice_ids}
-    if not found:
-        return found
-    try:
-        with conn.transaction():
-            cur.execute("SELECT n.notice_id, m.member_ref, " + _NEED
-                        + "= ANY(%(n)s::uuid[]) "
-                        "GROUP BY n.notice_id, m.member_ref",
-                        {"t": tenant_id, "n": notice_ids})
-        for nid, *row in cur.fetchall():
-            found[str(nid)].append(tuple(row))
-        return found
-    except Exception as exc:  # noqa: BLE001 — one record never denies a campus
-        if conn.closed:
-            raise
-        # the class only: SQL error text can carry trace data
-        _LOG.warning("restore-reach need could not be read for %d notice(s) "
-                     "at once (error_type=%s); asking each by itself",
-                     len(notice_ids), type(exc).__name__)
-        return None
+    need: dict[str, list[tuple] | None] = {}
+    parts, failed = [notice_ids] if notice_ids else [], 0
+    while parts:
+        part = parts.pop()
+        if failed >= _NEED_FAILURES:
+            need.update(dict.fromkeys(part))
+            continue
+        found: dict[str, list[tuple]] = {nid: [] for nid in part}
+        try:
+            with conn.transaction():
+                cur.execute("SELECT n.notice_id, m.member_ref, " + _NEED
+                            + "= ANY(%(n)s::uuid[]) "
+                            "GROUP BY n.notice_id, m.member_ref",
+                            {"t": tenant_id, "n": part})
+                for nid, *row in cur.fetchall():
+                    found[str(nid)].append(tuple(row))
+            need.update(found)
+        except Exception as exc:  # noqa: BLE001 — one record never denies a campus
+            if conn.closed:
+                raise
+            failed += 1
+            if isinstance(exc, psycopg.DataError) and len(part) > 1:
+                half = len(part) // 2
+                parts += [part[half:], part[:half]]
+                continue
+            need.update(dict.fromkeys(part))
+            if not isinstance(exc, psycopg.DataError):
+                # a broken record is logged where its notice is refused; this
+                # is not one. The class only: SQL error text can carry trace
+                # data
+                _LOG.warning("restore-reach need could not be read for %d "
+                             "notice(s) at once (error_type=%s); asking each "
+                             "by itself", len(part), type(exc).__name__)
+    return need
 
 
 def _high_need(cur, tenant_id: str, notice_id: str, owed: set[str],
@@ -1804,11 +1825,19 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
         cards = {str(n): str(c) for n, c in cur.fetchall()}
         tasked: dict[tuple[str, str], bool] = {}  # True once any is resolved
         if notice_id is None:
-            cur.execute("SELECT notice_id, member_ref, "
-                        "  bool_or(resolved_at IS NOT NULL) "
-                        "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
-                        "GROUP BY notice_id, member_ref", (tenant_id,))
-            tasked = {(str(n), m): done for n, m, done in cur.fetchall()}
+            try:
+                cur.execute("SELECT notice_id, member_ref, "
+                            "  bool_or(resolved_at IS NOT NULL) "
+                            "FROM spine.restore_reach_tasks "
+                            "WHERE tenant_id = %s "
+                            "GROUP BY notice_id, member_ref", (tenant_id,))
+                tasked = {(str(n), m): done for n, m, done in cur.fetchall()}
+            except Exception as exc:  # noqa: BLE001 — it only saves locks
+                if _is_fatal_world_error(conn, exc):
+                    raise
+                _LOG.warning("restore-reach tasks could not be read at once "
+                             "(error_type=%s); asking for each person under "
+                             "the notice's lock", type(exc).__name__)
         for u in unreached:
             if u["refused"]:
                 # **A REFUSED PERSON IS REPORTED, NEVER WRITTEN (P2-2).**

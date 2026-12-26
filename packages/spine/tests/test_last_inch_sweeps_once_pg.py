@@ -124,6 +124,11 @@ class _History:
              minutes))
 
 
+def _each_by_itself(_conn, _cur, _tenant, notices):
+    """What the joint read says when it knows nothing: ask each notice."""
+    return dict.fromkeys(notices)
+
+
 class _Case(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -198,12 +203,12 @@ class _Case(unittest.TestCase):
 class BrokenRecordsRefuseOnlyTheirNotice(_Case):
     def _one_broken(self, shape):
         c = self.campus
-        c.person("bad-a"), c.person("bad-b")
-        good = [{"reason_refs": [c.refs["bad-a"]], "high_need": False}]
-        both = {"bad-a": False, "bad-b": False}
-        reached = [("bad-a", "email", "failed", 90, "dlr:failed"),
-                   ("bad-b", "email", "gateway_accepted", 90, None)]
-        flag = lambda **k: good + [{"reason_refs": [c.refs["bad-b"]], **k}]  # noqa: E731
+        c.person("torn-a"), c.person("torn-b")
+        good = [{"reason_refs": [c.refs["torn-a"]], "high_need": False}]
+        both = {"torn-a": False, "torn-b": False}
+        reached = [("torn-a", "email", "failed", 90, "dlr:failed"),
+                   ("torn-b", "email", "gateway_accepted", 90, None)]
+        flag = lambda **k: good + [{"reason_refs": [c.refs["torn-b"]], **k}]  # noqa: E731
         return {
             "a reference that is no uuid": lambda: c.notice(
                 both, traces=good + [{"reason_refs": ["not-a-uuid"],
@@ -257,7 +262,7 @@ class BrokenRecordsRefuseOnlyTheirNotice(_Case):
                 # today's words
                 [line] = logged.output
                 self.assertIn(bad, line)
-                self.assertNotIn("bad-a", line)
+                self.assertNotIn("torn-a", line)
                 if sql_error:
                     self.assertIn(f"({len(refused)} candidate person(s), ", line)
                     self.assertIn("code=high_need_unreadable, error_type="
@@ -378,7 +383,7 @@ class NotABrokenRecord(_Case):
         fired = []
 
         def cancel(_conn, query):
-            if NEED in query and not fired:
+            if NEED in query and "ANY(" in query and not fired:
                 fired.append(query)
                 raise psycopg.errors.QueryCanceled("canceling statement")
         errors = []
@@ -390,10 +395,34 @@ class NotABrokenRecord(_Case):
         self.assertEqual(len(logged.output), 1)
         self.assertIn("error_type=QueryCanceled", logged.output[0])
 
+    def test_a_failed_read_of_the_tasks_leaves_nobody_out(self):
+        """Without the read before the loop everyone takes the lock, as they
+        always have: one task opens, the standing one stands, the closed one
+        stays closed."""
+        old = self.campus.notice({"open": False, "closed": False})
+        self.sweep()
+        self.resolve(old, "closed")
+        new = self.campus.notice({"new": True})
+        before = self.seals()
+
+        def cancel(_conn, query):
+            if TASKED in query:
+                raise psycopg.errors.QueryCanceled("canceling statement")
+        with self.assertLogs(LOGGER, "WARNING") as logged:
+            out = self.sweep(self.hooked(before=cancel))
+        self.assertEqual(len(logged.output), 1)
+        self.assertEqual(
+            sorted((r["notice_id"], r["member_ref"], r["opened"])
+                   for r in out),
+            sorted([(old, "open", False), (new, "new", True)]))
+        self.assertEqual(self.seals(), sorted([*before, (new, "new")]))
+        self.assertEqual([(t[1], t[4]) for t in self.tasks() if t[0] == old],
+                         [("closed", True), ("open", False)])
+
     def test_a_callers_open_transaction_survives_the_failed_statement(self):
         """Inside a transaction the caller holds open, one malformed reference
-        fails the one statement and nothing else: the notices before it are
-        still answered, exactly as when each is read by itself."""
+        fails the one statement and nothing else: every other notice is
+        answered. Read one by one, those after it were refused with it."""
         self.campus.notice({"a": False})
         self.campus.notice({"b": True})
         derive = lambda conn: derive_unreached(  # noqa: E731
@@ -403,16 +432,12 @@ class NotABrokenRecord(_Case):
         self.campus.person("bad")
         bad = self.campus.notice({"bad": False}, traces=[
             {"reason_refs": ["not-a-uuid"], "high_need": False}])
-        with self.assertLogs(LOGGER, "ERROR"):
+        with self.assertLogs(LOGGER, "ERROR") as logged:
             out = derive(self.app(autocommit=False))
-            with mock.patch.object(restore_reach, "_needs_at_once",
-                                   return_value=None):
-                alone = derive(self.app(autocommit=False))
-        self.assertEqual(out, alone)
-        for r in out:
-            if r["notice_id"] < bad:
-                self.assertIsNone(r["refused"])
-        self.assertTrue(next(r for r in out if r["notice_id"] == bad)["refused"])
+        self.assertEqual(len(logged.output), 1)
+        self.assertEqual({r["member_ref"]: r["high_need"] for r in out},
+                         {"a": False, "b": True, "bad": None})
+        self.assertEqual([r["notice_id"] for r in out if r["refused"]], [bad])
 
 
 class TheSameAnswer(_Case):
@@ -434,7 +459,7 @@ class TheSameAnswer(_Case):
                     errors, real = [], restore_reach._needs_at_once
                     with mock.patch.object(
                             restore_reach, "_needs_at_once",
-                            (lambda *_a: None) if alone else real), \
+                            _each_by_itself if alone else real), \
                             self.assertLogs(LOGGER, "ERROR") as logged:
                         out = derive_unreached(
                             self.app(), tenant_id=c.tenant, errors=errors)
