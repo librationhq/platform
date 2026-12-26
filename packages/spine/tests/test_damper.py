@@ -2164,7 +2164,14 @@ class DamperTest(unittest.TestCase):
         assertion below reads `None`, the sweep destroys the row, and the
         drain lands nothing.
         """
-        self._past_the_throttle()
+        # Her own channel's window is full: web reports that wait no longer
+        # queue a text about danger (#2060).
+        for i in range(ADMISSION["unverified_per_window"]):
+            submit_report(
+                self.conn, tenant_id=T, source_channel="member_sms",
+                reporter_ref="+12015550189", verification_tier="unverified",
+                content_text=f"Flood {i}.",
+                provenance={"source": "member_sms", "chain": "twilio"})
         out = submit_report(
             self.conn, tenant_id=T, source_channel="member_sms",
             reporter_ref="+12015550188", verification_tier="unverified",
@@ -2191,6 +2198,9 @@ class DamperTest(unittest.TestCase):
             self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0], 0,
             "the quarantine holds a report nothing was wrong with")
         # …and it LANDS, which is the whole point of not destroying it.
+        # (The window is emptied first, as `setUp` does it.)
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.reports")
         drained = drain_overflow(self.conn, tenant_id=T,
                                  source_channel="member_sms")
         self.assertEqual(len(drained), 1,
