@@ -35,7 +35,6 @@ import pathlib
 import shutil
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from unittest import mock
@@ -49,6 +48,7 @@ from packages.spine.intake.intake import intake_report  # noqa: E402
 from packages.spine.store import envelope  # noqa: E402
 from packages.spine.store.anchor import local_tsa_signer  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 
 T1 = db_util.TENANT
@@ -468,39 +468,26 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
                 ([dean_oid], t, card_id),
             )
 
-        done = threading.Event()
-        outcome: list[BaseException | dict] = []
-
-        def _try_pause():
-            try:
-                outcome.append(
-                    retention.pause_retention_clock(
-                        app_mut,
-                        tenant_id=t,
-                        clock_id=clk_id,
-                        cause="hold",
-                        paused_by="dean-mercer",
-                        reason="Fictional racing pause attempt.",
-                        now=T0 + timedelta(hours=1),
-                    )
-                )
-            except BaseException as exc:  # noqa: BLE001
-                outcome.append(exc)
-            finally:
-                done.set()
-
-        th = threading.Thread(target=_try_pause, daemon=True)
-        th.start()
-        self.assertFalse(
-            done.wait(timeout=0.25),
-            "pause_retention_clock must block on spine.cards FOR SHARE while route_card holds FOR NO KEY UPDATE",
+        # The writer holds the card AND the report, so the wait must be seen in
+        # the statement that locks the card: `spine.cards ... FOR SHARE`.
+        outcome = lock_waits.behind(
+            self,
+            writer,
+            lambda: retention.pause_retention_clock(
+                app_mut,
+                tenant_id=t,
+                clock_id=clk_id,
+                cause="hold",
+                paused_by="dean-mercer",
+                reason="Fictional racing pause attempt.",
+                now=T0 + timedelta(hours=1),
+            ),
+            "pause_retention_clock while route_card holds the card",
+            waiter=app_mut,
+            query="FROM spine.cards",
         )
-        writer.commit()
-        self.assertTrue(done.wait(timeout=5.0))
-        th.join(timeout=1.0)
-        self.assertEqual(len(outcome), 1)
-        self.assertIsInstance(outcome[0], LookupError)
-        self.assertEqual(str(outcome[0]), f"no retention clock {clk_id!r} in tenant {t}")
+        self.assertIsInstance(outcome, LookupError)
+        self.assertEqual(str(outcome), f"no retention clock {clk_id!r} in tenant {t}")
         self.assertEqual(
             self._q(
                 app,
@@ -1614,34 +1601,25 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                 (retention._legal_hold_lock_key(t),),
             )
-        finished = threading.Event()
-        err_box: list[BaseException] = []
-
-        def _do_lift():
-            try:
-                retention.lift_legal_hold(
-                    conn_lifter,
-                    tenant_id=t,
-                    hold_id=placed2["hold_id"],
-                    lifted_by="shield-officer",
-                    reason="Fictional blocked lift.",
-                    now=T0 + timedelta(minutes=3),
-                )
-            except BaseException as exc:  # noqa: BLE001
-                err_box.append(exc)
-            finally:
-                finished.set()
-
-        th = threading.Thread(target=_do_lift, daemon=True)
-        th.start()
-        self.assertFalse(
-            finished.wait(timeout=0.2),
-            "lift_legal_hold must block while retention:legal_hold EXCL lock is held",
+        # The holder holds this one advisory lock. The mode matters: a lift that
+        # took it SHARED would wait here too, and would not exclude another lift.
+        lifted = lock_waits.behind(
+            self,
+            conn_holder,
+            lambda: retention.lift_legal_hold(
+                conn_lifter,
+                tenant_id=t,
+                hold_id=placed2["hold_id"],
+                lifted_by="shield-officer",
+                reason="Fictional blocked lift.",
+                now=T0 + timedelta(minutes=3),
+            ),
+            "lift_legal_hold while the legal-hold lock is held",
+            waiter=conn_lifter,
+            locktype="advisory",
+            mode="ExclusiveLock",
         )
-        conn_holder.commit()
-        self.assertTrue(finished.wait(timeout=5.0))
-        th.join(timeout=1.0)
-        self.assertEqual(err_box, [])
+        self.assertNotIsInstance(lifted, BaseException, repr(lifted))
 
     def test_pg_2941_malformed_scope_lift_and_input_validation_live_pg(self):
         """[P2] #2941: Malformed-scope hold falls back to tenant scope on lift, staging

@@ -68,6 +68,7 @@ from packages.spine.store.anchor import (  # noqa: E402
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 
 T1 = db_util.TENANT
@@ -463,6 +464,38 @@ class DualControlPGTest(unittest.TestCase):
 
     # ── 4. Concurrent second-signers & concurrent consumers (Barrier(2)) ─
 
+    def _both_at_the_request(self, request_id, first, second):
+        """Run two acts, each on its own session, that start while this test
+        holds the request's row, and let them go once BOTH are seen waiting in
+        the locking read of that row. The statement matters: an act that read
+        the row without locking it would wait too, later, at its UPDATE."""
+        out = {}
+
+        def run(tag, act):
+            try:
+                out[tag] = act(conns[tag])
+            except Exception as exc:  # noqa: BLE001 - the test judges it
+                out[tag] = exc
+
+        conns = {tag: self._app_conn(T1) for tag, _ in (first, second)}
+        threads = {
+            tag: threading.Thread(target=run, args=(tag, act), name=tag, daemon=True)
+            for tag, act in (first, second)
+        }
+        with psycopg.connect(db_util.DSN) as holder:
+            holder.execute(
+                "SELECT 1 FROM spine.dual_control_requests "
+                "WHERE request_id = %s::uuid FOR UPDATE", (request_id,))
+            for tag, thread in threads.items():
+                thread.start()
+                self.assertTrue(
+                    lock_waits.seen_waiting(
+                        holder, thread, waiter=conns[tag],
+                        query="request_id = $2 FOR UPDATE"),
+                    f"{tag} never waited for the request: {out}")
+        lock_waits.finish(self, *threads.values())
+        return out
+
     def test_concurrent_second_signers_and_consumers_barrier_2(self):
         conn_init = self._app_conn(T1)
         req = dc.initiate_structural_graph_edit(
@@ -476,47 +509,29 @@ class DualControlPGTest(unittest.TestCase):
             now=BASE_NOW,
         )
 
-        barrier = threading.Barrier(2)
-        results: list[tuple[str, str]] = []
-        res_lock = threading.Lock()
+        def countersign(actor: str):
+            return lambda c: dc.countersign_dual_control(
+                c,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref=actor,
+                reason=f"Concurrent co-sign by {actor}",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
 
-        def race_countersign(actor: str) -> None:
-            c = psycopg.connect(db_util.DSN, autocommit=True)
-            try:
-                with c.cursor() as cur:
-                    cur.execute("SET ROLE spine_app")
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-                barrier.wait()
-                try:
-                    out = dc.countersign_dual_control(
-                        c,
-                        tenant_id=T1,
-                        request_id=req.request_id,
-                        expected_commitment=req.action_commitment,
-                        second_actor_ref=actor,
-                        reason=f"Concurrent co-sign by {actor}",
-                        now=BASE_NOW + timedelta(seconds=10),
-                    )
-                    with res_lock:
-                        results.append((actor, f"ok:{out.second_actor_ref}"))
-                except Exception as exc:
-                    with res_lock:
-                        results.append((actor, f"err:{type(exc).__name__}"))
-            finally:
-                c.close()
-
-        t1 = threading.Thread(target=race_countersign, args=("provost-chen",))
-        t2 = threading.Thread(target=race_countersign, args=("vp-safety",))
-        t1.start()
-        t2.start()
-        t1.join(timeout=15)
-        t2.join(timeout=15)
-
-        oks = [r for r in results if r[1].startswith("ok:")]
-        errs = [r for r in results if r[1].startswith("err:")]
-        self.assertEqual(len(oks), 1, f"Expected strictly 1 countersigner winner: {results}")
-        self.assertEqual(len(errs), 1, f"Expected strictly 1 refusal: {results}")
-        winner = oks[0][0]
+        signed = self._both_at_the_request(
+            req.request_id,
+            ("provost-chen", countersign("provost-chen")),
+            ("vp-safety", countersign("vp-safety")),
+        )
+        oks = [who for who, got in signed.items() if not isinstance(got, Exception)]
+        errs = [got for got in signed.values() if isinstance(got, Exception)]
+        self.assertEqual(len(oks), 1, f"Expected strictly 1 countersigner winner: {signed}")
+        self.assertEqual(signed[oks[0]].second_actor_ref, oks[0])
+        self.assertIsInstance(errs[0], ValueError, signed)
+        self.assertIn("countersigned by another operator", str(errs[0]))
+        winner = oks[0]
 
         # Idempotent retry by the winning second signer succeeds cleanly
         retried = dc.countersign_dual_control(
@@ -531,41 +546,23 @@ class DualControlPGTest(unittest.TestCase):
         self.assertEqual(retried.second_actor_ref, winner)
 
         # Now race two concurrent consumers on the same countersigned request
-        c_barrier = threading.Barrier(2)
-        c_results: list[str] = []
+        def consume(tag: str):
+            return lambda c: dc.authorize_structural_graph_edit(
+                c,
+                tenant_id=T1,
+                request_id=req.request_id,
+                graph_id="meridian-graph-concurrent",
+                release_hash=HASH_A,
+                executed_by_ref=tag,
+                now=BASE_NOW + timedelta(seconds=20),
+            )
 
-        def race_consume(tag: str) -> None:
-            c = psycopg.connect(db_util.DSN, autocommit=True)
-            try:
-                with c.cursor() as cur:
-                    cur.execute("SET ROLE spine_app")
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-                c_barrier.wait()
-                try:
-                    dc.authorize_structural_graph_edit(
-                        c,
-                        tenant_id=T1,
-                        request_id=req.request_id,
-                        graph_id="meridian-graph-concurrent",
-                        release_hash=HASH_A,
-                        executed_by_ref=tag,
-                        now=BASE_NOW + timedelta(seconds=20),
-                    )
-                    with res_lock:
-                        c_results.append("ok")
-                except PermissionError:
-                    with res_lock:
-                        c_results.append("refused")
-            finally:
-                c.close()
-
-        tc1 = threading.Thread(target=race_consume, args=("worker-a",))
-        tc2 = threading.Thread(target=race_consume, args=("worker-b",))
-        tc1.start()
-        tc2.start()
-        tc1.join(timeout=15)
-        tc2.join(timeout=15)
-        self.assertEqual(sorted(c_results), ["ok", "refused"])
+        used = self._both_at_the_request(
+            req.request_id, ("worker-a", consume("worker-a")), ("worker-b", consume("worker-b")))
+        refused = [got for got in used.values() if isinstance(got, Exception)]
+        self.assertEqual(len(refused), 1, used)
+        self.assertIsInstance(refused[0], PermissionError, used)
+        self.assertIn("already been consumed", str(refused[0]))
 
     # ── 5. Cross-tenant FORCE RLS isolation ─────────────────────────────
 

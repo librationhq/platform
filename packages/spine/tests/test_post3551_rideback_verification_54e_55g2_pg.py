@@ -52,7 +52,6 @@ import json
 import pathlib
 import sys
 import threading
-import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -68,6 +67,7 @@ from packages.spine import ride_back, verification  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-0000000054e9"
@@ -274,17 +274,9 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             )
         return card_id, report_id, member_ref
 
-    def _wait_for_lock(self, pid: int, timeout: float = 5.0) -> bool:
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            row = self.su_conn.execute(
-                "SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s",
-                (pid,),
-            ).fetchone()
-            if row is not None and row[0] == "Lock":
-                return True
-            time.sleep(0.02)
-        return False
+    def _wait_for_lock(self, holder, waiter, thread) -> bool:
+        """`waiter` is seen waiting behind `holder`; False: `thread` ended first."""
+        return lock_waits.seen_waiting(holder, thread, waiter=waiter)
 
     # ── 1. #3301: global acyclic lock order + reports FOR SHARE ──────────────
     def test_pg_3301_lock_order_deadlock_free_and_reports_for_share_serializes_elevation(self):
@@ -303,8 +295,6 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
         th3 = None
         th1 = None
         try:
-            pid_t1 = int(conn_t1.execute("SELECT pg_backend_pid()").fetchone()[0])
-            pid_t3 = int(conn_t3.execute("SELECT pg_backend_pid()").fetchone()[0])
             t1_out: dict = {}
             t3_out: dict = {}
             with conn_t2.cursor() as cur:
@@ -323,9 +313,9 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 except BaseException as exc:  # noqa: BLE001
                     t3_out["err"] = exc
 
-            th3 = threading.Thread(target=run_t3)
+            th3 = threading.Thread(target=run_t3, daemon=True)
             th3.start()
-            self.assertTrue(self._wait_for_lock(pid_t3), "T3 did not queue on operator_roles")
+            self.assertTrue(self._wait_for_lock(conn_t2, conn_t3, th3), "T3 did not queue on operator_roles")
 
             def run_t1():
                 try:
@@ -339,9 +329,9 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 except BaseException as exc:  # noqa: BLE001
                     t1_out["err"] = exc
 
-            th1 = threading.Thread(target=run_t1)
+            th1 = threading.Thread(target=run_t1, daemon=True)
             th1.start()
-            self.assertTrue(self._wait_for_lock(pid_t1), "T1 did not queue on operator_roles")
+            self.assertTrue(self._wait_for_lock(conn_t3, conn_t1, th1), "T1 did not queue on operator_roles")
 
             with conn_t2.cursor() as cur:
                 cur.execute("SET LOCAL lock_timeout = '3s'")
@@ -351,8 +341,8 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 )
                 self.assertEqual(cur.fetchone(), (1,))
             conn_t2.commit()
-            th3.join(10)
-            th1.join(10)
+            lock_waits.finish(self, th3)
+            lock_waits.finish(self, th1)
             self.assertNotIn("err", t3_out, f"T3 failed: {t3_out}")
             self.assertNotIn("err", t1_out, f"T1 deadlocked or failed: {t1_out}")
             self.assertEqual(t1_out["res"]["state"], "approved")
@@ -365,9 +355,9 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                     conn_t2.close()
             finally:
                 if th3 is not None:
-                    th3.join(5)
+                    th3.join(lock_waits.HANG)
                 if th1 is not None:
-                    th1.join(5)
+                    th1.join(lock_waits.HANG)
                 try:
                     conn_t3.close()
                 finally:
@@ -380,7 +370,6 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
         attest_conn = _app_conn(T1, autocommit=True)
         th = None
         try:
-            attest_pid = int(attest_conn.execute("SELECT pg_backend_pid()").fetchone()[0])
             out: dict = {}
 
             with elev_conn.cursor() as cur:
@@ -404,14 +393,14 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 except BaseException as exc:  # noqa: BLE001
                     out["err"] = exc
 
-            th = threading.Thread(target=run_attest)
+            th = threading.Thread(target=run_attest, daemon=True)
             th.start()
             self.assertTrue(
-                self._wait_for_lock(attest_pid),
+                self._wait_for_lock(elev_conn, attest_conn, th),
                 "attest_verification did not block on spine.reports FOR SHARE",
             )
             elev_conn.commit()
-            th.join(10)
+            lock_waits.finish(self, th)
             self.assertNotIn("err", out, f"attest_verification failed: {out}")
             self.assertEqual(out["res"]["resolve"], "verified_resolved")
         finally:
@@ -423,7 +412,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                     elev_conn.close()
             finally:
                 if th is not None:
-                    th.join(5)
+                    th.join(lock_waits.HANG)
                 attest_conn.close()
 
     # ── 2. #3304: superseded & rotated member_contacts refused (#488) ────────
@@ -590,14 +579,13 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             card_att, _, _ = self._seed_ride_back_card(conn, phone="+12015550118")
             card_exp, _, _ = self._seed_ride_back_card(conn, phone="+12015550119")
 
-        # (a) ride_back.approve() blocked on spine.cards FOR UPDATE for 250ms:
+        # (a) ride_back.approve() seen blocked on spine.cards FOR UPDATE:
         #     approvals.approved_at, ride_back_asks.created_at, and event_staging.created_at
         #     must all be >= lock-release clock_timestamp() (never backdated to tx start!).
         blocker = _app_conn(T1, autocommit=False)
         approver = _app_conn(T1, autocommit=True)
         th = None
         try:
-            ap_pid = int(approver.execute("SELECT pg_backend_pid()").fetchone()[0])
             ap_out: dict = {}
             with blocker.cursor() as cur:
                 cur.execute(
@@ -617,13 +605,12 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 except BaseException as exc:  # noqa: BLE001
                     ap_out["err"] = exc
 
-            th = threading.Thread(target=run_approve)
+            th = threading.Thread(target=run_approve, daemon=True)
             th.start()
-            self.assertTrue(self._wait_for_lock(ap_pid))
-            time.sleep(0.25)
+            self.assertTrue(self._wait_for_lock(blocker, approver, th))
             release_ts = self.su_conn.execute("SELECT clock_timestamp()").fetchone()[0]
             blocker.commit()
-            th.join(10)
+            lock_waits.finish(self, th)
             self.assertNotIn("err", ap_out, f"approve failed: {ap_out}")
             res = ap_out["res"]
             with approver.cursor() as cur:
@@ -652,7 +639,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                     blocker.close()
             finally:
                 if th is not None:
-                    th.join(5)
+                    th.join(lock_waits.HANG)
                 approver.close()
 
         # (b) verification.stage_class_selection() inside attest_verification() blocked on card lock:
@@ -667,7 +654,6 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
         attester = _app_conn(T1, autocommit=True)
         th2 = None
         try:
-            att_pid = int(attester.execute("SELECT pg_backend_pid()").fetchone()[0])
             att_out: dict = {}
             with blocker2.cursor() as cur:
                 cur.execute(
@@ -689,13 +675,12 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 except BaseException as exc:  # noqa: BLE001
                     att_out["err"] = exc
 
-            th2 = threading.Thread(target=run_att)
+            th2 = threading.Thread(target=run_att, daemon=True)
             th2.start()
-            self.assertTrue(self._wait_for_lock(att_pid))
-            time.sleep(0.25)
+            self.assertTrue(self._wait_for_lock(blocker2, attester, th2))
             release_ts2 = self.su_conn.execute("SELECT clock_timestamp()").fetchone()[0]
             blocker2.commit()
-            th2.join(10)
+            lock_waits.finish(self, th2)
             self.assertNotIn("err", att_out, f"attest failed: {att_out}")
             sel_at = attester.execute(
                 "SELECT created_at FROM spine.event_staging "
@@ -712,7 +697,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                     blocker2.close()
             finally:
                 if th2 is not None:
-                    th2.join(5)
+                    th2.join(lock_waits.HANG)
                 attester.close()
 
         # (c) ride_back.answer() verifies post_lock_now < window_ends_at under lock
@@ -748,18 +733,18 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                     (T1, card_race, ride_back._hash(words_r), json.dumps({"ride_back": {"leaf": "access.entrance"}})),
                 )
                 appr_r = cur.fetchone()[0]
+            step = lock_waits.clock_for_a_lock_wait(self, conn)
             blk_r = _app_conn(T1, autocommit=False)
             ans_r = _app_conn(T1, autocommit=True)
             th_r = None
             try:
-                ans_pid = int(ans_r.execute("SELECT pg_backend_pid()").fetchone()[0])
                 ans_out: dict = {}
                 with conn.cursor() as cur:
                     cur.execute(
                         "INSERT INTO spine.ride_back_asks (tenant_id, card_id, report_id, "
                         "approval_id, leaf, channel, state, wire, window_ends_at) VALUES "
                         "(%s, %s, %s, %s, 'access.entrance', 'sms', 'sent', 'fictional_sms', "
-                        "clock_timestamp() + interval '1500 milliseconds') "
+                        "clock_timestamp() + interval '1 hour') "
                         "RETURNING page_token::text, window_ends_at",
                         (T1, card_race, report_race, appr_r),
                     )
@@ -778,19 +763,16 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                     except BaseException as exc:  # noqa: BLE001
                         ans_out["err"] = exc
 
-                th_r = threading.Thread(target=run_ans_r)
+                th_r = threading.Thread(target=run_ans_r, daemon=True)
                 th_r.start()
-                self.assertTrue(self._wait_for_lock(ans_pid))
-                deadline = time.monotonic() + 5.0
-                while time.monotonic() < deadline:
-                    if conn.execute("SELECT clock_timestamp() > %s", (win_r,)).fetchone()[0]:
-                        break
-                    time.sleep(0.05)
+                self.assertTrue(self._wait_for_lock(blk_r, ans_r, th_r))
+                # The window ends while the answer waits for the card.
+                step(3601)
                 self.assertTrue(
                     conn.execute("SELECT clock_timestamp() > %s", (win_r,)).fetchone()[0]
                 )
                 blk_r.commit()
-                th_r.join(10)
+                lock_waits.finish(self, th_r)
                 self.assertNotIn("err", ans_out, f"answer failed: {ans_out}")
                 self.assertFalse(ans_out["res"], "expired post-lock window must refuse answer()")
                 # Also prove the explicit post_lock_now < window_ends_at guard
@@ -820,7 +802,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                         blk_r.close()
                 finally:
                     if th_r is not None:
-                        th_r.join(5)
+                        th_r.join(lock_waits.HANG)
                     ans_r.close()
 
     # ── 5. #3448: terminal_close_belt() live PG18 status checks ──────────────

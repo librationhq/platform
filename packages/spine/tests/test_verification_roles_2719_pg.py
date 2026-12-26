@@ -27,7 +27,6 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
-import threading
 import unittest
 import uuid
 
@@ -42,6 +41,7 @@ from packages.spine.roles import (  # noqa: E402
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.verification import attest_verification  # noqa: E402
 
 T1 = db_util.TENANT
@@ -134,20 +134,6 @@ class VerificationRoles2719PgTest(unittest.TestCase):
             (T1, card_id),
         ).fetchone()[0]
         self.assertEqual(staged, 0)
-
-    def _wait_until_waiting(self, pid: int, timeout: float = 5.0) -> bool:
-        import time
-
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            row = self.su_conn.execute(
-                "SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s",
-                (pid,),
-            ).fetchone()
-            if row is not None and row[0] == "Lock":
-                return True
-            time.sleep(0.02)
-        return False
 
     def test_defect_1_controls_bidi_surrogates_and_subclasses_refused_zero_writes(self):
         conn = _app_conn(T1)
@@ -344,40 +330,22 @@ class VerificationRoles2719PgTest(unittest.TestCase):
         deactivator = _app_conn(T1)
         checker = _app_conn(T1)
         try:
-            checker_pid = int(checker.execute("SELECT pg_backend_pid()").fetchone()[0])
-            locked_evt = threading.Event()
-            done_evt = threading.Event()
-            caught_err: list[BaseException] = []
-
             def run_check():
-                try:
-                    locked_evt.wait(timeout=5.0)
-                    with checker.transaction(), checker.cursor() as cur:
-                        require_active_non_shield_operator(
-                            cur, T1, race_handle, lock_row=True, lock_roles=False
-                        )
-                except BaseException as exc:
-                    caught_err.append(exc)
-                finally:
-                    done_evt.set()
+                with checker.transaction(), checker.cursor() as cur:
+                    require_active_non_shield_operator(
+                        cur, T1, race_handle, lock_row=True, lock_roles=False
+                    )
 
-            thread = threading.Thread(target=run_check, daemon=True)
-            thread.start()
-            with deactivator.transaction():
-                deactivator.execute(
-                    "UPDATE spine.operators SET active = false "
-                    "WHERE tenant_id = %s AND handle = %s",
-                    (T1, race_handle),
-                )
-                locked_evt.set()
-                self.assertTrue(
-                    self._wait_until_waiting(checker_pid),
-                    "lock_row=True, lock_roles=False did not block on spine.operators lock",
-                )
-            done_evt.wait(timeout=5.0)
-            thread.join(timeout=5.0)
-            self.assertEqual(len(caught_err), 1, f"expected ValueError after deactivation, got {caught_err!r}")
-            self.assertIsInstance(caught_err[0], ValueError)
+            deactivator.execute("BEGIN")
+            deactivator.execute(
+                "UPDATE spine.operators SET active = false "
+                "WHERE tenant_id = %s AND handle = %s",
+                (T1, race_handle),
+            )
+            caught = lock_waits.behind(
+                self, deactivator, run_check,
+                "lock_row=True, lock_roles=False beside a deactivation", waiter=checker)
+            self.assertIsInstance(caught, ValueError, f"expected ValueError after deactivation, got {caught!r}")
         finally:
             deactivator.close()
             checker.close()

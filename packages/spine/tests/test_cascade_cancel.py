@@ -77,6 +77,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import record_dlr  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 T1 = db_util.TENANT
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
@@ -547,19 +548,31 @@ class CascadeCancel(unittest.TestCase):
         import threading
         notice, ref, receipt = self._email_leg("hookrace", "dispatched")
         n = 8
-        barrier = threading.Barrier(n)
-        results = []
+        # The racers meet at the move itself, each with `dispatched` already
+        # read: started together they could still answer one after the other,
+        # and then nobody loses a race and nothing here is tested.
+        gate = threading.Barrier(n, timeout=lock_waits.HANG)
+        results, lost = [], []
+        real_move = send_mod._move
+
+        def move_together(conn, **kw):
+            if kw["expect"] == "dispatched":
+                gate.wait()
+            try:
+                return real_move(conn, **kw)
+            except send_mod.EpochStale:
+                lost.append(kw["expect"])
+                raise
 
         def racer():
-            barrier.wait()
             results.append(
                 self._hook(receipt, "Delivery", client=self.raw).status_code)
 
-        threads = [threading.Thread(target=racer) for _ in range(n)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        threads = [threading.Thread(target=racer, daemon=True) for _ in range(n)]
+        with mock.patch.object(send_mod, "_move", move_together):
+            for t in threads:
+                t.start()
+            lock_waits.finish(self, *threads)
         self.assertEqual(len(results), n,
                          "a racer never answered at all — the witness may "
                          "only be red about STATUS CODES, never about a "
@@ -569,6 +582,8 @@ class CascadeCancel(unittest.TestCase):
                          "than the anti-oracle 200 — only a real ref can "
                          "lose a race, so any other answer walks the id "
                          "space")
+        self.assertEqual(lost, ["dispatched"] * (n - 1),
+                         "every racer but one must lose the move it had read")
         self.assertEqual(self._state(notice, ref, "email"),
                          "gateway_accepted", "the record did not land")
         with self.conn.cursor() as cur:

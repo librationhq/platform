@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import os  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 
 
 class ApiSliceTest(unittest.TestCase):
@@ -275,23 +276,33 @@ class ApiSliceTest(unittest.TestCase):
                             "vents."})
         report_id = r.json()["report_id"]
         card_id = r.json()["card_id"]
-        barrier = threading.Barrier(2)
-        results = []
+        results, repeats = [], []
 
         def hit():
-            barrier.wait()
             resp = self.client.post(
                 f"/api/reports/{report_id}/deflection-rendered",
                 json={"render_token": r.json()["render_token"]})
             results.append(resp.status_code)
+            repeats.append(resp.json().get("already_sealed"))
 
-        threads = [threading.Thread(target=hit) for _ in range(2)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-        self.assertEqual(results, [200, 200])
         import psycopg
+        # This session holds the card until both callers are seen waiting for
+        # it, so on every run the two overlap. With no lock around the check,
+        # both have by then found no seal and written one each.
+        threads = [threading.Thread(target=hit, daemon=True) for _ in range(2)]
+        with psycopg.connect(db_util.DSN) as holder:
+            holder.execute("SELECT set_config('app.tenant_id', %s, false)",
+                           (db_util.TENANT,))
+            holder.execute("SELECT 1 FROM spine.cards WHERE card_id = %s::uuid "
+                           "FOR NO KEY UPDATE", (card_id,))
+            for t in threads:
+                t.start()
+            contended = lock_waits.seen_waiting(holder, threads, count=2)
+        lock_waits.finish(self, *threads)
+        self.assertEqual(results, [200, 200])
+        self.assertTrue(contended, "a caller sealed without taking the card")
+        self.assertEqual(sorted(repeats), [False, True],
+                         "one caller seals, the other is told it was sealed")
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
             with conn.cursor() as cur:
                 cur.execute(

@@ -12,10 +12,10 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
-import threading
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -312,29 +312,25 @@ class WaveAppeal56AGPgTest(unittest.TestCase):
                 ),
             )
         locker = _su_conn(self.tenant_id, autocommit=False)
-        ready = threading.Event()
-        release = threading.Event()
-
-        def hold():
-            with locker.cursor() as lcur:
-                lcur.execute(
-                    "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s FOR UPDATE",
-                    (self.tenant_id, hidden_card),
-                )
-                ready.set()
-                release.wait(timeout=3.0)
-            locker.rollback()
-
-        t = threading.Thread(target=hold)
-        t.start()
         try:
-            self.assertTrue(ready.wait(timeout=2.0))
+            locker.execute(
+                "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR UPDATE",
+                (self.tenant_id, hidden_card),
+            )
             # Match `test_batch53n_appeal_rideback_3192_3194_pg.py`: run
             # `answer_appeal` on `_su_conn` against the concurrent owner-held
             # `FOR UPDATE` card lock while proving hidden elevated
             # `checked_cards` returns uniform 409 (`not readable here`).
-            with _su_conn(self.tenant_id) as su_conn:
+            # The lock is held until the answer is back. An answer that waited
+            # for it would end in the same words, after its give-up time, so
+            # the step that takes the card locks must not be reached at all;
+            # `lock_timeout` ends an earlier read that has become a locking one.
+            with _su_conn(self.tenant_id) as su_conn, mock.patch.object(
+                appeal, "_hold_cards",
+                side_effect=AssertionError("a hidden card reached the card locks"),
+            ):
+                su_conn.execute("SET lock_timeout = '10s'")
                 with self.assertRaisesRegex(ValueError, "not readable here"):
                     appeal.answer_appeal(
                         su_conn,
@@ -346,8 +342,6 @@ class WaveAppeal56AGPgTest(unittest.TestCase):
                         checked_cards=[hidden_card],
                     )
         finally:
-            release.set()
-            t.join(timeout=3.0)
             locker.close()
 
     def test_3728_tuple_acts_pg18_and_sweep_clock_timestamp(self):

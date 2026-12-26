@@ -38,6 +38,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 from packages.spine import dual_control as dc  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.notify import dispatch as dispatch_mod  # noqa: E402
 from packages.spine.notify import freeze as freeze_mod  # noqa: E402
 
@@ -1394,12 +1395,11 @@ class DualControlUnitTest(unittest.TestCase):
                 with outcomes_lock:
                     outcomes.append((actor, ("err", type(exc).__name__)))
 
-        t_a = threading.Thread(target=worker, args=("provost-chen",))
-        t_b = threading.Thread(target=worker, args=("vp-safety",))
+        t_a = threading.Thread(target=worker, args=("provost-chen",), daemon=True)
+        t_b = threading.Thread(target=worker, args=("vp-safety",), daemon=True)
         t_a.start()
         t_b.start()
-        t_a.join(timeout=5)
-        t_b.join(timeout=5)
+        lock_waits.finish(self, t_a, t_b)
 
         winners = [o for o in outcomes if o[1][0] == "ok"]
         losers = [o for o in outcomes if o[1][0] == "err"]
@@ -1537,12 +1537,11 @@ class DualControlUnitTest(unittest.TestCase):
                 with lock:
                     results.append("refused")
 
-        t1 = threading.Thread(target=consume_worker, args=("exec-a",))
-        t2 = threading.Thread(target=consume_worker, args=("exec-b",))
+        t1 = threading.Thread(target=consume_worker, args=("exec-a",), daemon=True)
+        t2 = threading.Thread(target=consume_worker, args=("exec-b",), daemon=True)
         t1.start()
         t2.start()
-        t1.join(timeout=5)
-        t2.join(timeout=5)
+        lock_waits.finish(self, t1, t2)
         self.assertEqual(sorted(results), ["ok", "refused"])
 
     def test_countersign_commitment_mismatch_and_invalid_inputs_refused(self):

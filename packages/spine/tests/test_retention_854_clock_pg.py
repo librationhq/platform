@@ -62,6 +62,7 @@ from packages.spine.store import envelope  # noqa: E402
 from packages.spine.store.anchor import local_tsa_signer  # noqa: E402
 from packages.spine.store.envelope import content_commitment  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
@@ -1271,56 +1272,40 @@ class Retention854LivePgWitness(unittest.TestCase):
         )
         shred_entered = threading.Event()
         allow_shred_finish = threading.Event()
-        hold_outcome: dict[str, object] = {}
         real_shred = envelope.shred_envelope
 
         def gated_shred(conn, *, tenant_id: str, dek_id: str) -> None:
             real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
             shred_entered.set()
-            allow_shred_finish.wait(timeout=10)
+            allow_shred_finish.wait(lock_waits.HANG)
 
         def worker_runner():
             with mock.patch("packages.spine.retention.shred_envelope", side_effect=gated_shred):
                 retention.sweep_retention(conn_worker, tenant_id=t4, now=due)
 
-        def hold_runner():
-            shred_entered.wait(timeout=10)
-            try:
-                retention.place_legal_hold(
-                    conn_actor,
-                    tenant_id=t4,
-                    scope={"kind": "report", "report_id": r_w1a_rev["report_id"]},
-                    placed_by="w1-shield",
-                    reason="Fictional late hold during shred.",
-                    now=due,
-                )
-                hold_outcome["ok"] = True
-            except Exception as exc:  # noqa: BLE001
-                hold_outcome["error"] = exc
-
-        wt = threading.Thread(target=worker_runner)
-        ht = threading.Thread(target=hold_runner)
+        wt = threading.Thread(target=worker_runner, daemon=True, name="the retention worker")
         wt.start()
-        ht.start()
-        self.assertTrue(shred_entered.wait(timeout=10))
-        # Wait until conn_actor is genuinely queued on the PG18 advisory lock
-        waited_on_lock = False
-        for _ in range(100):
-            waiting = self._q(
-                self.admin,
-                "SELECT count(*) FROM pg_locks "
-                "WHERE locktype = 'advisory' AND NOT granted",
-            )[0][0]
-            if waiting >= 1:
-                waited_on_lock = True
-                break
-            threading.Event().wait(0.02)
-        allow_shred_finish.set()
-        wt.join(timeout=10)
-        ht.join(timeout=10)
-        self.assertTrue(waited_on_lock, "place_legal_hold must serialize on advisory lock")
-        self.assertIsInstance(hold_outcome.get("error"), ValueError)
-        self.assertIn("already shredded", str(hold_outcome["error"]))
+        self.addCleanup(allow_shred_finish.set)
+        self.assertTrue(shred_entered.wait(lock_waits.HANG), "the worker never shredded")
+        held = lock_waits.behind(
+            self,
+            conn_worker,
+            lambda: retention.place_legal_hold(
+                conn_actor,
+                tenant_id=t4,
+                scope={"kind": "report", "report_id": r_w1a_rev["report_id"]},
+                placed_by="w1-shield",
+                reason="Fictional late hold during shred.",
+                now=due,
+            ),
+            "place_legal_hold during the worker's shred",
+            release=allow_shred_finish.set,
+            waiter=conn_actor,
+            locktype="advisory",
+        )
+        lock_waits.finish(self, wt)
+        self.assertIsInstance(held, ValueError)
+        self.assertIn("already shredded", str(held))
 
         # --- PG-W1b: concurrent open_appeal() emergency hold uncommitted -> worker skips ---
         r_w1b = intake_report(
@@ -2162,44 +2147,26 @@ class Retention854LivePgWitness(unittest.TestCase):
                 r_direct["card_id"],
             )[0][0]
         )
-        shred_done = threading.Event()
-        shred_err: list[Exception] = []
-
-        def run_direct_shred():
-            try:
-                envelope.shred_envelope(
-                    conn_worker, tenant_id=t11, dek_id=direct_dek
-                )
-            except Exception as exc:  # noqa: BLE001
-                shred_err.append(exc)
-            finally:
-                shred_done.set()
-
-        with conn_actor.transaction():
-            self._record_prose(
-                conn_actor,
-                tenant_id=t11,
-                card_id=r_direct["card_id"],
-                report_id=r_direct["report_id"],
-                rationale="Direct shred must wait for this record_step then erase it.",
-            )
-            st = threading.Thread(target=run_direct_shred)
-            st.start()
-            waited = False
-            for _ in range(100):
-                w = self._q(
-                    self.admin,
-                    "SELECT count(*) FROM pg_locks "
-                    "WHERE locktype = 'advisory' AND NOT granted",
-                )[0][0]
-                if w >= 1:
-                    waited = True
-                    break
-                threading.Event().wait(0.02)
-            self.assertTrue(waited, "direct shred_envelope must block on slice advisory lock")
-        st.join(timeout=10)
-        self.assertTrue(shred_done.is_set())
-        self.assertEqual(shred_err, [])
+        # direct shred_envelope must block on the slice advisory lock.
+        conn_actor.execute("BEGIN")
+        self._record_prose(
+            conn_actor,
+            tenant_id=t11,
+            card_id=r_direct["card_id"],
+            report_id=r_direct["report_id"],
+            rationale="Direct shred must wait for this record_step then erase it.",
+        )
+        shredded = lock_waits.behind(
+            self,
+            conn_actor,
+            lambda: envelope.shred_envelope(
+                conn_worker, tenant_id=t11, dek_id=direct_dek
+            ),
+            "direct shred_envelope beside an open record_step",
+            waiter=conn_worker,
+            locktype="advisory",
+        )
+        self.assertIsNone(shredded, repr(shredded))
         # Both report_content and ai_prose erased atomically!
         self.assertEqual(
             self._q(
@@ -2420,42 +2387,27 @@ class Retention854LivePgWitness(unittest.TestCase):
                 r_rr["card_id"],
             )[0][0]
         )
-        pause_outcome: dict[str, object] = {}
-
-        def run_pause():
-            try:
-                retention.pause_retention_clock(
-                    conn_actor,
-                    tenant_id=t13,
-                    clock_id=clk_rr,
-                    cause="hold",
-                    paused_by="r2b-shield",
-                    reason="Fictional concurrent pause during shred.",
-                    now=due,
-                )
-                pause_outcome["ok"] = True
-            except Exception as exc:  # noqa: BLE001
-                pause_outcome["error"] = exc
-
-        with conn_worker.transaction():
-            envelope.shred_envelope(conn_worker, tenant_id=t13, dek_id=dek_rr)
-            pt = threading.Thread(target=run_pause)
-            pt.start()
-            waited_p = False
-            for _ in range(100):
-                w = self._q(
-                    self.admin,
-                    "SELECT count(*) FROM pg_locks "
-                    "WHERE locktype = 'advisory' AND NOT granted",
-                )[0][0]
-                if w >= 1:
-                    waited_p = True
-                    break
-                threading.Event().wait(0.02)
-            self.assertTrue(waited_p, "pause_retention_clock must serialize on slice advisory lock")
-        pt.join(timeout=10)
-        self.assertIsInstance(pause_outcome.get("error"), ValueError)
-        self.assertIn("already shredded", str(pause_outcome["error"]))
+        # pause_retention_clock must serialize on the slice advisory lock.
+        conn_worker.execute("BEGIN")
+        envelope.shred_envelope(conn_worker, tenant_id=t13, dek_id=dek_rr)
+        paused = lock_waits.behind(
+            self,
+            conn_worker,
+            lambda: retention.pause_retention_clock(
+                conn_actor,
+                tenant_id=t13,
+                clock_id=clk_rr,
+                cause="hold",
+                paused_by="r2b-shield",
+                reason="Fictional concurrent pause during shred.",
+                now=due,
+            ),
+            "pause_retention_clock beside an open shred",
+            waiter=conn_actor,
+            locktype="advisory",
+        )
+        self.assertIsInstance(paused, ValueError)
+        self.assertIn("already shredded", str(paused))
 
         # --- PG-R2-2b (ii): partially shredded slice (report_content shredded, ai_prose live) can still pause & resume ---
         r_part = intake_report(
@@ -2616,41 +2568,49 @@ class Retention854LivePgWitness(unittest.TestCase):
                 r_r25["card_id"],
             )[0][0]
         )
-        hold_outcome: dict[str, object] = {}
+        def hold_the_card():
+            return retention.place_legal_hold(
+                conn_actor,
+                tenant_id=t13,
+                scope={"kind": "card", "card_id": r_r25["card_id"]},
+                placed_by="r2b-shield",
+                reason="Fictional hold racing direct shred_envelope.",
+                now=due,
+            )
 
-        def run_hold():
-            try:
-                retention.place_legal_hold(
-                    conn_actor,
-                    tenant_id=t13,
-                    scope={"kind": "card", "card_id": r_r25["card_id"]},
-                    placed_by="r2b-shield",
-                    reason="Fictional hold racing direct shred_envelope.",
-                    now=due,
-                )
-                hold_outcome["ok"] = True
-            except Exception as exc:  # noqa: BLE001
-                hold_outcome["error"] = exc
+        # The slice lock alone: a shred holds the campus's legal-hold lock too,
+        # so the wait beside a whole shred (below) does not show this one.
+        conn_worker.execute("BEGIN")
+        with conn_worker.cursor() as cur:
+            envelope._lock_slice(
+                cur,
+                tenant_id=t13,
+                person_ref="member-r2-5@example.edu",
+                card_id=r_r25["card_id"],
+            )
+        placed_r25 = lock_waits.behind(
+            self, conn_worker, hold_the_card,
+            "place_legal_hold while the slice lock is held",
+            waiter=conn_actor, locktype="advisory",
+        )
+        self.assertIsInstance(placed_r25, dict, repr(placed_r25))
+        retention.lift_legal_hold(
+            conn_actor,
+            tenant_id=t13,
+            hold_id=placed_r25["hold_id"],
+            lifted_by="r2b-shield",
+            reason="Fictional lift before the shred.",
+            now=due,
+        )
 
-        with conn_worker.transaction():
-            envelope.shred_envelope(conn_worker, tenant_id=t13, dek_id=dek_r25)
-            ht = threading.Thread(target=run_hold)
-            ht.start()
-            waited_h = False
-            for _ in range(100):
-                w = self._q(
-                    self.admin,
-                    "SELECT count(*) FROM pg_locks "
-                    "WHERE locktype = 'advisory' AND NOT granted",
-                )[0][0]
-                if w >= 1:
-                    waited_h = True
-                    break
-                threading.Event().wait(0.02)
-            self.assertTrue(waited_h, "place_legal_hold must block on slice advisory lock")
-        ht.join(timeout=10)
-        self.assertIsInstance(hold_outcome.get("error"), ValueError)
-        self.assertIn("already shredded", str(hold_outcome["error"]))
+        conn_worker.execute("BEGIN")
+        envelope.shred_envelope(conn_worker, tenant_id=t13, dek_id=dek_r25)
+        late_hold = lock_waits.behind(
+            self, conn_worker, hold_the_card, "place_legal_hold beside an open shred",
+            waiter=conn_actor, locktype="advisory",
+        )
+        self.assertIsInstance(late_hold, ValueError)
+        self.assertIn("already shredded", str(late_hold))
 
     def test_pg_r3_1_uppercase_and_mixed_case_appeal_and_member_web_lock_parity(self):
         """[P0 R3-1] Live PG18 (`spine_app` + `FORCE RLS`) witnesses for consistent
@@ -3054,56 +3014,30 @@ class Retention854LivePgWitness(unittest.TestCase):
         # Concurrent operator deactivation must serialize and refuse PermissionError
         admin_deact = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(admin_deact.close)
-        thread_outcome: dict[str, object] = {}
-
-        def _hold_as_temp():
-            c_t = psycopg.connect(
-                f"postgresql://spine_app:retention-854-test@127.0.0.1:"
-                f"{db_util.PORT}/postgres",
-                autocommit=True,
-            )
-            try:
-                with c_t.cursor() as cur:
-                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t_r2,))
-                retention.place_legal_hold(
-                    c_t,
-                    tenant_id=t_r2,
-                    scope={"kind": "tenant"},
-                    placed_by="r2-temp-approver",
-                    reason="Fictional concurrent deactivation race.",
-                    now=T0 + timedelta(seconds=30),
-                )
-            except Exception as exc:  # noqa: BLE001
-                thread_outcome["error"] = exc
-            finally:
-                c_t.close()
-
-        with admin_deact.transaction():
-            with admin_deact.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, true)", (t_r2,))
-                cur.execute(
-                    "UPDATE spine.operators SET active = FALSE "
-                    "WHERE tenant_id = %s AND handle = 'r2-temp-approver'",
-                    (t_r2,),
-                )
-            t_worker = threading.Thread(target=_hold_as_temp, daemon=True)
-            t_worker.start()
-            blocked = False
-            for _ in range(150):
-                w = self._q(
-                    self.admin,
-                    "SELECT COUNT(*) FROM pg_stat_activity "
-                    "WHERE usename = 'spine_app' AND wait_event_type = 'Lock' "
-                    "AND query LIKE %s",
-                    "%FROM spine.operators%",
-                )[0][0]
-                if w >= 1:
-                    blocked = True
-                    break
-                threading.Event().wait(0.02)
-            self.assertTrue(blocked, "mutator must wait on spine.operators FOR SHARE")
-        t_worker.join(timeout=10)
-        self.assertIsInstance(thread_outcome.get("error"), PermissionError)
+        conn_temp = self._app_conn(t_r2)
+        admin_deact.execute("BEGIN")
+        admin_deact.execute("SELECT set_config('app.tenant_id', %s, true)", (t_r2,))
+        admin_deact.execute(
+            "UPDATE spine.operators SET active = FALSE "
+            "WHERE tenant_id = %s AND handle = 'r2-temp-approver'",
+            (t_r2,),
+        )
+        by_the_leaver = lock_waits.behind(
+            self,
+            admin_deact,
+            lambda: retention.place_legal_hold(
+                conn_temp,
+                tenant_id=t_r2,
+                scope={"kind": "tenant"},
+                placed_by="r2-temp-approver",
+                reason="Fictional concurrent deactivation race.",
+                now=T0 + timedelta(seconds=30),
+            ),
+            "place_legal_hold by a seat being deactivated",
+            waiter=conn_temp,
+            query="FROM spine.operators",
+        )
+        self.assertIsInstance(by_the_leaver, PermissionError)
 
         # --- F4: Bidi / newline / NUL reason refusal before DB writes ---
         for bad_reason in ("ok\u202ebidi", "ok\nline2", "ok\x00nul"):

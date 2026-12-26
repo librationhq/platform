@@ -35,6 +35,7 @@ import psycopg  # noqa: E402
 from packages.spine.statespec.model import CLOSED_LITERALS  # noqa: E402
 from packages.spine.store.fold import HUMAN_ACT_LITERALS, fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import lock_waits  # noqa: E402
 from packages.spine.triage.ratify import (  # noqa: E402
     dispose_not_campus, ratify)
 from packages.spine.worker import (  # noqa: E402
@@ -531,7 +532,6 @@ class TriageExits(unittest.TestCase):
         close it, so it is closed here.) The cure is `SELECT ... FOR
         UPDATE` on the card inside the write's own transaction."""
         card = self._card(base="triaged")
-        barrier = threading.Barrier(2)
         outcomes = {}
 
         def racer(actor, urgency, safety_adjacent):
@@ -542,7 +542,6 @@ class TriageExits(unittest.TestCase):
                 # production connection seats (`console_api._conn`).
                 conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                              (TENANT,))
-                barrier.wait(timeout=30)
                 ratify(conn, tenant_id=TENANT, card_id=card,
                        issue_class="access.egress_blocked",
                        entity_ref="space-halvorsen-1", urgency=urgency,
@@ -554,13 +553,21 @@ class TriageExits(unittest.TestCase):
             finally:
                 conn.close()
 
-        threads = [threading.Thread(target=racer, args=a) for a in
+        threads = [threading.Thread(target=racer, args=a, daemon=True) for a in
                    ((SEAT, "critical", True), ("marshal-ibarra", "routine",
                                                False))]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(timeout=60)
+        # A third session holds the card until both racers are seen waiting
+        # for it. A pre-read that takes no lock has by then counted zero
+        # ratifications twice, so the defect shows on every run and not only
+        # when two threads happen to overlap.
+        with psycopg.connect(db_util.DSN) as holder:
+            holder.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                           "AND card_id = %s FOR UPDATE", (TENANT, card))
+            for t in threads:
+                t.start()
+            overlapped = lock_waits.seen_waiting(holder, threads, count=2)
+        lock_waits.finish(self, *threads)
+        self.assertTrue(overlapped, f"a racer never waited for the card: {outcomes}")
         self.assertEqual(sorted(outcomes), [SEAT, "marshal-ibarra"],
                          "a racer never finished")
         self.assertEqual(
