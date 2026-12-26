@@ -1,0 +1,68 @@
+# db-tests-by-name.yml: run named tests of packages/spine/tests, database ones included, on the branch it is started on.
+#
+# A pull request's own run never starts the tests that need a database: they first run in the merge queue. So a test
+# written before its fix could not be shown to fail. Start this once on the commit that adds the test, and again on the
+# commit that adds the fix. It decides nothing: no required check has its name.
+#
+#   gh workflow run db-tests-by-name.yml --ref <branch> -f tests="test_a test_b.TheClass.test_c"
+#
+# It runs the branch's code as the suite jobs of checks.yml do: no secret, a read-only token no step is handed, no cache,
+# the founder's walled paths left out.
+
+name: db-tests-by-name
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: "Test modules, classes or methods under packages/spine/tests, separated by spaces"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  named:
+    name: named database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          # the founder's walled paths are never checked out where a change's code runs: a test could print them
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: Install toolchain
+        run: python -m pip install --quiet -r road/requirements.txt
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "26"
+      - name: Install the console syntax toolchain
+        run: npm ci
+        working-directory: web
+      - name: Pull the test database's image
+        run: docker pull "$(python3 road/suite.py image --tree .)"
+      # a name is a module, a class or a method called test...: anything else could load, and exit 0, with no test run
+      - name: The named tests
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          read -r -d '' -a names <<< "$TESTS" || true
+          [ "${#names[@]}" -gt 0 ] || { echo "no test named"; exit 2; }
+          for name in "${names[@]}"; do
+            [[ "$name" =~ ^test[A-Za-z0-9_]*(\.[A-Za-z0-9_]+(\.test[A-Za-z0-9_]*)?)?$ ]] || { printf 'not a test name: %q\n' "$name"; exit 2; }
+          done
+          python3 -m unittest -v "${names[@]/#/packages.spine.tests.}"
