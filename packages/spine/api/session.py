@@ -204,6 +204,8 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api import oidc
+from packages.spine.api.connect_bound import (
+    SEND_SECONDS, connect_bound, connect_wait)
 from packages.spine.reasons import (
     has_visible_character,
     is_visible_single_line,
@@ -290,7 +292,9 @@ def _env_tenant_id() -> str:
 @contextmanager
 def _conn():
     tenant_id = _env_tenant_id()
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    # A caller nobody is watching asks for psycopg's own wait: `connect_wait(None)`.
+    bound = {"connect_timeout": SEND_SECONDS} if connect_bound(_dsn()) else {}
+    conn = psycopg.connect(_dsn(), autocommit=True, **bound)
     try:
         # The session tenant, set once for every operator read (the console_api
         # precedent). ~~"spine.operators is FORCE-RLS: with app.tenant_id
@@ -1308,7 +1312,9 @@ def oidc_callback(
     if prior is not None:
         prior_sid, prior_exp = prior
         try:
-            with _conn() as conn, conn.cursor() as cur:
+            # Not bounded: the sign-in goes on without this, so nobody would hear
+            # that the earlier session was left open.
+            with connect_wait(None), _conn() as conn, conn.cursor() as cur:
                 assert_session_tenant(cur, op_tenant)
                 try:
                     cur.execute(
