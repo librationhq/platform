@@ -446,7 +446,10 @@ class SendClock(unittest.TestCase):
         """A quiet window covering `instant` and not the real time; the old
         policy row and the campus clock are restored afterwards (the
         window is global)."""
-        tz = "America/Los_Angeles"
+        # A zone without daylight saving: the window is written and read as
+        # wall-clock time, and on two days of the year Los Angeles skips or
+        # repeats an hour of it, so the same arithmetic named another moment.
+        tz = "America/Phoenix"
         with self.conn.cursor() as cur:
             cur.execute("SELECT timezone FROM spine.tenants "
                         "WHERE tenant_id = %s", (T1,))
@@ -476,9 +479,7 @@ class SendClock(unittest.TestCase):
             cur.execute("UPDATE spine.send_policy SET value = %s "
                         "WHERE policy_key = 'quiet_hours'",
                         (json.dumps(window),))
-        # the window's end as the campus clock reads it (a whole minute):
-        # on a daylight-saving change that is not `instant + 60 min` on the
-        # UTC timeline, and the product releases at the local end (#884).
+        # the window's end as the campus clock reads it (a whole minute)
         return (local + timedelta(minutes=60)).astimezone(timezone.utc)
 
     # ── the window walk ────────────────────────────────────────────────
