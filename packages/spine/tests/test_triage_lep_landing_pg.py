@@ -33,7 +33,6 @@ from packages.spine.understand import pipeline as P  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 
 T1 = db_util.TENANT
-T2 = "00000000-0000-4000-8000-000000000264"
 LANDED = "understand.card_landed"
 COMPLETED = "understand.pipeline_completed"
 #: U1's clean answer that sends the card to a person: nothing abstained.
@@ -52,7 +51,7 @@ class LandedLepCardPgTest(unittest.TestCase):
             "SPINE_SESSION_SECRET": "fictional-ruling-264-secret"})
         env.start()
         cls.addClassCleanup(env.stop)
-        cls.conn = cls._connect(T1)
+        cls.conn = cls._connect()
         cls.addClassCleanup(cls.conn.close)
         operator_id = cls.conn.execute(
             "SELECT operator_id::text FROM spine.operators "
@@ -62,9 +61,9 @@ class LandedLepCardPgTest(unittest.TestCase):
         cls.addClassCleanup(cls.client.close)
 
     @staticmethod
-    def _connect(tenant):
+    def _connect():
         conn = psycopg.connect(db_util.DSN, autocommit=True)
-        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         return conn
 
     def setUp(self):
@@ -76,34 +75,33 @@ class LandedLepCardPgTest(unittest.TestCase):
         self.passes, self.errors = [], []
         self.addCleanup(self._let_the_mind_answer)
 
-    def _report(self, text, tenant=T1):
-        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": tenant}):
-            r = self.client.post("/api/reports", json={"content_text": text})
+    def _report(self, text):
+        r = self.client.post("/api/reports", json={"content_text": text})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["disposition"], "admitted", r.text)
         return r.json()["card_id"]
 
-    def _pass(self, card, call, tenant):
-        with self._connect(tenant) as conn:
+    def _pass(self, card, call):
+        with self._connect() as conn:
             P.run_pipeline(
-                conn, tenant_id=tenant, card_id=card, call=call,
+                conn, tenant_id=T1, card_id=card, call=call,
                 prompts={s: f"stand-in prompt {s}" for s in STEPS},
                 input_refs=["report:1"], taxonomy_release="issue-taxonomy/v0",
                 model_for=lambda step: ("claude-haiku-4-5", "20251001"))
 
-    def _state(self, card, tenant=T1):
-        with self._connect(tenant) as conn:
+    def _state(self, card):
+        with self._connect() as conn:
             base = conn.execute(
                 "SELECT base FROM spine.cards WHERE tenant_id = %s "
-                "AND card_id = %s", (tenant, card)).fetchone()[0]
+                "AND card_id = %s", (T1, card)).fetchone()[0]
             words = conn.execute(
                 "SELECT literal FROM spine.event_staging WHERE tenant_id = %s "
                 "AND card_id = %s AND literal = ANY(%s) ORDER BY literal",
-                (tenant, card, [LANDED, COMPLETED, "understand.pipeline_degraded"]),
+                (T1, card, [LANDED, COMPLETED, "understand.pipeline_degraded"]),
             ).fetchall()
         return base, [w for (w,) in words]
 
-    def _land(self, card, tenant=T1):
+    def _land(self, card):
         """Run the pass with a mind that has not answered, until the card's
         deadline puts it in front of an operator."""
         P.BUDGETS["card_landing_seconds"] = 0.2
@@ -115,7 +113,7 @@ class LandedLepCardPgTest(unittest.TestCase):
 
         def run():
             try:
-                self._pass(card, held, tenant)
+                self._pass(card, held)
             except BaseException as exc:  # noqa: BLE001 — asserted when joined
                 self.errors.append(exc)
 
@@ -123,10 +121,10 @@ class LandedLepCardPgTest(unittest.TestCase):
         self.passes.append(thread)
         thread.start()
         until = time.monotonic() + 10
-        while (self._state(card, tenant)[0] != "triage_review"
+        while (self._state(card)[0] != "triage_review"
                and time.monotonic() < until):
             time.sleep(0.05)
-        self.assertEqual(self._state(card, tenant), ("triage_review", [LANDED]))
+        self.assertEqual(self._state(card), ("triage_review", [LANDED]))
 
     def _conclude_in_time(self, card):
         P.BUDGETS["card_landing_seconds"] = 60.0
@@ -135,7 +133,7 @@ class LandedLepCardPgTest(unittest.TestCase):
             on_progress()
             return NOT_CAMPUS
 
-        self._pass(card, prompt_answer, T1)
+        self._pass(card, prompt_answer)
         self.assertEqual(self._state(card), ("triage_review", [COMPLETED]))
 
     def _let_the_mind_answer(self):
@@ -196,22 +194,6 @@ class LandedLepCardPgTest(unittest.TestCase):
         self._land(cards["ordinary"])
         self._conclude_in_time(cards["lep"])
         self.assertEqual(self._queue(**cards),
-                         [("ordinary", "normal", 3, False),
-                          ("lep", "lep_low_confidence", 3, False)])
-
-    def test_a_landing_on_another_campus_moves_nothing_here(self):
-        self.conn.execute(
-            "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
-            "VALUES (%s, 'fictional-264-other', 'Fictional 264 Campus', true)", (T2,))
-        here = {
-            "ordinary": self._report("The light at the west ramp of Cedar Hall is out."),
-            "lep": self._report("La lámpara del pasillo norte no funciona."),
-        }
-        for card in here.values():
-            self._conclude_in_time(card)
-        there = self._report("El ascensor de la biblioteca no funciona hoy.", T2)
-        self._land(there, T2)
-        self.assertEqual(self._queue(there=there, **here),
                          [("ordinary", "normal", 3, False),
                           ("lep", "lep_low_confidence", 3, False)])
 

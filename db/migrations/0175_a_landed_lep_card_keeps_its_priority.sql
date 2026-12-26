@@ -3,22 +3,24 @@
 --
 -- WHY. A pass still running at the card deadline stages
 -- `understand.card_landed` and puts the card in front of an operator (0114).
--- The triage signal read only `understand.pipeline_degraded`, so the report of a
--- person who may not read English waited behind every earlier ordinary card.
--- Ruling 264 chose to widen the signal for these landings.
+-- As 0171 left the view, its `degraded` column read only
+-- `understand.pipeline_degraded`, so the report of a person who may not read
+-- English waited behind every earlier ordinary card. Ruling 264 chose to widen
+-- the signal for these landings.
 --
 -- WHAT THIS FILE CHANGES. It replaces `spine.card_triage_signals` with 0171's
 -- text, byte for byte, except that `degraded` is also true when the strongest
 -- tier among the card's reports is `lep_low_confidence` and the card landed.
--- `spine.triage_rank` then answers 2: after every tripwire and refusal, before
--- ordinary cards. Like the rest of the signal it is read from the record, so it
--- outlasts the pass.
+-- By 0018's `spine.triage_rank` such a card ranks 2, before ordinary cards and
+-- after emergency words and refusals; if the model also refused it, it ranks 1.
+-- The landing is read from the record, so the priority outlasts the pass.
 --
--- WHAT STAYS. The landing of any other card changes neither its rank nor its
--- `floored` mark, and a card that never landed is judged as before.
--- `console.queue` and `triage/order.py` read this view and are not restated.
--- CREATE OR REPLACE VIEW keeps the columns, owner, grants and comment, and
--- drops the view's options, so both are set again.
+-- WHAT THIS FILE LEAVES AS IT WAS. For any other card a landing changes neither
+-- `degraded` nor the rank, and a card that never landed is judged as 0171 judged
+-- it. The view's columns are the same, so nothing that reads it is restated.
+-- CREATE OR REPLACE VIEW keeps the owner and the grants and drops the view's
+-- options, so both options are set again. The view's comment is 0171's with the
+-- landing rule added.
 
 BEGIN;
 
@@ -145,6 +147,21 @@ WHERE c.tenant_id OPERATOR(pg_catalog.=) spine.current_tenant()
 
 ALTER VIEW spine.card_triage_signals SET (security_invoker = false);
 ALTER VIEW spine.card_triage_signals SET (security_barrier = true);
+
+COMMENT ON VIEW spine.card_triage_signals IS
+    'The shared triage signal projection. Existing 0022 report-presence, '
+    '0113 outage, and 0133 native-refusal floors remain intact. Since 0171 '
+    '(issue #2252), elevated cards are also existence-scoped away from any '
+    'reader with an unparseable non-empty W6-3 session GUC or whose '
+    'canonicalized app.reader_seat, app.operator_ref, '
+    'app.reader_operator_id, or app.operator_id matches implicated_refs '
+    '(W6-3, 0038 parity, failing closed on empty non-NULL or corrupted '
+    'NULL/blank implicated entries when a reader claim is set), with '
+    'elevation re-checked, COALESCE(..., false) preserving unset '
+    'system-caller visibility, and security_barrier keeping caller quals '
+    'above both the tenant belt and the W6-3 shield. No new disclosure or '
+    'privilege. A card whose strongest tier is lep_low_confidence also '
+    'counts as degraded once it has landed at its deadline (ruling 264).';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0175', '(computed by the apply harness at apply time)');
