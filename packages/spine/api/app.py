@@ -682,6 +682,10 @@ from packages.spine.api.oncall_roster import router as oncall_roster_router  # n
 app.include_router(oncall_roster_router)
 from packages.spine.api.oncall_roster import pages_router as oncall_pages_router  # noqa: E402
 app.include_router(oncall_pages_router)
+# The console build's files need no thread that a request waiting for the database
+# can hold. Innermost: every other middleware sees the request first.
+from packages.spine.api.page_files import PageFile, PageFiles, in_own_thread  # noqa: E402
+app.add_middleware(PageFiles)
 # Issue #528: anyone can ask a named human (`/ask`, before the console's
 # catch-all), and the shield seats' read and acts on what was asked.
 from packages.spine.api.ask_door import (  # noqa: E402
@@ -3639,7 +3643,7 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         methods=["GET", "HEAD"],
         include_in_schema=False,
     )
-    def console_spa(spa_path: str, request: Request) -> FileResponse:
+    async def console_spa(spa_path: str, request: Request) -> FileResponse:
         """The SPA shell for a client-routed path — `/console`,
         `/emergency-help`, and deep links like `/console/cards/{id}` that
         TanStack Router resolves in the browser. Typed into the address bar
@@ -3679,11 +3683,12 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         segments = [seg for seg in spa_path.split("/") if seg]
         if segments and segments[0].casefold() in _MACHINE_PREFIXES:
             raise HTTPException(status_code=404)
-        if not index.is_file():
+        seen = await in_own_thread(lambda: index.is_file() and index.stat())
+        if not seen:
             # No build shipped. 404 is the honest answer; an empty page or a
             # placeholder would be this process pretending to have a console.
             raise HTTPException(status_code=404)
-        return FileResponse(index)
+        return PageFile(index, stat_result=seen)
 
     console_spa._console_index = index
     rebuild = False
