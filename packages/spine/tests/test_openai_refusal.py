@@ -28,6 +28,7 @@ from unittest.mock import patch
 
 from evals.tranche.pipeline_observation import reconcile_observation
 from evals.tranche.refusal_attribution import refusal_attribution
+from packages.spine.tests.own_work import noted_sleeps
 from packages.spine.understand import client, pipeline, provider
 from packages.spine.understand.client import (
     OPENAI_COMPAT, ProviderStreamError, StreamTruncated,
@@ -226,7 +227,15 @@ def _run_pipeline_with_call(call, *, health: pipeline.ProviderHealth | None = No
     return packet, conn
 
 
-class OpenAIRefusalAdapterTest(unittest.TestCase):
+class _NothingSleeps(unittest.TestCase):
+    """The windows here only end a hang, so a client that sleeps inside the provider's would not be felt."""
+
+    def setUp(self):
+        slept = self.enterContext(noted_sleeps())
+        self.addCleanup(lambda: self.assertEqual(slept, [], "the product slept inside the provider's window"))
+
+
+class OpenAIRefusalAdapterTest(_NothingSleeps):
     """Adapter predicates for OpenAI-compatible safety refusals and malformed wire shapes."""
 
     def test_delta_and_message_refusal_and_refusal_finish_reasons_count_as_progress(self):
@@ -285,7 +294,7 @@ class OpenAIRefusalAdapterTest(unittest.TestCase):
                 call("u1", "prompt", lambda: None)
 
 
-class OpenAIRefusalWireProviderTest(unittest.TestCase):
+class OpenAIRefusalWireProviderTest(_NothingSleeps):
     """Real HTTP/1.1 chunked SSE -> stream_call -> make_openai_compat_call."""
 
     def _make_call(self):
@@ -473,7 +482,7 @@ class OpenAIRefusalWireProviderTest(unittest.TestCase):
         self.assertEqual(caught.exception.kind, "server_error")
 
 
-class OpenAIRefusalPipelineEndToEndTest(unittest.TestCase):
+class OpenAIRefusalPipelineEndToEndTest(_NothingSleeps):
     """Real SSE wire -> make_openai_compat_call -> pipeline.run_pipeline -> overlay/triage/breaker."""
 
     def _openai_call(self):
