@@ -870,6 +870,7 @@ function FreezeSwitch(
   const reviewNoticeRef = useRef<HTMLParagraphElement | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const signer = useRef<HTMLButtonElement | null>(null)
+  const bySpace = useRef(false)
 
   const campusThrower = posture.campus_thrown_by !== undefined
     ? posture.campus_thrown_by
@@ -935,22 +936,26 @@ function FreezeSwitch(
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    bySpace.current = false
     setHolding(false)
   }, [])
   useEffect(() => stop, [stop])
-  // A re-read of the posture can disable the button under her hold, or take it
-  // away. A disabled button hears no Space let go, and a button that is gone
-  // hears nothing, so the window listens too. While the button is there, only
-  // its own pointer counts: another finger must not end her stop.
+  // A re-read can disable or remove the button under her hold, and then it
+  // misses her letting go, so the window listens too. It ends only what she let
+  // go of: a Space typed elsewhere, or another finger while the button is there,
+  // must not cancel her stop.
   useEffect(() => {
     if (!holding) return
-    const key = (e: KeyboardEvent) => { if (e.key === ' ') stop() }
+    const key = (e: KeyboardEvent) => { if (e.key === ' ' && bySpace.current) stop() }
+    const away = () => { if (bySpace.current) stop() }
     const lifted = () => { if (!signer.current) stop() }
-    window.addEventListener('keyup', key)
+    window.addEventListener('keyup', key, true)
+    window.addEventListener('blur', away)
     window.addEventListener('pointerup', lifted)
     window.addEventListener('pointercancel', lifted)
     return () => {
-      window.removeEventListener('keyup', key)
+      window.removeEventListener('keyup', key, true)
+      window.removeEventListener('blur', away)
       window.removeEventListener('pointerup', lifted)
       window.removeEventListener('pointercancel', lifted)
     }
@@ -1212,7 +1217,11 @@ function FreezeSwitch(
               onPointerCancel={stop}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.preventDefault()
-                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
+                if (e.key === ' ' && !e.repeat) {
+                  e.preventDefault()
+                  bySpace.current ||= timer.current === null
+                  start()
+                }
               }}
               onBlur={stop}
             >

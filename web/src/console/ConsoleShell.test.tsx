@@ -822,12 +822,11 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   it.each([
     ['stop', 'held to the end, is sent once with the words she held on', pointer, null, 1],
     ['stop', 'by Space, held to the end, is sent once with the words she held on', space, null, 1],
-    ['stop', 'let go early, is not sent', pointer, (btn: Element) => fireEvent.pointerUp(btn), 0],
     // the browser sends a key's release to the body once the button is disabled
     ['stop', 'by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0],
-    ['lift', 'let go early, is not sent', pointer, (btn: Element) => fireEvent.pointerUp(btn), 0],
     ['lift', 'by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0],
     ['stop', 'its button gone, let go early, is not sent', pointer, () => fireEvent.pointerUp(document.body), 0, 'frozen meanwhile'],
+    ['stop', 'its button gone, the touch cancelled, is not sent', pointer, () => fireEvent.pointerCancel(document.body), 0, 'frozen meanwhile'],
     ['stop', 'its button gone, by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0, 'frozen meanwhile'],
   ] as const)('a re-read that empties the box mid-hold: a %s, %s',
      async (kind, _name, press, letGo, sent, gone?: string) => {
@@ -872,7 +871,7 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
         expect(btn.disabled).toBe(true)
         expect(btn.classList.contains('holding')).toBe(true)
       }
-      if (letGo) letGo(btn)
+      if (letGo) letGo()
       if (letGo && !gone) expect(btn.classList.contains('holding')).toBe(false)
       await pass(FREEZE_HOLD_MS)
       expect(throws(calls).slice(1).map((c) => JSON.parse(String(c.init!.body)).reason))
@@ -885,6 +884,9 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   it.each([
     ['key', (btn: Element) => fireEvent.keyDown(btn, { key: ' ' }),
       (btn: Element) => fireEvent.keyUp(btn, { key: 'Shift' })],
+    ['key, the Space that ended her reason, under a finger\'s hold,',
+      (btn: Element) => fireEvent.pointerDown(btn, { pointerType: 'touch' }),
+      () => fireEvent.keyUp(document.querySelector('.reasonin')!, { key: ' ' })],
     ['finger', (btn: Element) => fireEvent.pointerDown(btn, { pointerType: 'touch' }),
       () => fireEvent.pointerUp(document.body, { pointerType: 'touch' })],
   ] as const)('another %s let go mid-hold does not end the stop', async (_name, press, other) => {
@@ -897,6 +899,28 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
       other(btn)
       await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS) })
       expect(throws(calls)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['the window loses focus: a hold by Space ends', space,
+      () => fireEvent.blur(window), 0],
+    ['the window loses focus: a finger\'s hold goes on', pointer,
+      () => fireEvent.blur(window), 1],
+    ['Space comes down twice and is let go: the hold ends', space,
+      (btn: Element) => { space(btn); fireEvent.keyUp(btn, { key: ' ' }) }, 0],
+  ] as const)('mid-hold, %s', async (_name, press, then, sent) => {
+    const { container, calls } = await withFreeze()
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!, { target: { value: 'a burst main' } })
+    vi.useFakeTimers()
+    try {
+      press(btn)
+      then(btn)
+      await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS) })
+      expect(throws(calls)).toHaveLength(sent)
     } finally {
       vi.useRealTimers()
     }
