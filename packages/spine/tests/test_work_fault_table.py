@@ -10,6 +10,7 @@ HOW IT CAN FAIL, each held here without a database:
       malformed event could hold it for good.
   T4  the chain organ swallows a stopped fold, or ends the beat for it.
   T5  what the fold remembers grows with the events that stopped it.
+  T6  a release broken for every event makes every fold try all that waits.
 """
 import re
 import types
@@ -217,6 +218,7 @@ class TheChainOrgan(unittest.TestCase):
 
 class _RefusingConn(fakes._FakeFoldConn):
     """The fold's stand-in, on a release that refuses every event."""
+    refused = 0
 
     def cursor(self):
         cur = super().cursor()
@@ -224,6 +226,7 @@ class _RefusingConn(fakes._FakeFoldConn):
 
         def refuse(sql, params=()):
             if sql.startswith("INSERT INTO spine.events"):
+                self.refused += 1
                 raise psycopg.errors.UndefinedColumn("fictional")
             return execute(sql, params)
         cur.execute = refuse
@@ -244,6 +247,27 @@ class WhatTheFoldRemembers(unittest.TestCase):
                 fold.fold_staging(conn, tenant_id=fakes.T1)
         self.assertEqual({k: v[:2] for k, v in fold._STOPS.items()},
                          {fakes.T1: ("s999", 1)})
+
+    def test_a_look_past_the_refused_event_is_not_repeated_at_once(self):  # T6
+        self.enterContext(mock.patch.dict(fold._STOPS, clear=True))
+        clock = self.enterContext(mock.patch.object(fold, "time"))
+        conn = _RefusingConn(txn_now=fakes.BASE_TS,
+                             clock_times=[fakes.BASE_TS])
+        conn.staging = [{
+            "tenant_id": fakes.T1, "staging_id": f"s{n}", "card_id": "c",
+            "literal": "notice.drafted", "payload": {}, "folded": False,
+            "created_at": fakes.BASE_TS, "staging_seq": n} for n in range(50)]
+        tried = {}
+        for minute in range(0, 31, 2):
+            clock.monotonic.return_value = minute * 60.0
+            conn.refused = 0
+            with self.assertRaises(fold.FoldStopped) as got:
+                fold.fold_staging(conn, tenant_id=fakes.T1)
+            self.assertIn("staged event s0:", str(got.exception))
+            tried[minute] = conn.refused
+        self.assertEqual(tried, {minute: 50 if minute in (10, 20, 30) else 1
+                                 for minute in range(0, 31, 2)})
+        self.assertEqual((conn.events, conn.quarantine), ([], []))
 
 
 if __name__ == "__main__":

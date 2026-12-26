@@ -474,15 +474,7 @@ def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq)
 
 
 def _quarantine(conn, cur, tenant_id, staging_id, card_id, literal, payload,
-                exc) -> None:
-    # A REFUSAL SPEAKS ITS OWN SENTENCE; everything else keeps the
-    # exception-class shape the surface, the `quarantine_read` contract and
-    # `test_intake.py` already know. These are the FOURTH and FIFTH
-    # machine-composed reasons in the repo and the only ones with BOUNDED
-    # tails (a closed-set literal), which changes nothing for the surface: it
-    # renders verbatim in the mono slot either way.
-    reason = (str(exc) if isinstance(exc, _Refused)
-              else f"unfoldable staging row: {type(exc).__name__}")
+                reason) -> None:
     with conn.transaction():
         cur.execute(
             "INSERT INTO spine.staging_quarantine "
@@ -517,8 +509,8 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
     kind of event, and that must not hold the chain for good: after three
     folds in a row and ten minutes at the same event, the fold goes on past
     what is refused and quarantines it, but only once an event behind it has
-    folded. Where none can, the release is broken for all, and nothing is
-    given up.
+    folded. Where none can, the release is broken for all, nothing is given
+    up, and the next look past it comes ten minutes later.
 
     **AND ROWS ARE REFUSED RATHER THAN MERELY FOUND UNFOLDABLE:** a
     `HUMAN_ACT_LITERALS` member staged without a human, a row with invalid
@@ -891,7 +883,17 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                             "WHERE tenant_id = %s AND staging_id = %s",
                             (tenant_id, staging_id))
                 except Exception as exc:
-                    row = (staging_id, card_id, literal, payload, exc)
+                    # A REFUSAL SPEAKS ITS OWN SENTENCE; everything else
+                    # keeps the exception-class shape the surface, the
+                    # `quarantine_read` contract and `test_intake.py` already
+                    # know. These are the FOURTH and FIFTH machine-composed
+                    # reasons in the repo and the only ones with BOUNDED
+                    # tails (a closed-set literal), which changes nothing for
+                    # the surface: it renders verbatim in the mono slot
+                    # either way.
+                    row = (staging_id, card_id, literal, payload,
+                           str(exc) if isinstance(exc, _Refused)
+                           else f"unfoldable staging row: {type(exc).__name__}")
                     fault = whose_fault(exc, conn)
                     if fault is Fault.GONE:
                         raise  # nothing can be committed: undo all of it
@@ -904,9 +906,12 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         last, n, since = _STOPS.get(tenant_id, (None, 0, now))
                         if last != staging_id:
                             n, since = 0, now
-                        _STOPS[tenant_id] = staging_id, n + 1, since
                         giving_up = (n + 1 >= _GIVE_UP_AT
                                      and now - since >= _GIVE_UP_AFTER_S)
+                        # The look past it tries all that waits: if nothing
+                        # behind it folds either, the count starts again.
+                        _STOPS[tenant_id] = ((staging_id, 0, now) if giving_up
+                                             else (staging_id, n + 1, since))
                     stopped = stopped or (staging_id, exc)
                     if fault is Fault.PASSING or not giving_up:
                         break
