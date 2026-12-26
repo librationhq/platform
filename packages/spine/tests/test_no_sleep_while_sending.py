@@ -12,7 +12,8 @@ ways that can fail, each a witness below (or in `test_no_sleep_while_sending_att
   (4) a stop is not read before the next beat starts;
   (5) the reconnect backoff is skipped;
   (6) a provider that throttles gets no pause, whoever's message met it: a resident's, the on-call's page, a code;
-  (7) a word of the report that the loop does not know, or a report that is missing, is read as "all is well".
+  (7) a word of the report that the loop does not know, or a report that is missing, is read as "all is well";
+  (8) a notice cut in the middle never finds the still minute that makes it active, so no human can end it.
 
 The loop is the real `run_forever` over a real database. Time is virtual: a text, a connect and a sleep move it, and
 nothing else does. Fictional data only.
@@ -221,6 +222,30 @@ class TheStandingLoop(unittest.TestCase):
         self.assertEqual(self.log, [("beat", 30.0), ("lost", 0.0), ("sleep", worker.BACKOFF_SECONDS),
                                     ("beat", 20.0), ("sleep", worker.BEAT_SECONDS)])
         self.assertEqual(self.states(notice), ["dispatched"] * 5)
+
+    def test_a_notice_cut_BETWEEN_two_texts_can_be_ended_with_people_still_waiting(self):
+        """(8) The connection is lost with nobody's text under way, so no row is left `sending` and no word of a later
+        report tells of the cut: only the notice does, still `dispatching`. (A row left `sending` is swept a minute
+        later, and that word alone brings a pause back: the reviewer's case does not need the notice's state.)"""
+        notice = self.approved(10)
+        lost = []
+
+        def clock():  # the budget asks it before each row
+            if len(self.sent) == 1 and not lost:
+                lost.append(self.states(notice))
+                self.conn.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> "
+                                  "pg_backend_pid() AND datname = current_database() AND "
+                                  "backend_type = 'client backend'")
+            return self.t
+        with mock.patch.object(worker, "SendBudget", functools.partial(SendBudget, clock=clock)), \
+                self.assertLogs("packages.spine.worker", "WARNING"):
+            self.run_the_worker(self.wire(10.5), sleeps=3)  # the backoff, and a pause after each of two beats
+        self.assertEqual(lost, [["dispatched"] + ["queued"] * 9])
+        self.assertEqual(self.states(notice), ["dispatched"] * 7 + ["queued"] * 3)
+        wc.sign_in(self.client)
+        r = self.client.post(f"/api/console/notices/{notice}/resolve", json={"reason": "the outage is over"})
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        self.assertEqual(self.states(notice), ["dispatched"] * 7 + ["endpoint_suppressed"] * 3)
 
 
 class TheReportMustLeaveNoDoubt(unittest.TestCase):
