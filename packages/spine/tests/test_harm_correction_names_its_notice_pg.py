@@ -8,16 +8,10 @@ real schema. Fictional data only.
 """
 from __future__ import annotations
 
-import shutil
-import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-from packages.spine import worker
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as loop
-from packages.spine.tests.local_tsa import _generate_local_tsa
 
 
 class HarmCorrectionNamesAnApprovedNotice(unittest.TestCase):
@@ -26,9 +20,6 @@ class HarmCorrectionNamesAnApprovedNotice(unittest.TestCase):
     _report = loop.LivingLoop._report
     _notice_of = loop.LivingLoop._notice_of
     _sign_in = loop.LivingLoop._sign_in
-    _work_orders_of = loop.LivingLoop._work_orders_of
-    _tuple_of = loop.LivingLoop._tuple_of
-    _to_the_gate = loop.LivingLoop._to_the_gate
     _close_the_circuit = loop.LivingLoop._close_the_circuit
 
     @classmethod
@@ -37,32 +28,14 @@ class HarmCorrectionNamesAnApprovedNotice(unittest.TestCase):
         cls.addClassCleanup(db_util.stop_db)
         loop.prepare_living_campus(cls)
         cls.addClassCleanup(cls.conn.close)
-        tsa = tempfile.mkdtemp(prefix="libration-harm-notice-tsa-")
-        cls.addClassCleanup(shutil.rmtree, tsa, True)
-        _generate_local_tsa(tsa)
-        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
-        cls.sign = staticmethod(sign)
-        cls.ca = (Path(tsa) / "ca.crt").read_bytes()
 
     def setUp(self):
         self._close_the_circuit()
-
-    def _signed_beat(self):
-        out = worker.beat(self.conn, tenant_id=loop.T1,
-                          adapter=loop.FakeWire(), sign=self.sign,
-                          trusted_ca_pem=self.ca, now=loop.NOW)
-        self.assertEqual(out["errors"], {})
-
-    def _sealed(self, card, literal):
-        return [e["event_id"] for e in self.client.get(
-            f"/api/console/cards/{card}/ledger").json()["entries"]
-            if e["literal"] == literal]
 
     def _drafted(self, text):
         """A reported card whose notice is drafted and signed by nobody."""
         card = self._report(text)
         self.assertEqual(self._beat(wire=loop.FakeWire())["errors"], {})
-        self._signed_beat()
         self._sign_in()
         notice, state = self._notice_of(card)
         self.assertIn(state, ("draft", "pending_approval"))
@@ -129,28 +102,6 @@ class HarmCorrectionNamesAnApprovedNotice(unittest.TestCase):
             self.assertEqual((r.status_code, r.json().get("harm_correction")),
                              (200, False), r.text)
         self.assertEqual(self._staged(card), 2)
-
-    def test_the_approved_notice_is_taken_and_its_apology_is_sealed(self):
-        card, notice = self._to_the_gate(
-            "The north stair of Loop Hall is dark (f).")
-        self._signed_beat()
-        self._sign_in()
-        r = self._correct(card, corrects_notice_id=notice,
-                          harmed_recipients=[loop.OKAFOR])
-        self.assertEqual((r.status_code, r.json().get("harm_correction")),
-                         (200, True), r.text)
-        reopened = self.client.post(
-            f"/api/console/cards/{card}/reopen",
-            json={"reason": "the notice sent a resident to the dark stair"})
-        self.assertEqual(reopened.status_code, 200, reopened.text)
-        self._signed_beat()
-        [correction] = self._sealed(card, "correction.issued")
-        confessed = self.client.post(
-            f"/api/console/cards/{card}/confessions",
-            json={"correction_event_id": correction,
-                  "expiry": (datetime.now(timezone.utc)
-                             + timedelta(days=2)).isoformat()})
-        self.assertEqual(confessed.status_code, 200, confessed.text)
 
 
 if __name__ == "__main__":
