@@ -19,6 +19,12 @@ HOW THE RULE CAN FAIL, each held here through `worker.beat`:
   W5  cards that wait fill the routing window, and those behind them starve.
   W6  while the chain stands, every pass exports and verifies the whole
       campus and then moves nothing.
+  W7  a card is held by what no step reads of it: by those who open its page,
+      messages on their way, a clock that rang. The more people it concerns,
+      the longer it waits; and a confirmed card waits with its warning.
+  W8  a new kind of event that is part of a card's story is not looked for.
+  W9  the hold has the wrong name: a person is sent to look for a proof that
+      is not missing, or not sent where one is.
 
 Every campus, person and event is fictional; the authority is a local one.
 """
@@ -33,10 +39,15 @@ from pathlib import Path
 from unittest import mock
 
 import psycopg
+from fastapi.testclient import TestClient
 
 from packages.spine import worker
-from packages.spine.statespec.model import Base
+from packages.spine.api.app import app
+from packages.spine.appeal import READ_ACCESS_ACTS
+from packages.spine.statespec.model import CLOSED_LITERALS, REFINEMENT, Base
+from packages.spine.store.fold import HOLDS_NO_CARD
 from packages.spine.tests import db_util
+from packages.spine.tests import test_attestation_source as attestation
 from packages.spine.tests import test_terminal_organ as terminal
 from packages.spine.tests.local_tsa import _generate_local_tsa
 from packages.spine.tests.test_living_loop import FakeMail, FakeWire
@@ -51,6 +62,52 @@ HUMAN = {"type": "human", "ref": "fictional-dean"}
 READS_NO_CHAIN = {
     "owned, no order yet": {"work_orders", "event_staging"},
     "nobody took it": {"cards", "escalation_tasks", "event_staging"},
+}
+
+#: EVERY KIND OF EVENT IS SORTED: here, or in the fold's `HOLDS_NO_CARD`. What
+#: is here tells what happened to the card, so it is not closed without it: the
+#: closing step seals "this is the proof of how it was handled" over these.
+STORY = {
+    "what was reported and what the system made of it": """
+        report.received report.media_stored report.dispositioned
+        quarantine.readmitted understand.step_completed understand.abstained
+        understand.pipeline_completed understand.pipeline_degraded
+        understand.card_landed""",
+    "what a named human ratified, and where it went": """
+        claim.ratified claim.reratified route.resolved route.exception
+        assign.assigned assign.acknowledged assign.reassigned
+        assign.acknowledged_on_behalf""",
+    "the work": """
+        workorder.drafted workorder.pushed workorder.linked
+        workorder.status_changed workorder.closed workorder.sync_degraded
+        workorder.conflict_detected""",
+    "who is in harm's way, and what they were told": """
+        impact.assessed impact.reassessed impact.expanded
+        impact.danger_flagged notice.drafted notice.approved notice.withdrawn
+        notice.rejected notice.dispatched notice.updated notice.corrected
+        notice.expired notice.resolved notice.clarify_sent
+        notice.addition_dispatched protect.obligation_discharged
+        restore_reach.opened restore_reach.resolved correction.issued
+        correction.reach_expired""",
+    "the danger that goes to a person at once": """
+        redirect.deflection_sealed redirect.contact_attempted
+        redirect.handoff_confirmed redirect.handoff_progress
+        emergency_handoff.artifact_ratified
+        emergency_handoff.artifact_revoked""",
+    "whether it was put right, and who disagreed": """
+        verification.class_selected verification.ride_back_sent
+        verification.sample_sent verification.confirmed
+        verification.unobtainable verification.negative appeal.opened
+        appeal.routed appeal.answered""",
+    "the card's own moves": """
+        card.merged card.reopened card.reterminalized card.proof_finalized""",
+    "of the campus, never of a card (0136's `card_scope`), or staged by no "
+    "one yet": """
+        degrade.entered degrade.exited restore.performed anchor.superseded
+        access.door_answered access.holder_registered access.export_superseded
+        retention.exit_accounting
+        delivery.suppressed_shadow delivery.reconciled_send
+        delivery.post_gap_attested""",
 }
 
 #: The states a control pass moves, and where to.
@@ -148,6 +205,14 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
         """An event that changes nothing about the card but its story."""
         self._stage(card, "understand.pipeline_completed", degraded=False,
                     _actor={"type": "ai_run", "ref": "understand.pipeline"})
+
+    def _half_told(self, card):
+        """One more event that the step which moves this card waits for: the
+        routing step for a word on the claims, the closing step for any."""
+        if self._base(card) == "triaged":
+            self._ratify(card, "claim.reratified")
+        else:
+            self._one_more(card)
 
     def _card(self, base, resolve="none", protect="none", age=timedelta(0),
               prior=None):
@@ -281,7 +346,7 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
                 cards = self._a_card_in_each_state()
                 self._stage(str(uuid.uuid4()), "notice.drafted", mark="first")
                 for card in cards.values():
-                    self._one_more(card)
+                    self._half_told(card)
                 before = {s: self._rows(c) for s, c in cards.items()}
                 self._refuse(**({"first": code} if code else {}))
                 with mock.patch.object(
@@ -328,7 +393,7 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
             if not told:
                 told.extend(cards)
                 for card in cards:
-                    self._one_more(card)
+                    self._half_told(card)
             return real(*args, **kwargs)
 
         return mock.patch.object(worker, name, staged_first)
@@ -446,6 +511,146 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
         self.assertEqual({self._base(c) for c in (*waiting, fresh)},
                          {"triaged"})
         self.assertEqual(out["ratified"]["held"], [*waiting, fresh])
+
+    # ── W7 · readers, messages, clocks, bookkeeping ──────────────────────
+    def _a_live_notice(self, card, readers):
+        """A notice out to so many people; the link of each."""
+        self.admin.execute(
+            "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, "
+            "status) VALUES (%s, %s, 1, 'served')", (self.campus, card))
+        [(approval,)] = self._q(
+            "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+            "reason, rendering_hash, artifact) VALUES (%s, %s, "
+            "'fictional-dean', 'the east wing must know', '\\x00'::bytea, "
+            "'{}'::jsonb) RETURNING approval_id", self.campus, card)
+        [(notice,)] = self._q(
+            "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+            "state, owner_ref, approval_id, expiry) VALUES (%s, %s, 1, "
+            "'notice_active', 'facilities-day', %s, now() + interval "
+            "'2 days') RETURNING notice_id", self.campus, card, approval)
+        return [f"/n/{token}" for (token,) in self._q(
+            "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
+            "recipient_ref, channel, state) SELECT %s, %s, "
+            "'fictional-reader-' || n, 'sms', 'gateway_accepted' "
+            "FROM generate_series(1, %s) n RETURNING page_token::text",
+            self.campus, notice, readers)]
+
+    def _a_pass_in_which(self, they_come, stands):
+        """`they_come` after the fold; or before it, and the chain stands."""
+        step = worker._terminal
+
+        def after_the_fold(*args, **kwargs):
+            they_come()
+            return step(*args, **kwargs)
+
+        if not stands:
+            with mock.patch.object(worker, "_terminal", after_the_fold):
+                out = self._beat()
+        else:
+            self._stage(str(uuid.uuid4()), "notice.drafted", mark="first")
+            they_come()
+            self._refuse(first="40P01")
+            out = self._beat()
+        self.assertEqual(set(out["errors"]), {"chain"} if stands else set())
+        return out
+
+    def _waiting(self, card):
+        return [w for (w,) in self._q(
+            "SELECT literal FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND NOT folded ORDER BY literal",
+            self.campus, card)]
+
+    def test_fifty_people_who_open_its_page_hold_no_card(self):
+        for stands in (False, True):
+            with self.subTest(chain_stands=stands):
+                self._new_campus()
+                cards = self._a_card_in_each_state()
+                routed, gate = cards["ratified"], cards["at the proof gate"]
+                links = [link for card in (routed, gate)
+                         for link in self._a_live_notice(card, 50)]
+
+                def they_read():
+                    with mock.patch.dict(
+                            os.environ, SPINE_DATABASE_URL=db_util.DSN,
+                            SPINE_TENANT_ID=self.campus):
+                        self.assertEqual({TestClient(app).get(link).status_code
+                                          for link in links}, {200})
+                    for card in (routed, gate):
+                        self.assertEqual(self._waiting(card),
+                                         ["delivery.page_fetched"] * 50)
+
+                out = self._a_pass_in_which(they_read, stands)
+                self.assertEqual(self._base(routed), "routing_exception", out)
+                # a card is not closed while its notice is out, read or not
+                self.assertEqual([(h["card_id"], h["layer"])
+                                  for h in out["terminal"]["held"]],
+                                 [(gate, "guard")])
+                self.admin.execute("UPDATE spine.notices SET state = 'expired'"
+                                   " WHERE card_id = %s", (gate,))
+                self._beat()
+                self.assertEqual(self._base(gate), "resolved")
+                self.assertEqual(len(self._waiting(gate)) >= 50, stands)
+
+    def test_what_a_step_does_not_read_holds_no_card(self):
+        """Every kind the closing step leaves out; and for the routing step
+        every kind but the words on the claims."""
+        for stands in (False, True):
+            with self.subTest(chain_stands=stands):
+                self._new_campus()
+                cards = self._a_card_in_each_state()
+
+                def they_come():
+                    for state in MOVES:
+                        kinds = (CLOSED_LITERALS - {*worker._WORDS}
+                                 if state == "ratified" else HOLDS_NO_CARD)
+                        for literal in kinds:
+                            self._stage(cards[state], literal, _actor=HUMAN)
+                        self.assertEqual(self._waiting(cards[state]),
+                                         sorted(kinds))
+
+                out = self._a_pass_in_which(they_come, stands)
+                self.assertEqual(self._held(out), [])
+                self.assertEqual({s: self._base(cards[s]) for s in MOVES},
+                                 MOVES, out)
+
+
+class EveryKindOfEventIsSorted(unittest.TestCase):
+    # ── W8 ───────────────────────────────────────────────────────────────
+    def test_a_new_literal_is_sorted_before_it_can_be_staged(self):
+        """`CLOSED_LITERALS` mirrors the schema's own table, which refuses
+        any other word (`test_assignment_words.py`)."""
+        story = [word for words in STORY.values() for word in words.split()]
+        self.assertEqual(
+            sorted([*story, *HOLDS_NO_CARD]), sorted(CLOSED_LITERALS),
+            "each kind of event is in STORY or in HOLDS_NO_CARD, once. Until "
+            "it is sorted a new one holds its card")
+
+    def test_of_the_card_s_own_moves_only_a_clock_holds_nothing(self):
+        moves = {word for words in REFINEMENT.values() for word in words}
+        self.assertEqual(moves & set(HOLDS_NO_CARD), {
+            "report.stale_escalated", "assign.stale_escalated",
+            "notice.stale_escalated"})
+        self.assertLessEqual(READ_ACCESS_ACTS, set(HOLDS_NO_CARD))
+
+
+class TheHoldHasItsRightName(attestation.AttestationExport,
+                             unittest.TestCase):
+    # ── W9 (a selection still staged: `test_attestation_source.py`) ──────
+    def test_a_sealed_selection_only_waits_and_is_not_called_unproved(self):
+        card, _ = self._route()
+        self._post_attestation(card)
+        self._export(card)  # its selection is sealed and its source proved
+        self._complete_protect(card)
+        self.fixture._q(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'workorder.closed', %s)",
+            attestation.fixtures.T, card, json.dumps({"_actor": HUMAN}))
+        report = self._finish()
+        self.assertEqual(report["resolved"], 0)
+        self.assertEqual([(h["card_id"], h["layer"]) for h in report["held"]],
+                         [(card, "unfolded")])
+        self._export(card)
+        self.assertEqual(self._finish()["resolved"], 1)
 
 
 if __name__ == "__main__":

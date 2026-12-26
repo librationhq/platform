@@ -489,18 +489,47 @@ def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq)
             raise _Refused("the verification class selection has not sealed")
 
 
-#: HAS CARD `c` AN EVENT OF ITS OWN THAT IS STAGED AND NOT YET IN THE CHAIN,
-#: as SQL over `spine.cards c`. A STEP THAT DECIDES ON A CARD FROM SEALED
-#: EVENTS ASKS THIS FIRST and leaves such a card for the next pass: a fold may
-#: stop (`FoldStopped`), and a person may act right after it, so the chain can
-#: hold half of the card's story. This is the one spelling of that question.
+#: EVENTS THAT NAME A CARD AND DO NOT HOLD IT: who looked at it, how one
+#: message to one person fared, a page to the on-call from its sending to its
+#: answer, a clock that rang, how long its record is kept. No step that routes
+#: or closes a card reads one, and they come in the number of its readers, its
+#: recipients and the clocks on it, or on every card at once (a legal hold):
+#: a card would wait for the people who read about it. A proof made while one
+#: waits lacks it; the next fold seals it. EVERY OTHER LITERAL HOLDS ITS CARD,
+#: a new one too, until it is sorted
+#: (`test_a_card_waits_for_its_whole_story.py`).
+HOLDS_NO_CARD = (
+    "access.audience_viewed", "access.export_generated", "access.member_view",
+    "assign.stale_escalated", "delivery.endpoint_suppressed",
+    "delivery.page_fetched", "delivery.release_refused",
+    "delivery.resent_on_ambiguity", "delivery.state_changed",
+    "notice.stale_escalated", "page.acknowledged", "page.delivery_attempted",
+    "page.manual_fallback_recorded", "page.sent", "page.stale_escalated",
+    "report.stale_escalated", "retention.clock_paused",
+    "retention.clock_resumed", "retention.hold_lifted",
+    "retention.hold_placed", "retention.shredded",
+)
+
+
+def awaits_fold(which: str) -> str:
+    """HAS CARD `c` AN EVENT, OF THE LITERALS `which` COMPARES WITH, THAT IS
+    STAGED AND NOT YET IN THE CHAIN: SQL over `spine.cards c`. The one
+    spelling of that question."""
+    return ("EXISTS (SELECT 1 FROM spine.event_staging w "
+            "WHERE w.tenant_id = c.tenant_id AND w.card_id = c.card_id "
+            f"AND w.folded = false AND w.literal {which})")
+
+
+#: `awaits_fold` for a card's whole story. A STEP THAT DECIDES ON A CARD FROM
+#: SEALED EVENTS ASKS IT FIRST and leaves such a card for the next pass: a fold
+#: may stop (`FoldStopped`), and a person may act right after it, so the chain
+#: can hold half of the card's story. A step that reads only some literals off
+#: the chain asks for those alone (`worker._route_ratified`).
 #: The server answers it from what waits on the campus (0013's partial index
 #: `event_staging_unfolded`) or from the card's own events, whichever it
 #: reckons fewer; never from the campus's history.
-AWAITS_FOLD = (
-    "EXISTS (SELECT 1 FROM spine.event_staging w "
-    "WHERE w.tenant_id = c.tenant_id AND w.card_id = c.card_id "
-    "AND w.folded = false)")
+AWAITS_FOLD = awaits_fold("<> ALL (ARRAY[" + ", ".join(
+    f"'{literal}'" for literal in HOLDS_NO_CARD) + "])")
 
 
 def cards_awaiting_fold(conn, *, tenant_id: str, card_ids) -> set[str]:

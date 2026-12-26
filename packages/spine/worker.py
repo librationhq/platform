@@ -321,7 +321,7 @@ from packages.spine.store.anchor import (_validate_ca_pem, checkpoint_card,
                                          checkpoint_digest, local_tsa_signer,
                                          make_query, verify_reply,
                                          verify_token)
-from packages.spine.store.fold import (AWAITS_FOLD, FoldStopped,
+from packages.spine.store.fold import (FoldStopped, awaits_fold,
                                        cards_awaiting_fold, fold_staging)
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
@@ -2014,6 +2014,13 @@ _LIVE_RATIFICATION = (
     "AND s.literal = %s AND NOT s.folded)")
 _LIVE_PARAMS = (list(RATIFICATION_LITERALS), _REENTRY, _REENTRY)
 
+#: THE WORDS ON A CARD'S CLAIMS: ratifications and returns. Routing reads
+#: nothing else off the chain, so a card waits for its route while one of
+#: THESE waits for the fold, and for no other event: a confirmed card must not
+#: wait with its warning for bookkeeping. Parameter: `_WORDS`.
+_WORDS = [*RATIFICATION_LITERALS, _REENTRY]
+_WORD_AWAITS_FOLD = awaits_fold("= ANY(%s)")
+
 
 class _StoryWaits(Exception):
     """What a step read of a card is not, or no longer, its whole story."""
@@ -2041,7 +2048,7 @@ def _ratification_words(conn, tenant_id: str, card_id: str) -> int:
             "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
             "AND card_id = %s AND literal = ANY(%s) "
             "HAVING bool_and(folded) IS NOT FALSE",  # no row while one waits
-            (tenant_id, card_id, [*RATIFICATION_LITERALS, _REENTRY]))
+            (tenant_id, card_id, _WORDS))
         row = cur.fetchone()
     if row is None:
         raise _StoryWaits
@@ -2050,12 +2057,11 @@ def _ratification_words(conn, tenant_id: str, card_id: str) -> int:
 
 def _require_same_claims(conn, tenant_id: str, card_id: str,
                          words: int) -> None:
-    """Under the card's lock, before the route: the whole story is in the
-    chain AND the claims are still what it says. `words` were counted before
-    the claims were read, and all of them were folded by then; with the same
-    number now, the chain has no other. (A second worker may have folded a
-    newer ratification in between, and then nothing waits.)"""
-    _require_whole_story(conn, tenant_id, card_id)
+    """Under the card's lock, before the route: the claims are still what the
+    chain says. `words` were counted before the claims were read, and all of
+    them were folded by then; with the same number now, and none waiting, the
+    chain has no other. (A second worker may have folded a newer ratification
+    in between, and then nothing waits.)"""
     if _ratification_words(conn, tenant_id, card_id) != words:
         raise _StoryWaits
 
@@ -2068,8 +2074,10 @@ def _whole_story_belt(conn, tenant_id: str, card_id: str, belt, waits: bool,
     try:
         if not belt(card):
             return False
-    except _SourceUnproved:
-        if waits:  # its selection could not be in any export yet
+    except _SourceUnproved as unproved:
+        # A sealed selection only lacked an export: a pass makes none for a
+        # card that waits. One still staged is itself what has no proof.
+        if waits and _selection_sealed(conn, tenant_id, *unproved.args):
             raise _StoryWaits from None
         raise
     _require_whole_story(conn, tenant_id, card_id, waits)
@@ -2159,10 +2167,9 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
     inventing an issue class and an entity — the guessed entity §5.1
     forbids.
 
-    A ratified card with an event that is not in the chain yet waits for the
-    next pass: that event may be its first ratification, or the one that
-    replaces the sealed one. It is named in `held`, a key present only when
-    there is one.
+    A card with a ratification that is not in the chain yet waits for the next
+    pass: it may be its first, or the one that replaces the sealed one. It is
+    named in `held`, a key present only when there is one.
     """
     with conn.cursor() as cur:
         cur.execute(
@@ -2183,12 +2190,12 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             # otherwise sit in the window unrouted, the starvation above.
             "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'triaged' AND " + _LIVE_RATIFICATION
-            + " AND NOT " + AWAITS_FOLD
+            + " AND NOT " + _WORD_AWAITS_FOLD
             # OLDEST FIRST, by the card's own clock, with `card_id` as the
             # deterministic tiebreaker when two cards share `created_at`
             # (matching sibling card-queue queries, #3151).
             + " ORDER BY c.created_at, c.card_id LIMIT %s",
-            (tenant_id, *_LIVE_PARAMS, RATIFIED_PER_BEAT))
+            (tenant_id, *_LIVE_PARAMS, _WORDS, RATIFIED_PER_BEAT))
         cards = [str(r[0]) for r in cur.fetchall()]
         # COUNTED, NEVER WORKED: a `triaged` card with no ratification is
         # the machine path's own momentary state, or one whose routing
@@ -2204,13 +2211,13 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
         # is read by card, where the chain above is read by literal.
         cur.execute(
             "SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'triaged' AND " + AWAITS_FOLD + " AND "
+            "AND c.base = 'triaged' AND " + _WORD_AWAITS_FOLD + " AND "
             "(SELECT s.literal FROM spine.event_staging s "
             "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
             "AND s.literal = ANY(%s) "
             "ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) <> %s "
             "ORDER BY c.created_at, c.card_id",
-            (tenant_id, [*RATIFICATION_LITERALS, _REENTRY], _REENTRY))
+            (tenant_id, _WORDS, _WORDS, _REENTRY))
         held = [c for (c,) in cur.fetchall()]
     routed = drafted = 0
     failures: list[dict] = []
@@ -2857,6 +2864,14 @@ def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None
         return row[0] if row is not None else None
 
 
+def _selection_sealed(conn, tenant_id: str, staging_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT folded FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND staging_id = %s",
+                    (tenant_id, staging_id))
+        return cur.fetchone()[0]
+
+
 class _RestHeld(Exception):
     """A zero-audience card's rest hold found under the committing card lock."""
 
@@ -2927,7 +2942,7 @@ def _source_belt(conn, tenant_id: str, card_id: str,
     _require_in_transaction(conn, "seal_proof belt")
     selection = _current_machine_selection(conn, tenant_id, card_id)
     if selection is not None and (card_id, selection) not in proved_selections:
-        raise _SourceUnproved
+        raise _SourceUnproved(selection)
     return _active_correction_belt(conn, tenant_id, card_id, _card)
 
 
@@ -2971,7 +2986,7 @@ def _close_unverified_belt(conn, tenant_id: str, card_id: str, ask: str,
         return False
     selection = _current_machine_selection(conn, tenant_id, card_id)
     if selection is not None and (card_id, selection) not in proved_selections:
-        raise _SourceUnproved
+        raise _SourceUnproved(selection)
     return _active_correction_belt(conn, tenant_id, card_id, card)
 
 
@@ -3075,7 +3090,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     this beat seals — a garbage or tampered row over its root — is
     reported under `unverified`, a key present only when there is one.
 
-    **NO CARD MOVES WHILE AN EVENT OF ITS OWN WAITS** (`AWAITS_FOLD`). The
+    **NO CARD MOVES WHILE AN EVENT OF ITS STORY WAITS** (`AWAITS_FOLD`). The
     proof a seal names is the chain as the fold left it, and a fold may have
     stopped before this card's own confirmation. Such a card is held at
     `unfolded` until the next pass. It is looked for before the export, so a
