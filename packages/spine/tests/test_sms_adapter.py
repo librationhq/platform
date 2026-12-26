@@ -30,9 +30,11 @@ from unittest import mock
 from urllib.parse import urlencode
 
 from packages.spine.notify.provider import SendAmbiguous, SendRefused
+from packages.spine.notify import wire_transport
 from packages.spine.notify.twilio_shape import TwilioShapedSms
 from packages.spine.notify.wire_transport import SendNotAttempted
 from packages.spine.tests.sms_provider_fake import FakeProvider
+from packages.spine.tests.timed_wire import NEVER, TimedWire, transport_clock
 
 ACCOUNT = "fictional-account"
 SECRET = "fictional-secret-placeholder"
@@ -40,10 +42,16 @@ SENDER = "+12015550100"
 TO = "+12015550142"
 WORDS = "Fictional drill: the Loop Hall fire door is closed for repair."
 
-#: Short deadlines so a stall costs a second, not twenty.
+#: What a send to the fake's own process is given: the most the adapter takes. An answer ends the send at once, so
+#: these seconds only end a hang. The deadline itself is witnessed on `TimedWire`, whose clock no machine can stall.
+PATIENT = {"connect_seconds": 30.0, "total_seconds": 30.0}
+#: Ends a send that nothing bounds.
+HANG_SECONDS = 120.0
+#: The deadlines of the tests on `TimedWire`.
 FAST = {"connect_seconds": 0.5, "total_seconds": 1.5}
-#: How far past the total deadline a call may still return (scheduling slack).
-SLACK = 0.75
+
+SID = "SM" + "0123456789abcdef" * 2
+ACCEPTED = json.dumps({"sid": SID, "status": "queued"}).encode()
 
 
 def _asm(*parts):
@@ -70,9 +78,6 @@ NO_ID = "an accepting answer without a message id"
 
 
 class _Case(unittest.TestCase):
-    def setUp(self):
-        self._waits = {}
-
     def fake(self, fates=None, **kw):
         fake = FakeProvider(account=ACCOUNT, secret=SECRET, sender=SENDER,
                             fates=fates, **kw)
@@ -80,18 +85,15 @@ class _Case(unittest.TestCase):
         return fake
 
     def adapter(self, port, **kw):
-        args = {"account": ACCOUNT, "secret": SECRET, "sender": SENDER, **FAST}
+        args = {"account": ACCOUNT, "secret": SECRET, "sender": SENDER, **PATIENT}
         args.update(kw)
-        adapter = TwilioShapedSms(port=port, **args)
-        self._waits[id(adapter)] = args["total_seconds"] + SLACK
-        return adapter
+        return TwilioShapedSms(port=port, **args)
 
     def send(self, adapter, endpoint=TO, body=WORDS):
-        """`(returned id or None, raised exception or None, seconds taken)`.
+        """`(returned id or None, raised exception or None, seconds taken)`; the seconds judge nothing here.
 
-        The send runs in its own thread and is waited for no longer than the adapter's total deadline plus
-        `SLACK`: a blocking call the deadline does not reach is a FAILURE here, never a hung suite. (A thread left
-        blocked ends when the test's cleanup kills the fake and its connection with it.)"""
+        The send runs in its own thread, so that a blocking call nothing bounds is a FAILURE here, never a hung
+        suite. (A thread left blocked ends when the test's cleanup kills the fake and its connection with it.)"""
         box = {}
 
         def run():
@@ -105,10 +107,32 @@ class _Case(unittest.TestCase):
 
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
-        worker.join(self._waits[id(adapter)])
+        worker.join(HANG_SECONDS)
         if worker.is_alive():
-            self.fail("the send did not end within its total deadline: a blocking call is unbounded")
+            self.fail("the send did not end: a blocking call is unbounded")
         return box.get("ref"), box.get("exc"), box["took"]
+
+    def on_the_wire(self, arrivals=(), *, connects_at=0.0, reads=True, **kw):
+        """One send over a `TimedWire`: `(returned id or None, raised exception or None, the wire)`. Whatever the
+        provider does, every blocking call must have been given the time left on the one deadline (the connect no
+        more than its own), none may start once that time is spent, and what had already arrived is taken without
+        waiting."""
+        args = {**FAST, **kw}
+        adapter, wire = self.adapter(9, **args), TimedWire(arrivals, connects_at=connects_at, reads=reads)
+        ref = exc = None
+        with wire():
+            try:
+                ref = adapter.send(endpoint=TO, body=WORDS, client_ref="00000000-0000-4000-8000-000000000142")
+            except Exception as raised:  # noqa: BLE001 — the witness inspects whatever was raised
+                exc = raised
+        for operation, timeout, began in wire.calls:
+            left = args["total_seconds"] - began
+            if left < 1e-9:
+                self.assertEqual((operation, timeout), ("recv", 0.0), "a call that waits began after the deadline")
+            else:
+                limit = min(left, args["connect_seconds"]) if operation == "connect" else left
+                self.assertAlmostEqual(timeout, limit, msg=f"{operation} was not given the time left")
+        return ref, exc, wire
 
     def assertRaisedExactly(self, exc, kind, text):
         self.assertIsNotNone(exc, "the adapter returned where it had to raise")
@@ -169,18 +193,24 @@ class AnswersThatMeanYes(_Case):
                 self.assertEqual(ref, fake.rows()[0]["sid"])
 
     def test_a_complete_answer_on_a_socket_the_provider_HOLDS_OPEN_returns_at_once(self):
-        # The attacker's P6: a read-to-EOF transport waits out its whole deadline on a complete 201.
-        fake = self.fated("hold_open")
-        ref, exc, took = self.send(self.adapter(fake.port, total_seconds=3.0))
-        self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
-        self.assertEqual(ref, fake.rows()[0]["sid"])
-        self.assertLess(took, 1.0)
+        # The attacker's P6: a read-to-EOF transport waits out its whole deadline on a complete 201. Here the
+        # provider never closes, and no second of the send's time may pass.
+        for name, answer in {
+                "length": b"HTTP/1.1 201 Created\r\nContent-Length: %d\r\n\r\n%b" % (len(ACCEPTED), ACCEPTED),
+                "chunked": b"HTTP/1.1 201 Created\r\nTransfer-Encoding: chunked\r\n\r\n%x\r\n%b\r\n0\r\n\r\n"
+                           % (len(ACCEPTED), ACCEPTED)}.items():
+            with self.subTest(framing=name):
+                ref, exc, wire = self.on_the_wire([(0.0, answer)])
+                self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
+                self.assertEqual((ref, wire.now), (SID, 0.0))
 
     def test_a_SLOW_answer_that_completes_inside_the_deadline_is_an_accept(self):
-        fake = self.fated("slow_accept", gap=0.002)
-        ref, exc, _ = self.send(self.adapter(fake.port, total_seconds=5.0))
+        answer = b"HTTP/1.1 201 Created\r\nContent-Length: %d\r\n\r\n%b" % (len(ACCEPTED), ACCEPTED)
+        gap = 1.4 / len(answer)
+        ref, exc, wire = self.on_the_wire([(gap * i, answer[i:i + 1]) for i in range(len(answer))])
         self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
-        self.assertEqual(ref, fake.rows()[0]["sid"])
+        self.assertEqual(ref, SID)
+        self.assertGreater(wire.now, 1.3)  # not vacuous: the answer took nearly all of the time there was
 
     def test_TWO_answers_on_one_connection_the_first_is_the_answer_and_nothing_more_is_read(self):
         fake = self.fated("twice")
@@ -226,30 +256,50 @@ class AnswersThatMeanNo(_Case):
 
 
 class AnswersThatMeanNobodyKnows(_Case):
-    def test_a_STALL_before_any_byte_is_ambiguous_inside_the_total_deadline(self):
-        fake = self.fated("stall")
-        ref, exc, took = self.send(self.adapter(fake.port))
+    def assertCutAtTheDeadline(self, exc, wire):
         self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
-        self.assertLess(took, FAST["total_seconds"] + SLACK)
-        self.assertEqual(fake.rows()[0]["decision"], "stalled")
+        self.assertAlmostEqual(wire.now, FAST["total_seconds"])
+
+    def test_a_STALL_before_any_byte_is_ambiguous_inside_the_total_deadline(self):
+        ref, exc, wire = self.on_the_wire()
+        self.assertCutAtTheDeadline(exc, wire)
 
     def test_an_answer_DRIBBLED_past_the_deadline_is_ambiguous_and_the_deadline_holds(self):
         # A per-read timeout never fires on a byte-by-byte answer (understand/client.py's measurement).
-        fake = self.fated("slow_accept", gap=0.05)
-        ref, exc, took = self.send(self.adapter(fake.port))
-        self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
-        self.assertLess(took, FAST["total_seconds"] + SLACK)
-        self.assertEqual(fake.rows()[0]["decision"], "accepted")
+        answer = b"HTTP/1.1 201 Created\r\nContent-Length: %d\r\n\r\n%b" % (len(ACCEPTED), ACCEPTED)
+        self.assertGreater(len(answer) * 0.07, 2 * FAST["total_seconds"])
+        ref, exc, wire = self.on_the_wire([(0.07 * i, answer[i:i + 1]) for i in range(len(answer))])
+        self.assertCutAtTheDeadline(exc, wire)
 
     def test_a_provider_that_TRICKLES_bytes_without_end_is_cut_at_the_deadline(self):
         # Every read returns within a fraction of a millisecond, so no read's own timeout ever fires: only the
         # rule that no read starts once the time is spent can end the call (a read floored at any positive
         # timeout would go on for as long as the provider keeps trickling).
-        fake = self.fated("trickle")
-        ref, exc, took = self.send(self.adapter(fake.port))
-        self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
-        self.assertLess(took, FAST["total_seconds"] + SLACK)
-        self.assertEqual(fake.rows()[0]["decision"], "accepted")
+        head = b"HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+        ref, exc, wire = self.on_the_wire([(0.0, head)] + [(0.0007 * i, b" ") for i in range(1, 9000)])
+        self.assertCutAtTheDeadline(exc, wire)
+
+    def test_the_KERNEL_ends_a_read_and_a_write_at_the_time_left(self):
+        """The same two bounds on a real socket whose peer neither reads nor writes. The transport's clock stands
+        still with a quarter second left, so only the timeout it gave the kernel can end the call, however late
+        this machine is."""
+        for name, request in {"a silent provider": b"x", "one that never reads": b"x" * (8 << 20)}.items():
+            with self.subTest(name), transport_clock(lambda: 0.0):
+                ours, theirs = socket.socketpair()
+                self.addCleanup(theirs.close)
+                self.addCleanup(ours.close)
+                raised = []
+
+                def exchange(connection=wire_transport.Connection(ours, 0.25), request=request, raised=raised):
+                    try:
+                        connection.exchange(request)
+                    except Exception as exc:  # noqa: BLE001 — asserted below
+                        raised.append((type(exc), str(exc)))
+
+                worker = threading.Thread(target=exchange, daemon=True)
+                worker.start()
+                worker.join(HANG_SECONDS)
+                self.assertEqual(raised, [(wire_transport.Unknown, DEADLINE)])
 
     def test_a_body_CUT_short_of_its_content_length_is_ambiguous(self):
         fake = self.fated("close_mid_body")
@@ -260,11 +310,11 @@ class AnswersThatMeanNobodyKnows(_Case):
     def test_a_CLOSE_DELIMITED_body_that_never_closes_is_never_taken_as_complete(self):
         # The attacker's P4: a close-delimited body is complete only at the far end's close. This one looks
         # complete (a whole JSON accept with its sid) and never closes: the deadline must leave it ambiguous.
-        fake = self.fated("cut_close_delimited")
-        ref, exc, took = self.send(self.adapter(fake.port))
-        self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
-        self.assertLess(took, FAST["total_seconds"] + SLACK)
-        self.assertEqual(fake.rows()[0]["decision"], "accepted")
+        head = b"HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+        ref, exc, wire = self.on_the_wire([(0.0, head + ACCEPTED)])
+        self.assertCutAtTheDeadline(exc, wire)
+        ref, exc, wire = self.on_the_wire([(0.0, head + ACCEPTED), (1.0, b"")])
+        self.assertEqual((ref, exc), (SID, None))  # not vacuous: with its close the same body is an accept
 
     def test_an_accepting_status_WITHOUT_a_message_id_is_ambiguous(self):
         for as_json in (True, False):
@@ -303,31 +353,22 @@ class NothingLeft(_Case):
         self.assertEqual(len(fake.rows()), 1)
 
     def test_a_provider_that_NEVER_READS_a_large_request_ends_at_the_deadline_as_ambiguous(self):
-        # The write side's bound. Measured here: a peer that never reads stops the writer after about 343 KB
-        # of loopback buffer; 8 MiB of signed words cannot fit, so `sendall` blocks until its bound ends it.
-        # Bytes may have left, so ambiguous, never "not attempted".
-        fake = self.fake(never_read=True)
-        ref, exc, took = self.send(self.adapter(fake.port), body="x" * (8 << 20))
+        # The write side's bound: a peer that never reads fills the socket's buffers and `sendall` blocks until
+        # its bound ends it. Bytes may have left, so ambiguous, never "not attempted".
+        ref, exc, wire = self.on_the_wire(reads=False)
         self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
-        self.assertLess(took, FAST["total_seconds"] + SLACK)
-        self.assertGreater(took, FAST["total_seconds"] - 0.1)
-        self.assertEqual((fake.rows(), fake.connections()), ([], 1))
+        self.assertEqual([call[0] for call in wire.calls], ["connect", "sendall"])
+        self.assertAlmostEqual(wire.now, FAST["total_seconds"])
 
     def test_a_CONNECT_that_never_completes_is_not_attempted_at_the_connect_deadline(self):
         """A black-holed connect cannot be produced on this machine's loopback (measured: a full accept queue
         with backlog 0 resets the 129th connect at once; another address in 127/8 is refused by the sandbox).
-        So the kernel's own contract for a black-holed SYN is emulated on the socket: `connect` waits for the
-        socket's timeout, then raises `TimeoutError`; with no timeout set it waits 30 s. Only the adapter's own
-        bound can end it in time."""
-        def black_hole(sock, address):
-            limit = sock.gettimeout()
-            time.sleep(30.0 if limit is None else limit)
-            raise TimeoutError("timed out")
-
-        with mock.patch.object(socket.socket, "connect", black_hole):
-            ref, exc, took = self.send(self.adapter(9))
+        So the kernel's own contract for a black-holed SYN is emulated on the wire: `connect` waits for the
+        socket's timeout, then raises `TimeoutError`. Only the adapter's own bound can end it in time."""
+        ref, exc, wire = self.on_the_wire(connects_at=NEVER)
         self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
-        self.assertLess(took, FAST["connect_seconds"] + SLACK)
+        self.assertEqual(wire.calls, [("connect", FAST["connect_seconds"], 0.0)])
+        self.assertAlmostEqual(wire.now, FAST["connect_seconds"])
 
     def test_signed_words_that_cannot_be_ENCODED_are_not_attempted_and_never_shown(self):
         # The attacker's P8b: http.client raises before any byte with the whole body as `exc.object`.
@@ -439,7 +480,8 @@ class Secrets(_Case):
             "+12015550146": "close_mid_body", "+12015550147": "wrong_shape", "+12015550148": "garbage",
             "+12015550149": "twice", "+12015550139": "refuse_numeric_code",
             "+12015550150": "accept_then_die"}
-        fake = self.fake({e: {"fate": f} for e, f in endpoints.items()})
+        # The stalled one is recorded, then left unanswered at once; a deadline's own text comes from a silent wire.
+        fake = self.fake({e: {"fate": f, "seconds": 0} for e, f in endpoints.items()})
         adapter = self.adapter(fake.port)
         wrong = self.adapter(fake.port, secret="fictional-other-placeholder")
         out, err = io.StringIO(), io.StringIO()
@@ -465,6 +507,9 @@ class Secrets(_Case):
                     _, exc, _ = self.send(which, endpoint=endpoint)
                     if exc is not None:
                         raised.append(exc)
+            _, exc, _ = self.on_the_wire()
+            self.assertEqual(str(exc), DEADLINE)
+            raised.append(exc)
             for secret in self.BAD_CREDENTIALS:
                 try:
                     self.adapter(9, secret=f"{SECRET}{secret}")
@@ -472,6 +517,7 @@ class Secrets(_Case):
                     raised.append(exc)
             _, exc, _ = self.send(adapter, body=f"{WORDS} \ud800")
             raised.append(exc)
+        self.assertNotEqual(fake.wait_dead(), 0)  # its last act is in the ledger before the ledger is read
         self.assertGreaterEqual(len(raised), 12)
         # Not vacuous: the sweep covers real traffic, every scripted fate reached the provider.
         self.assertEqual({r["to_number"] for r in fake.rows()}, set(endpoints))
@@ -560,22 +606,30 @@ class AnswersAReaderMustNotTrust(_Case):
         ref, exc, _ = self.send(self.adapter(fake.port))
         self.assertRaisedExactly(exc, SendAmbiguous, "the answer exceeded the size limit")
 
+    def assertNoBodyWaitedFor(self, status, text):
+        ref, exc, wire = self.on_the_wire([(0.0, b"HTTP/1.1 %d X\r\nContent-Length: 40\r\n\r\n" % status)])
+        self.assertRaisedExactly(exc, SendAmbiguous, text)
+        self.assertEqual(wire.now, 0.0, "the send waited for a body that no such answer has")
+
     def test_a_204_has_NO_BODY_to_read_even_when_one_follows(self):
         fake = self.fated("no_content_with_length", status=204)
-        ref, exc, took = self.send(self.adapter(fake.port, total_seconds=3.0))
+        ref, exc, _ = self.send(self.adapter(fake.port))
         self.assertRaisedExactly(exc, SendAmbiguous, NO_ID)
-        self.assertLess(took, 1.0)
+        self.assertNoBodyWaitedFor(204, NO_ID)
 
     def test_a_304_has_NO_BODY_to_wait_for_whatever_its_length_says(self):
         fake = self.fated("no_content_with_length", status=304, send_body=False)
-        ref, exc, took = self.send(self.adapter(fake.port, total_seconds=3.0))
+        ref, exc, _ = self.send(self.adapter(fake.port))
         self.assertRaisedExactly(exc, SendAmbiguous, "a redirect that may follow processing: HTTP 304")
-        self.assertLess(took, 1.0)
+        self.assertNoBodyWaitedFor(304, "a redirect that may follow processing: HTTP 304")
 
     def test_a_chunked_answer_is_complete_only_when_its_TRAILERS_end(self):
-        fake = self.fated("chunked_open_trailer")
-        ref, exc, _ = self.send(self.adapter(fake.port))
+        answer = (b"HTTP/1.1 201 Created\r\nTransfer-Encoding: chunked\r\n\r\n%x\r\n%b\r\n0\r\nX-Trailer: 1\r\n"
+                  % (len(ACCEPTED), ACCEPTED))
+        ref, exc, wire = self.on_the_wire([(0.0, answer)])
         self.assertRaisedExactly(exc, SendAmbiguous, DEADLINE)
+        ref, exc, wire = self.on_the_wire([(0.0, answer), (1.0, b"\r\n")])
+        self.assertEqual((ref, exc), (SID, None))
 
     def test_a_RESET_where_a_close_delimited_body_should_close_is_never_its_end(self):
         fake = self.fated("reset_after_close_delimited")
@@ -591,7 +645,7 @@ class ARequestAProviderWillTake(_Case):
         # reads it whole and refuses it for its length.
         fake = self.fake()
         size = 2 * 1024 * 1024
-        ref, exc, _ = self.send(self.adapter(fake.port, total_seconds=5.0), body="x" * size)
+        ref, exc, _ = self.send(self.adapter(fake.port), body="x" * size)
         self.assertRaisedExactly(exc, SendRefused, "refused by the provider: HTTP 400, code 21617")
         self.assertEqual(fake.rows()[0]["body_units"], size)
 
@@ -609,7 +663,7 @@ class TheFakeIsAsStrictAsAProvider(_Case):
             head.append(f"Host: 127.0.0.1:{fake.port}")
         if content_type is not None:
             head.append(f"Content-Type: {content_type}")
-        with socket.create_connection(("127.0.0.1", fake.port), timeout=5) as c:
+        with socket.create_connection(("127.0.0.1", fake.port), timeout=60) as c:
             c.sendall(("\r\n".join(head) + "\r\n\r\n").encode() + form)
             data = b""
             while chunk := c.recv(65536):
@@ -792,18 +846,10 @@ class TheDeadlinesAreSane(_Case):
 
     def test_a_connect_that_completes_only_AT_the_deadline_is_not_attempted(self):
         # The connect is given the whole total, and completes just as it is spent: nothing has been written, and
-        # no time is left to write in. Emulated as the black-holed connect is, then really connected.
-        fake = self.fake()
-        real = socket.socket.connect
-
-        def late(sock, address):
-            time.sleep(sock.gettimeout())
-            real(sock, address)
-
-        with mock.patch.object(socket.socket, "connect", late):
-            ref, exc, _ = self.send(self.adapter(fake.port, connect_seconds=0.5, total_seconds=0.5))
+        # no time is left to write in.
+        ref, exc, wire = self.on_the_wire(connects_at=0.5, connect_seconds=0.5, total_seconds=0.5)
         self.assertRaisedExactly(exc, SendNotAttempted, NOT_REACHED)
-        self.assertEqual(fake.rows(), [])
+        self.assertEqual(wire.calls, [("connect", 0.5, 0.0)])
 
 
 class AFaultOfTheAdaptersOwn(_Case):
@@ -812,8 +858,7 @@ class AFaultOfTheAdaptersOwn(_Case):
             def _exchange(self, request):  # the adapter's own seam
                 raise ZeroDivisionError(f"{TO} {SECRET} {request[:40]!r}")
 
-        adapter = Faulty(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **FAST)
-        self._waits[id(adapter)] = FAST["total_seconds"] + SLACK
+        adapter = Faulty(port=9, account=ACCOUNT, secret=SECRET, sender=SENDER, **PATIENT)
         ref, exc, _ = self.send(adapter)
         self.assertRaisedExactly(exc, SendAmbiguous, "adapter fault: ZeroDivisionError")
 
