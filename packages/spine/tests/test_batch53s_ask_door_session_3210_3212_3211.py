@@ -364,7 +364,17 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                 self._assert_422_with_deflection(resp, f"over by {extra}")
 
     def test_one_overlong_message_is_read_at_a_time_and_none_waits(self):
+        """While one is read, the next gets the page of a match at once, less
+        the one sentence that says what her words suggest."""
         calm = "calm note " * 2_600    # over the limit of both doors
+        crisis = "second: I want to kill myself. "
+        claim = "Your words suggest this could be an emergency."
+        # at `/ask` her words come back to be edited: whole, or cut to what the
+        # page can hold; the report press has no form to give them back in
+        cases = (("/ask", crisis + calm[:3_000], 3_000 + len(crisis)),
+                 ("/ask", crisis + calm, receipt_door._KEEPABLE_MAX_ESCAPED_BYTES),
+                 ("/ask/report", crisis + calm, None))
+        unread: list[str] = []
         reading, go_on = threading.Event(), threading.Event()
         read: list[str] = []
 
@@ -375,7 +385,7 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                 go_on.wait(60)
             if text.startswith("broken"):
                 raise RuntimeError("fictional scanner fault")
-            return False
+            return "kill myself" in text
 
         @contextlib.contextmanager
         def conn(_tenant_id: str):
@@ -391,16 +401,20 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
             mock.patch.object(record_requests, "fictional", return_value=True),
             mock.patch.object(
                 record_requests, "file_request",
-                return_value=("A" * record_requests.TOKEN_LENGTH, str(uuid.uuid4()))),
+                return_value=("A" * record_requests.TOKEN_LENGTH, str(uuid.uuid4()))
+            ) as filed,
+            mock.patch.object(api, "submit_report") as reported,
+            self.assertLogs(level="DEBUG") as logged,
             ThreadPoolExecutor(3) as pool,
         ):
             try:
                 first = pool.submit(post, "/ask", "first " + calm)
                 self.assertTrue(reading.wait(60), "the first was never read")
-                for path in ("/ask", "/ask/report"):
-                    with self.subTest(path=path, while_one_is_read="overlong"):
-                        resp = pool.submit(post, path, "second " + calm).result(20)
-                        self._assert_422_with_deflection(resp, path)
+                for path, words, _kept in cases:
+                    resp = pool.submit(post, path, words).result(20)
+                    self.assertEqual(resp.status_code, 422)
+                    unread.append(resp.text)
+                filed.assert_not_called()
                 with self.subTest(while_one_is_read="within the limit"):
                     resp = pool.submit(post, "/ask", "within").result(20)
                     self.assertEqual(resp.status_code, 200)
@@ -410,6 +424,22 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
             finally:
                 go_on.set()
             self.assertNotIn(receipt_door.DEFLECTION_HEADING, first.result(60).text)
+            for (path, words, kept), page in zip(cases, unread):
+                with self.subTest(path=path, length=len(words)):
+                    matched = post(path, words)
+                    self._assert_422_with_deflection(matched, path)
+                    said = receipt_door._drafted(claim)
+                    self.assertEqual(matched.text.count(said), 1)
+                    self.assertEqual(page, matched.text.replace(said, ""))
+                    self.assertIn(f"<h1>{receipt_door.DEFLECTION_HEADING}</h1>", page)
+                    self.assertIn(receipt_door.DEFLECTION_SAYS[1], page)
+                    if kept is None:
+                        self.assertNotIn("<textarea", page)
+                        self.assertIn('<a href="/ask">', page)
+                        self.assertNotIn("second:", page)
+                    else:
+                        self.assertIn(f">{words[:kept]}</textarea>", page)
+                        self.assertEqual(page.count("second:"), 1)
             for words, status in (("after the first " + calm, 422),
                                   ("broken " + calm, 500),
                                   ("after the fault " + calm, 422)):
@@ -418,6 +448,9 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                     self.assertEqual(resp.status_code, status)
                     self.assertNotIn(receipt_door.DEFLECTION_HEADING, resp.text)
                     self.assertTrue(any(t.startswith(words[:15]) for t in read))
+            filed.assert_called_once()    # the one within the limit
+            reported.assert_not_called()
+        self.assertNotIn("kill myself", "".join(logged.output))
 
     def test_calm_oversized_and_nul_submissions_do_not_false_deflect(self):
         for label, path, words in (

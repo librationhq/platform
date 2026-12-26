@@ -322,10 +322,15 @@ def _heading() -> str:
             f"<p><small>{receipt_door.NOT_SEATED}</small></p>")
 
 
-def _guidance() -> tuple[str, ...]:
-    """The §5.8 deflection, the receipt door's own words (DRAFT there)."""
+def _guidance(hit: bool | None) -> tuple[str, ...]:
+    """The §5.8 deflection, the receipt door's own words (DRAFT there). `None`
+    is words nobody read: the first sentence says what her words suggest, so
+    it is left out."""
+    if hit is False:
+        return ()
+    says = receipt_door.DEFLECTION_SAYS[0 if hit else 1:]
     return (f"<h1>{html.escape(receipt_door.DEFLECTION_HEADING)}</h1>",
-            *(receipt_door._drafted(s) for s in receipt_door.DEFLECTION_SAYS))
+            *(receipt_door._drafted(s) for s in says))
 
 
 def _control(words: str) -> str:
@@ -717,18 +722,18 @@ def _scans(text: str, size: int) -> Iterator[str]:
 _reading_overlong = threading.Lock()
 
 
-def _tripwire_bounded(words: str, *, max_chars: int) -> bool:
-    """Whether to show her the guidance: her words trip the wire, all of them
-    read, in scans of at most `max_chars` characters outside any DB connection
-    (#3129, #3210). A NUL is read as nothing and as a space, so it can neither
-    split a crisis word nor glue one to the word before it.
+def _tripwire_bounded(words: str, *, max_chars: int) -> bool | None:
+    """Whether her words trip the wire, or `None` when nobody read them. All of
+    them are read, in scans of at most `max_chars` characters outside any DB
+    connection (#3129, #3210). A NUL is read as nothing and as a space, so it
+    can neither split a crisis word nor glue one to the word before it.
 
     Words over `max_chars` are read one message at a time. While one is being
-    read, the next gets the guidance unread: waiting would hold the threads,
-    and a false alarm costs less than a miss."""
+    read, the next is not read and still gets the guidance: waiting would hold
+    the threads, and a false alarm costs less than a miss."""
     overlong = len(words) > max_chars
     if overlong and not _reading_overlong.acquire(blocking=False):
-        return True
+        return None
     try:
         readings = {words.replace("\x00", ""), words.replace("\x00", " ")}
         return any(tripwire_hit(scan) for text in readings
@@ -782,7 +787,7 @@ def _file(words: str, base: str, *, fictional_checked: bool = False) -> HTMLResp
     hit = _tripwire_bounded(words, max_chars=record_requests.WORDS_MAX)
     # THE GUIDANCE FIRST on a proven fictional campus, before any write: a
     # write that fails never costs her the §5.8 deflection.
-    guidance: tuple[str, ...] = _guidance() if hit else ()
+    guidance: tuple[str, ...] = _guidance(hit)
     if not valid:
         return _composed(guidance, _p(_why(words)), _d("N-6"),
                          _form(_keepable(words)), status=422)
@@ -1102,7 +1107,7 @@ def _report(words: str, *, fictional_checked: bool = False) -> HTMLResponse:
         if body is not None
         else _tripwire_bounded(words, max_chars=_report_max_chars(door))
     )
-    guidance: tuple[str, ...] = _guidance() if hit else ()
+    guidance: tuple[str, ...] = _guidance(hit)
     if body is None:
         # nothing filed, and no form here: a form on this page would
         # post to the report door under the question's label (E4)
