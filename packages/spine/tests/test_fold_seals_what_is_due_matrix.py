@@ -16,15 +16,17 @@ separately, her first deadline (her moment + 60 s):
   the deciding beat's fold; in the deciding beat's page lane (the handoff
   organ's pass 5).
 The delay is injected here, in this harness: the product's own functions are
-wrapped (`mock.patch`), never edited. A cell's verdict:
+wrapped (`mock.patch`), never edited, and the database's clock, which D6 and
+D7 hold still, is moved on by the delay (`db_util.step_clock`). Every decision
+of theirs reads that clock, so nothing sleeps. A cell's verdict:
   - the product as it is: the witness passes, or fails saying it decided or
     proved nothing; it never names the product;
   - a broken product (D6: pass 1e moving her in the beat that discovered
     her; D7: pass 1e moving nothing): the witness names the product or says
     it decided nothing; it never passes.
 
-The whole matrix sleeps real seconds (70 cells took 44 minutes on the
-maker's machine), so the suite runs the one cell below, which holds the regime gate the round found missing
+The whole matrix builds one database per cell, 70 of them, so the suite runs
+the one cell below, which holds the regime gate the round found missing
 (beats that run past her first deadline). The whole matrix runs under an
 explicit switch, one witness run per cell, on its own class's database:
 
@@ -45,6 +47,7 @@ from packages.spine import worker
 # imported by name, not only loaded by a string, so the road's fast checks
 # see that this module reaches the database (through the witnesses' own
 # `db_util`) and leave it to the suite
+from packages.spine.tests import db_util
 from packages.spine.tests import test_fold_seals_what_is_due as due
 
 _D = "packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
@@ -80,12 +83,18 @@ class _Delay:
 
     def __init__(self, seam, beat, seconds):
         self.seam, self.beat, self.seconds = seam, beat, seconds
-        self.state = {"beat": 0, "slept": False}
+        self.state = {"beat": 0, "slept": False, "past_first_deadline": None}
 
-    def _sleep(self):
+    def _sleep(self, conn=None):
+        """`conn`: the beat's own connection, given where it is idle, so a
+        witness that has not stepped the clock itself (D9) reads it too."""
         if not self.state["slept"]:
             self.state["slept"] = True
-            time.sleep(self.seconds)
+            db_util.step_clock(self.seconds, *([conn] if conn is not None else []))
+            if conn is not None:
+                self.state["past_first_deadline"] = conn.execute(
+                    "SELECT bool_and(clock_timestamp() > first_due_at) FROM spine.emergency_handoffs "
+                    "WHERE tenant_id = %s", (db_util.TENANT,)).fetchone()[0]
 
     def patches(self):
         H, st = _handoff(), self.state
@@ -95,7 +104,7 @@ class _Delay:
         def beat(*a, **k):
             st["beat"] += 1
             if self.seam == "before_beat" and st["beat"] == self.beat:
-                self._sleep()
+                self._sleep(a[0])
             return real_beat(*a, **k)
 
         def sweep(*a, **k):
@@ -160,13 +169,15 @@ def _broken(witness):
             mock.patch.object(H, "_ahead", early)]
 
 
-def cell(witness, broken, seam, beat, seconds):
+def cell(witness, broken, seam, beat, seconds, state=None):
     """Run `witness` whole under one delay; returns (outcome, first line):
     outcome is "passed", "undecided" (it said it decided or proved
-    nothing) or "named" (any other failure: it named the product)."""
+    nothing) or "named" (any other failure: it named the product). `state`,
+    a dict, receives what the delay saw."""
     if beat is None:
         beat = DECIDING.get(witness, 1)
-    patches = _Delay(seam, beat, seconds).patches()
+    delay = _Delay(seam, beat, seconds)
+    patches = delay.patches()
     if broken:
         patches += _broken(witness)
     for p in patches:
@@ -178,6 +189,8 @@ def cell(witness, broken, seam, beat, seconds):
     finally:
         for p in reversed(patches):
             p.stop()
+    if state is not None:
+        state.update(delay.state)
     caught = result.failures + result.errors
     if result.testsRun != 1:
         return "not run", f"ran {result.testsRun}"
@@ -203,18 +216,23 @@ class TheMatrixInTheSuite(unittest.TestCase):
     two of review found D7's checks of those beats ungated."""
 
     def _cell(self, witness, seam, beat, seconds):
-        outcome, said = cell(witness, False, seam, beat, seconds)
+        state = {}
+        outcome, said = cell(witness, False, seam, beat, seconds, state)
         print(f"matrix {witness} as it is, {seam} {beat}, {seconds} s: "
               f"{outcome}: {said}", flush=True)
         self.assertTrue(verdict(False, outcome),
                         f"{witness} named a correct product broken on a run "
                         f"delayed {seconds} s at {seam} of beat {beat}: {said}")
+        return outcome, state
 
     def test_M2_d7_with_its_last_beat_run_past_her_first_deadline(self):
         """D7, the product as it is, delayed between beats 3 and 4 past her
-        first deadline. PROPERTY: D7 passes or says it decided nothing; it
-        never names the product."""
-        self._cell("D7", "before_beat", 4, _lead("D7") + DEADLINE + 1)
+        first deadline. PROPERTY: D7 passes; it never names the product. The
+        clock is held, so the beats before the delay always decide."""
+        outcome, state = self._cell("D7", "before_beat", 4, _lead("D7") + DEADLINE + 1)
+        self.assertIs(state["past_first_deadline"], True,
+                      f"beat 4 did not start past her first deadline: {state}")
+        self.assertEqual(outcome, "passed")
 
 
 def whole():

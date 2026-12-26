@@ -18,10 +18,10 @@ judged here.)
   below holds that, whatever the witnesses' words were when it was found.
 
 The held run is made here in-process (the worker's beat wrapped; no product
-file is touched). Every identity, campus and seat is fictional
+file is touched): the database's clock, which D6 and D7 hold still, is moved
+on by the hold, so nothing waits. Every identity, campus and seat is fictional
 (`example.edu`, `555-01xx`).
 """
-import time
 import unittest
 from unittest import mock
 
@@ -29,7 +29,7 @@ from packages.spine import worker
 # imported by name, not only loaded by a string, so the road's fast checks
 # see that this module reaches the database (through the witnesses' own
 # `db_util`) and leave it to the suite
-from packages.spine.tests import test_fold_seals_what_is_due  # noqa: E402,F401
+from packages.spine.tests import db_util, test_fold_seals_what_is_due  # noqa: E402,F401
 
 _D6 = ("packages.spine.tests.test_fold_seals_what_is_due.FoldSealsWhatIsDue."
        "test_D6_a_callback_ahead_by_less_than_one_beat_is_never_manual")
@@ -45,14 +45,14 @@ class TheWitnessNeverBlamesACorrectProduct(unittest.TestCase):
 
     def _held_before_beat_1(self, test_id, seconds):
         """`test_id` run whole, by the product as it is, on a run held
-        `seconds` before its first beat (the worker's beat wrapped: its
-        first call waits, then runs as it is)."""
+        `seconds` before its first beat (the worker's beat wrapped: at its
+        first call the database's clock moves on, then it runs as it is)."""
         real, calls = worker.beat, {"n": 0}
 
         def beat(*a, **k):
             calls["n"] += 1
             if calls["n"] == 1:
-                time.sleep(seconds)
+                db_util.step_clock(seconds, a[0])
             return real(*a, **k)
         with mock.patch.object(worker, "beat", beat):
             suite = unittest.defaultTestLoader.loadTestsFromName(test_id)
