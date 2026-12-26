@@ -1,10 +1,11 @@
 """Tests of road/tier.py, road/trust.py and road/path_map.toml. Table-driven; no network.
     python3 -I -B road/test_road.py"""
-import contextlib, copy, hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
+import contextlib, copy, hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import tier, trust  # noqa: E402
+import clocks, tier, trust  # noqa: E402
 
 REAL_LOAD_MAP = tier.load_map
 M = tier.load_map()
@@ -1604,7 +1605,9 @@ class TheRealTree(unittest.TestCase):
                          [["CLAUDE.md", "claude.md"], ["X", "x"], ["e", "e/"], ["k/N.md", "k/n.md"]])
 
     def test_two_thousand_changed_paths_against_the_real_tests(self):
-        """--tree on a large change (the reform's own landing removes about 1,900 documents): seconds, not minutes."""
+        """--tree on a large change (the reform's own landing removes about 1,900 documents): seconds, not minutes.
+        The work is counted, not timed: a busy runner took more CPU for the same work and turned this red. What makes
+        it minutes is going through the text of the tests again for every path, so that is what is counted."""
         top = os.path.dirname(HERE)
         if not os.path.isdir(os.path.join(top, "packages", "spine", "tests")):
             self.skipTest("not beside the product's tests")
@@ -1613,18 +1616,75 @@ class TheRealTree(unittest.TestCase):
                    + [("M", p) for p in ("ARCHITECTURE.md", "tools/stranger_sources.json", "crucible/boot.sh", "x/TECTURE.md",
                                          "research/a note with spaces.md", "evidence/x/it's.md", "docs/n.md", "fix_plan.md",
                                          "evidence/x/zz-no-test-says-this.md", "tools/zz_no_test_says_this.py")])
-        started = time.process_time()
-        tests = tier.read_tests(top, M)
-        result = tier.compute(changes, M, None, tests)
-        cpu = time.process_time() - started
-        print(f"--tree: {len(tests)} test files, {len(changes)} changed paths, {cpu:.2f} s of CPU", file=sys.stderr)
-        self.assertLess(cpu, 5.0)
+        opened = []
+        with patch.object(tier, "open", lambda *a, **k: opened.append(a[0]) or open(*a, **k), create=True):
+            tests = tier.read_tests(top, M)
+        self.assertEqual(sorted(opened), sorted(os.path.join(top, rel) for rel in tests))  # each file once
+        whole, limit, times = sum(map(len, tests.values())), len(changes) / 50, 0.0
+
+        def goes_through(characters):  # a search counts as all of its text; stops here, not after all 2,000 paths
+            nonlocal times
+            times += characters / whole
+            self.assertLess(times, limit, "the text of all tests is gone through again and again for one change")
+
+        class Text(str):  # every way a text is searched whole by its own methods
+            pass
+
+        def counting(method):
+            def call(self, *args):
+                goes_through(len(self))
+                return method(self, *args)
+            return call
+
+        for name in ("__contains__", "__iter__", "split", "splitlines", "find", "index", "count", "partition", "replace"):
+            setattr(Text, name, counting(getattr(str, name)))
+
+        class Tokens(list):
+            def __iter__(self):
+                goes_through(sum(map(len, super().__iter__())))
+                return super().__iter__()
+
+        class Kept(dict):  # what the index keeps of the texts for later searches
+            def __setitem__(self, key, text):
+                super().__setitem__(key, Text(text))
+
+        build = tier._build_word_index
+
+        def counted(tests):
+            index = build(tests)
+            return Kept(index, token_list=Tokens(index["token_list"]), by_tail=Kept(), by_char=Kept())
+
+        # The alarm ends a search that the count above does not see; the whole takes about 3 s of CPU.
+        with patch.object(tier, "_build_word_index", counted), clocks.cpu_alarm(60):
+            result = tier.compute(changes, M, None, {rel: Text(text) for rel, text in tests.items()})
+        print(f"--tree: {len(tests)} test files, {len(changes)} changed paths, their text gone through {times:.1f} times",
+              file=sys.stderr)
+        self.assertGreaterEqual(times, 1)  # below that the count above has lost sight of the work
         self.assertEqual((len(changes), result["needs"]["suite"]), (2000, True))
         self.assertIn("named by packages/", result["reasons"]["suite"][0])
         for _status, path in changes[::199] + changes[-10:]:  # and the same answers as a plain search of every test
             needles = {tier._norm(path), path.rsplit("/", 1)[-1]}
             plain = next((rel for rel, text in tests.items() if any(n in text for n in needles)), None)
             self.assertEqual(tier.named_by(path, tests), plain, path)
+
+    def test_a_path_is_held_against_each_rule_a_few_times_and_no_more_when_the_change_is_large(self):
+        """The other half of a large change's cost: at most twice for the path, and twice for each name on its way."""
+        paths = [f"evidence/gone/{i}/report-{i}-of-a-door.md" for i in range(100)] + ["road/tier.py", "web/src/x.test.tsx"]
+        looks, limit = [], sum(len(M["rules"]) * (2 + 2 * len(p.split("/"))) for p in paths)
+
+        class Look:
+            def __init__(self, pattern):
+                self.pattern = pattern
+
+            def fullmatch(self, text):
+                looks.append(1)
+                if len(looks) > limit:  # here, not after a product that never comes back
+                    raise clocks.TooMuchWork(f"more than {limit} looks at a rule for {len(paths)} paths")
+                return self.pattern.fullmatch(text)
+
+        counted = dict(M, rules=[dict(r, re=Look(r["re"])) for r in M["rules"]])
+        self.assertEqual(tier.compute([("M", p) for p in paths], counted), tier.compute([("M", p) for p in paths], M))
+        self.assertGreater(len(looks), len(paths))
 
 
 if __name__ == "__main__":

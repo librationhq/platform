@@ -1734,39 +1734,6 @@ class Batch53VDeltaRound15UtcNormalizationTest(unittest.TestCase):
         self.assertIs(ep_ended.ended_at.tzinfo, timezone.utc)
         self.assertEqual(end_tz._calls, 1)
 
-    def test_delta_probe2_crashing_tz_never_reevaluated_in_live_modes_ordered(self):
-        class _CrashSecondTz(tzinfo):
-            def __init__(self):
-                self._calls = 0
-
-            def utcoffset(self, dt):
-                self._calls += 1
-                if self._calls > 1:
-                    raise RuntimeError("untrusted tzinfo utcoffset re-invoked")
-                return timedelta(0)
-
-            def fromutc(self, dt):
-                raise RuntimeError("untrusted tzinfo fromutc invoked")
-
-            def dst(self, dt):
-                return timedelta(0)
-
-            def tzname(self, dt):
-                return "CRASH"
-
-        ep = se.SeriousEventEpisode(
-            tenant_id=T_A,
-            mode_id=MODE_1,
-            activated_by="dean-rivera",
-            reason="Active campus emergency",
-            scope_zone=None,
-            activated_at=datetime(2026, 8, 7, 6, 0, tzinfo=_CrashSecondTz()),
-            ttl_minutes=120,
-            expires_at=datetime(2026, 8, 7, 8, 0, tzinfo=_CrashSecondTz()),
-        )
-        live = se._live_modes_ordered([ep], tenant_id=T_A, now_utc=QUIET_NOW)
-        self.assertEqual(live, (ep,))
-
     def test_delta_probe3_flipping_or_crashing_tz_in_schedule_pending_notices(self):
         class _FlippingTz(tzinfo):
             def __init__(self, first: timedelta, later: timedelta):

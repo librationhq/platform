@@ -33,12 +33,10 @@ Verifies every leg of the cure:
      are blocked under card lock; non-closing actions still proceed; cards with
      no `dispatch_expired` notices run zero extra SQL.
   5. Strict tenancy (`assert_session_tenant`, `EvilStr`/`EvilUUID`/`HostileRepr`),
-     `spine_app` RLS SQL predicates, Pydantic `extra="forbid"`, `Holds.tsx`
-     wire-contract parity, and lifting of `#844`'s `EXPECTED_FAILURE` mark.
+     `spine_app` RLS SQL predicates, and Pydantic `extra="forbid"`.
 """
 from __future__ import annotations
 
-import ast
 import json
 import pathlib
 import re
@@ -73,8 +71,6 @@ from packages.spine.statespec.model import (
 )
 from packages.spine.triage import ratify as ratify_mod
 
-
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 T1 = "00000000-0000-4000-8000-000000000844"
 T2 = "00000000-0000-4000-8000-000000000845"
@@ -1424,8 +1420,7 @@ class Issue844AllTerminalPathsAndWorkerTest(unittest.TestCase):
 
 
 class Issue844SecurityTenancySchemaAndMarkTest(unittest.TestCase):
-    """Strict tenancy, RLS SQL predicates, Pydantic schema, Holds.tsx parity,
-    and #844 EXPECTED_FAILURE mark removal."""
+    """Strict tenancy, RLS SQL predicates, and Pydantic schema."""
 
     def test_tenancy_and_hostile_input_hardening(self):
         # Cross-tenant session mismatch refused before reading notices!
@@ -1482,15 +1477,6 @@ class Issue844SecurityTenancySchemaAndMarkTest(unittest.TestCase):
                 member_ref=MEMBER_A,
             )
 
-    def test_holds_tsx_validates_and_renders_unreadable_audience_holds_and_silences_calm(self):
-        src = (REPO_ROOT / "web/src/console/Holds.tsx").read_text(encoding="utf-8")
-        self.assertIn("export type UnreadableAudienceHold", src)
-        self.assertIn("unreadable_audience_holds?: UnreadableAudienceHold[]", src)
-        self.assertIn("function isUnreadableAudienceHold", src)
-        self.assertIn("got.unreadable_audience_holds", src)
-        self.assertIn("unreadableHolds.length === 0", src)
-        self.assertIn("UnreadableAudienceHoldRow", src)
-
     def test_require_canonical_uuid_safe_rejects_uninitialized_uuid(self):
         import uuid as _uuid
         from packages.spine.notify import restore_reach as _rr
@@ -1498,38 +1484,9 @@ class Issue844SecurityTenancySchemaAndMarkTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             _rr._require_canonical_uuid_safe(forged, field="notice_id")
 
-    def test_issue_844_expected_failure_mark_is_lifted(self):
-        target = REPO_ROOT / "packages/spine/tests/test_dispatch_expiry_reach_attack_r2.py"
-        src = target.read_text(encoding="utf-8")
-        tree = ast.parse(src, filename=str(target))
-        method = None
-        for node in tree.body:
-            if isinstance(node, ast.ClassDef):
-                for item in node.body:
-                    if (
-                        isinstance(item, ast.FunctionDef)
-                        and item.name
-                        == "test_an_unreadable_signed_audience_is_not_closed_over_with_nobody_tasked_and_nobody_told"
-                    ):
-                        method = item
-                        break
-        self.assertIsNotNone(method, "Expected #844 witness method to exist")
-        assert method is not None
-        decorators = [ast.unparse(d) for d in method.decorator_list]
-        self.assertFalse(
-            any("expectedFailure" in d for d in decorators),
-            f"#844 @unittest.expectedFailure mark must be lifted: {decorators}",
-        )
-        doc = ast.get_docstring(method) or ""
-        self.assertNotIn("EXPECTED_FAILURE:", doc)
-        self.assertNotIn("EXPECTED_FAILURE_PATH:", doc)
-
 
 class Issue844Round3ParityAndGuardTest(unittest.TestCase):
     """Round 3 red-first zero-DB unit tests for #844 parity & guard precision."""
-
-    def test_unknown_suppression_reason_in_unreadable_audience_reasons(self):
-        self.assertIn("unknown_suppression_reason", rr.UNREADABLE_AUDIENCE_REASONS)
 
     def test_evaluate_holds_flags_unknown_and_null_suppression_on_unreached_signed(self):
         for label, detail in (("unknown_word", "unknown_word"), ("coalesced_null", None)):

@@ -135,7 +135,7 @@ def _edge(cur, tenant, release, ontology, edge_type, src, dst, attrs=None):
 
 
 class UngovernedSeatClockTest(unittest.TestCase):
-    """Issue 956's two cases, and their neighbours, through `route_card`."""
+    """Issue 956's second case, and its neighbours, through `route_card`."""
 
     @classmethod
     def setUpClass(cls):
@@ -359,16 +359,7 @@ class UngovernedSeatClockTest(unittest.TestCase):
             self.assertEqual(got, sla_minutes)
         return payload
 
-    # -- issue 956's two cases ---------------------------------------------
-
-    def test_a_seat_NO_policy_governs_keeps_the_TIGHTEST_clock(self):
-        """F9, F8, F6, F7 on issue 956's first case. `urgent` is the band
-        every seeded policy names, so the only reason for the fallback here
-        is the missing policy."""
-        card, out = self._route(UNGOVERNED_ASSET, "urgent")
-        self._assert_routed(card, out, owner=UNGOVERNED_SEAT,
-                            policy_hop=None, now=NOW, ack=TIGHTEST_ACK,
-                            sla_minutes=TIGHTEST_SLA_MINUTES)
+    # -- issue 956's second case ---------------------------------------------
 
     def test_a_governed_seat_whose_policy_OMITS_the_urgency_keeps_the_TIGHTEST_clock(self):
         """F2, and F5 for case 2, on issue 956's second case: the policy

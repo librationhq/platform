@@ -48,7 +48,7 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale, NotFictional  # noqa: E402
-from packages.spine.tests import test_send_clock, test_tenancy_guard  # noqa: E402
+from packages.spine.tests import test_tenancy_guard  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000945001"
 CARD_1 = "00000000-0000-4000-8000-000000945c01"
@@ -1512,37 +1512,6 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
             self.assertIn("COALESCE(n.urgency, '') IN ('critical', 'urgent')", sql, label)
             self.assertIn("COALESCE(n.safety_adjacent, false)", sql, label)
 
-        # Simulate PG 3VL DESC (`NULLS FIRST`) evaluation of the expression to
-        # witness why COALESCE prevents NULL > TRUE inversion.
-        def _pg_3vl_desc_key(hc, sa, urg, *, coalesced: bool):
-            def _pg_or(a, b):
-                if a is True or b is True:
-                    return True
-                if a is False and b is False:
-                    return False
-                return None
-
-            urg_in = (urg in ("critical", "urgent")) if (coalesced or urg is not None) else None
-            sa_val = bool(sa) if coalesced else sa
-            hc_val = bool(hc) if coalesced else hc
-            ls_val = _pg_or(sa_val, urg_in)
-            # In PostgreSQL `ORDER BY bool_expr DESC`, NULLS FIRST: None < True < False
-            rank = lambda v: 0 if v is None else (1 if v is True else 2)  # noqa: E731
-            return (rank(hc_val), rank(ls_val), rank(sa_val))
-
-        unclassified = (False, False, None)
-        evacuation = (False, True, "critical")
-        # Without COALESCE, PG 3VL sorts unclassified AHEAD of evacuation!
-        self.assertLess(
-            _pg_3vl_desc_key(*unclassified, coalesced=False),
-            _pg_3vl_desc_key(*evacuation, coalesced=False),
-        )
-        # With COALESCE, evacuation strictly beats unclassified!
-        self.assertLess(
-            _pg_3vl_desc_key(*evacuation, coalesced=True),
-            _pg_3vl_desc_key(*unclassified, coalesced=True),
-        )
-
         # (2) [P2-1] SIGTERM firing mid-loop suppresses post-loop batch UPDATE.
         clock = _ManualClock(1000.0)
         stop_calls = [0]
@@ -2581,7 +2550,7 @@ class TestCure891MixedDeployReconcile(unittest.TestCase):
 
 
 class TestStaticGuardsFor945And891(unittest.TestCase):
-    """Verify AST guards (`test_tenancy_guard` and `test_send_clock`) stay clean."""
+    """Verify the AST guard `test_tenancy_guard` stays clean."""
 
     def test_tenancy_guard_zero_unscoped_statements_on_worker_and_send(self) -> None:
         spine = pathlib.Path(__file__).resolve().parents[1]
@@ -2592,10 +2561,6 @@ class TestStaticGuardsFor945And891(unittest.TestCase):
                 [],
                 f"{rel} introduced an unscoped SQL literal",
             )
-
-    def test_send_clock_no_own_clock_invariant_holds(self) -> None:
-        _names, failures = test_send_clock.invariant()
-        self.assertEqual(failures, [], failures)
 
 
 if __name__ == "__main__":

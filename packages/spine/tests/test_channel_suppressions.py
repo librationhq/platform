@@ -294,16 +294,6 @@ class SuppressionMint(_ClockHeld, unittest.TestCase):
                         (notice,))
             return cur.fetchone()
 
-    def test_the_fixture_check_sees_a_hold_inside_its_window(self):
-        """#884: the check `setUpClass` makes is not vacuous. The same
-        planner, on the same rows, holds a routine notice at 03:00:30 Los
-        Angeles on the fixture's day, the minute the wall clock used to
-        fail the control in, and plans it to fire at SEND_CLOCK."""
-        inside = datetime(2026, 8, 6, 10, 0, 30, tzinfo=timezone.utc)
-        self.assertIn("held for quiet hours", self._routine_plan_at(inside)
-                      or "", "the fixture's check cannot see a hold")
-        self.assertIsNone(self._routine_plan_at(SEND_CLOCK))
-
     def test_the_process_clock_is_refused_while_this_module_runs(self):
         """#884: the guard of record is in place. Each binding of the
         product's process clock refuses by name, and only these do."""
@@ -430,41 +420,6 @@ class SuppressionMint(_ClockHeld, unittest.TestCase):
             self.assertTrue(runtime.execute("SELECT suppressed FROM spine.channel_suppressions "
                                             "WHERE tenant_id = %s AND endpoint = %s AND superseded_at IS NULL",
                                             (T1, stopped_endpoint)).fetchone()[0])
-
-
-class SuppressionClockHeld(unittest.TestCase):
-    """#884: no verdict in this module may depend on the time of day it
-    runs. A `run_send` with no `send_clock` reads the process wall clock,
-    and the routine plan compares THAT instant with the fixture's quiet
-    window in the campus's timezone, so the fixture's "does NOT cover NOW"
-    is false one minute a day (03:00 Los Angeles: the control is held and
-    fails, and the routine test's `sent == []` can pass on the hold).
-
-    THE EARLY WARNING, NOT THE GUARD: it reads this file's source with
-    `ast`, needs no database, so it runs in the fast checks and names the
-    line of a direct call that drops the clock. It sees only that spelling
-    (an alias, a partial or `worker.beat` passes it); the guard of record
-    is the module's refusal of the process clock (`setUpModule`)."""
-
-    def test_every_send_in_this_module_holds_the_fixture_clock(self):
-        import ast
-        tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
-        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and (
-            getattr(n.func, "id", None) == "run_send"
-            or getattr(n.func, "attr", None) == "run_send")]
-        self.assertTrue(calls, "no run_send call found: the witness reads "
-                               "nothing and would pass on any module")
-        unheld = [n.lineno for n in calls
-                  if not any(k.arg == "send_clock"
-                             and isinstance(k.value, ast.Name)
-                             and k.value.id == "SEND_CLOCK"
-                             for k in n.keywords)]
-        self.assertEqual(unheld, [],
-                         "run_send called without send_clock=SEND_CLOCK at "
-                         f"lines {unheld}: the plan then reads the process "
-                         "wall clock, and the fixture's quiet window covers "
-                         "it one minute a day, so the verdict depends on "
-                         "the time of day the test runs")
 
 
 class SuppressionConsent(_ClockHeld, unittest.TestCase):

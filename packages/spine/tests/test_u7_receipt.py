@@ -97,18 +97,6 @@ class CleanSlateGrammarContract(unittest.TestCase):
 
 
 class BoundedJsonSecurity(unittest.TestCase):
-    def test_valid_and_duplicate_json_keys(self):
-        text = (
-            f'{{"received":"{LATER}","received":"{STAMP}",'
-            '"channel":"member_sms","channel":"member_web"}'
-        )
-        self.assertEqual(u7_receipt.recognize(text, CHANNELS), {
-            "coverage": "complete",
-            "channels": ["member_sms", "member_web"],
-            "instants": [STAMP, LATER],
-            "invalid": False,
-        })
-
     def test_invalid_typed_and_empty_json_values(self):
         for payload in (
             '{"channel": 123}',

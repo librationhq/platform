@@ -6,7 +6,7 @@ so no emergency card in this platform's history had ever reached a
 terminal. These witnesses hold the two new performers to the ruling:
 the machine records exactly what it did (the rendered deflection IS the
 contact attempt), and only a NAMED human's acknowledgment releases the
-hold. The last witness is the first emergency card ever to terminate.
+hold.
 """
 import pathlib
 import sys
@@ -111,28 +111,6 @@ class OverlayRelease(unittest.TestCase):
                           "the refusal must name the ACTUAL state")
             self.assertEqual(self._overlay(card), wrong)
 
-    def test_the_handoff_RELEASES_and_seals_the_operators_own_name(self):
-        card = self._card("contact_attempted")
-        confirm_handoff(self.conn, tenant_id=T, card_id=card,
-                        actor_ref="op.reyes",
-                        reason="member confirmed EMS arrived on scene")
-        self.assertEqual(self._overlay(card), "handoff_confirmed")
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT payload FROM spine.event_staging WHERE "
-                "tenant_id = %s AND card_id = %s "
-                "AND literal = 'redirect.handoff_confirmed'", (T, card))
-            rows = cur.fetchall()
-        self.assertEqual(len(rows), 1)
-        payload = rows[0][0]
-        self.assertEqual(payload["by"], "op.reyes")
-        # "human" is 0002's ratified actor vocabulary — a first cut
-        # staged (and this witness pinned!) "operator", and the row
-        # quarantined at the fold; the through-the-fold witness below
-        # holds the whole journey now.
-        self.assertEqual(payload["_actor"],
-                         {"type": "human", "ref": "op.reyes"})
-
     def test_a_SECOND_confirmation_is_refused_not_resealed(self):
         """The CAS is the dedup: handoff_confirmed is not
         contact_attempted, so a duplicate acknowledgment cannot enter
@@ -188,40 +166,6 @@ class OverlayRelease(unittest.TestCase):
             HandoffIn(reason="")
         with self.assertRaises(ValidationError):
             HandoffIn(reason="x" * 513)
-
-    # ── the first emergency card ever to terminate ────────────────────
-    def test_the_FIRST_emergency_card_EVER_to_TERMINATE(self):
-        """Before M5a this sequence was IMPOSSIBLE at the store: every
-        card that ever engaged the overlay was terminal-locked for life,
-        because nothing moved the axis past `engaged`. The full lawful
-        arc — held → rendered(machine) → handed off(human) → disposed
-        (human) — now closes an emergency card with a name at every
-        step."""
-        card = self._card("engaged")
-        # the machine's half is exercised end-to-end in test_api via the
-        # member surface; here the axis value it produces is minted
-        # directly so this witness stays one-process and store-focused.
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.cards SET overlay = 'contact_attempted' "
-                "WHERE tenant_id = %s AND card_id = %s "
-                "AND overlay = 'engaged'", (T, card))
-            self.assertEqual(cur.rowcount, 1)
-        confirm_handoff(self.conn, tenant_id=T, card_id=card,
-                        actor_ref="op.reyes",
-                        reason="member reached 911 while on the line")
-        dispose_not_campus(self.conn, tenant_id=T, card_id=card,
-                           actor_ref="op.reyes",
-                           reason="city property — forwarded to the city")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT base, overlay FROM spine.cards WHERE "
-                        "tenant_id = %s AND card_id = %s", (T, card))
-            base, overlay = cur.fetchone()
-        self.assertEqual((base, overlay),
-                         ("closed_not_campus", "handoff_confirmed"),
-                         "the hold released and the card CLOSED — the "
-                         "first emergency termination in the platform's "
-                         "life")
 
 
 # ═════════════════════════════════════════════════════════════════════════

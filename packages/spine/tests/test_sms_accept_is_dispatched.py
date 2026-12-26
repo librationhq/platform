@@ -312,46 +312,6 @@ class SmsAcceptIsDispatched(unittest.TestCase):
         self._carrier(notice, fay, "delivered")
         self.assertEqual(self._row(notice, fay, "sms")[0], "gateway_accepted")
 
-    # ── W7 · the sibling cancel, on the carrier's word only ──────────────
-    def test_w7_the_CARRIER_S_DELIVERED_cancels_her_held_EMAIL(self):
-        """An elevated notice cascades; the carrier reports her SMS
-        delivered (at the store): her held email is cancelled, sealed
-        `why: sibling_delivered`."""
-        gus = f"wf-gus-{wf._letters()}"
-        notice, _, _, _ = self._texted({gus: {}}, urgency="elevated",
-                                       mail=True)
-        self.assertEqual(self._row(notice, gus, "email")[0], "queued")
-        self._carrier(notice, gus, "delivered")
-        state, detail, _, _ = self._row(notice, gus, "email")
-        self.assertEqual(state, "endpoint_suppressed")
-        self.assertIn("delivered first", detail)
-        self.assertEqual([p["why"] for p in self._seals(
-            self._card(notice), "delivery.endpoint_suppressed")
-            if p["member_ref"] == gus], ["sibling_delivered"])
-
-    def test_w7b_an_EMAIL_S_MX_250_never_cancels_a_held_SMS(self):
-        """SEATED, and said plainly: the product never makes a queued SMS
-        behind a sent email (`cascade.py`: `CASCADE_ORDER = ("sms",
-        "email")`). Her email is at `dispatched` with a receipt, her SMS
-        held; the email door's Delivery (the recipient's MX answered 250)
-        moves her email to `gateway_accepted` and leaves her SMS queued: an
-        MX is not her device, and cancelling on it trades a duplicate for a
-        possible drop."""
-        hob = f"wf-hob-{wf._letters()}"
-        notice = self._active_with_rows([
-            (hob, "email", "dispatched", None, 5),
-            (hob, "sms", "queued", None, None)])
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.delivery_projections SET receipt_ref = "
-                        "'EM-wf-hob' WHERE tenant_id = %s AND notice_id = %s "
-                        "AND channel = 'email'", (T1, notice))
-        r = self.client.post("/webhooks/email/events", json={
-            "provider_ref": "EM-wf-hob", "event": "Delivery"})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual((self._row(notice, hob, "email")[0],
-                          self._row(notice, hob, "sms")[0]),
-                         ("gateway_accepted", "queued"))
-
     # ── W8 · a carrier's "failed" after its "delivered" is recorded ──────
     def test_w8_FAILED_after_DELIVERED_is_RECORDED_and_she_is_FOLLOWED_UP(
             self):

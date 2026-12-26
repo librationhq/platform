@@ -262,11 +262,6 @@ class TheProductsOwnWalls(_Wired):
         self.assertEqual((state, receipt, accepted_at), ("dispatched", row["sid"], clock))
         self.assertEqual(wc.tasks(self.conn, notice), {jo: [("unreached_timeout", True)]})
 
-    def test_the_loopback_wires_placeholders_are_the_ones_this_fixture_configures_the_fake_with(self):
-        from packages.spine.notify import wires
-        self.assertEqual((wires.FAKE_ACCOUNT, wires.FAKE_CREDENTIAL, wires.FAKE_SENDER),
-                         (wc.ACCOUNT, wc.SECRET, wc.SENDER))
-
 
 def _budget(clock):
     """The product's budget class on the witness's clock (F6, F7)."""

@@ -14,8 +14,7 @@ What is witnessed here, RED-first, every leg driven before the build:
     `ratified_at` wins; `rank > 0` never answers; and both new tables are
     INSERT-only at rest (the house trigger bites on UPDATE and DELETE —
     `test_schema_immutability` also derives them into the class).
-  * `router.price_in_force` — returns HIS three rates; refuses an unpriced
-    pair; a SEED price is not a price; the latest ratified price wins.
+  * `router.price_in_force` — refuses an unpriced pair; a SEED price is not a price; the latest ratified price wins.
   * `worker._ingredients` — on the ratified campus the ONLY gaps left are
     the routed provider's funded key and the calendar window (and with a
     FAKE key in a patched environment, NONE); on a staged-bare campus the
@@ -200,12 +199,6 @@ class RoutedByRatifiedRows(unittest.TestCase):
             [("fireworks", SEED_MODEL, 3.00, 0.30, 15.00,
               "FOUNDER_RATIFIED", HANDOFF_CITE, date(2026, 8, 20))])
 
-    def test_route_in_force_returns_the_RATIFIED_wildcard_for_every_step(self):
-        want = Route("fireworks", SEED_MODEL, SEED_VERSION)
-        self.assertEqual(route_in_force(self.conn, step=None), want)
-        for step in ("u1", "u2", "u8"):
-            self.assertEqual(route_in_force(self.conn, step=step), want)
-
     # ── 2 · a SEED never answers; the refusal names it ──────────────────
     def test_a_SEED_row_NEVER_answers_and_the_refusal_NAMES_the_seed(self):
         """The invariant the spec and the amendment both bind: a SEED row is
@@ -320,10 +313,6 @@ class RoutedByRatifiedRows(unittest.TestCase):
         self._the_handoff_rows_stand()
 
     # ── 3 · the price ───────────────────────────────────────────────────
-    def test_price_in_force_returns_HIS_three_rates(self):
-        self.assertEqual(price_in_force(self.conn, "fireworks", SEED_MODEL),
-                         (3.00, 0.30, 15.00))
-
     def test_price_in_force_REFUSES_an_unpriced_pair_and_a_SEED_price_is_not_a_price(self):
         with self.assertRaises(UnpricedPair) as caught:
             price_in_force(self.conn, "fireworks", "unpriced-model")

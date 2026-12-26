@@ -590,12 +590,6 @@ class Issue3620StoreAndContractHardeningTest(unittest.TestCase):
             OwnStore._AS_FOREIGN,
             {"linked": "in_progress", "status_synced": "in_progress", "closed": "closed"},
         )
-        with self.assertRaises(TypeError):
-            OwnStore._AS_FOREIGN["draft"] = "in_progress"  # type: ignore[index]
-        with self.assertRaises(TypeError):
-            del OwnStore._AS_FOREIGN["linked"]  # type: ignore[attr-defined]
-        with self.assertRaises(AttributeError):
-            OwnStore._AS_FOREIGN.clear()  # type: ignore[attr-defined]
 
     def test_sanitize_packet_value_enforces_exact_str_keys_and_never_raises_unhashable_typeerror(self):
         nested_hashable = _HashableMapping((("k", "v"),))

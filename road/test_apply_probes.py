@@ -7,11 +7,14 @@ import importlib.util
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import unittest
+from unittest.mock import patch
 import warnings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -171,6 +174,51 @@ class MigrationProbeDiscovery(unittest.TestCase):
             """))
         with self.assertRaisesRegex(RuntimeError, "exited unexpectedly"):
             self.harness.run_migration_probes(lambda _sql: None, self.dir)
+
+    def test_a_sound_probe_may_leave_late_and_one_that_never_leaves_is_refused_and_killed(self):
+        """After `done` the child still has to shut its interpreter down. A machine that stalls it there for half a
+        minute says nothing against the probe; a child that never leaves is refused, and is not left behind."""
+        runner, started = self.harness.apply_probes, []
+
+        class Late(subprocess.Popen):  # its exit is seen only by who waits 30 s or more, without the 30 s
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                started.append(self)
+
+            def wait(self, timeout=None):
+                if timeout is not None and timeout < 30:
+                    raise subprocess.TimeoutExpired(self.args, timeout)
+                return super().wait(timeout)
+
+        put(self.dir, "apply_probe_example.py", "def probe(query):\n    query('SELECT 1')\n")
+        seen = []
+        with patch.object(runner.subprocess, "Popen", Late):
+            self.harness.run_migration_probes(seen.append, self.dir)
+        self.assertEqual((seen, [p.returncode for p in started]), (["SELECT 1"], [0]))
+
+        put(self.dir, "apply_probe_example.py", textwrap.dedent("""\
+            import os
+            import threading
+            def probe(query):
+                unread, _never_written = os.pipe()
+                threading.Thread(target=os.read, args=(unread, 1), daemon=False).start()
+            """))
+        started.clear()
+        real = subprocess.Popen
+
+        def start(*args, **kwargs):
+            started.append(real(*args, **kwargs))
+            guard = threading.Timer(60, started[-1].kill)  # frees a runner that waits without a bound: a wrong answer
+            guard.daemon = True
+            guard.start()
+            self.addCleanup(guard.cancel)
+            return started[-1]
+
+        self.assertLess(runner._CHILD_EXIT_HANG, 600)  # finite as shipped; the child below never leaves, so any will do
+        with patch.object(runner, "_CHILD_EXIT_HANG", 0.05), patch.object(runner.subprocess, "Popen", start):
+            with self.assertRaisesRegex(RuntimeError, "did not exit after done"):
+                self.harness.run_migration_probes(self.fail, self.dir)
+        self.assertEqual([p.returncode for p in started], [-signal.SIGKILL])
 
     def test_declared_tables_rejects_shadowing_and_bare_annotation(self):
         for label, source in (

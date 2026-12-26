@@ -1,9 +1,8 @@
 """Zero-DB contract witness for #464: spine_app can assume spine_console_reader.
 
 Verifies the migration 0158 SQL contract, its ledger entry, console/queue.py's
-SET LOCAL ROLE + IDLE connection guards, db/apply_harness.py's live 0158 probe
-presence, and the removal of #464's standing expectedFailure mark without
-weakening any assertion. Live PostgreSQL 18 execution tests live in
+SET LOCAL ROLE + IDLE connection guards, and db/apply_harness.py's live 0158
+probe presence. Live PostgreSQL 18 execution tests live in
 `test_464_console_reader_grant_pg.py`.
 """
 from __future__ import annotations
@@ -24,10 +23,6 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 MIG_0158 = REPO / "db" / "migrations" / "0158_spine_app_can_assume_console_reader.sql"
 LEDGER_0158 = REPO / "db" / "migrations" / "0158_spine_app_can_assume_console_reader.ledger.toml"
 HARNESS = REPO / "db" / "apply_harness.py"
-WALK = REPO / "packages" / "spine" / "tests" / "test_completion_walk.py"
-WALK_CASE = REPO / "packages" / "spine" / "tests" / "walk_case.py"
-WALK_ATTACK_CASE = REPO / "packages" / "spine" / "tests" / "walk_attack_case.py"
-WALK_ATTACK_I = REPO / "packages" / "spine" / "tests" / "test_completion_walk_attack_i.py"
 
 
 class _FakeInfo:
@@ -252,60 +247,6 @@ class ConsoleQueueAssumeReaderContractTest(unittest.TestCase):
 
 
 class Mark464BurnedAndHarnessWiredTest(unittest.TestCase):
-    def test_mark_464_is_removed_from_test_14_and_assertions_stay_intact(self):
-        tree = ast.parse(WALK.read_text(encoding="utf-8"), filename=str(WALK))
-        target = None
-        for node in ast.walk(tree):
-            if (isinstance(node, ast.FunctionDef)
-                    and node.name == "test_14_the_operator_reads_her_queue_in_her_own_session"):
-                target = node
-                break
-        self.assertIsNotNone(target, "test_14 not found in test_completion_walk.py")
-        self.assertEqual(
-            target.decorator_list, [],
-            "test_14 still carries a decorator (@unittest.expectedFailure not burned)",
-        )
-        doc = ast.get_docstring(target) or ""
-        self.assertNotIn("EXPECTED_FAILURE", doc)
-        source = ast.get_source_segment(WALK.read_text(encoding="utf-8"), target) or ""
-        for required in (
-            'self.need("a_card")',
-            "RolesSeen(case.QUEUE_VIEW)",
-            '/api/console/queue',
-            "self.assertEqual(queue.status_code, 200",
-            "self.assertTrue(seen.roles",
-            "self.assertEqual(set(seen.roles), {case.READER_ROLE}",
-            'self.assertIn(card, [row["card_id"] for row in queue.json()["rows"]]',
-        ):
-            self.assertIn(required, source, f"test_14 lost required assertion: {required}")
-
-    def test_walk_sound_and_marked_sets_reflect_464_landed(self):
-        attack_case_tree = ast.parse(
-            WALK_ATTACK_CASE.read_text(encoding="utf-8"),
-            filename=str(WALK_ATTACK_CASE),
-        )
-        sound = None
-        for node in ast.walk(attack_case_tree):
-            if (isinstance(node, ast.Assign)
-                    and any(isinstance(t, ast.Name) and t.id == "SOUND" for t in node.targets)):
-                sound = ast.literal_eval(node.value)
-        self.assertIsNotNone(sound, "SOUND not found in walk_attack_case.py")
-        self.assertNotIn("1.3", sound, "walk_attack_case.py SOUND still marks 1.3")
-        attack_i_tree = ast.parse(
-            WALK_ATTACK_I.read_text(encoding="utf-8"), filename=str(WALK_ATTACK_I)
-        )
-        marked = None
-        for node in ast.walk(attack_i_tree):
-            if (isinstance(node, ast.Assign)
-                    and any(isinstance(t, ast.Name) and t.id == "MARKED" for t in node.targets)):
-                marked = ast.literal_eval(node.value)
-        self.assertIsNotNone(marked, "MARKED not found in test_completion_walk_attack_i.py")
-        self.assertNotIn("1.3", marked, "1.3 is still listed in MARKED")
-
-        walk_case_text = WALK_CASE.read_text(encoding="utf-8")
-        self.assertIn("[READER_ROLE]", walk_case_text,
-                      "walk_case.py BECOME_EXPECTED must expect [READER_ROLE] for spine_app")
-
     def test_apply_harness_defines_and_calls_probe_0158(self):
         src = HARNESS.read_text(encoding="utf-8")
         tree = ast.parse(src, filename=str(HARNESS))

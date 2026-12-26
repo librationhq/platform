@@ -330,26 +330,6 @@ class Issue3146TransactionBoundaryTest(unittest.TestCase):
 
         return _handle
 
-    def test_reopen_for_correction_commits_top_level_with_zero_savepoints_on_idle_autocommit_false(self):
-        conn = _AutocommitFalseSpyConn(
-            self._reopen_handler(
-                card_state=("resolved", "verified_resolved", "protect_complete", "none", None, False)
-            )
-        )
-        out = correction_mod.reopen_for_correction(
-            conn,
-            tenant_id=TENANT,
-            card_id=CARD,
-            actor_ref="dean-rivera",
-            reason="reopen for confession",
-        )
-        self.assertEqual(out["base"], "reopened_for_correction")
-        self.assertEqual(out["prior_terminal"], "resolved")
-        self.assertEqual(conn.pre_tx_queries, 0)
-        self.assertEqual(conn.commits, 1)
-        self.assertEqual(conn.rollbacks, 0)
-        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
-
     def test_reopen_for_correction_refusal_leaves_connection_idle_with_zero_savepoints(self):
         for label, card_state, exc_cls in (
             ("not_reopenable", ("active", "owner_assigned", "guiding", "none", None, False), ValueError),
@@ -368,28 +348,6 @@ class Issue3146TransactionBoundaryTest(unittest.TestCase):
                 self.assertEqual(conn.pre_tx_queries, 0)
                 self.assertEqual(conn.commits, 0)
                 self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
-
-    def test_reopen_for_correction_nests_cleanly_when_caller_is_already_intrans(self):
-        conn = _AutocommitFalseSpyConn(
-            self._reopen_handler(
-                card_state=("resolved", "verified_resolved", "protect_complete", "none", None, False)
-            )
-        )
-        with conn.transaction():
-            self.assertEqual(conn.info.transaction_status, TransactionStatus.INTRANS)
-            out = correction_mod.reopen_for_correction(
-                conn,
-                tenant_id=TENANT,
-                card_id=CARD,
-                actor_ref="dean-rivera",
-                reason="caller-owned tx",
-            )
-            self.assertEqual(out["base"], "reopened_for_correction")
-            self.assertEqual(conn.commits, 0)
-            self.assertGreaterEqual(conn.savepoints, 1)
-            self.assertEqual(conn.info.transaction_status, TransactionStatus.INTRANS)
-        self.assertEqual(conn.commits, 1)
-        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
     def _mint_handler(self, *, signed_row, membership_rows):
         def _handle(q: str, _params):

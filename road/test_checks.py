@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+import clocks  # noqa: E402
 from test_suite_annotations import ReceiptHardening, SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
@@ -198,6 +199,7 @@ class Suite(Tmp):
             self.assertEqual(suite.read_weights(), {suite.HANDOFF: 326.5})
 
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
+        self.enterContext(clocks.stepped_worker())
         tree = self.make(
             test_slow="""
                 import time, unittest
@@ -215,8 +217,8 @@ class Suite(Tmp):
                 """)
         code, ran, per, kept = suite.run_group(tree, ["test_slow", "test_quick"], worker=7, echo=None)
         self.assertEqual((code, ran, per["test_slow"][1], per["test_quick"][1]), (0, 3, 2, 1))
-        self.assertGreater(per["test_slow"][0], 0.25)
-        self.assertLess(per["test_quick"][0], 0.25)
+        self.assertAlmostEqual(per["test_slow"][0], 0.3)  # its set-up's, on the worker's stepped clock
+        self.assertEqual(per["test_quick"][0], 0.0)
         self.make(test_red="import unittest\nclass C(unittest.TestCase):\n    def test_no(self): self.fail('x')\n")
         code, ran, _per, kept = suite.run_group(tree, ["test_red"], echo=None)
         self.assertNotEqual(code, 0)
@@ -241,6 +243,7 @@ class Suite(Tmp):
     def test_noisy_setup_and_teardown_are_attributed_to_their_own_module_and_weights(self):
         # Reproduces the db_util startup-before-first-test-line bleed (#564 on #1186), plus
         # tearDownClass attribution, fake module-name stdout lines, single-shot fixtures, and weights refresh.
+        self.enterContext(clocks.stepped_worker())  # the sleeps below cost nothing and are measured exactly
         lifecycle = os.path.join(self.dir, "lifecycle.log")
         tree = self.make(
             test_first=f"""
@@ -273,9 +276,9 @@ class Suite(Tmp):
                     def setUpClass(cls):
                         _log("m2:setUpClass")
                         print("db_util: starting test postgres container", flush=True)
-                        time.sleep(0.20)
+                        time.sleep(2.0)
                         print("db_util: applying migrations to template", file=sys.stderr, flush=True)
-                        time.sleep(0.15)
+                        time.sleep(1.5)
                         print("db_util: database ready", flush=True)
                     @classmethod
                     def tearDownClass(cls): _log("m2:tearDownClass")
@@ -287,7 +290,7 @@ class Suite(Tmp):
                     @classmethod
                     def tearDownClass(cls):
                         print("cleaning up fixture", flush=True)
-                        time.sleep(0.30)
+                        time.sleep(3.0)
                     def test_fast_body(self): pass
                 """,
             test_fourth="""
@@ -299,10 +302,7 @@ class Suite(Tmp):
         code, ran, per, _kept = suite.run_group(tree, order, worker=3, echo=None)
         self.assertEqual((code, ran), (0, 4))
         self.assertEqual([per[m][1] for m in order], [1, 1, 1, 1])
-        self.assertLess(per["test_first"][0], 0.15, per)
-        self.assertGreaterEqual(per["test_second"][0], 0.30, per)
-        self.assertGreaterEqual(per["test_third"][0], 0.25, per)
-        self.assertLess(per["test_fourth"][0], 0.15, per)
+        self.assertEqual([per[m][0] for m in order], [0.0, 3.5, 3.0, 0.0])
         with open(lifecycle, encoding="utf-8") as fh:
             events = fh.read().splitlines()
         self.assertEqual(events, [
@@ -319,12 +319,10 @@ class Suite(Tmp):
         with contextlib.redirect_stdout(io.StringIO()):
             suite.cmd_weights(None, [log])
         measured = suite.read_weights()
-        self.assertLessEqual(measured["test_first"], 0.2, measured)
-        self.assertGreaterEqual(measured["test_second"], 0.3, measured)
-        self.assertGreaterEqual(measured["test_third"], 0.2, measured)
-        self.assertLessEqual(measured["test_fourth"], 0.2, measured)
+        self.assertEqual(measured, {"test_first": 0.0, "test_second": 3.5, "test_third": 3.0, "test_fourth": 0.0})
 
     def test_first_module_noisy_setup_and_setup_class_error_keep_their_own_duration(self):
+        self.enterContext(clocks.stepped_worker())
         tree = self.make(
             test_noisy_first="""
                 import time, unittest
@@ -355,13 +353,14 @@ class Suite(Tmp):
         code, ran, per, kept = suite.run_group(tree, order, worker=4, echo=None)
         self.assertEqual((code, ran), (1, 2))
         self.assertEqual([per[m][1] for m in order], [1, 0, 1])
-        self.assertGreaterEqual(per["test_noisy_first"][0], 0.25, per)
-        self.assertGreaterEqual(per["test_broken_setup"][0], 0.25, per)
-        self.assertLess(per["test_after_broken"][0], 0.15, per)
+        self.assertAlmostEqual(per["test_noisy_first"][0], 0.30)
+        self.assertAlmostEqual(per["test_broken_setup"][0], 0.30)
+        self.assertEqual(per["test_after_broken"][0], 0.0)
         self.assertTrue(any("ERROR: setUpClass" in line for line in kept), kept)
 
     def test_per_module_timing_works_with_receipt_dir_and_split_remainder(self):
         import unittest_receipt
+        self.enterContext(clocks.stepped_worker())
         tree = self.make(
             test_fast="""
                 import unittest
@@ -400,15 +399,15 @@ class Suite(Tmp):
             )
         self.assertEqual((code, ran), (0, 2))
         self.assertEqual((per["test_fast"][1], per["test_slow_setup"][1]), (1, 1))
-        self.assertLess(per["test_fast"][0], 0.15, per)
-        self.assertGreaterEqual(per["test_slow_setup"][0], 0.25, per)
+        self.assertEqual(per["test_fast"][0], 0.0)
+        self.assertAlmostEqual(per["test_slow_setup"][0], 0.30)
 
         # Path 2: REMAINDER without receipt_dir
         code, ran, per, _kept = suite.run_group(tree, ["test_fast", suite.REMAINDER], worker=1, echo=None)
         self.assertEqual((code, ran), (0, 2))
         self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
-        self.assertLess(per["test_fast"][0], 0.15, per)
-        self.assertGreaterEqual(per[suite.REMAINDER][0], 0.20, per)
+        self.assertEqual(per["test_fast"][0], 0.0)
+        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
 
         # Path 4: REMAINDER with receipt_dir
         rdir2 = Path(self.dir) / "r_rem"
@@ -420,8 +419,8 @@ class Suite(Tmp):
             )
         self.assertEqual((code, ran), (0, 2))
         self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
-        self.assertLess(per["test_fast"][0], 0.15, per)
-        self.assertGreaterEqual(per[suite.REMAINDER][0], 0.20, per)
+        self.assertEqual(per["test_fast"][0], 0.0)
+        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
 
     def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
         tree = self.make(
@@ -5537,6 +5536,7 @@ class Fast(Tmp):
             self.assertIn("check-fast: PASS", text)
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
+        self.enterContext(patch.dict(os.environ, {"GITHUB_EVENT_NAME": "push"}))  # an event that leaves no line to another job
         tree = self.made_tree()
         every = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
@@ -5912,23 +5912,74 @@ class Sample(unittest.TestCase):
         self.assertNotIn("road tests", checks)
         shutil.rmtree(tree)
 
+    def test_a_merge_group_leaves_the_tests_line_to_its_suite_jobs_and_nothing_else_does(self):
+        """The suite's jobs run every module of the `tests` line. The line may stand aside only when the plan of the same
+        run is certain to start them, whose verdict then needs them green; everything else runs the tests here."""
+        test, prose = ("M", f"{suite.TESTS}/test_plain.py"), ("M", "docs/note.md")
+        for changes in ([test], [prose, test], [("D", "packages/spine/walk.py")], [("A", "no/rule/names/this.bin")]):
+            self.assertTrue(fast.suite_runs_these_tests(changes, event_name="merge_group"), changes)
+            for named in (None, tier.UNREADABLE):  # whatever else the plan reads, it starts the suite too
+                flags = tier.compute(changes, tier.load_map(), None, named)["needs"]
+                for mode in decide.MODES:
+                    self.assertTrue(decide.plan("merge_group", mode, flags)["suite"], (changes, mode))
+            for event in ("pull_request", "push", "schedule", "workflow_dispatch", "", " merge_group", "MERGE_GROUP"):
+                self.assertFalse(fast.suite_runs_these_tests(changes, event_name=event), (changes, event))
+            with patch.dict(os.environ):
+                os.environ.pop("GITHUB_EVENT_NAME", None)
+                self.assertFalse(fast.suite_runs_these_tests(changes), changes)
+        for unsure in ([prose], [], None, "M", RuntimeError("no base"), [test, None], [("M",)]):
+            self.assertFalse(fast.suite_runs_these_tests(unsure, event_name="merge_group"), repr(unsure))
+        self.assertFalse(fast.suite_runs_these_tests([test], event_name="merge_group", tree=os.path.join(self.dir, "none")))
+
+        tree = self.made_tree()  # a red module that reaches no database: this job says who runs it, or fails on it
+        put(tree, f"{suite.TESTS}/test_plain.py",
+            "import unittest\nclass T(unittest.TestCase):\n    def test_no(self): self.fail('x')\n")
+        git(tree, "add", "-A"); git(tree, "commit", "-qm", "the merge group's own commit")
+        for event, verdict in (("merge_group", "note"), ("push", "FAIL"), ("pull_request", "FAIL")):
+            with self.subTest(event=event), patch.dict(os.environ, {"GITHUB_EVENT_NAME": event}):
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual((checks["tests"], code), (verdict, int(verdict == "FAIL")), checks)
+                self.assertEqual(checks["pii-lint"], "ok")
+
+    def test_a_merge_group_runs_the_tests_here_when_the_plan_does_not_see_what_check_fast_sees(self):
+        """A submodule marked `ignore = all`: its new pointer is in check-fast's list and not in the plan's, so the plan
+        starts no suite. The tests stood aside all the same, and a red one passed (the attacker's finding A-1)."""
+        tree = self.made_tree()
+        first = git(tree, "rev-parse", "HEAD")
+        git(tree, "update-index", "--add", "--cacheinfo", f"160000,{first},vendor/lib")
+        os.makedirs(os.path.join(tree, "vendor", "lib"))
+        put(tree, ".gitmodules", '[submodule "vendor/lib"]\n\tpath = vendor/lib\n\turl = https://example.edu/lib.git\n\tignore = all\n')
+        put(tree, f"{suite.TESTS}/test_plain.py",
+            "import glob, unittest\nclass T(unittest.TestCase):\n    def test_every_brief_is_short(self):\n"
+            "        for p in glob.glob('briefs/*.md'):\n            self.assertLess(len(open(p).read()), 4, p)\n")
+        put(tree, "briefs/zq.md", "x\n")
+        git(tree, "add", ".gitmodules", f"{suite.TESTS}/test_plain.py", "briefs/zq.md"); git(tree, "commit", "-qm", "main")
+        base = git(tree, "rev-parse", "HEAD")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(tree, "update-index", "--cacheinfo", f"160000,{base},vendor/lib")
+        put(tree, "briefs/zq.md", "x\n" * 9)
+        git(tree, "add", "briefs/zq.md"); git(tree, "commit", "-qm", "a new pointer, and a brief that is too long")
+        self.assertIn(("M", "vendor/lib"), fast.change(tree, base)[1])
+        self.assertEqual(tier.read_changes_git(base, "HEAD", tree), [("M", "briefs/zq.md")])
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "merge_group"}):
+            code, checks, _ = self.run_fast(tree)
+        self.assertEqual((checks["tests"], code), ("FAIL", 1), checks)
+        self.assertIsNone(fast.planned_changes("no-such-commit", tree))
+
     def test_run_road_tests_executes_modules_concurrently_with_multiple_workers(self):
         tree = os.path.join(self.dir, "barrier")
-        ready_a = os.path.join(self.dir, "a.ready")
-        ready_b = os.path.join(self.dir, "b.ready")
-        barrier = textwrap.dedent("""\
-            import os, sys, time
-            mine, peer = {mine!r}, {peer!r}
-            open(mine, "w").close()
-            deadline = time.monotonic() + 3.0
-            while not os.path.exists(peer):
-                if time.monotonic() >= deadline:
-                    print("barrier timeout: modules did not run concurrently")
-                    sys.exit(1)
-                time.sleep(0.02)
-            """)
-        put(tree, "road/test_barrier_a.py", barrier.format(mine=ready_a, peer=ready_b))
-        put(tree, "road/test_barrier_b.py", barrier.format(mine=ready_b, peer=ready_a))
+        meeting = os.path.join(self.dir, "meeting")
+        os.mkfifo(meeting)
+        # Each module holds until the other is in: opening one end of a pipe returns when the other end is opened.
+        # However late a runner starts either, they meet; one after the other never do, and the alarm ends that.
+        barrier = """\
+import signal
+signal.alarm(60)
+with open({meeting!r}, {mode!r}) as end:
+    {act}
+"""
+        put(tree, "road/test_barrier_a.py", barrier.format(meeting=meeting, mode="r", act="assert end.read() == 'met'"))
+        put(tree, "road/test_barrier_b.py", barrier.format(meeting=meeting, mode="w", act="end.write('met')"))
         ran = fast.run_road_tests(tree, workers=2)
         self.assertEqual([(n, v) for n, v, _w, _e in ran],
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
@@ -5967,6 +6018,7 @@ class Sample(unittest.TestCase):
         self.assertEqual(fast.road_workers(1), 1)
         self.assertEqual(fast.road_workers(2), 2)
         self.assertGreater(fast.road_workers(10), 2)
+        self.assertEqual([fast.road_workers(n, alone=True) for n in (1, 2, 4, 64)], [1, 2, 4, 6])
         self.assertLess(fast.road_workers(10), 10)
 
         tree = self.made_tree()

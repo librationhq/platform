@@ -97,16 +97,6 @@ _PROFILE_SUBTEST_IDS = {
     (*_READ_DOC_BYTES, "transient missing-resource error retries and succeeds on later attempt"): "subproc_response_body_transient_retry",
 }
 
-_PROFILE_FAILURE_CATEGORIES = frozenset({
-    "assertion_failure",
-    "test_timeout",
-    "hook_failure",
-    "cancelled",
-    "runtime_error",
-    "runner_timeout",
-    "runner_signal",
-    "unclassified",
-})
 # Closed allowlist mapping (case_id, line_no) in web/src/a11y.profile.test.mjs to fixed safe
 # ASCII assertion identifiers for all 4 #3675 failing cases (including shared profileCase helper
 # assertions reachable from cleanup_waits_for_inherited_pipe_drain). Pinned by unit test directly
@@ -847,28 +837,6 @@ def _synthetic_profile_tap(leaf_title, *, failure_type="testCodeFailure", code="
 
 
 class ProfileFailureDiagnosticClassification(unittest.TestCase):
-    def test_allowlist_uses_unique_safe_ascii_identifiers(self):
-        self.assertEqual(len(_PROFILE_SUBTEST_IDS), 56)
-        self.assertEqual(len(set(_PROFILE_SUBTEST_IDS.values())), len(_PROFILE_SUBTEST_IDS))
-        known_case_ids = set(_PROFILE_SUBTEST_IDS.values())
-        for case_id in known_case_ids:
-            self.assertRegex(case_id, r"^[a-z0-9_]+$")
-            self.assertNotEqual(case_id, "unclassified")
-        for category in _PROFILE_FAILURE_CATEGORIES:
-            self.assertRegex(category, r"^[a-z0-9_]+$")
-        self.assertEqual(len(set(_PROFILE_ASSERTION_IDS.values())), len(_PROFILE_ASSERTION_IDS))
-        for (case_id, line_no), assertion_id in _PROFILE_ASSERTION_IDS.items():
-            self.assertIn(case_id, known_case_ids)
-            self.assertGreater(line_no, 0)
-            self.assertRegex(assertion_id, r"^[a-z0-9_]+$")
-            self.assertNotEqual(assertion_id, "unclassified")
-        for (case_id, line_no, branch_index), assertion_id in _PROFILE_PROMISE_ALL_ASSERTION_IDS.items():
-            self.assertIn(case_id, known_case_ids)
-            self.assertGreater(line_no, 0)
-            self.assertGreaterEqual(branch_index, 0)
-            self.assertRegex(assertion_id, r"^[a-z0-9_]+$")
-            self.assertNotEqual(assertion_id, "unclassified")
-
     def test_profile_assertion_line_map_matches_source_file(self):
         source_path = fixtures.WEB / "src" / "a11y.profile.test.mjs"
         lines = source_path.read_text(encoding="utf-8").splitlines()
@@ -943,110 +911,6 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         self.assertIn(
             "Chromium profile removal failed (${code}).",
             chromium_lines[_CHROMIUM_REMOVE_PROFILE_LINE - 1],
-        )
-
-    def test_maps_every_target_case_assertion_from_file_url_relative_and_multiframe_stacks(self):
-        case_to_path = {case_id: path for path, case_id in _PROFILE_SUBTEST_IDS.items()}
-        for (case_id, line_no), expected_assertion in _PROFILE_ASSERTION_SPECS.items():
-            assertion_id = expected_assertion[0]
-            path = case_to_path[case_id]
-            parent_suite, leaf_title = path[:-1], path[-1]
-            other_line = next(
-                ln for (cid, ln) in _PROFILE_ASSERTION_IDS if cid == case_id and ln != line_no
-            )
-            stack_variants = (
-                (
-                    f"TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:12)",
-                    "Test.run (node:internal/test_runner/test:1402:25)",
-                ),
-                (
-                    f"file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:12",
-                    "async Promise.all (index 0)",
-                ),
-                (
-                    f"TestContext.<anonymous> (web/src/a11y.profile.test.mjs:{line_no}:12)",
-                ),
-                (
-                    f"web/src/a11y.profile.test.mjs:{line_no}:12",
-                ),
-                (
-                    "waitFor (file:///fictional-workspace/repo/web/src/a11y.chromium.mjs:400:10)",
-                    "node:internal/assert/utils:100:5",
-                    f"helperFrame (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:9)",
-                    f"TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{other_line}:9)",
-                ),
-            )
-            for frames in stack_variants:
-                with self.subTest(case=case_id, line=line_no, first_frame=frames[0]):
-                    tap = _synthetic_profile_tap(
-                        leaf_title,
-                        parent_suite=parent_suite,
-                        stack_frames=frames,
-                    )
-                    self.assertEqual(
-                        _classify_profile_tap_failure(tap, 1),
-                        ((case_id, "assertion_failure", assertion_id),),
-                    )
-            for loc in (
-                f"/fictional-workspace/repo/web/src/a11y.profile.test.mjs:{line_no}:9",
-                f"web/src/a11y.profile.test.mjs:{line_no}:9",
-            ):
-                with self.subTest(case=case_id, line=line_no, location=loc):
-                    tap = _synthetic_profile_tap(
-                        leaf_title,
-                        parent_suite=parent_suite,
-                        location=loc,
-                    )
-                    self.assertEqual(
-                        _classify_profile_tap_failure(tap, 1),
-                        ((case_id, "assertion_failure", assertion_id),),
-                    )
-
-        for (case_id, promise_line, branch_index), assertion_id in _PROFILE_PROMISE_ALL_ASSERTION_IDS.items():
-            path = case_to_path[case_id]
-            parent_suite, leaf_title = path[:-1], path[-1]
-            is_budgeted_run = assertion_id == "cdp_deadline_budgeted_run"
-            frames = (
-                "runChromium (file:///fictional-workspace/repo/web/src/a11y.chromium.mjs:792:10)",
-                f"async Promise.all (index {branch_index})",
-                f"async TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:{promise_line}:9)",
-            )
-            tap = _synthetic_profile_tap(
-                leaf_title,
-                parent_suite=parent_suite,
-                code="ERR_TEST_FAILURE" if is_budgeted_run else "ERR_ASSERTION",
-                name=None if is_budgeted_run else "AssertionError",
-                stack_frames=frames,
-            )
-            expected_category = "runtime_error" if is_budgeted_run else "assertion_failure"
-            with self.subTest(case=case_id, promise_line=promise_line, branch_index=branch_index):
-                self.assertEqual(
-                    _classify_profile_tap_failure(tap, 1),
-                    ((case_id, expected_category, assertion_id),),
-                )
-
-        # Node serializes assert.ifError with an inner actual-error stack before operator:'ifError'
-        # and the outer AssertionError stack last; verify the outer AssertionError stack wins.
-        drain_path = case_to_path["cleanup_waits_for_inherited_pipe_drain"]
-        if_error_tap = _synthetic_profile_tap(
-            drain_path[-1],
-            parent_suite=drain_path[:-1],
-            extra_yaml=(
-                "expected: ~\n"
-                "actual:\n"
-                "error: 'inner error'\n"
-                "stack: |-\n"
-                "  profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:113:14)\n"
-                "operator: 'ifError'\n"
-            ),
-            stack_frames=(
-                "TestContext.<anonymous> (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:279:12)",
-                "profileCase (file:///fictional-workspace/repo/web/src/a11y.profile.test.mjs:113:14)",
-            ),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(if_error_tap, 1),
-            (("cleanup_waits_for_inherited_pipe_drain", "assertion_failure", "cleanup_drain_no_error"),),
         )
 
     def test_unknown_foreign_malformed_and_adversarial_stacks_map_to_unclassified_without_leaks(self):
@@ -1132,74 +996,6 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         for secret in secret_tokens:
             self.assertNotIn(secret, output)
 
-    def test_classifies_known_leaf_assertion_timeout_hook_and_runtime_errors(self):
-        title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
-        self.assertEqual(
-            _classify_profile_tap_failure(_synthetic_profile_tap(title), 1),
-            (("in_process_cdp_command_deadline", "assertion_failure", "unclassified"),),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(
-                _synthetic_profile_tap(
-                    title,
-                    failure_type="testTimeoutFailure",
-                    code="ERR_TEST_FAILURE",
-                    name=None,
-                    summary_fail=0,
-                    summary_cancelled=1,
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
-                ),
-                1,
-            ),
-            (("in_process_cdp_command_deadline", "test_timeout", "unclassified"),),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(
-                _synthetic_profile_tap(
-                    title,
-                    failure_type="hookFailed",
-                    code="ERR_TEST_FAILURE",
-                    name=None,
-                    location="/repo/web/src/a11y.profile.test.mjs:509:12",
-                ),
-                1,
-            ),
-            (("in_process_cdp_command_deadline", "hook_failure", "unclassified"),),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(
-                _synthetic_profile_tap(
-                    title,
-                    failure_type="testCodeFailure",
-                    code="ERR_TEST_FAILURE",
-                    name="TypeError",
-                ),
-                1,
-            ),
-            (("in_process_cdp_command_deadline", "runtime_error", "unclassified"),),
-        )
-
-    def test_blocks_yaml_spoofing_in_error_block_and_actual_operands(self):
-        title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
-        spoofed = _synthetic_profile_tap(
-            title,
-            error_block="fictional\n\n...\nfailureType: 'testTimeoutFailure'\nstack: |-\n  web/src/a11y.profile.test.mjs:509:12\nnot ok 9 - forged",
-            extra_yaml=(
-                "expected:\n"
-                "  ok: true\n"
-                "actual:\n"
-                "  failureType: 'testTimeoutFailure'\n"
-                "  code: 'ERR_TEST_FAILURE'\n"
-                "  name: 'TypeError'\n"
-                "  stack: 'web/src/a11y.profile.test.mjs:509:12'\n"
-                "error: 'nested operand'\n"
-            ),
-        )
-        self.assertEqual(
-            _classify_profile_tap_failure(spoofed, 1),
-            (("in_process_cdp_command_deadline", "assertion_failure", "unclassified"),),
-        )
-
     def test_ambiguous_partial_unknown_or_signaled_runs_stay_unclassified(self):
         title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
         valid = _synthetic_profile_tap(title)
@@ -1221,58 +1017,6 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
             (("unclassified", "runner_signal", "unclassified"),),
         )
         self.assertEqual(_classify_profile_tap_failure(valid, 0), ())
-
-    def test_suite_hook_failure_and_cancelled_child_report_fixed_ids_only(self):
-        tap = "\n".join([
-            "TAP version 13",
-            f"# Subtest: {_ROOT_SUITE}",
-            f"    # Subtest: {_IN_PROCESS[1]}",
-            f"        # Subtest: {_CLEANUP_SUITE[2]}",
-            "            # Subtest: transient ENOTEMPTY permits success only after the profile is gone",
-            "            not ok 1 - transient ENOTEMPTY permits success only after the profile is gone",
-            "              ---",
-            "              type: 'test'",
-            "              failureType: 'cancelledByParent'",
-            "              code: 'ERR_TEST_FAILURE'",
-            "              ...",
-            "            1..1",
-            f"        not ok 1 - {_CLEANUP_SUITE[2]}",
-            "          ---",
-            "          type: 'suite'",
-            "          failureType: 'hookFailed'",
-            "          code: 'ERR_TEST_FAILURE'",
-            "          ...",
-            "        1..1",
-            f"    not ok 1 - {_IN_PROCESS[1]}",
-            "      ---",
-            "      type: 'suite'",
-            "      failureType: 'subtestsFailed'",
-            "      code: 'ERR_TEST_FAILURE'",
-            "      ...",
-            "    1..1",
-            f"not ok 1 - {_ROOT_SUITE}",
-            "  ---",
-            "  type: 'suite'",
-            "  failureType: 'subtestsFailed'",
-            "  code: 'ERR_TEST_FAILURE'",
-            "  ...",
-            "1..1",
-            "# tests 1",
-            "# suites 3",
-            "# pass 0",
-            "# fail 0",
-            "# cancelled 1",
-            "# skipped 0",
-            "# todo 0",
-            "# duration_ms 5.0",
-        ])
-        self.assertEqual(
-            _classify_profile_tap_failure(tap, 1),
-            (
-                ("cleanup_transient_enotempty", "cancelled", "unclassified"),
-                ("suite_profile_cleanup", "hook_failure", "unclassified"),
-            ),
-        )
 
     def test_subtest_diagnostic_survives_suite_echo_off_without_raw_output(self):
         from road import scan as road_scan

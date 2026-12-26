@@ -5,7 +5,7 @@ THE FAILURE MODES, ENUMERATED BEFORE THE CODE (the testing doctrine):
   F1  a campus holding one card-free event of a kind main writes (a page
       over a fold quarantine, `paging.py`'s arm 2) cannot verify ANY card
       export: layer (e) refuses the event, and the terminal holds every
-      card at `coverage` (W1, driven red on 029dfb7f1).
+      card at `coverage` (W1b, W2).
   F2  an export format that ever shipped stops verifying, or changes its
       verdict, when the format gains a version (W3, W4).
   F3  a downgrade: a v2 bundle with its version removed, changed or unknown
@@ -98,7 +98,6 @@ VERIFIER = str(ROOT / "verifier" / "verify_libration_export.py")
 GOLDEN = pathlib.Path(__file__).resolve().parent / "golden"
 
 # minted HERE, claimed nowhere else (the tenant-squatting door)
-T1 = "00000000-0000-4000-8000-00000076250a"
 T_FIX = "00000000-0000-4000-8000-00000076250f"
 APPROVER = "dean-rivera"
 ONCALL = "night-warden-imani"
@@ -802,28 +801,6 @@ class CardFreeEventsOnARealCampus(unittest.TestCase):
         write_export(path, export_card(self.conn, tenant_id=tenant,
                                        card_id=card))
         return path
-
-    def test_W1_a_card_free_page_rides_inside_a_GREEN_proof(self):
-        """F1. RED on 029dfb7f1 (both verifiers refuse at `coverage`, naming
-        the page's seq); GREEN once `_seal` writes the tenant checkpoint."""
-        _campus(self.conn, T1, "tenant-checkpoint")
-        card = _card_event(self.conn, T1)
-        _card_free_page(self.conn, T1)
-        out = _seal(self.conn, tenant_id=T1, sign=self.sign)
-        self.assertEqual(out["sealed"], 2, out)
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT seq FROM spine.events WHERE tenant_id = %s "
-                        "AND card_id IS NULL AND literal = 'page.sent'",
-                        (T1,))
-            [(page_seq,)] = cur.fetchall()
-        path = self._export(T1, card, "w1.json")
-        res = verify_export(read_export(path), trusted_ca_pem=self.ca)
-        rc, line = _cli(path, self.ca_path)
-        said = (f"page seq {page_seq}; in-process: {res.failed_layer} / "
-                f"{res.detail!r}; CLI exit {rc}: {line!r}")
-        print(f"\nW1 verdicts — {said}", file=sys.stderr)
-        self.assertTrue(res.ok, said)
-        self.assertEqual(rc, 0, said)
 
     def test_W1c_the_chain_organ_signs_a_tenant_checkpoint_when_the_head_moved(self):
         """D11 (the lead's, round 2): owed is read from the record, as

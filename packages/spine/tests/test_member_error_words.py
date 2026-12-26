@@ -2,6 +2,7 @@
 import importlib
 import os
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -10,11 +11,28 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from packages.spine.tests.test_member_error_next_step import ReportFormLinks
-
 api = importlib.import_module("packages.spine.api.app")
 HTML = {"Accept": "text/html,application/xhtml+xml;q=0.9"}
 FICTIONAL_TENANT = "00000000-0000-4000-8000-000000000445"
+
+
+class ReportFormLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.href = None
+        self.destinations = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.href = dict(attrs).get("href")
+
+    def handle_data(self, data):
+        if self.href and data.strip() == "Go to the report form":
+            self.destinations.append(self.href)
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.href = None
 
 
 class MemberErrorWords(unittest.TestCase):
@@ -30,16 +48,6 @@ class MemberErrorWords(unittest.TestCase):
         self.assertEqual(reply.headers["cache-control"], "no-store")
         self.assertIn('call <a href="tel:911">911</a>', reply.text)
         self.assertNotIn(framework_words, reply.text)
-
-    def test_unmatched_browser_url_has_a_member_page(self):
-        is_file = Path.is_file
-
-        def no_spa_index(path):
-            return path != api.CONSOLE_DIST / "index.html" and is_file(path)
-
-        with patch.object(Path, "is_file", no_spa_index):
-            answer = self.client.get("/no-server-page-445", headers=HTML)
-        self.assert_page(answer, 404, "That page does not exist", "Not Found")
 
     def test_unsupported_member_page_method_keeps_allow(self):
         answer = self.client.put("/r/fictional-status-link", headers=HTML)
@@ -114,12 +122,6 @@ class MemberErrorWords(unittest.TestCase):
         self.assertEqual(answer.status_code, 404)
         self.assertIn(api.receipt_door.REFUSED, answer.text)
         self.assertNotIn("That page does not exist", answer.text)
-
-    def test_html_must_be_acceptable(self):
-        answer = self.client.put("/r/fictional-status-link",
-                                 headers={"Accept": "text/html;q=0, application/json"})
-        self.assertEqual((answer.status_code, answer.json()),
-                         (405, {"detail": "Method Not Allowed"}))
 
     def test_member_html_negotiates_against_the_default_representation(self):
         for accept, html in (

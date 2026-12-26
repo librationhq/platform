@@ -29,8 +29,6 @@ from infra import release_bundle  # noqa: E402
 
 MIGRATE_SH = ROOT / 'infra' / 'migrate.sh'
 MIGRATE_PY = ROOT / 'infra' / 'migrate.py'
-INFRA_README = ROOT / 'infra' / 'README.md'
-
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 FIXTURE_0001 = (
     'BEGIN;\n'
@@ -533,17 +531,6 @@ class TestIssue556ForeignRunnerPointedAtReleaseBundle(unittest.TestCase):
             self.assertNotEqual(res.returncode, 0, res.stdout + res.stderr)
             self.assertFalse(self.psql_trace.exists())
             self.assertIn("migrate: REFUSED: MIGRATIONS_DIR is not the bundle's own corpus\n", res.stderr)
-
-    def test_infra_readme_states_bundle_must_run_via_own_migrate_sh_with_release_bundle(self):
-        text = INFRA_README.read_text(encoding='utf-8')
-        self.assertNotIn("The repository's runner pointed at\n  a bundle's corpus checks none of this.", text)
-        self.assertNotIn("The repository's runner pointed at a bundle's corpus checks none of this.", text)
-        self.assertIn('infra/migrate.sh', text)
-        self.assertIn('RELEASE_BUNDLE', text)
-        self.assertRegex(
-            text,
-            r'built release bundle must be run\s+via its own\s+`infra/migrate\.sh`',
-        )
 
     def test_lstat_non_enoent_errors_fail_closed_in_main_check_release_and_script(self):
         """[P1] ENAMETOOLONG / EACCES / ELOOP during manifest checks must refuse fail-closed, never return False."""

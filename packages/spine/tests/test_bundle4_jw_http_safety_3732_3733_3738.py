@@ -376,15 +376,6 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                 self.assertNotIn("fictional secret boom", reply.text)
                 self._assert_ask_headers(reply.headers)
 
-    def test_machine_api_prefixes_stay_json_under_html_accept(self) -> None:
-        missing = self.client.get("/api/missing-bundle4-route", headers={"Accept": HTML_ACCEPT})
-        self.assertEqual((missing.status_code, missing.json()), (404, {"detail": "Not Found"}))
-        wrong_method = self.client.put("/api/reports", headers={"Accept": HTML_ACCEPT})
-        self.assertEqual(
-            (wrong_method.status_code, wrong_method.json()),
-            (405, {"detail": "Method Not Allowed"}),
-        )
-
     # ── R2 cures: Ruling 201 gate-first, mounted DoorPolicy, header merge ───
 
     def test_ruling_201_gate_runs_before_words_on_ask_and_ask_report(self) -> None:

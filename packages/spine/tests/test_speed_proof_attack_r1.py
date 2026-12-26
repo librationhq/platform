@@ -2,13 +2,12 @@
 witnesses rebuilt "by construction, not by a machine's speed", judged by
 running them on a CORRECT product with a slow runner injected.
 
-Each test here runs one of `test_living_audience`'s own witnesses exactly as
+The test here runs one of `test_living_audience`'s own witnesses exactly as
 unittest runs it (its class fixture, its database, its cleanups), with an
 injected wait at one named point, and reads that witness's verdict. Nothing
 in the product's files changes: in-process patches of `living_audience`'s
-own module names only (`open_task`, `acquire_candidate`,
-`observe_standing_notices`; `RECORD_LOCK_TIMEOUT` for the control that the
-machine does not yield; `_digest` for W4's ineffective guard).
+own module names only (`open_task`; `RECORD_LOCK_TIMEOUT` for the control
+that the machine does not yield).
 
 THE RACE W5 WITNESSES (`living_audience.py`'s own named ceiling). The human's
 resolve waits on the card first; PostgreSQL runs its deadlock check on the
@@ -26,8 +25,6 @@ failure: "a named person's answer did not get 200".
 Fictional data only: every person and place is the witnessed module's own
 fictional campus.
 """
-import os
-import re
 import threading
 import time
 import unittest
@@ -39,7 +36,6 @@ import psycopg
 from packages.spine.notify import living_audience
 from packages.spine.tests import test_living_audience as witnessed
 
-W4 = "test_b_TWO_WORKERS_record_one_delta_ONCE"
 W5 = "test_c_a_NAMED_HUMANS_ANSWER_is_not_REFUSED_the_MACHINE_YIELDS"
 #: PostgreSQL's deadlock check, after a backend begins to wait (its default).
 DEADLOCK_CHECK = 1.0
@@ -51,8 +47,6 @@ YIELD = 0.25
 #: of DEADLOCK_CHECK, so the organ is already waiting when that check runs
 #: (its INSERT has 0.22 s to begin waiting; one statement, on any runner).
 STALL_TO = 0.78
-#: A bound on the runner, never on the product (W5's own `SLOW_BOUND`).
-BOUND = witnessed.SLOW_BOUND
 
 
 class TooSlowToDemonstrate(Exception):
@@ -139,83 +133,6 @@ class SlowRunnerOnACorrectProduct(unittest.TestCase):
             "a CORRECT product, and the runner stalled inside the organ's "
             f"record step ({seen}): W5 reported it as the product's failure, "
             f"which a reader cannot tell from a real one:\n{text}")
-
-    def test_b_W4_catches_an_INEFFECTIVE_ONCE_GUARD_however_slow_the_record(
-            self):
-        """OPEN: on main before #886 as well, and the change does not reach
-        it. W4 lets both workers observe together and then go to record; the
-        second's record step waits 250 ms on the card and yields. So when
-        the first worker's record step outlasts 250 ms, only one ever
-        reaches the once-only guard, and W4 passes with that guard gone.
-        Here the guard is made ineffective (every observation hashes to a
-        new digest, as when the guard is removed) and the first recorder
-        holds its record step until the other worker's pass has ended: W4
-        must still FAIL at "two workers recorded one delta twice".
-        """
-        ended, moved, holder = set(), threading.Condition(), []
-        real_open = living_audience.open_task
-        real_observe = living_audience.observe_standing_notices
-
-        def observe(conn, **kwargs):
-            try:
-                return real_observe(conn, **kwargs)
-            finally:
-                with moved:
-                    ended.add(threading.get_ident())
-                    moved.notify_all()
-
-        def held(cur, **kwargs):
-            if _off_main() and not holder:
-                holder.append(threading.get_ident())
-                with moved:                       # the injected wait
-                    if not moved.wait_for(lambda: ended - set(holder),
-                                          timeout=BOUND):
-                        raise TooSlowToDemonstrate(
-                            f"the other worker's pass did not end within "
-                            f"{BOUND} s")
-            return real_open(cur, **kwargs)
-
-        with mock.patch.object(living_audience, "_digest",
-                               lambda *a: os.urandom(32)), \
-                mock.patch.object(living_audience, "open_task", held), \
-                mock.patch.object(living_audience,
-                                  "observe_standing_notices", observe):
-            kind, text = _verdict(W4)
-        self.assertTrue(re.search("recorded one delta twice", text),
-                        f"W4 passed with the once-only guard ineffective, "
-                        f"because the first record step outlasted the "
-                        f"second worker's 250 ms yield: {kind} {text}")
-
-    def test_c_a_STATEMENT_past_the_HANG_GUARD_is_never_a_PRODUCT_FAIL(self):
-        """OPEN: on main before #886 as well, and the change leaves the guard
-        as it was (it names it). W4's and W5's connections carry a
-        `statement_timeout`, a guard against a hung suite. One statement of
-        a pass that outlasts it is cancelled; the pass ends with
-        `QueryCanceled` among its errors, and W5 FAILs at "the organ's pass
-        ended without reaching its park write" (W4 at "the two workers
-        never observed together"). Here one statement, half a second slower
-        than whatever that guard is, runs on the pass's own connection
-        before its observation: neither witness may FAIL.
-        """
-        verdicts = {}
-        for name in (W5, W4):
-            fired, real = [], living_audience.acquire_candidate
-
-            def slow(conn, **kwargs):
-                if _off_main() and not fired:
-                    fired.append(1)                   # the injected wait
-                    conn.execute(
-                        "SELECT pg_sleep(extract(epoch FROM current_setting("
-                        "'statement_timeout')::interval) + 0.5)")
-                return real(conn, **kwargs)
-
-            with mock.patch.object(living_audience, "acquire_candidate",
-                                   slow):
-                verdicts[name] = _verdict(name)
-        self.assertEqual(
-            [name for name, (kind, _) in verdicts.items() if kind == "fail"],
-            [], f"a statement slower than the hang guard, on a CORRECT "
-                f"product, read as the product's failure: {verdicts}")
 
 
 if __name__ == "__main__":

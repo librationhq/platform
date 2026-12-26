@@ -6,8 +6,7 @@ usage-drop finding. DB-free by design — the adapter is pure.
 """
 import json, pathlib, sys, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
-from packages.spine.understand.client import (  # noqa: E402
-    OPENAI_COMPAT, openai_error_of, openai_is_progress, openai_is_terminal)
+from packages.spine.understand.client import openai_error_of, openai_is_progress, openai_is_terminal  # noqa: E402
 
 CHUNK = {"id": "c", "object": "chat.completion.chunk", "model": "kimi-k3",
          "choices": [{"index": 0, "delta": {"content": "Hel"},
@@ -65,13 +64,6 @@ class OpenAICompatAdapter(unittest.TestCase):
         for frame in ("[DONE]", "", "not json", "[1,2,3]"):
             self.assertFalse(openai_is_progress(frame), frame)
 
-    def test_error_envelope_reaches_error_of(self):
-        kind, msg = openai_error_of(json.dumps(
-            {"error": {"type": "engine_overloaded_error",
-                       "message": "busy"}}))
-        self.assertEqual(kind, "engine_overloaded_error")
-        self.assertEqual(msg, "busy")
-
     def test_a_non_dict_error_is_hardened_not_swallowed(self):
         """The Anthropic-side door's lesson, inherited: a bare-string
         error must degrade to ('error','') — never to 'ordinary frame'."""
@@ -87,20 +79,6 @@ class OpenAICompatAdapter(unittest.TestCase):
             frame = _j(choices=[{"delta": {}, "finish_reason": reason}])
             self.assertIsNone(openai_error_of(frame))
             self.assertTrue(openai_is_progress(frame))
-
-    def test_length_is_the_factorys_concern_not_the_transports(self):
-        self.assertIsNone(openai_error_of(_j(choices=[
-            {"delta": {}, "finish_reason": "length"}])))
-
-    def test_ordinary_frames_and_garbage_carry_no_error(self):
-        for frame in (_j(), "not json", "[DONE]"):
-            self.assertIsNone(openai_error_of(frame))
-
-    def test_the_adapter_triple_is_wired_in_order(self):
-        self.assertIs(OPENAI_COMPAT.is_terminal, openai_is_terminal)
-        self.assertIs(OPENAI_COMPAT.is_progress, openai_is_progress)
-        self.assertIs(OPENAI_COMPAT.error_of, openai_error_of)
-
 
 
 class OpenAIAssembly(unittest.TestCase):

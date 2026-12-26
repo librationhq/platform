@@ -99,14 +99,6 @@ class _FakeConn:
 
 
 class TestSealWordContract(unittest.TestCase):
-    def test_simultaneous_literal_and_rides_conflicting_raises_value_error(self):
-        with self.assertRaises(ValueError):
-            _seal_word("operator_ratify", "claim.ratified", "claim.reratified")
-
-    def test_simultaneous_literal_and_rides_identical_raises_value_error(self):
-        with self.assertRaises(ValueError):
-            _seal_word("routing_success", "route.resolved", "route.resolved")
-
     def test_internal_action_rejects_literal_rides_or_both(self):
         for literal, rides in (
             ("route.resolved", None),

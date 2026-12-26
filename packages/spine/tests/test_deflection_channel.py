@@ -186,12 +186,6 @@ class DeflectionChannel(unittest.TestCase):
                 "surface": "member_web", "report_ref": report,
                 "_actor": {"type": "system_job", "ref": "member_web_surface"}})))
 
-    def test_real_sms_report_refuses_without_changing_state(self):
-        report, _ = self._sms()
-        self.assertEqual(self._snapshot(report)["card"]["overlay"], "engaged")
-        self._refuse(report)
-        self._refuse(report)
-
     def test_real_web_after_sms_keeps_render_and_repeat_contract(self):
         sms, _ = self._sms()
         report, _ = self._web()

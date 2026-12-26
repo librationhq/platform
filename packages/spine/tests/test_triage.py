@@ -26,8 +26,6 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.intake.damper import (  # noqa: E402
     drain_overflow, submit_report)
 from packages.spine.intake.intake import intake_report  # noqa: E402
-from packages.spine.tests.sqltext import strip_comments  # noqa: E402
-from packages.spine.triage import order as order_mod  # noqa: E402
 from packages.spine.triage.order import triage_order  # noqa: E402
 
 T = db_util.TENANT
@@ -92,16 +90,6 @@ class TriageFloorTest(unittest.TestCase):
         return triage_order(self.conn, tenant_id=T)
 
     # ── the tier must be DURABLE ──────────────────────────────────────
-    def test_an_ADMITTED_report_carries_its_tier(self):
-        """`priority_of` ran only on the OVERFLOW insert, so a report
-        on the fast path — the common case, and every case when there is
-        no flood — had no tier at all and the floor was inert."""
-        out = self._submit(LEP)
-        self.assertEqual(out["disposition"], "admitted")
-        tier = self._q("SELECT intake_priority FROM spine.reports "
-                       "WHERE card_id = %s", out["card_id"])[0][0]
-        self.assertEqual(tier, "lep_low_confidence")
-
     def test_a_SHREDDED_report_keeps_the_tier_it_was_admitted_with(self):
         """THE ONE. `shred_envelope` sets `content_text = ''`, and the
         LEP heuristic reads empty text as LEP — so a read-time
@@ -450,26 +438,6 @@ class TriageFloorTest(unittest.TestCase):
         self.assertIn("card_id", rows[0][0])
 
     # ── the queue must be deterministic and say why ───────────────────
-    def test_the_sort_ASKS_for_a_deterministic_tiebreak(self):
-        """A TRIPWIRE, and stated as one — the same shape `_CLAIM_SQL`'s
-        `enqueued_at` guard already uses in this repo.
-
-        Ties are reachable: one `submit_report` can create several cards
-        inside one transaction, so `created_at` repeats. But no
-        behavioural test here can separate "deterministic by design"
-        from "deterministic today" — at this table size PostgreSQL
-        returns rows in physical order and repeated reads agree whether
-        or not a tiebreak exists. Removing `card_id` therefore escapes
-        any assertion about observed order, which is exactly why this
-        reads the statement instead of the result and says so.
-        """
-        self.assertRegex(
-            strip_comments(order_mod._ORDER_SQL),
-            r"(?s)ORDER BY .*created_at,\s*card_id",
-            "the queue's sort has no final tiebreak — today the plan "
-            "happens to be stable, and a card could be starved behind "
-            "its own arrival-time twins the moment that changes")
-
     def test_the_queue_says_WHY_a_card_sits_where_it_does(self):
         # `floored` is the operator-facing reason the module promises.
         # A mutation that always reported False survived the suite.

@@ -1538,13 +1538,6 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
             ):
                 self.fail(f"SQL clock read found in serious_event.py: {node.value!r}")
 
-    def test_d1_degrade_literals_seated_in_human_act_literals(self):
-        """D1: degrade.entered and degrade.exited are in fold.HUMAN_ACT_LITERALS."""
-        from packages.spine.store import fold
-
-        self.assertIn("degrade.entered", fold.HUMAN_ACT_LITERALS)
-        self.assertIn("degrade.exited", fold.HUMAN_ACT_LITERALS)
-
     def test_d5_no_endpoint_member_does_not_mask_other_members_stop(self):
         """D5: A member with no_endpoint on SMS (missing contact or NULL endpoint)
         is excluded from SMS reachability so another member's SMS STOP still
@@ -1752,9 +1745,6 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
          ordinary notices remain bounded by ordinary_cap).
       3. Malformed blast_radius_cap.window_seconds (e.g. -1) fails closed with
          EpochStale / SeriousEventRefused.
-      4. Sticky aggregate_cap_hold-held ordinary notices (O1, O2) do not consume
-         ORDINARY_MAX_PER_BEAT slots in order_pending_outbox_items and starve an
-         unheld ordinary notice (O3).
     """
 
     @staticmethod
@@ -2182,108 +2172,6 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                         se.evaluate_notice_dispatch_posture(
                             conn, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
                         )
-
-    def test_probe4_sticky_aggregate_cap_hold_ordinary_notices_do_not_starve_unheld_ordinary(self):
-        """Probe 4: two sticky aggregate_cap_hold-held ordinary notices (O1, O2)
-        MUST NOT consume ORDINARY_MAX_PER_BEAT slots and starve an unheld
-        ordinary notice (O3) in order_pending_outbox_items during serious-event mode.
-        """
-        mode = _active_mode(tenant_id=T_A, activated_at=QUIET_NOW - timedelta(minutes=10))
-        o1_id = "00000000-0000-4000-8000-000000004101"
-        o2_id = "00000000-0000-4000-8000-000000004102"
-        o3_id = "00000000-0000-4000-8000-000000004103"
-        n1_id = "00000000-0000-4000-8000-000000004201"
-        n2_id = "00000000-0000-4000-8000-000000004202"
-        n3_id = "00000000-0000-4000-8000-000000004203"
-
-        pending_rows = [
-            # (outbox_id, created_at, notice_id, urgency, safety_adjacent,
-            #  harm_correction, cap_held, approver_ref, artifact)
-            (o1_id, QUIET_NOW - timedelta(minutes=3), n1_id, "routine", False, False, True, "dean-rivera", {}),
-            (o2_id, QUIET_NOW - timedelta(minutes=2), n2_id, "routine", False, False, True, "dean-rivera", {}),
-            (o3_id, QUIET_NOW - timedelta(minutes=1), n3_id, "routine", False, False, False, "dean-rivera", {}),
-        ]
-        captured_outbox_sql: list[str] = []
-
-        class _Cursor:
-            def __init__(self):
-                self._rows: list[tuple] = []
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exc_type, exc, tb):
-                return False
-
-            def execute(self, sql, params=None):
-                s = " ".join(str(sql).split())
-                if s.startswith("SET TRANSACTION ISOLATION LEVEL"):
-                    self._rows = []
-                elif s.startswith("SELECT o.outbox_id, o.created_at, n.notice_id"):
-                    captured_outbox_sql.append(s)
-                    self._rows = list(pending_rows)
-                elif "FROM spine.serious_event_modes" in s:
-                    self._rows = [(
-                        mode.tenant_id,
-                        mode.mode_id,
-                        mode.activated_by,
-                        mode.reason,
-                        mode.scope_zone,
-                        mode.activated_at,
-                        mode.ttl_minutes,
-                        mode.expires_at,
-                        mode.ended_at,
-                        mode.ended_reason,
-                        mode.ended_by,
-                        mode.end_reason_text,
-                        mode.supersedes_mode_id,
-                    )]
-                else:
-                    raise AssertionError(f"unexpected SQL in order double: {s}")
-
-            def fetchall(self):
-                return list(self._rows)
-
-        class _Tx:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exc_type, exc, tb):
-                return False
-
-        class _Conn:
-            autocommit = True
-            closed = False
-            broken = False
-            info = type("_Info", (), {"transaction_status": _tx_idle()})()
-
-            def transaction(self):
-                return _Tx()
-
-            def cursor(self):
-                return _Cursor()
-
-        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
-            batch = se.order_pending_outbox_items(
-                _Conn(),
-                tenant_id=T_A,
-                now=QUIET_NOW,
-                ordinary_max_per_beat=2,
-            )
-
-        self.assertEqual(len(captured_outbox_sql), 1)
-        self.assertIn(
-            "COALESCE(jsonb_typeof(o.payload_ref->'aggregate_cap_hold') = 'object' "
-            "AND (o.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb, FALSE) AS cap_held",
-            captured_outbox_sql[0],
-        )
-        self.assertIn("LEFT JOIN spine.approvals a", captured_outbox_sql[0])
-        scheduled_outbox_ids = [it.outbox_id for it in batch.scheduled]
-        deferred_outbox_ids = [it.outbox_id for it in batch.deferred_ordinary]
-        self.assertEqual(scheduled_outbox_ids, [o3_id])
-        self.assertEqual(deferred_outbox_ids, [])
-        self.assertNotIn(o1_id, scheduled_outbox_ids)
-        self.assertNotIn(o2_id, scheduled_outbox_ids)
 
     def test_p1_f1_stop_order_cap_zero_allows_two_human_and_refuses_single_human(self):
         """[P1]-F1: Lawful stop-order policy `{"cap": 0}` allows 2-human

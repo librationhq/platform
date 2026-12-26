@@ -98,7 +98,7 @@ class TestChildErrorCannotExitParentZero(unittest.TestCase):
                 [sys.executable, "-B", str(driver)],
                 capture_output=True,
                 text=True,
-                timeout=10,
+                timeout=60,
             )
             self.assertNotEqual(ctrl.returncode, 0)
             self.assertIn("fictional probe failed", ctrl.stderr)
@@ -169,7 +169,7 @@ class TestChildErrorCannotExitParentZero(unittest.TestCase):
                         [sys.executable, "-B", str(driver)],
                         capture_output=True,
                         text=True,
-                        timeout=10,
+                        timeout=60,
                     )
                     self.assertNotEqual(
                         proc.returncode,
@@ -177,6 +177,8 @@ class TestChildErrorCannotExitParentZero(unittest.TestCase):
                         f"forged RPC SystemExit({msg_payload!r}) caused harness to exit 0 (green) "
                         f"and skip apply_probe_0002_enrolled_floor.py (stdout={proc.stdout.strip()!r})",
                     )
+                    self.assertIn("SEEN=[]", proc.stdout)  # refused at the forged frame, not by a driver that broke
+                    self.assertIn("invalid probe error RPC payload", proc.stderr)
 
                     # Direct in-process call must also never raise zero-exit SystemExit.
                     try:
@@ -267,7 +269,7 @@ class TestErrorRpcDoesNotDeadlockOnLiveChildThread(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=3.0,
+                    timeout=60,  # ends a hang only: a deadlock is for ever, a slow start is not one
                 )
             except subprocess.TimeoutExpired:
                 hung = True

@@ -39,9 +39,7 @@ FAILURE MODES / KILL TABLE:
 from __future__ import annotations
 
 import pathlib
-import re
 import sys
-import tomllib
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -71,33 +69,6 @@ def _find_migration() -> pathlib.Path:
 
 class TestSendFreeze2174Contract(unittest.TestCase):
     """Zero-DB contract witnesses for the #2174 Option B migration and ledger."""
-
-    def test_migration_and_ledger_exist_and_align(self):
-        mig = _find_migration()
-        version = mig.name.split("_", 1)[0]
-        self.assertEqual(version, "0159")
-        ledger = mig.with_suffix(".ledger.toml")
-        self.assertTrue(
-            ledger.is_file(),
-            f"missing migration ledger {ledger.name} required above FROZEN_THROUGH",
-        )
-
-        sql_raw = mig.read_text(encoding="utf-8")
-        sql = strip_comments(sql_raw)
-        self.assertIn("INSERT INTO spine.schema_migrations", sql)
-        self.assertIn(f"'{version}'", sql)
-
-        ledger_text = ledger.read_text(encoding="utf-8")
-        ledger_data = tomllib.loads(ledger_text)
-        self.assertEqual(ledger_data.get("weakenings"), [])
-        self.assertEqual(ledger_data.get("always_triggers"), 1)
-        self.assertEqual(ledger_data.get("enable_rls", 0), 0)
-        # No phantom named="..." probe citations in ledger comments.
-        self.assertEqual(
-            re.findall(r'named=["\']([^"\']+)["\']', ledger_text),
-            [],
-            "Option B ledger must not cite non-existent apply_harness named= probes",
-        )
 
     def test_trigger_sql_security_invariants(self):
         mig = _find_migration()

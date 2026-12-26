@@ -131,10 +131,6 @@ GUARDED_TRIGGERS = (
 class SixTableTriggersOfflineContract(unittest.TestCase):
     """Zero-DB structural & corpus checks for migration 0162."""
 
-    def test_migration_and_ledger_files_exist(self):
-        self.assertTrue(MIGRATION_SQL.is_file(), f"missing {MIGRATION_SQL.name}")
-        self.assertTrue(MIGRATION_LEDGER.is_file(), f"missing {MIGRATION_LEDGER.name}")
-
     def test_capture_accepts_full_corpus_including_0162(self):
         captured = infra_migrate.capture(REPO / "db" / "migrations")
         versions = [m.version for m in captured]

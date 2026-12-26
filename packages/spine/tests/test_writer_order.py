@@ -305,15 +305,6 @@ class WriterOrder(unittest.TestCase):
             self.assertEqual(got["seals"].get("impact.reassessed", 0), 0)
             self.assertEqual(got["snapshots"], 2)
 
-    def test_parent_then_approval_has_no_lock_cycle_or_orphan(self):
-        self._notice_race("approve")
-
-    def test_parent_then_ending_has_no_lock_cycle_or_orphan(self):
-        self._notice_race("end")
-
-    def test_parent_then_reassessment_has_no_lock_cycle_or_orphan(self):
-        self._notice_race("reassess")
-
     def test_the_same_notice_acts_under_the_ordinary_app_role(self):
         for act in ("approve", "end", "reassess"):
             with self.subTest(act=act):

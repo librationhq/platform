@@ -147,7 +147,11 @@ class TestUnexpectedEofDoesNotDeadlockOnLiveChild(unittest.TestCase):
                             import sys
                             sys.path.insert(0, {str(REPO_ROOT)!r})
                             from db import apply_harness
+                            from road import apply_probes
 
+                            # The child below never exits: how long the runner waits for its exit code only costs time.
+                            assert 0 < apply_probes._CHILD_WAIT_TIMEOUT < 60
+                            apply_probes._CHILD_WAIT_TIMEOUT = 0.05
                             try:
                                 apply_harness.run_migration_probes(lambda _sql: None, {str(folder)!r})
                             except RuntimeError as exc:
@@ -177,7 +181,7 @@ class TestUnexpectedEofDoesNotDeadlockOnLiveChild(unittest.TestCase):
                             ],
                             capture_output=True,
                             text=True,
-                            timeout=3.0,
+                            timeout=60,  # ends a hang only: a deadlock is for ever, a slow start is not one
                         )
                     except subprocess.TimeoutExpired:
                         hung = True

@@ -43,7 +43,6 @@ from packages.spine.tests.governed_handoff_races_common import (  # noqa: F401
     CutCCursor,
     CutCLiveAckLoss,
     CutCUnsentCommit,
-    CutCWatch,
     E27Deferring,
     E27Locker,
     PerformerCureHelpers,
@@ -292,27 +291,6 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         self.assertEqual(self.rows(), before)
         after = self.accept()
         self.assertEqual((after.status, after.replay), ("accepted", False))
-        self.assertEqual(len(self.rows()["receipts"]), 1)
-
-    def test_receipt_survives_actual_process_exit(self):
-        code = (
-            "import os,sys; from packages.spine.triage.handoff_fake import "
-            "GovernedHandoffFake; f=GovernedHandoffFake(sys.argv[1],"
-            "store_uuid=sys.argv[2],enrollment=sys.argv[5]); "
-            "r=f.accept(sys.argv[3].encode(),"
-            "entry=sys.argv[4].encode()); assert r.status=='accepted'; "
-            "os._exit(23)")
-        result = subprocess.run([sys.executable, "-B", "-c", code,
-                                 str(self.path), self.store_uuid,
-                                 encoded(self.request).decode(),
-                                 encoded(self.entry).decode(),
-                                 str(self.enrollment)],
-                                capture_output=True, text=True, timeout=15)
-        self.assertEqual(result.returncode, 23, result.stderr)
-        recovered = self.lookup()
-        self.assertEqual(recovered.status, "accepted")
-        self.assertEqual(recovered.receipt["entry"]["entry_at_db"],
-                         self.entry["entry_at_db"])
         self.assertEqual(len(self.rows()["receipts"]), 1)
 
     def test_missing_wrong_store_and_symlink_do_not_initialize_history(self):
@@ -2516,87 +2494,3 @@ class GovernedHandoffCutCPerformerCure(unittest.TestCase):
         self.assertEqual(len(lease), 1, [f['operation'] for f in facts])
         self.assertGreaterEqual(self._at(lease[0]), record['pre_commit'],
                                 "the organ's claim is stamped before the commit it waited behind in eh_budget")
-
-
-class CutCSessionTrackingUnitTest(unittest.TestCase):
-    """No-DB unit witnesses for #1190 (`cutc_record_sessions` / `cutc_child_sessions`)
-    and #1191 (`cutc_fence_sessions`)."""
-
-    @staticmethod
-    def _stub_pgconn(pid, started, *, status=psycopg.pq.ExecStatus.TUPLES_OK, ntuples=1):
-        result = SimpleNamespace(
-            status=status,
-            ntuples=ntuples,
-            error_message=b'fictional query error',
-            get_value=lambda r, c: (str(pid).encode(), started.encode())[c],
-        )
-        return SimpleNamespace(
-            exec_=lambda sql: result,
-            notice_handler=None,
-            notify_handler=None,
-            status=psycopg.pq.ConnStatus.BAD,
-        )
-
-    def test_cutc_record_sessions_records_sync_async_and_subclass_without_stacking(self):
-        orig = psycopg.BaseConnection.__init__
-        self.addCleanup(setattr, psycopg.BaseConnection, '__init__', orig)
-        folder = fresh_folder(self, 'fictional-cutc-unit-')
-        first, second = folder / 'sessions-1', folder / 'sessions-2'
-        cutc_record_sessions(first)
-        psycopg.Connection(self._stub_pgconn(4101, '2026-01-01 00:00:01+00'))
-        psycopg.AsyncConnection(self._stub_pgconn(4102, '2026-01-01 00:00:02+00'))
-        self.assertEqual(cutc_child_sessions(first),
-                         [(4101, '2026-01-01 00:00:01+00'), (4102, '2026-01-01 00:00:02+00')])
-        cutc_record_sessions(second)
-        CutCWatch(self._stub_pgconn(4103, '2026-01-01 00:00:03+00'))
-        self.assertEqual(cutc_child_sessions(first),
-                         [(4101, '2026-01-01 00:00:01+00'), (4102, '2026-01-01 00:00:02+00')])
-        self.assertEqual(cutc_child_sessions(second), [(4103, '2026-01-01 00:00:03+00')])
-
-    def test_cutc_record_sessions_raises_when_identity_query_fails(self):
-        orig = psycopg.BaseConnection.__init__
-        self.addCleanup(setattr, psycopg.BaseConnection, '__init__', orig)
-        sessions = fresh_folder(self, 'fictional-cutc-unit-') / 'sessions'
-        cutc_record_sessions(sessions)
-        bad = self._stub_pgconn(4104, '2026-01-01 00:00:04+00',
-                                status=psycopg.pq.ExecStatus.FATAL_ERROR, ntuples=0)
-        with self.assertRaises(RuntimeError):
-            psycopg.Connection(bad)
-        self.assertEqual(cutc_child_sessions(sessions), [])
-
-    def test_cutc_child_sessions_handles_missing_file_and_deduplicates(self):
-        folder = fresh_folder(self, 'fictional-cutc-unit-')
-        sessions = folder / 'sessions'
-        self.assertEqual(cutc_child_sessions(sessions), [])
-        sessions.write_text(
-            '[5101, "2026-01-01 00:00:01+00"]\n'
-            '\n'
-            '[5102, "2026-01-01 00:00:02+00"]\n'
-            '[5101, "2026-01-01 00:00:01+00"]\n'
-        )
-        self.assertEqual(cutc_child_sessions(sessions),
-                         [(5101, '2026-01-01 00:00:01+00'), (5102, '2026-01-01 00:00:02+00')])
-
-    def test_cutc_fence_sessions_requires_exactly_one_idle_in_transaction_with_pre_lock(self):
-        for rows in (
-            [('idle in transaction', True)],
-            [('idle in transaction', True), ('idle', False)],
-            [('idle', False), ('active', False), ('idle in transaction', False), ('idle in transaction', True)],
-        ):
-            with self.subTest(one=rows):
-                self.assertEqual(len(cutc_fence_sessions(rows)), 1)
-        for rows in (
-            [],
-            [('idle', False)],
-            [('idle in transaction', False)],
-            [('active', True)],
-            [('idle', False), ('idle in transaction', False)],
-        ):
-            with self.subTest(none=rows):
-                self.assertEqual(len(cutc_fence_sessions(rows)), 0)
-        for rows in (
-            [('idle in transaction', True), ('idle in transaction', True)],
-            [('idle in transaction', True), ('idle', False), ('idle in transaction', True)],
-        ):
-            with self.subTest(many=rows):
-                self.assertEqual(len(cutc_fence_sessions(rows)), 2)

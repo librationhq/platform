@@ -74,8 +74,6 @@ Covers:
       - ``read_artifact()``, ``read_handoffs()``, and ``read_card_handoff()``
         enforce ``_fictional(cur, tenant_id)`` immediately after
         ``assert_session_tenant()``.
-      - ``_RUNTIME_READ`` includes ``NOT EXISTS (SELECT 1 FROM
-        spine.emergency_handoff_heads hd ...)``.
   * Refs #3550 [P1] ``handoff.py`` (``_source_stage`` only):
       - ``_source_stage()`` checks ``staging_quarantine`` for both
         ``redirect.contact_attempted`` and ``redirect.deflection_sealed`` and

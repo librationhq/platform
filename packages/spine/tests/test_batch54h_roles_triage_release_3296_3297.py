@@ -52,7 +52,6 @@ import sys
 import unittest
 import uuid
 from types import SimpleNamespace
-from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -627,50 +626,6 @@ class Roles3296ReadSnapshotTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     call(conn)
                 self.assertEqual(conn.queries, [])
-
-    def test_minimal_fake_and_magicmock_connections_supported(self):
-        class _MinimalCur:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_a):
-                return False
-
-            def execute(self, sql, params=None):
-                self._sql = sql
-
-            def fetchone(self):
-                if "current_tenant" in self._sql:
-                    return (T1,)
-                return (True,)
-
-            def fetchall(self):
-                return [(VALID_ACTOR,)]
-
-        class _MinimalConn:
-            def cursor(self):
-                return _MinimalCur()
-
-        self.assertTrue(
-            roles.holds(
-                _MinimalConn(), tenant_id=T1, handle=VALID_ACTOR, role="approver"
-            )
-        )
-        self.assertEqual(
-            roles.holders(_MinimalConn(), tenant_id=T1, role="approver"),
-            [VALID_ACTOR],
-        )
-
-        # MagicMock conn (like existing serious_event tests) does not crash _read_snapshot
-        mm_cur = mock.MagicMock()
-        mm_cur.__enter__.return_value = mm_cur
-        mm_cur.fetchone.side_effect = [(T1,), (True,)]
-        mm_conn = mock.MagicMock()
-        mm_conn.closed = False
-        mm_conn.cursor.return_value = mm_cur
-        self.assertTrue(
-            roles.holds(mm_conn, tenant_id=T1, handle=VALID_ACTOR, role="approver")
-        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════

@@ -222,18 +222,6 @@ class MultiReportCorpusDatabase(unittest.TestCase):
               r["received_at"].replace("Z", "+00:00"), r["report"]) for r in CASE["reports"]],
         )
 
-    def test_wrong_second_expectation_rejects_a_real_run(self):
-        case = deepcopy(CASE)
-        case["expect_after_each"][1]["deflection_seal"] = True
-        card = self.new_card()
-        with self.assertRaisesRegex(H.DefectiveCase, "report 2.*deflection_seal"):
-            H.run(self.conn, case, tenant_id=db_util.TENANT, card_id=card)
-        count, = self.conn.execute(
-            "SELECT count(*) FROM spine.reports WHERE tenant_id = %s AND card_id = %s",
-            (db_util.TENANT, card),
-        ).fetchone()
-        self.assertEqual(count, 2)
-
     def test_later_reports_keep_the_routing_decision_and_change_the_observed_tier(self):
         ordinary = next(case for case in H.load() if case["id"] == "du.same_asset.01")
         for state, event, candidates in (

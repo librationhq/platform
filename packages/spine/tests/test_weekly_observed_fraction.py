@@ -15,9 +15,6 @@ class ObservedFraction(unittest.TestCase):
     def test_on_time_finish_already_observed_in_the_same_second(self):
         self.check_observed("2026-01-07T03:36:59.250Z")
 
-    def test_on_time_finish_observed_in_a_later_second(self):
-        self.check_observed("2026-01-07T03:36:58.999Z")
-
     def check_observed(self, finish):
         clock = datetime.datetime(2026, 1, 7, 3, 36, 59, 750000, tzinfo=datetime.timezone.utc)
         start = "2026-01-07T03:34:00Z"

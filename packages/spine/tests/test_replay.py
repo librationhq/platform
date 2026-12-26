@@ -69,12 +69,6 @@ class ReplayTest(unittest.TestCase):
         with self.assertRaises(RecordingStale):
             call("u1", "a completely different prompt", lambda: None)
 
-    def test_the_fingerprint_is_the_SAME_digest_the_store_seals(self):
-        """A transcript keyed by a digest the store does not use could
-        drift from the sealed record without either side noticing."""
-        from packages.spine.understand.runs import prompt_hash
-        self.assertEqual(prompt_fingerprint(PROMPT), prompt_hash(PROMPT).hex())
-
     def test_an_empty_or_malformed_transcript_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "t.json"

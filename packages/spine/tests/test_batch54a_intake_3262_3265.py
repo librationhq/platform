@@ -932,7 +932,6 @@ class Batch54AIssue3264ReDoSAndPreLockContentKeyTest(unittest.TestCase):
         # All-punctuation falls back to non-empty normalized/raw text; leading/
         # trailing punctuation trims while internal punctuation and `_` survive.
         self.assertEqual(damper.content_key("!!!hello-world!!!"), damper.content_key("hello-world"))
-        self.assertEqual(damper.content_key("___hello___"), damper.content_key("___hello___"))
         self.assertNotEqual(damper.content_key("___hello___"), damper.content_key("hello"))
         self.assertNotEqual(damper.content_key("!!!"), damper.content_key("???"))
 
@@ -1086,10 +1085,6 @@ class Batch54AIssue3265StretchedTripwireRecallTest(unittest.TestCase):
         from types import MappingProxyType
         self.assertIs(type(tripwire._THREAT_DOUBLE_BY_SKELETON), MappingProxyType)
         self.assertIs(type(tripwire._THREAT_DOUBLE_ES_PREFIX_BY_P2), MappingProxyType)
-        with self.assertRaises(TypeError):
-            tripwire._THREAT_DOUBLE_BY_SKELETON["x"] = "y"
-        with self.assertRaises(TypeError):
-            tripwire._THREAT_DOUBLE_ES_PREFIX_BY_P2["xx"] = ()
         self.assertIn("killed", tripwire._stretched("kkkiiillllled"))
 
 

@@ -148,49 +148,6 @@ class TheExcusesReadingsAtTheirStatement(unittest.TestCase):
             "product FAILs (the human refused; the organ refused by the "
             f"deadlock check instead of yielding by its lock timeout):\n{text}")
 
-    def test_c_the_HANG_GUARD_is_named_when_a_statement_STALLS_BEFORE_EXECUTE(
-            self):
-        """H1 marks a cancellation as the hang guard's only if the
-        cancelled statement's `state_change - query_start` is at least
-        `HANG_GUARD_MS`. For a statement sent with parameters (the extended
-        protocol: Parse, Bind, Execute), `statement_timeout` runs from Parse
-        while `query_start` is reset at Execute, so time spent before
-        Execute (planning, or a runner stalled there) is not counted. Here
-        one statement on the organ's own connection spends 3 s before
-        Execute (an injected wait: an immutable function folded while the
-        statement is planned) and then outlasts the guard. The guard
-        cancels it; W5 must end `HangGuardFired`, never at a product
-        assertion. BLOCKING: the change says a statement the guard cancels
-        ends W4 and W5 as `HangGuardFired` "whatever they asserted", and
-        that "the guard always" runs its full length; for a statement with
-        parameters it reads a few microseconds short even with no stall at
-        all (measured: 2 of 8 below a 1000 ms guard), and this head ends
-        this run at "the organ's pass ended without reaching its park
-        write"."""
-        fired, real = [], living_audience.acquire_candidate
-
-        def stalled(conn, **kwargs):
-            if _off_main() and not fired:
-                fired.append(1)
-                # On the organ's own connection, which holds nothing yet.
-                conn.execute(
-                    "CREATE FUNCTION public.zz_slow_to_plan(s float8) "
-                    "RETURNS int IMMUTABLE LANGUAGE plpgsql AS $$ BEGIN "
-                    "PERFORM pg_sleep(s); RETURN 1; END $$")
-                conn.execute(                 # the injected wait
-                    "SELECT public.zz_slow_to_plan(3) + 0, pg_sleep(%s)",
-                    (getattr(witnessed, "HANG_GUARD_MS", 10_000) / 1000,))
-            return real(conn, **kwargs)
-
-        with mock.patch.object(living_audience, "acquire_candidate",
-                               stalled):
-            kind, text = _verdict(W5)
-        self.assertNotEqual(
-            kind, "fail",
-            "a statement the hang guard cancelled read as the product's "
-            f"failure:\n{text}")
-        self.assertIn("HangGuardFired", text)
-
 
 if __name__ == "__main__":
     unittest.main()

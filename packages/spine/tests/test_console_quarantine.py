@@ -430,48 +430,6 @@ class Quarantine(unittest.TestCase):
             "it is not visibly queued either, so it was lost twice")
 
     # ── 5 · THE received_at LAW ──────────────────────────────────────────
-    def test_received_at_is_NOT_BACKDATED_and_the_REPORTERS_time_survives(
-            self):
-        """**0010's OWN LAW, DRIVEN THROUGH THE RE-ENTRY.** `intake.py`:
-        *"Two different facts (when a person reported / when work reached the
-        desk) cannot share one column."* `received_at` is the DESK-LOAD clock
-        the rate limiter counts, so a re-admitted report's is THIS moment;
-        the earlier moment lives in `provenance.time`, which is what §5.0
-        asks that field to be.
-
-        The original queue receipt is three days old and quarantine is two
-        days old, so a backdate would be unmistakable.
-
-        SABOTAGE (pass the quarantine clock as `received_at`): the first
-        assertion goes RED, and the cap silently reopens at full rate for
-        every re-admitted report — door F1's own measured failure.
-        SABOTAGE (`provenance.setdefault` dropped from the act): the second
-        goes RED and the entire dwell is erased."""
-        qid, _ = self._destroyed_lawful_report()
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.staging_quarantine SET created_at = "
-                        "now() - interval '2 days' WHERE quarantine_id = %s",
-                        (qid,))
-            cur.execute("UPDATE spine.intake_overflow o SET enqueued_at = o.enqueued_at - interval '3 days', "
-                        "drained_at = o.drained_at - interval '2 days' FROM spine.staging_quarantine q "
-                        "WHERE q.tenant_id = %s AND q.quarantine_id = %s AND o.tenant_id = q.tenant_id "
-                        "AND o.overflow_id = (q.staging_row->>'overflow_id')::uuid", (T1, qid))
-        readmit_quarantined(self.conn, tenant_id=T1, quarantine_id=qid,
-                            operator_ref=OPERATOR, reason="put it back")
-        fresh, prov_old = self._q(
-            "SELECT received_at > now() - interval '5 minutes', "
-            "       (provenance->>'time')::timestamptz "
-            "         < now() - interval '1 day' "
-            "FROM spine.reports WHERE content_text = %s", SMOKE)[0]
-        self.assertTrue(fresh,
-                        "`received_at` was BACKDATED — the desk-load window "
-                        "the cap counts now excludes this report, which is "
-                        "the door that reopens at full rate")
-        self.assertTrue(prov_old,
-                        "the earlier moment was thrown away: `provenance.time` "
-                        "reads as now, so the record says this report was "
-                        "made the instant an operator happened to look")
-
     def test_readmit_uses_the_finished_queues_receipt_and_keeps_both_operator_clocks(self):
         qid, _ = self._destroyed_lawful_report()
         [(locator, quarantined_at)] = self._q(

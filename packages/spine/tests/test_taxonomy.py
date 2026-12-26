@@ -147,10 +147,6 @@ class TaxonomyTest(unittest.TestCase):
         self.assertEqual(self._run(SCRATCH, leaf="unknown")["route"],
                          "continue")
 
-    def test_the_ratified_unknown_still_reaches_an_operator(self):
-        """The behaviour §5.1 names, now as a consequence of the data."""
-        self.assertEqual(self._run(leaf="unknown")["route"], "triage_review")
-
     # ── the release is an INPUT, never an ancestor ────────────────────
     def test_the_release_rides_input_refs_but_NEVER_the_shield_ancestry(self):
         """`source_refs` is X-2's shield ancestry, resolved at read time

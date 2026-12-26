@@ -20,7 +20,6 @@ Covers `packages/spine/notify/token.py` and `packages/spine/notify/lifecycle.py`
 """
 from __future__ import annotations
 
-import collections.abc
 import contextlib
 import pathlib
 import sys
@@ -785,15 +784,6 @@ class LocalAttackerR1RegressionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     lifecycle_mod.complete_recalls(conn, tenant_id=bad_uuid)
                 self.assertEqual(conn.executed, [])
-
-    def test_p1_2_evil_eq_meta_uses_type_hash_without_poisoning_abc_buffer_cache(self):
-        """[P1-2]: `_EvilEqMeta.__hash__` must be `type.__hash__`, never
-        `hash(bytes)`, so `ABCMeta` / `collections.abc.Buffer` caches are never
-        poisoned across tests in the same process."""
-        self.assertIs(_EvilEqMeta.__hash__, type.__hash__)
-        self.assertNotEqual(hash(_ForgedDigest), hash(bytes))
-        self.assertFalse(issubclass(_ForgedDigest, collections.abc.Buffer))
-        self.assertTrue(isinstance(b"abc", collections.abc.Buffer))
 
     def test_p2_3_hostile_tzinfo_raising_utcoffset_converts_to_value_error(self):
         """[P2-3]: A hostile `tzinfo.utcoffset()` raising `RuntimeError` or

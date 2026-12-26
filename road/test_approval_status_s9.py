@@ -2,12 +2,12 @@
 
 Standard library only; runs on Python 3.12 and Python 3.14.
 """
+import functools
 import hashlib
 import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,6 +15,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import approval_status  # noqa: E402
+import clocks  # noqa: E402
 
 SHA = "a" * 40
 MAIN_SHA = "b" * 40
@@ -988,38 +989,43 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
                     self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
 
     def test_linear_time_scaling_under_adversarial_stress(self):
+        """Each text costs in proportion to its length, whole or in pieces, and little CPU (road/clocks.py)."""
         base = _sample_approval_record()
-        payloads = {
-            "nested_brackets_8k": base + ("[" * 8000) + "x" + ("]" * 8000) + "\n",
-            "backslashes_8k": base + ("\\" * 8000) + "x\n",
-            "clean_links_2k": base + ("[a](https://example.com) " * 2000) + "\n",
-            "deep_quotes_8k": base + ("> " * 4000) + "note\n",
-            "email_autolink_at_16k": base + "<0" + ("@" * 16000) + "\n",
-            "backtick_pairs_4k": base + ("` " * 4000) + "\n",
-            "backticks_1_2_balanced_4k": base + ("`a``b` " * 2000) + "\n",
-            "backticks_2_1_balanced_4k": base + ("``a`b`` " * 2000) + "\n",
+        granted = {
+            "nested_brackets": (8000, lambda n: ("[" * n) + "x" + ("]" * n)),
+            "backslashes": (8000, lambda n: ("\\" * n) + "x"),
+            "clean_links": (2000, lambda n: "[a](https://example.com) " * n),
+            "deep_quotes": (4000, lambda n: ("> " * n) + "note"),
+            "email_autolink_at": (16000, lambda n: "<0" + ("@" * n)),
+            "backtick_pairs": (4000, lambda n: "` " * n),
+            "backticks_1_2_balanced": (2000, lambda n: "`a``b` " * n),
+            "backticks_2_1_balanced": (2000, lambda n: "``a`b`` " * n),
+            "one_long_word": (16000, lambda n: "a" * n),
         }
-        for name, text in payloads.items():
-            with self.subTest(stress=name):
-                t0 = time.monotonic()
-                ans, disp = approval_status.read_record(text, SHA)
-                elapsed = time.monotonic() - t0
-                self.assertEqual((ans, disp), ("GRANTED", "Approver Session"))
-                self.assertLess(elapsed, 0.5, f"{name} took {elapsed:.3f}s")
-        t0 = time.monotonic()
-        with self.assertRaises(ValueError):
-            approval_status.read_record(base + "$" + ("a" * 16000) + "\n", SHA)
-        self.assertLess(time.monotonic() - t0, 0.5)
-        t0 = time.monotonic()
-        with self.assertRaises(ValueError):
-            approval_status.read_record(base + ("`a" * 4001) + "\n", SHA)
-        self.assertLess(time.monotonic() - t0, 0.5)
-        t0 = time.monotonic()
-        _ = approval_status.name_of("](" * 4000)
-        self.assertLess(time.monotonic() - t0, 0.5)
-        t0 = time.monotonic()
-        _ = approval_status.name_of("".join(("`" * ((i % 7) + 1)) + "a" for i in range(4000)))
-        self.assertLess(time.monotonic() - t0, 0.5)
+        refused = {
+            "dollar_and_a_long_word": (16000, lambda n: "$" + ("a" * n)),
+            "odd_backticks": (4000, lambda n: "`a" * (n | 1)),
+        }
+
+        def read(text, answers):
+            def call():
+                try:
+                    got = approval_status.read_record(text, SHA)
+                except ValueError:
+                    got = "refused"
+                self.assertEqual(got, answers)
+            return call
+
+        for answers, payloads in ((("GRANTED", "Approver Session"), granted), ("refused", refused)):
+            for name, (size, text) in payloads.items():
+                with self.subTest(stress=name):
+                    clocks.check_growth(self, lambda n: read(base + text(n) + "\n", answers), size, name)
+        for name, text in (
+            ("link_openings", lambda n: "](" * n),
+            ("mixed_backtick_runs", lambda n: "".join(("`" * ((i % 7) + 1)) + "a" for i in range(n))),
+        ):
+            with self.subTest(name_of=name):
+                clocks.check_growth(self, lambda n: functools.partial(approval_status.name_of, text(n)), 4000, name)
 
     def test_unicode_full_repertoire_fold_is_deterministic(self):
         self.assertEqual(approval_status._fold_d146("\uff21PPROVAL:"), "approval:")

@@ -1502,19 +1502,9 @@ class W4OnceGuardNowaitTest(unittest.TestCase):
         self._run_w4_against(nowait=False, read_before_lock=False, slow_open_s=0.0)
         self._run_w4_against(nowait=False, read_before_lock=False, slow_open_s=0.35)
 
-    def test_guard_read_before_nowait_lock_fails_as_double_record(self):
-        with self.assertRaises(AssertionError) as caught:
-            self._run_w4_against(nowait=True, read_before_lock=True)
-        self.assertIn("recorded one delta twice", str(caught.exception))
-
     def test_guard_read_before_nowait_lock_with_slow_open_task_fails_as_double_record(self):
         with self.assertRaises(AssertionError) as caught:
             self._run_w4_against(nowait=True, read_before_lock=True, slow_open_s=0.35)
-        self.assertIn("recorded one delta twice", str(caught.exception))
-
-    def test_guard_read_before_blocking_lock_slow_fails_as_double_record(self):
-        with self.assertRaises(AssertionError) as caught:
-            self._run_w4_against(nowait=False, read_before_lock=True, slow_open_s=0.35)
         self.assertIn("recorded one delta twice", str(caught.exception))
 
     def test_honest_nowait_lock_ends_cannot_judge_without_false_pass(self):

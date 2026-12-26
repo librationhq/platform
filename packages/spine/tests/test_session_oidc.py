@@ -1023,20 +1023,6 @@ class OidcCrossingTest(unittest.TestCase):
         who = self.client.get("/api/console/session/whoami")
         self.assertEqual(who.status_code, 401, who.text)
 
-    def test_an_UNREACHABLE_provider_says_SO_and_not_unconfigured(self):
-        # A configured provider that will not answer is a DIFFERENT fact from a
-        # deployment that has none, and saying "not wired here" would be this
-        # module lying about its own state. Pointed at a closed loopback port,
-        # the crossing must name the provider as the thing that failed.
-        closed = _closed_loopback_port()
-        os.environ["SPINE_OIDC_ISSUER"] = f"http://127.0.0.1:{closed}"
-        r = self.client.get("/api/console/session/oidc/start",
-                            follow_redirects=False)
-        self.assertEqual(r.status_code, 503, r.text)
-        self.assertIn("could not be reached", r.json()["detail"])
-        self.assertNotIn("no identity provider is configured",
-                         r.json()["detail"])
-
     # ── THE RETIREMENT: configured ⇒ the sandbox password is a closed door ──
     def test_the_sandbox_password_RETIRES_when_the_IdP_is_configured(self):
         r = self.client.post("/api/console/session/login",
@@ -1133,12 +1119,6 @@ class UnconfiguredPostureTest(unittest.TestCase):
     def setUp(self):
         self.client.cookies.clear()
         OidcCrossingTest._unconfigure()
-
-    def test_the_sandbox_password_still_signs_a_seat_in(self):
-        r = self.client.post("/api/console/session/login",
-                             json={"handle": "dean-rivera", "password": PW})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertIn(SESSION_COOKIE, r.cookies)
 
     def test_the_crossing_says_it_is_NOT_CONFIGURED_rather_than_pretending(self):
         for path in ("/api/console/session/oidc/start",

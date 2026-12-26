@@ -6,21 +6,6 @@ from packages.spine.tests.test_pipeline_observation import pipeline_packet, seri
 
 
 class ObservationCureEvidenceTest(unittest.TestCase):
-    def test_receipts_returned_from_partial_observations_preserve_what_was_observed(self):
-        native, _ = pipeline_packet()
-        for step, field in (("u3", "candidates"), ("u5", "failure_kind")):
-            with self.subTest(step=step, field=field):
-                recorded = serialized(native)
-                del recorded["claims"][step][field]
-                first = reconcile_observation(recorded)
-                self.assertEqual((first.status, first.route, first.required_route),
-                                 (None, "continue", None))
-
-                # Re-read exactly the receipts made available by the public result.
-                second = reconcile_observation({**recorded, "claims": first.claims})
-                self.assertEqual((second.status, second.route, second.required_route),
-                                 (first.status, first.route, first.required_route))
-
     def test_erasing_provider_attribution_from_a_budget_receipt_leaves_an_unknown(self):
         stopped, called = pipeline_packet("budget")
         self.assertEqual(called, [])

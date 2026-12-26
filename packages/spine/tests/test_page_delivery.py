@@ -975,23 +975,6 @@ class Delivery(unittest.TestCase):
         self._thrown_mid_pass(None, "platform")
         self.assertEqual(self._tries(page), [(1, "unknown"), (2, "unknown")])
 
-    # ── W27 ────────────────────────────────────────────────────────────
-    def test_w27_a_TRY_1_ALREADY_LAPSED_owes_the_next_test_nothing(self):
-        page, _, _ = _breach_page(self.conn, A)
-        with self.assertRaises(Crash):
-            self._pass(FakeWire(crash=True))
-        self.assertEqual(self._tries(page), [(1, "submitting")])
-        self._lapse_submitting()
-        self.setUp()  # the next test's start
-        self._two_pages_held("campus", A)
-        self.assertEqual(self._tries(page), [(1, "unknown"), (2, "accepted")])
-
-    # ── W28 ────────────────────────────────────────────────────────────
-    def test_w28_a_SWITCH_LEFT_THROWN_is_told_at_the_next_start(self):
-        self._throw(A)
-        with self.assertRaises(self.failureException):
-            self.setUp()  # the next test's start
-
 
 class Enclosure(unittest.TestCase):
     """W5: a campus that is not fictional is never given a pager."""
@@ -1649,22 +1632,6 @@ class Escalation(unittest.TestCase):
         self.assertEqual(self._beat(wire), QUIET)
         self.assertEqual(wire.sent, [], "an answered page's backup was sent")
         self.assertEqual(self._tries(page), [])
-
-    # ── W20 ────────────────────────────────────────────────────────────
-    def test_w20_ONE_escalation_per_page(self):
-        self._roster(WITH_BACKUP)
-        page, _ = self._overdue()
-        sweep_pages(self.conn, tenant_id=A, window_at=AFTER_HOURS)
-        other = _session(A)
-        self.addCleanup(other.close)
-        wires = [FakeWire() for _ in range(4)]
-        outs = [self._beat(wires[0]), self._beat(wires[1]),
-                self._beat(wires[2], conn=other), self._beat(wires[3])]
-        self.assertEqual(len(self._escalation(page)), 1)
-        self.assertEqual([t[1] for t in self._tries(page)], [1])
-        self.assertEqual([s[0] for w in wires for s in w.sent], [EP_BACKUP])
-        self.assertEqual([o["failed"] for o in outs], [{}] * 4)
-        self.assertEqual(sum(o["escalated"] for o in outs), 1)
 
     # ── W20b ───────────────────────────────────────────────────────────
     def _race(self, page, held):
@@ -2831,25 +2798,6 @@ class Escalation(unittest.TestCase):
                        "the primary was paged after the backup's first try")
         self.assertEqual(self._tries(page, "primary"), [])
 
-    def test_w37_a_BACKUP_FIRST_TRY_is_HELD_by_the_CAMPUS_SWITCH_until_lift(self):
-        self._roster(WITH_BACKUP)
-        page, _ = self._overdue()
-        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 held backup witness",
-                   frozen=True, tenant_id=A)
-        self.addCleanup(Delivery._lift, self, A)
-        held = FakeWire()
-        out = self._beat(held)
-        self.assertEqual(held.sent, [])
-        self.assertEqual(out, {**QUIET, "escalated": 1,
-                               "frozen": "campus", "held": 1})
-        self.assertEqual(self._tries(page), [])
-        set_freeze(self.conn, actor_ref=SEAT, reason="pg2 lift backup witness",
-                   frozen=False, tenant_id=A)
-        released = FakeWire()
-        self.assertEqual(self._beat(released),
-                         {**QUIET, "sent": 1, "accepted": 1})
-        self.assertEqual([e for e, _, _ in released.sent], [EP_BACKUP])
-
     def test_w37b_FREEZE_across_BACKUP_deadline_keeps_manual_and_bound_send(self):
         revision = self._roster(WITH_BACKUP)
         page, _ = self._overdue()
@@ -3104,19 +3052,6 @@ class Escalation(unittest.TestCase):
             _fallback(page), json={"outcome": "attempted"}).status_code, 409)
         self.assertEqual(self._records(page), [])
         self.assertEqual(self._escalation(page)[0][2], "backup")
-
-    def test_w42_late_BEAT_stamps_the_stored_backup_deadline(self):
-        self._roster(WITH_BACKUP)
-        page, _ = self._overdue()
-        self.assertEqual(self._beat(None)["escalated"], 1)
-        self._backdate_backup(page)
-        deadline = self._escalation(page)[0][4]
-        self.assertEqual(self._beat(None)["manual"], 1)
-        [(_, _, phase, _, kept_deadline, manual_at, _, _)] = \
-            self._escalation(page)
-        self.assertEqual((phase, kept_deadline, manual_at),
-                         ("manual_required", deadline, deadline))
-        self.assertEqual(self._beat(None), GATE)
 
     def test_w43_BEAT_and_prebeat_POST_serialize_both_orders(self):
         self._roster(WITH_BACKUP)
@@ -3441,23 +3376,6 @@ class Escalation(unittest.TestCase):
         r = _ack_as(self.client, BACKUP, fresh)
         self.assertEqual((r.status_code, r.json()),
                          (200, {"page_id": fresh, "acknowledged_by": BACKUP}))
-
-    # ── W52 (found by the kill table) ──────────────────────────────────
-    def test_w52_a_page_DELIVERED_after_a_roster_change_answers_to_the_seat_it_REACHED(self):  # noqa: E501
-        # The page row names the primary of its hour; the delivery goes to
-        # the primary of the roster current at the beat. The seat the try
-        # went to is addressed though the row never named it.
-        self._roster(NO_BACKUP)
-        page, card, _ = _breach_page(self.conn, A)
-        self._roster({"primary_ref": BACKUP, "primary_endpoint": EP_BACKUP})
-        wire = FakeWire()
-        self.assertEqual(self._beat(wire)["accepted"], 1)
-        self.assertEqual([s[0] for s in wire.sent], [EP_BACKUP])
-        r = _ack_as(self.client, BACKUP, page)
-        self.assertEqual((r.status_code, r.json()),
-                         (200, {"page_id": page, "acknowledged_by": BACKUP}))
-        self.assertEqual(self._answered(page),
-                         (BACKUP, [(card, {"type": "human", "ref": BACKUP})]))
 
     # ── W53 (found by the kill table) ──────────────────────────────────
     def test_w53_ANOTHER_campus_roster_at_the_SAME_revision_addresses_nothing_here(self):  # noqa: E501

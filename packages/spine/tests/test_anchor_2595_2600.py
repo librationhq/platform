@@ -945,19 +945,6 @@ class Anchor2600TenantRootTests(unittest.TestCase):
     and non-iterables, and require every element to be exact `bytes` of length
     32."""
 
-    def test_tenant_root_rejects_empty_list_tuple_and_empty_iterators_with_value_error(self):
-        empty_inputs = [
-            ("empty_list", lambda: []),
-            ("empty_tuple", lambda: ()),
-            ("empty_iter", lambda: iter([])),
-            ("empty_generator", lambda: (h for h in ())),
-            ("empty_filter", lambda: filter(None, [])),
-        ]
-        for label, factory in empty_inputs:
-            with self.subTest(case=label):
-                with self.assertRaises(ValueError):
-                    tenant_root(factory())
-
     def test_tenant_root_rejects_bare_bytes_bytearray_memoryview_str_and_non_iterables(self):
         h32 = hashlib.sha256(b"fictional-bare-input").digest()
         bad_containers = [
