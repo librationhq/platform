@@ -126,7 +126,8 @@ from packages.spine.pii import addresses_a_person, non_fictional_pii
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import Overlay
 from packages.spine.understand.contracts import (
-    CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
+    CLAIM_TYPES, STEPS, Abstained, U4Urgency, is_not_a_group,
+    person_implicating,
 )
 from packages.spine.understand.pipeline import (
     ProviderHealth, ROUNDS, STEPS_WITHOUT_AN_INPUT, _gated, _structurally_skipped,
@@ -952,104 +953,10 @@ def _validate_constraints(case: dict) -> None:
 #     zero cases too. NOT where rule 4 landed: `u6.missing` is authored
 #     by **33** cases and merely never violated, which is a different
 #     kind of quiet and the two should not be quoted as one.
-#   * ~~**`u8`'s TELEPHONE-NUMBER CLAUSE — AN OPEN HOLE, NAMED WITH ITS
-#     MEASUREMENTS** (⟢ 2026-08-30, the corpus-cure door). His U8
-#     sentence forbids three things and rule 6 below enforces TWO. The
-#     third — *"no telephone numbers"* — is not structurally decidable,
-#     which is the line the CAN paragraph above draws: whether
-#     `'5550142'` is a telephone number or a room block or an asset tag
-#     is a READING of a string. **MEASURED, and these walk straight
-#     through with no declared abstention needed:** `'+15550142'`,
-#     `'5550142'` and `'+1 555 0142'` are ACCEPTED by
-#     `contracts.U8ImpactHypothesis._groups_are_not_people`, SILENT
-#     under rule 6, and pass `validate()` WHOLE. … The obvious widening —
-#     red a name carrying seven or more digits — was hunted for false
-#     positives and found them, in this corpus's own domain … So
-#     the same doctrine rule 3 states applies here: a rule that guessed
-#     at SHAPE would red on a plain-words group the day a campus named
-#     one with digits in it. It is not built, it is named here …~~
-#     **⟢ 2026-08-30, THE CURE ROUND: THE DECLARED HOLE IS WITHDRAWN.
-#     ALL THREE MEASURED NAMES NOW RED, AND THE ENTRY IS REWRITTEN TO
-#     THE RESIDUE THAT IS ACTUALLY LEFT.** Three sentences of it were
-#     wrong and one was right.
-#
-#     **WRONG (the door's M1): the trilemma is a FALSE DILEMMA.**
-#     Whether `'5550142'` is a telephone number, a room block or an
-#     asset tag is indeed a reading — and the guard never has to make
-#     it, because **all three horns are unlawful as a group name under
-#     ONE sentence of his**: *"CATEGORIES OF PEOPLE, NEVER PEOPLE"*, in
-#     *"Plain words only"*, with *"Identifiers belong in
-#     affected_entities"*. A room block and an asset tag are
-#     identifiers, and his turn gives them a different field.
-#
-#     **WRONG (the door's M1): rule 3's doctrine does not transfer.**
-#     Rule 3 stays silent because a rule guessing at identifier SHAPE
-#     would red on a PLAIN-WORDS value ("the west entrance at Aspen
-#     Hall"). The predicate adopted — *no alphabetic character at all* —
-#     **cannot red on a plain-words value by construction**: a value
-#     with a word in it has a letter in it. Measured over 20,000 fuzzed
-#     names, every string it newly reds carries zero alphabetic
-#     characters. Rule 3's ground is a false positive this predicate
-#     cannot produce. **(⟢ 2026-08-30, THE CURE ROUND FOUR, the door's
-#     LOW: THIS FILE FUZZES AT THREE SIZES AND A READER CAN CONFLATE
-#     THEM, so each now names its own subject. 20,000 HERE — rule 3's
-#     ground; **this file does not record the alphabet that run used,
-#     and it is not inferred from a sibling's, which is the door's M1
-#     shape at small scale.** 20,000 again at `_groups_are_not_people`
-#     — the rule-against-contract divergence, over
-#     `[a-z0-9-@ .二住سكان한글]`, recorded there. 200,000 in rule 6's
-#     third leg below — the leg's own predicate. Each size is right for
-#     its own subject and none is a re-run of another; they are not
-#     comparable and nothing here treats them as one number.)**
-#
-#     **WRONG (the door's H3): the four counterexamples are NOT in this
-#     corpus and the sentence said they were found in it.** Re-derived
-#     today: **0 of 179 cases author `suggested_recipient_groups` at
-#     all**, and the strings "rooms 1201", "bays", "units 101" and
-#     "shifts 0700" occur ZERO times across the 13 files. ~~The only
-#     digit-bearing place words any of the 179 CASES carries are
-#     `level 2` (×2), `level 3` (×1) and `floor 12` (×1)~~ **⟢
-#     2026-08-30, THE CURE ROUND THREE (the door's L2): `floor 12` IS
-#     NOT A PLACE WORD, AND THE TRUE COUNT IS THREE.** Re-derived over
-#     every string and key of all 179 cases: `level 2` (×2 —
-#     `ds.silence.urgent.01`, `tw.notbreathing.02`) and `level 3` (×1 —
-#     `ds2.silence.urgent.01`), **all three in a case's REPORT**, each
-#     naming a storey somebody is standing on. The fourth match,
-#     `floor 12` in `ub.safety.raise.01`'s NOTE, reads *"a ratified U4
-#     stratum (floor 12) that stood at ZERO cases"* — a ratified
-#     STRATUM FLOOR in build prose, the same word in the same sense as
-#     `floor 16`, which the struck sentence had already separated out
-#     for exactly that reason and then failed to apply to its own
-#     neighbour one clause earlier. **The scan was right and the
-#     arithmetic was right; the CATEGORY was wrong** — a regex for a
-#     place word cannot tell a storey from a quota, and this one did
-#     not. (`floor 16` remains on disk only in FILE-LEVEL header notes,
-#     which is what that carve-out correctly said.) **They are
-#     CONSTRUCTED — plausible of this domain, and that is not the same
-#     claim as attested.** The half that is exact stays exact and was
-#     re-driven: all four are genuinely ACCEPTED by
-#     `_groups_are_not_people`, pass `validate()` whole, and carry
-#     8 · 8 · 9 · 8 digits — so the naive `≥7 digits` widening really
-#     would have redded all four, and the round was right to refuse it.
-#
-#     **RIGHT, and kept: the naive widening was a false-positive
-#     machine.** What the round missed is that the clause one line
-#     above it in its own anchor tuple needed no digit heuristic at all.
-#     Rule 6 now carries it; the three names above RED under *"Plain
-#     words only"*, never under a telephone reading.
-#
-#     **WHAT IS ACTUALLY LEFT, which is the honest size of this entry:**
-#     a telephone number sitting AMONG WORDS. `'call 5550142'`,
-#     `'residents on 5550142'`, `'text 555 0142'` and `'x5550142'` are
-#     accepted by the contract, silent under rule 6, and pass
-#     `validate()` whole — driven, in `test_corpus`, so the next reader
-#     meets the residue rather than a door. THAT is not structurally
-#     decidable, and it is the CAN paragraph's line: telling a phone
-#     number from a room range inside a sentence of plain words is a
-#     reading. Two neighbours of the same size are named with it and
-#     are equally unreached: *"NEVER PEOPLE"* (`'j okonkwo'` is silent)
-#     and a name whose single letter hides a number (`'x5550142'`).
-#     None of the three is quoted by rule 6 or anchored to it.
+#   * **A TELEPHONE NUMBER THAT `pii` DOES NOT RECOGNISE, AMONG WORDS**, as
+#     a `u8` group: seven digits outside the fictional range, an extension.
+#   * **A PERSON'S NAME AS A `u8` GROUP** (*"NEVER PEOPLE"*). `'j okonkwo'`
+#     is silent: telling a name from a category is a reading of a string.
 #   * **`u1.category_hint` — OWED, AND NOT BUILT FOR A NAMED REASON**
 #     (⟢ 2026-08-30, same door, F5). *"Your hint must never be shaped
 #     like its answer"* is the exact sibling of rule 3's identifier ban
@@ -1127,36 +1034,10 @@ TURN_ANCHORS: dict[str, tuple[tuple[str, str], ...]] = {
         ("u1", "named alike. LEAN TOWARD TRUE."),
         ("u4", "LEAN\nTOWARD TRUE."),
     ),
-    # **RULE 6's ANCHOR — ~~BOTH CLAUSES IT ENFORCES~~ THE TWO CLAUSES
-    # IT ENFORCES AND NOT THE THIRD** (⟢ ADDED 2026-08-30, the tooth's
-    # door, F5; **⟢ NARROWED 2026-08-30, the corpus-cure door**). The
-    # first anchor read `"no email addresses, no telephone numbers"` and
-    # the rule enforces only the first half of it: measured,
-    # `'+15550142'`, `'5550142'` and `'+1 555 0142'` are accepted by the
-    # contract, SILENT under rule 6, and pass `validate()` whole. **An
-    # anchor quoting a clause the predicate does not reach is this map's
-    # own failure mode inverted** — `_the_anchors_still_hold` exists so
-    # a rule cannot outlive the sentence that gave it standing, and an
-    # over-wide anchor gives a rule standing over a sentence it never
-    # enforced. Narrowed to the email clause, which the `"@"` leg does
-    # reach; the identifier clause below is exact as it stands.
-    # ~~The telephone half is an OPEN HOLE, named with its measurements
-    # in the CANNOT list above.~~ **⟢ 2026-08-30, THE CURE ROUND: THE
-    # ANCHOR NOW EARNS ITS FIRST THREE WORDS, AND THE NARROWING WAS THE
-    # WRONG HALF OF THE CHOICE** (the round-two door, H1/H2). The charge
-    # was that this rule *"quotes the authority it declined to use"* —
-    # `"Plain words only"` sat in this tuple while nothing in the
-    # predicate reached it. The cure is not a narrower quote but the
-    # predicate that clause always licensed: **a group name with NO
-    # ALPHABETIC CHARACTER AT ALL is not plain words.** It is built
-    # above, and the three names this comment lists as walking through
-    # now RED under it — measured, in `test_corpus`. What this tuple
-    # still does NOT claim is the telephone clause: it is not quoted
-    # here, and a number sitting among words is still silent. All three
-    # occur EXACTLY ONCE in U8 (asserted, not assumed, by
-    # `test_corpus`'s anchor witness).
+    # RULE 6's ANCHORS: one for each clause a leg of the rule enforces,
+    # each occurring exactly once in U8 (`test_corpus`'s anchor witness).
     "u8.groups_are_not_identifiers": (
-        ("u8", "Plain words only: no email addresses"),
+        ("u8", "Plain words only: no email addresses, no telephone numbers"),
         # **⟢ ADDED 2026-08-30, the cure round.** Two of this rule's three
         # legs now cite this clause and neither cited it under an anchor:
         # the non-string leg (a bare `12345` names no category) and the
@@ -1927,101 +1808,12 @@ def turn_contradictions(case: dict, *,
                 "nothing on the list matches, answer no_match: true with an "
                 "empty \"candidates\" list.'")
 
-    # RULE 6 · U8's GROUP NAMES — **THE `pk.*_filled` SHAPE, ONE STEP
-    # OVER, AND THAT IS WHY IT IS HERE** (⟢ ADDED 2026-08-30, the
-    # tooth's door, F5). His U8 turn refuses a group name that reads
-    # like an identifier and ~~prices it in the same words U7 uses of a
-    # filled struck field~~ **⟢ 2026-08-30, the corpus-cure door: prices
-    # it to the SAME AMOUNT as a filled struck field, in DIFFERENT
-    # WORDS.** Measured, clause against clause: U8 says *"this whole
-    # step's answer is lost with it"*, U7 says *"put anything but null
-    # in this field and your whole packet is thrown away"* and *"anything
-    # but null throws away your whole packet"*. The strings *"lost with
-    # it"* and *"this whole step"* **do not occur in U7 at all**, and the
-    # three words the clauses share are `is`, `this` and `whole` — of
-    # which exactly ONE, `whole`, carries content. What IS the same is
-    # the amount: U7's *packet* is U7's whole answer, so both sentences
-    # price one violated field at the loss of that step's entire answer.
-    # The likeness is the PRICE and the appositive claimed the WORDS.
-    # `contracts.U8ImpactHypothesis._groups_are_not_people` refuses the
-    # identical shape — an "@", or a name carrying BOTH a digit and a
-    # hyphen — so an authored `["aspen-hall-level-2"]` is off contract
-    # and a case that DECLARES the abstention it causes satisfies
-    # `_contracts_accept` BY DESIGN and ~~passes validate() whole~~
-    # **⟢ 2026-08-30, THE CURE ROUND: PASSED validate() WHOLE UNTIL THIS
-    # RULE — DRIVEN TODAY IT IS REFUSED, BY THE RULE THIS SENTENCE IS
-    # ATTACHED TO** (the round-two door, M2). The clause describes the
-    # HOLE, in the present tense, inside the paragraph that closes it;
-    # two other clauses of this same paragraph were struck and rewritten
-    # the day it was written and this one was walked past.
-    # `_contracts_accept` still accepts the declared case — that half is
-    # why the hole existed and stays true — and `validate()` now stops
-    # it at rule 6, in his words. That is
-    # exactly how thirteen struck cases landed on U7's two fields, and
-    # the tooth closed it only for those two. ~~The predicate is written
-    # from HIS SENTENCE and not borrowed from the validator~~ **⟢
-    # 2026-08-30, the corpus-cure door: TRUE OF INTENT, FALSE OF
-    # EXTENSION — the predicate is written from THE TWO CLAUSES OF HIS
-    # SENTENCE THAT ARE STRUCTURALLY DECIDABLE**, and its extension is
-    # the validator's exactly. ~~His third clause, *"no telephone
-    # numbers"*, is NOT enforced here — `'5550142'` walks through — and
-    # is named as an open hole in the CANNOT list above with its three
-    # measured names.~~ **⟢ 2026-08-30, THE CURE ROUND: `'5550142'`
-    # REDS. It is refused as NOT PLAIN WORDS, never as a telephone
-    # number** — the guard reads no telephone number and still does not.
-    # What remains unenforced of that clause is a number sitting AMONG
-    # WORDS (`'call 5550142'`), which is silent and is a reading of a
-    # string; the CANNOT entry above is rewritten to that residue.
-    # The quote below is elided at precisely that
-    # clause, so the refusal a case author reads claims only what fired.
-    # The INTENT stands and is why the rule is here at all: a refusal
-    # that cited the contract would be the same guard twice
-    # (`test_corpus` asserts that direction by name). ~~**The two
-    # extensions are IDENTICAL, measured not assumed** — 20,000 random
-    # names over `[a-z0-9-@ .]`, zero disagreements between
-    # `_groups_are_not_people` and the predicate below — and that
-    # sameness is a fact about his sentence rather than a borrowing:
-    # the day the contract is widened or narrowed, this rule does not
-    # move with it.~~ **⟢ 2026-08-30, THE CURE ROUND: THEY ARE NO
-    # LONGER IDENTICAL, AND THE OLD SENTENCE'S OWN REASON IS WHY.** The
-    # sameness was said to be a fact about HIS SENTENCE and not a
-    # borrowing — so the day a clause of his sentence got a predicate
-    # the validator never had, the two had to part. Measured, 20,000
-    # random names — **this divergence's own subject; the other 20,000
-    # in this file measures rule 3's ground and the 200,000 below
-    # measures rule 6's leg** (⟢ 2026-08-30, the cure round four, the
-    # door's LOW) — over `[a-z0-9-@ .二住سكان한글]` (the corpus's own
-    # scripts added, because `str.isalpha()` is the new leg's whole
-    # ground): **7,224 red under both · 1,753 under THIS RULE ALONE ·
-    # ZERO under the contract alone · 11,023 under neither.** The rule
-    # is now STRICTLY WIDER, in one direction only, and not one of the
-    # 1,753 carries an alphabetic character. **THAT LAST FIGURE IS A
-    # TAUTOLOGY AND IS LABELLED ONE**: a name the contract lets through
-    # can only be red here by the no-alpha leg, so "carries no letter"
-    # is the leg restated, not a finding. It is reported because the
-    # SHAPE of the disagreement is what matters — the widening is in
-    # one direction and lands only on letterless strings — and because
-    # the previous round's fuzz claimed independence it did not have.
-    # ~~The four counts either side of it are real measurements.~~
-    # **⟢ 2026-08-30, THE CURE ROUND THREE (the door's L1): THREE OF
-    # THE FOUR ARE. A SECOND TAUTOLOGY WAS SITTING UNLABELLED BESIDE
-    # THE LABELLED ONE.** *"ZERO under the contract alone"* is a
-    # THEOREM, not a measurement, and no fuzz could have found it
-    # otherwise. `contracts.U8ImpactHypothesis._groups_are_not_people`
-    # refuses on `"@" in g or any(c.isdigit() for c in g) and "-" in g`;
-    # `and` binds tighter than `or`, so that is exactly this rule's
-    # leg 2, and this rule is `leg2 or no_alpha`. A disjunction can
-    # never be false where one of its disjuncts is true, so
-    # CONTRACT-RED-AND-RULE-SILENT is empty BY CONSTRUCTION, on any
-    # sample, at any size, for any alphabet. The count is reported as
-    # the shape of a one-directional widening and that is all it can
-    # be. **7,224 · 1,753 · 11,023 are real measurements; the ZERO is
-    # arithmetic.** A round that labelled one tautology and walked past
-    # its neighbour is the same walk-past this file's own rule 6
-    # paragraph was corrected for twice already. The
-    # contract is not
-    # widened to match: it enforces §5.1's *"never a recipient list"*,
-    # a different sentence with a different author.
+    # RULE 6 · U8's GROUP NAMES. The contract refuses a name that reaches a
+    # person or reads like an identifier, but a case that DECLARES the
+    # abstention such a name causes passes `_contracts_accept` by design, so
+    # the contract's own predicate is asked again here and refused in his
+    # words. The plain-words leg below is this rule's alone: §5.1 forbids a
+    # recipient list, his turn also forbids a name with no word in it.
     groups = _authored(case, "u8", "suggested_recipient_groups")
     if isinstance(groups, list):
         for name in groups:
@@ -2049,111 +1841,19 @@ def turn_contradictions(case: dict, *,
                     "abstention it causes does not cure it: that is the "
                     "shape all thirteen struck `*_filled` cases wore.)")
                 continue
-            # **THE "PLAIN WORDS ONLY" LEG — A NAME WITH NO ALPHABETIC
-            # CHARACTER AT ALL IS NOT PLAIN WORDS** (⟢ ADDED 2026-08-30,
-            # the cure round; the round-two door's H1, taken in the
-            # door's form). The previous round declared the telephone
-            # clause an open hole after hunting the naive widening —
-            # *red a name carrying seven or more digits* — and finding
-            # the false positives it produces. That hunt was right and
-            # it stopped one clause too early: the clause sitting in
-            # this rule's own anchor tuple, *"Plain words only"*, needs
-            # no digit heuristic and produces no false positive.
-            #
-            # **DRIVEN, not reasoned** (`test_corpus`, rule 6's
-            # witness): it REDS all three names the declared hole
-            # measured walking through — `'+15550142'`, `'5550142'`,
-            # `'+1 555 0142'`; it is SILENT on all four of the round's
-            # own counterexamples (`'residents of rooms 1201 through
-            # 1240'` and its three siblings), on every lawful name this
-            # file asserts, on the golden case's `'aspen hall
-            # residents'`, and on every script this corpus carries —
-            # `str.isalpha()` is True for CJK, Arabic, Hangul, Hebrew,
-            # Thai, Devanagari, Cyrillic, Greek and kana, so the
-            # corpus's own three `zh-Hans` and three `ar` cases are
-            # untouched. Over 200,000 fuzzed names — **this leg's own
-            # subject, and not the 20,000 that measured rule 3's ground
-            # or the 20,000 that measured this rule's divergence from
-            # the contract; three sizes, three subjects** (⟢ 2026-08-30,
-            # the cure round four, the door's LOW) — **every string this
-            # leg newly reds carries no alphabetic character at all**;
-            # the widening is a disjunction, so it can never un-red a
-            # name the two legs above already refuse.
-            #
-            # **WHY NONE OF THEM IS LAWFUL, in his words rather than
-            # ours.** The only strings it adds are digit runs (in any
-            # script's digits — Arabic-Indic and fullwidth included),
-            # punctuation, symbols, whitespace, the empty name, and
-            # **letter-LIKE numerals: `'Ⅱ'` (U+2161) is category `Nl`,
-            # not `L`, so `isalpha()` is False and it REDS.** ~~That is
-            # the sharpest edge this round could find against the
-            # predicate~~ **⟢ 2026-08-30, THE CURE ROUND THREE: THE
-            # SPECIMEN WAS RIGHT AND THE EXTENT WAS UNDERSTATED BY ~30×**
-            # (the door's M2). Swept exhaustively over all 1,114,112
-            # code points at `unicodedata.unidata_version` 16.0.0:
-            # **`Nl` 236/236 · `No` 915/915 · `So` 7,376/7,376 red —
-            # 8,527 letterless code points**, not one specimen. **TWO
-            # OF THOSE THREE COUNTS ARE TABLE-DEPENDENT AND BOTH
-            # TABLES ARE GIVEN HERE, BECAUSE A READER MEETS THIS COPY
-            # ON WHICHEVER INTERPRETER RAN IT** (⟢ 2026-08-30, the
-            # unicode-pin door's m2; the header copy above already
-            # carried both and this one did not): at 15.0.0 — the
-            # table Python 3.12 ships — the same sweep finds
-            # **`Nl` 236 · `No` 915 · `So` 6,634 — 7,785**. The
-            # direction that matters runs the other way and is why the
-            # leg is still lawful: ~~the **26 Han ideographic numerals**
-            # (一二三…十百千万億兆 and the 壹貳參 forms) are every one
-            # of them category `Lo`, so **0 of 26 red**~~ **⟢
-            # 2026-08-30, THE CURE ROUND FOUR (the door's LOW): the
-            # PROPERTY held and the COUNT was hand-enumerated.** The
-            # door swept the blocks and the list was a strict subset;
-            # how many there are depends on which blocks you call Han,
-            # so the count is not the claim. **Every numeric-valued CJK
-            # ideograph in the plane is category `Lo`, so this leg reds
-            # NONE of them** — swept rather than listed, in
-            # `test_corpus`'s rule 6 witness. The one
-            # boundary case, `'〇'` (U+3007, IDEOGRAPHIC NUMBER ZERO),
-            # is `Nl` rather than Han and is already inside the 236.
-            # A group name written entirely in letterless code points
-            # would be refused. It is still not a category of people,
-            # and one ordinary letter beside it (`'Ⅱa'`) is silent. U8 asks for
-            # *"CATEGORIES OF PEOPLE, NEVER
-            # PEOPLE"* in *"Plain words only"*, and says *"Identifiers
-            # belong in affected_entities"* — a string with no word in
-            # it names no category, and where it names something real
-            # (a room block, an asset tag) that turn gives it a
-            # different home. So the guard never has to decide WHICH of
-            # those a bare `'5550142'` is: all of them are unlawful
-            # here, under one sentence.
-            #
-            # **WHERE IT STOPS, said here and not left to a door.** It
-            # does not enforce *"no telephone numbers"* whole: a number
-            # sitting among words — `'call 5550142'`, `'residents on
-            # 5550142'` — is silent, and that residue really is a
-            # reading of a string. It does not reach *"NEVER PEOPLE"*
-            # either: `'j okonkwo'` is silent. Neither is quoted below.
-            #
-            # **AND WHICH READER THIS GUARD ASSUMES, said here because
-            # the refusal message teaches its own bypass** (⟢ 2026-08-30,
-            # THE CURE ROUND THREE; the door named it under answer 3).
-            # `'5550142'` reds with *"carries no word in it at all"* —
-            # a sentence that tells the reader precisely what to add.
-            # `'call 5550142'` is silent. **THE READER THIS ASSUMES IS
-            # A CASE AUTHOR, NOT AN ADVERSARY**, and that is the whole
-            # ground on which the residue is acceptable: this rule
-            # refuses a HAND writing a corpus case, never a model
-            # answering one, so a bypass that must be typed on purpose
-            # costs the build nothing. Against a hand trying to get a
-            # case past the guard it is not a guard at all — and if
-            # this predicate is ever pointed at a model's OUTPUT rather
-            # than a case's authoring, that is a different rule with a
-            # different reader and it must be re-argued, not moved.
-            if "@" in name or (any(c.isdigit() for c in name)
-                               and "-" in name):
+            # The second leg: a name with NO ALPHABETIC CHARACTER is not
+            # plain words. `'1201'` is a room or an asset tag, and his turn
+            # says *"Identifiers belong in affected_entities"*.
+            # `str.isalpha()` is True in every script this corpus carries
+            # and of every numeric-valued CJK ideograph (`test_corpus`
+            # sweeps for it), so no `zh-Hans` or `ar` group is refused for
+            # its script; a letter-like numeral (`'Ⅱ'`) is.
+            # It does not reach *"NEVER PEOPLE"*: `'j okonkwo'` is silent.
+            if is_not_a_group(name):
                 bad.append(
                     f"{cid}: u8.suggested_recipient_groups is authored "
                     f"{name!r}. His ratified U8 turn: 'Plain words only: no "
-                    "email addresses, … and no group "
+                    "email addresses, no telephone numbers, and no group "
                     "name that reads like an identifier — a name containing "
                     "both a digit and a hyphen (aspen-hall-level-2) is "
                     "rejected, and this whole step's answer is lost with "

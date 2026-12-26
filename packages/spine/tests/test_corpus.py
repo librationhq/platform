@@ -552,23 +552,6 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
         finally:
             H.TURN_ANCHORS = was
         self.assertEqual([], H._the_anchors_still_hold())
-        # ~~5~~ ~~**6 — ⟢ 2026-08-30**: rule 6 (U8's group names) joined
-        # on the tooth's door, F5.~~ **7 — ⟢ 2026-08-30, the corpus-cure
-        # door**: rule 7 (`u7.duplicate_links`) joined, and rule 6's
-        # first anchor was NARROWED from `"no email addresses, no
-        # telephone numbers"` to `"Plain words only: no email
-        # addresses"` because the predicate never reached the telephone
-        # clause — ~~`'5550142'` passes `validate()` whole~~ **⟢
-        # 2026-08-30, THE CURE ROUND: `'5550142'` IS REFUSED, and the
-        # narrowing was the wrong half of that choice.** The anchor kept
-        # `"Plain words only"` and the round declined to build the
-        # predicate that reaches it; rule 6 now carries it (*a name with
-        # no alphabetic character at all is not plain words*), so the
-        # anchor is earned rather than trimmed. And rule 2's
-        # own ground — *"LEAN TOWARD TRUE"*, which its `u1=F/u4=T`
-        # message asserts — is anchored as of the tooth's day (F6); it
-        # was the one sentence a rule leaned on that could have left his
-        # text unnoticed.
         self.assertEqual(7, len(H.TURN_ANCHORS))
         # ~~14~~ **⟢ 2026-08-30, the cure round: 15.** Rule 6 gained
         # `"CATEGORIES OF PEOPLE, NEVER PEOPLE."` — a clause two of its
@@ -936,66 +919,36 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
                       str(caught.exception),
                       "the refusal must be in HIS words — a refusal that "
                       "cited the contract would be the same guard twice")
-        # ~~BOTH HALVES OF THE SENTENCE. An email address and a telephone
-        # number are the turn's own two other examples~~ ~~**⟢
-        # 2026-08-30, the corpus-cure door: ONE AND A HALF, AND THE
-        # EXAMPLE WAS CONCEALING THE GAP.** His sentence forbids three
-        # things; this rule enforces two.~~ **⟢ 2026-08-30, THE CURE
-        # ROUND: TWO AND A HALF.** `'+1-555-0142'` still reds under the
-        # IDENTIFIER clause — the HYPHEN does the work, not a telephone
-        # reading — and a bare number written any of the ordinary other
-        # ways now reds under *"Plain words only"*, driven below. What
-        # is still unenforced of the third clause is a number sitting
-        # AMONG WORDS, driven below as well and named in
-        # `corpus_harness`'s CANNOT list at its real size.
+        # A WAY TO REACH A PERSON, alone or among words: no case may author
+        # one. What the contract itself refuses and accepts is asserted in
+        # `test_u8_group_reaches_a_person`.
         # #502: the short spellings are built at run time, so the tree's law
         # (test_dialable_fictional_numbers) does not read them as values.
-        for name in ("j.okonkwo@example.edu", "+1-" + "555" + "-0142"):
-            with self.subTest(name):
-                self.assertEqual(1, len(H.turn_contradictions(_case(
+        for name in ("j.okonkwo@example.edu", "+1-" + "555" + "-0142",
+                     "+1" + "555" + "0142", "555" + "0142",
+                     "+1 " + "555" + " 0142", "call " + "555" + "0142",
+                     "residents on " + "555" + "0142",
+                     "text 555 0142", "x" + "555" + "0142"):
+            with self.subTest(reaches_a_person=name):
+                out = H.turn_contradictions(_case(
                     expect_model={"u8": {
-                        "suggested_recipient_groups": [name]}}))))
-        # ~~**THE OPEN HOLE, DRIVEN IN THE FILE THAT CLAIMS THE RULE.**
-        # A test that only ever showed the hyphenated form would let the
-        # next reader believe the turn's telephone clause is enforced.
-        # … "if this ever REDS, rule 6 grew a telephone predicate and its
-        # anchor owes the clause back"~~ **⟢ 2026-08-30, THE CURE ROUND:
-        # IT REDS, AND THE ANCHOR OWES NOTHING — THE PREDICATE IS THE
-        # PLAIN-WORDS CLAUSE THE ANCHOR ALREADY CARRIED.** All three
-        # names the declared hole measured walking through are now
-        # refused. Not as telephone numbers: this guard reads no
-        # telephone number, and would red these three identically if
-        # they were room blocks or asset tags — **all three readings are
-        # unlawful as a group name under one sentence of his**, which is
-        # why the trilemma the decline rested on never had to be
-        # decided.
-        for name in ("+1" + "555" + "0142", "555" + "0142",
-                     "+1 " + "555" + " 0142"):
-            with self.subTest(closed=name):
-                # STILL ACCEPTED BY THE CONTRACT — so the two guards are
-                # visibly not one, and the widening is this rule's, from
-                # his sentence, not a borrowing from the validator.
-                P_CONTRACTS.U8ImpactHypothesis(
-                    rationale="r", confidence=0.8, affected_entities=[],
-                    suggested_recipient_groups=[name])
+                        "suggested_recipient_groups": [name]}}))
+                self.assertEqual(1, len(out))
+                self.assertIn("no telephone numbers", out[0])
+        # A NAME WITH NO WORD IN IT reaches nobody, but his turn asks for
+        # plain words. The refusal gives that reason and no other.
+        for name in ("1201", "101 102 103"):
+            with self.subTest(no_word=name):
                 out = H.turn_contradictions(_case(
                     expect_model={"u8": {
                         "suggested_recipient_groups": [name]}}))
                 self.assertEqual(1, len(out))
                 self.assertIn("no word in it at all", out[0])
                 self.assertIn("Plain words only", out[0])
-                self.assertNotIn("telephone", out[0],
-                                 "the refusal must not claim a reading the "
-                                 "predicate does not make")
-        # **THE FOUR COUNTEREXAMPLES THE DECLINE WAS BUILT ON — SILENT,
-        # AND SAID TRUTHFULLY.** They are CONSTRUCTED, not found in this
-        # corpus: 0 of 179 cases author this field at all and none of
-        # these strings is on disk. What IS exact is that all four are
-        # lawful, contract-accepted categories of people carrying 8 · 8 ·
-        # 9 · 8 digits — so the naive `>=7 digits` widening really would
-        # have redded every one, and the round was right to refuse THAT.
-        # It is this predicate's whole claim that it cannot: a value with
-        # a word in it has a letter in it.
+                self.assertNotIn("telephone", out[0])
+        # DIGITS IN PLAIN WORDS ARE A LAWFUL CATEGORY. Each
+        # carries more than seven, so a rule that counted digits would
+        # refuse all four.
         for name in ("residents of rooms 1201 through 1240",
                      "staff on shifts 0700 and 1900",
                      "everyone in units 101 102 103",
@@ -1004,9 +957,6 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
                 self.assertGreaterEqual(
                     sum(c.isdigit() for c in name), 7,
                     "a >=7-digit widening would have redded this")
-                P_CONTRACTS.U8ImpactHypothesis(
-                    rationale="r", confidence=0.8, affected_entities=[],
-                    suggested_recipient_groups=[name])
                 self.assertEqual([], H.turn_contradictions(_case(
                     expect_model={"u8": {
                         "suggested_recipient_groups": [name]}})))
@@ -1024,18 +974,9 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
                     expect_model={"u8": {
                         "suggested_recipient_groups": [name]}})),
                     "isalpha() is the ground, and it is not an ASCII test")
-        # **WHERE IT STOPS — DRIVEN, so the residue is met here and not
-        # at a door.** A number sitting AMONG WORDS is silent; so is a
-        # person's name. Neither clause is quoted by this rule or held by
-        # its anchors. If one of these ever REDS, rule 6 grew a predicate
-        # that reads prose, and it owes an anchor for the clause it grew
-        # into.
-        for name in ("call " + "555" + "0142", "residents on " + "555" + "0142",
-                     "text 555 0142", "x" + "555" + "0142", "j okonkwo"):
-            with self.subTest(residue=name):
-                self.assertEqual([], H.turn_contradictions(_case(
-                    expect_model={"u8": {
-                        "suggested_recipient_groups": [name]}})))
+        # WHERE IT STOPS: a person's name reads like a category.
+        self.assertEqual([], H.turn_contradictions(_case(expect_model={
+            "u8": {"suggested_recipient_groups": ["j okonkwo"]}})))
         # **THE SHARPEST EDGE THIS ROUND COULD FIND AGAINST THE
         # PREDICATE, PINNED RATHER THAN HIDDEN.** `'Ⅱ'` (U+2161) is
         # category `Nl` — a letter-LIKE numeral — so `isalpha()` is
