@@ -34,6 +34,7 @@ from packages.spine.notify import wire_transport
 from packages.spine.notify.twilio_shape import TwilioShapedSms
 from packages.spine.notify.wire_transport import SendNotAttempted
 from packages.spine.tests.sms_provider_fake import FakeProvider
+from packages.spine.tests.own_work import noted_sleeps
 from packages.spine.tests.timed_wire import NEVER, TimedWire, transport_clock
 
 ACCOUNT = "fictional-account"
@@ -120,11 +121,12 @@ class _Case(unittest.TestCase):
         args = {**FAST, **kw}
         adapter, wire = self.adapter(9, **args), TimedWire(arrivals, connects_at=connects_at, reads=reads)
         ref = exc = None
-        with wire():
+        with wire(), noted_sleeps() as slept:
             try:
                 ref = adapter.send(endpoint=TO, body=WORDS, client_ref="00000000-0000-4000-8000-000000000142")
             except Exception as raised:  # noqa: BLE001 — the witness inspects whatever was raised
                 exc = raised
+        self.assertEqual(slept, [], "the adapter spent its deadline asleep")
         for operation, timeout, began in wire.calls:
             left = args["total_seconds"] - began
             if left < 1e-9:
