@@ -57,6 +57,11 @@ class DamperTest(unittest.TestCase):
     def setUp(self):
         # each test owns a clean window
         with self.conn.cursor() as cur:
+            # And the claim's own memory: whether the next claim takes the
+            # law's order or the longest overdue row alternates in this
+            # process, not in the database.
+            damper._reset_claim_turns()
+            self.addCleanup(damper._reset_claim_turns)
             # The content-key store MUST be cleared too: it is a
             # 60-second burst memory, and a suite runs many tests
             # inside one second. Without this, one test's "Report 3"
