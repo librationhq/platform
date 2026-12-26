@@ -53,6 +53,7 @@ import ipaddress
 import logging
 import os
 import re
+import threading
 import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -708,17 +709,33 @@ def _scans(text: str, size: int) -> Iterator[str]:
         end = cut(start + size)
         yield text[start:end]
         start = cut(end - size // 4)
-    yield text[start:]
+    yield text[-size:]
+
+
+#: Held while one message over its limit is read. Reading 256 KiB can take
+#: seconds, and the worker threads are shared with every other door.
+_reading_overlong = threading.Lock()
 
 
 def _tripwire_bounded(words: str, *, max_chars: int) -> bool:
-    """Whether her words trip the wire, all of them read, in scans of at most
-    `max_chars` characters outside any DB connection (#3129, #3210). A NUL is
-    read as nothing and as a space, so it can neither split a crisis word nor
-    glue one to the word before it."""
-    readings = {words.replace("\x00", ""), words.replace("\x00", " ")}
-    return any(tripwire_hit(scan) for text in readings
-               for scan in _scans(text, max_chars))
+    """Whether to show her the guidance: her words trip the wire, all of them
+    read, in scans of at most `max_chars` characters outside any DB connection
+    (#3129, #3210). A NUL is read as nothing and as a space, so it can neither
+    split a crisis word nor glue one to the word before it.
+
+    Words over `max_chars` are read one message at a time. While one is being
+    read, the next gets the guidance unread: waiting would hold the threads,
+    and a false alarm costs less than a miss."""
+    overlong = len(words) > max_chars
+    if overlong and not _reading_overlong.acquire(blocking=False):
+        return True
+    try:
+        readings = {words.replace("\x00", ""), words.replace("\x00", " ")}
+        return any(tripwire_hit(scan) for text in readings
+                   for scan in _scans(text, max_chars))
+    finally:
+        if overlong:
+            _reading_overlong.release()
 
 
 def _require_fictional(tenant_id: str) -> HTMLResponse | None:
