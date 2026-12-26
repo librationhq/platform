@@ -1568,21 +1568,32 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     return unreached
 
 
-#: `_high_need`'s read, up to the notice(s) it is asked of: one text, so the
-#: read of one notice and the read of them all (`_needs_at_once`) cannot drift.
+#: The need of every signed person of a notice: one text for the read of one
+#: notice (`_high_need`) and of a sweep's (`_needs_at_once`). The MATERIALIZED
+#: steps are not for speed: they take the notices asked for before anything
+#: else is read, so that the answer does not depend on the plan the server
+#: chooses (`test_the_notices_asked_for_are_taken_before_anything_else`).
 _NEED = (
+    "WITH g AS MATERIALIZED ("
+    "  SELECT n.tenant_id, n.notice_id, "
+    "    a.artifact->>'snapshot_id' AS snapshot_id "
+    "  FROM spine.notices n "
+    "  JOIN spine.approvals a ON a.approval_id = n.approval_id "
+    "  WHERE n.tenant_id = %(t)s AND n.notice_id {asked}), "
+    "s AS MATERIALIZED ("
+    "  SELECT g.notice_id, i.inclusion_traces "
+    "  FROM g JOIN spine.impact_snapshots i "
+    # census R6: the approvals join above is held by a composite
+    # FK (0006); this one was not — the tenant leg is the belt
+    # that FK would be.
+    "    ON i.tenant_id = g.tenant_id "
+    "    AND i.snapshot_id = g.snapshot_id::uuid) "
+    "SELECT {lead}m.member_ref, "
     "  bool_or(CASE WHEN jsonb_typeof(t->'high_need') = 'boolean' "
     "               THEN (t->>'high_need')::boolean "
     "               ELSE false END), "
     "  bool_and(coalesce(jsonb_typeof(t->'high_need') = 'boolean', false)) "
-    "FROM spine.notices n "
-    "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-    "JOIN spine.impact_snapshots s "
-    # census R6: the approvals join above is held by a composite
-    # FK (0006); this one was not — the tenant leg is the belt
-    # that FK would be.
-    "  ON s.tenant_id = n.tenant_id "
-    "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+    "FROM s "
     "CROSS JOIN LATERAL jsonb_array_elements(s.inclusion_traces) t "
     "CROSS JOIN LATERAL jsonb_array_elements_text("
     "  coalesce(t->'reason_refs','[]'::jsonb)) r(ref) "
@@ -1592,7 +1603,10 @@ _NEED = (
     "      SELECT dep_id, member_ref "
     "        FROM spine.declared_dependencies WHERE tenant_id = %(t)s"
     "     ) m ON m.ref_id = r.ref::uuid "
-    "WHERE n.tenant_id = %(t)s AND n.notice_id ")
+    "GROUP BY s.notice_id, m.member_ref")
+_NEED_OF_ONE = _NEED.format(asked="= %(n)s::uuid", lead="")
+_NEED_OF_ALL = _NEED.format(asked="= ANY(%(n)s::uuid[])",
+                            lead="s.notice_id, ")
 
 
 #: How many failed statements `_needs_at_once` spends on finding the broken
@@ -1626,10 +1640,7 @@ def _needs_at_once(conn, cur, tenant_id: str,
         found: dict[str, list[tuple]] = {nid: [] for nid in part}
         try:
             with conn.transaction():
-                cur.execute("SELECT n.notice_id, m.member_ref, " + _NEED
-                            + "= ANY(%(n)s::uuid[]) "
-                            "GROUP BY n.notice_id, m.member_ref",
-                            {"t": tenant_id, "n": part})
+                cur.execute(_NEED_OF_ALL, {"t": tenant_id, "n": part})
                 for nid, *row in cur.fetchall():
                     found[str(nid)].append(tuple(row))
             need.update(found)
@@ -1693,9 +1704,7 @@ def _high_need(cur, tenant_id: str, notice_id: str, owed: set[str],
     `rows` is this notice's part of `_needs_at_once`; without it the notice
     is read here. Both refusals judge the two alike."""
     if rows is None:
-        cur.execute("SELECT m.member_ref, " + _NEED + "= %(n)s::uuid "
-                    "GROUP BY m.member_ref",
-                    {"t": tenant_id, "n": notice_id})
+        cur.execute(_NEED_OF_ONE, {"t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
     blind = sorted(ref for ref, _, keyed in rows if not keyed)
     if blind:

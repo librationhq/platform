@@ -276,6 +276,40 @@ class BrokenRecordsRefuseOnlyTheirNotice(_Case):
                     self.assertIn("restore-reach sweep REFUSED notice", line)
                     self.assertEqual(errors, [])
 
+    def test_the_notices_asked_for_are_taken_before_anything_else(self):
+        # the plan itself is read: which plan the server prefers depends on
+        # its statistics, but these two steps are in every one of them
+        notice = self.campus.notice({"a": False})
+        for text, asked in ((restore_reach._NEED_OF_ONE, notice),
+                            (restore_reach._NEED_OF_ALL, [notice])):
+            with self.subTest(asked=type(asked).__name__):
+                plan = "\n".join(line for (line,) in self.app(
+                    psycopg.ClientCursor).execute(
+                        "EXPLAIN (COSTS off) " + text,
+                        {"t": self.campus.tenant, "n": asked}))
+                self.assertIn("CTE g\n", plan)
+                self.assertIn("CTE s\n", plan)
+
+    def test_the_answer_does_not_depend_on_the_plan(self):
+        for road in (restore_reach._needs_at_once, _each_by_itself):
+            with self.subTest(road=road.__name__):
+                self.campus = _History(self.owner, "plan")
+                self.campus.notice({"a": False, "b": True})
+                bad = self._one_broken("a snapshot id that is no uuid")
+                self.campus.notice({"a": False, "c": True})
+                conn = self.app()
+                conn.execute("SET enable_nestloop = off")
+                errors = []
+                with mock.patch.object(restore_reach, "_needs_at_once", road), \
+                        self.assertLogs(LOGGER, "ERROR"):
+                    out = self.sweep(conn, errors)
+                self.assertEqual([e["notice_id"] for e in errors], [bad])
+                self.assertEqual(
+                    sorted((r["member_ref"], r["high_need"], r["opened"])
+                           for r in out if not r["refused"]),
+                    [("a", False, True), ("a", False, True),
+                     ("b", True, True), ("c", True, True)])
+
 
 class TheQuietSweep(_Case):
     def test_a_quiet_sweep_costs_the_same_however_many_were_never_reached(self):
