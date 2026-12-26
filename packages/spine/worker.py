@@ -4206,9 +4206,17 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 # beat before AND a whole interval. Without the pause its
                 # rows move on every beat until the last person is texted.
                 pause = interval
-                if (_stopped_mid_send(out)
-                        and not _a_notice_stands_cut(conn, tenant_id)):
-                    pause -= SEND_BUDGET_SECONDS
+                try:
+                    if (_stopped_mid_send(out)
+                            and not _a_notice_stands_cut(conn, tenant_id)):
+                        pause -= SEND_BUDGET_SECONDS
+                except Exception as exc:  # noqa: BLE001 — no answer, no proof
+                    # The pause stays, and the next beat meets what broke. A
+                    # connection lost just now is reconnected there; raised
+                    # here it would be `assert_session_tenant`'s ValueError,
+                    # which is not WORLD's class and would end the worker.
+                    log.warning("beat: the next one waits its interval (%s)",
+                                type(exc).__name__)
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.
                 if _sleep_unless_stopped(pause):

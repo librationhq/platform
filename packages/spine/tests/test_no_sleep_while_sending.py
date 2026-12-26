@@ -10,7 +10,7 @@ ways that can fail, each a witness below (or in `test_no_sleep_while_sending_att
   (3) a beat starts sooner than the interval after the last one did, so what is bounded per beat (serious-event mode's
       two ordinary notices above all) goes out faster than on a quiet day;
   (4) a stop is not read before the next beat starts;
-  (5) the reconnect backoff is skipped;
+  (5) the reconnect backoff is skipped, or a connection lost just as a beat ends ends the worker with it;
   (6) a provider that throttles gets no pause, whoever's message met it: a resident's, the on-call's page, a code;
   (7) a word of the report that the loop does not know, or a report that is missing, is read as "all is well";
   (8) a notice cut in the middle never finds the still minute that makes it active, so no human can end it.
@@ -86,6 +86,11 @@ class TheStandingLoop(unittest.TestCase):
     def run_the_worker(self, wire, *, sleeps, **kw):
         self.sleeps = sleeps
         return worker.run_forever(db_util.DSN, tenant_id=T1, adapter=wire, **kw)
+
+    def lose_the_connection(self):
+        """Every session but this test's own is ended, the worker's among them."""
+        self.conn.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND "
+                          "datname = current_database() AND backend_type = 'client backend'")
 
     def states(self, notice):
         return sorted(r[0] for r in wc.rows(self.conn, notice).values())
@@ -223,6 +228,23 @@ class TheStandingLoop(unittest.TestCase):
                                     ("beat", 20.0), ("sleep", worker.BEAT_SECONDS)])
         self.assertEqual(self.states(notice), ["dispatched"] * 5)
 
+    def test_a_connection_lost_just_as_a_beat_ends_does_not_end_the_worker(self):
+        """(5) What the loop asks the database between two beats meets the dead connection first. It has no answer
+        then, so the pause stays, and the next beat finds the loss and reconnects."""
+        notice = self.approved(5)
+        beat = worker.beat
+
+        def lost_after_the_first(*a, **kw):
+            out = beat(*a, **kw)
+            if len(self.log) == 1:
+                self.lose_the_connection()
+            return out
+        with mock.patch.object(worker, "beat", lost_after_the_first):
+            self.run_the_worker(self.wire(10.0), sleeps=3)
+        self.assertEqual(self.log, [("beat", 30.0), ("sleep", worker.BEAT_SECONDS), ("sleep", worker.BACKOFF_SECONDS),
+                                    ("beat", 20.0), ("sleep", worker.BEAT_SECONDS)])
+        self.assertEqual(self.states(notice), ["dispatched"] * 5)
+
     def test_a_notice_cut_BETWEEN_two_texts_can_be_ended_with_people_still_waiting(self):
         """(8) The connection is lost with nobody's text under way, so no row is left `sending` and no word of a later
         report tells of the cut: only the notice does, still `dispatching`. (A row left `sending` is swept a minute
@@ -233,9 +255,7 @@ class TheStandingLoop(unittest.TestCase):
         def clock():  # the budget asks it before each row
             if len(self.sent) == 1 and not lost:
                 lost.append(self.states(notice))
-                self.conn.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> "
-                                  "pg_backend_pid() AND datname = current_database() AND "
-                                  "backend_type = 'client backend'")
+                self.lose_the_connection()
             return self.t
         with mock.patch.object(worker, "SendBudget", functools.partial(SendBudget, clock=clock)), \
                 self.assertLogs("packages.spine.worker", "WARNING"):
