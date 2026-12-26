@@ -24,6 +24,29 @@ def _cost(tokens_in: int, tokens_out: int, rate_in: Decimal, rate_out: Decimal) 
 
 
 def capture_report(conn, *, tenant_id, card_id, started_at, completed: bool) -> dict:
+    """The priced receipt, and on every path how many calls the provider itself measured.
+
+    The money meter also counts calls that were cut off (0117), so it cannot say whether
+    anything was answered. `measured_calls` can: `canary62` reads it, also for a pass that
+    broke off. None means that the count could not be read.
+    """
+    return {**_price_report(conn, tenant_id=tenant_id, card_id=card_id,
+                            started_at=started_at, completed=completed),
+            "measured_calls": _measured_calls(conn, tenant_id, card_id)}
+
+
+def _measured_calls(conn, tenant_id, card_id) -> int | None:
+    import psycopg
+
+    try:
+        return conn.execute(
+            "SELECT count(*) FROM spine.ai_runs WHERE tenant_id = %s AND card_id = %s "
+            "AND tokens_in IS NOT NULL AND NOT tokens_estimated", (tenant_id, card_id)).fetchone()[0]
+    except psycopg.Error:
+        return None
+
+
+def _price_report(conn, *, tenant_id, card_id, started_at, completed: bool) -> dict:
     """Price measured calls sealed by this pass on its fresh fictional card."""
     if not completed:
         return {"status": "pending", "reason": "no_completed_pass"}

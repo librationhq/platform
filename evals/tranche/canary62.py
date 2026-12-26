@@ -49,8 +49,9 @@ def classify_fire(prev_rows, record) -> str:
 
     A NEW row "shows the wire served" when its case PASSED, or its u1
     disagreement shows the machine SPOKE (a disagreement that is not an
-    ABSTAINED line), or spend rose WITHIN this fire's own rows — never
-    against a prior fire's meter: each fire runs a fresh scratch DB, so
+    ABSTAINED line), or spend rose WITHIN this fire's own rows, on a
+    row in which the provider itself measured a call — never against a
+    prior fire's meter: each fire runs a fresh scratch DB, so
     `spend_total_usd` restarts near zero per fire and cross-fire deltas
     compare different clocks (the first door's F3; the earlier version
     tested a monotone meter the runner does not have). Direction of
@@ -69,7 +70,12 @@ def classify_fire(prev_rows, record) -> str:
               if d.startswith("u1")]
         return bool(u1) and "ABSTAINED" not in u1[0]
     def billed_within_fire():
-        spends = [(r.get("spend_total_usd") or 0.0) for r in new]
+        # The meter also counts calls that were cut off (0117), so it is
+        # read only on rows in which the provider measured a call. A row
+        # from before that count existed has the meter alone.
+        spends = [(r.get("spend_total_usd") or 0.0) for r in new
+                  if (r.get("report_spend_evidence") or {}).get(
+                      "measured_calls", True)]
         if spends and spends[0] > 0.001:
             return True
         return any(b - a > 0.001 for a, b in zip(spends, spends[1:]))

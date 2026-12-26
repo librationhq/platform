@@ -330,7 +330,9 @@ def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
 
 def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
     slot.dispatched.set()
-    slot.prompt_chars = len(prompt)  # H5: the input we certainly paid for
+    # H5: the input we certainly paid for. A `Prompt` is a pair: its len() is 2.
+    slot.prompt_chars = (len(prompt) if isinstance(prompt, str)
+                         else sum(map(len, prompt)))
 
     def on_progress() -> None:
         now = time.monotonic()
