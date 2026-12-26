@@ -10,7 +10,8 @@ HOW THE CHANGE CAN FAIL, each held here on a real server as `spine_app`:
       order, twice, or never.
   F3  a malformed event stops the chain instead of being filed.
   F4  a release broken for ONE kind of event holds the chain for good.
-  F5  a release broken for ALL events costs events one by one.
+  F5  a release broken for ALL events costs events one by one, or costs
+      those that were passed over before it was cured.
   F6  a stop ends the beat, or is told to nobody.
   F7  a kill, a dead connection or a second worker loses or doubles an event.
   F8  the cost of a fold follows the chain's age.
@@ -63,12 +64,13 @@ CREATE TRIGGER refuse_on_request BEFORE INSERT ON spine.events
 
 
 class _Counting(psycopg.Cursor):
-    """Counts the statements of its connection, refused ones too, and hands
-    that session to the connection's `kill` right after the one named by
-    `kill_after`."""
+    """Counts the statements of its connection, refused ones too, shows each
+    to the connection's `before`, and hands that session to its `kill` right
+    after the one named by `kill_after`."""
 
     def execute(self, query, params=None, **kw):
         pid = self.connection.info.backend_pid
+        vars(self.connection).get("before", str)(query)
         try:
             return super().execute(query, params, **kw)
         finally:
@@ -230,6 +232,29 @@ class FoldWhoseFault(unittest.TestCase):
                 self.assertEqual((self._sealed(), self._filed()),
                                  (["e1", "e3"], ["e2"]))
 
+    def test_a_value_of_the_wrong_type_is_the_event_s_own_fault(self):
+        """Compared with a text column in SQL, each of these reads "no such
+        operator", which is what a release says whose schema does not fit."""
+        links = {
+            "verification.class_selected": (
+                "_leaf_source_staging_id", "leaf", "issue_class_run"),
+            "verification.confirmed": (
+                "_class_selection_staging_id", "class", "leaf")}
+        staged = 0
+        for literal, names in links.items():
+            whole = {n: str(uuid.uuid4()) for n in names}
+            for name in names:
+                for wrong in (5, 0.5, True, ["x"], {"x": 1}):
+                    self.admin.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload) VALUES (%s, gen_random_uuid(), %s, "
+                        "%s)", (self.campus, literal,
+                                json.dumps({**whole, name: wrong})))
+                    staged += 1
+        self._stage("e1")
+        self.assertEqual(self._fold(), (1, staged, None))
+        self.assertEqual(self._sealed(), ["e1"])
+
     # ── F4, F5 · a broken release ────────────────────────────────────────
     def _ten_minutes_later(self):
         """The fold's own clock has run; its count of folds has not."""
@@ -278,6 +303,33 @@ class FoldWhoseFault(unittest.TestCase):
         self.assertEqual(self._fold(), (3, 0, None))
         self.assertEqual((self._sealed(), self._filed()),
                          (["e1", "e2", "e3"], []))
+
+    def test_a_release_cured_during_the_look_files_only_the_malformed(self):
+        """The worker's role may not write the chain; it is given the right
+        back while the fold looks past e1. The healthy events that were
+        passed over seal in their own places."""
+        self._ten_minutes_later()
+        self.conn = self._new_campus(cursor_factory=_Counting)
+        self._stage("e1", "e2", "e3", "e4", "e5", "e6")
+        self._refuse(self.conn, e2="23514")
+        self.addCleanup(self.admin.execute,
+                        "GRANT INSERT ON spine.events TO spine_app")
+        self.admin.execute("REVOKE INSERT ON spine.events FROM spine_app")
+        for _ in range(2):
+            self.assertEqual(self._fold()[:2], (0, 0))
+        tries = []
+
+        def cured_at_the_fourth(query):
+            if query.startswith("INSERT INTO spine.events"):
+                tries.append(query)
+                if len(tries) == 4:
+                    self.admin.execute(
+                        "GRANT INSERT ON spine.events TO spine_app")
+
+        self.conn.before = cured_at_the_fourth
+        self.assertEqual(self._fold(), (5, 1, None))
+        self.assertEqual((self._sealed(), self._filed()),
+                         (["e1", "e3", "e4", "e5", "e6"], ["e2"]))
 
     def test_an_event_that_needs_a_passed_over_one_is_not_filed_alone(self):
         """e2 fails by itself only because e1 has not sealed."""

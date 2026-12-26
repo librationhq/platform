@@ -19,6 +19,7 @@ import hashlib
 import json
 import math
 import time
+from collections import deque
 
 from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
@@ -301,6 +302,10 @@ class _Refused(Exception):
     """
 
 
+class _CanFold(Exception):
+    """Raised to undo an event that folded behind passed-over ones."""
+
+
 class FoldStopped(Exception):
     """The database, not the event, refused. What folded before it is
     committed; that event and all behind it stay staged, in order, for the
@@ -441,11 +446,21 @@ def _canonical(envelope: dict) -> bytes:
     ).encode("ascii")
 
 
+def _require_texts(*values) -> None:
+    """A number, true, false or a list where the comparison below reads text
+    is a malformed event. Left to the server it reads "no such operator", as
+    a release would whose schema does not fit, and that holds the chain."""
+    for value in values:
+        if value is not None and type(value) is not str:
+            raise TypeError(f"expected text, got {type(value).__name__}")
+
+
 def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq):
     if literal == "verification.class_selected":
         source_id = payload.pop("_leaf_source_staging_id", None)
         if source_id is None:
             return
+        _require_texts(source_id, payload["leaf"], payload["issue_class_run"])
         cur.execute(
             "SELECT seq FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s AND seq < %s "
@@ -462,6 +477,7 @@ def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq)
         selection_id = payload.pop("_class_selection_staging_id", None)
         if selection_id is None:
             return
+        _require_texts(selection_id, payload["class"], payload["leaf"])
         cur.execute(
             "SELECT 1 FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s AND seq < %s "
@@ -471,6 +487,34 @@ def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq)
         )
         if cur.fetchone() is None:
             raise _Refused("the verification class selection has not sealed")
+
+
+#: HAS CARD `c` AN EVENT OF ITS OWN THAT IS STAGED AND NOT YET IN THE CHAIN,
+#: as SQL over `spine.cards c`. A STEP THAT DECIDES ON A CARD FROM SEALED
+#: EVENTS ASKS THIS FIRST and leaves such a card for the next pass: a fold may
+#: stop (`FoldStopped`), and a person may act right after it, so the chain can
+#: hold half of the card's story. This is the one spelling of that question.
+#: The server answers it from what waits on the campus (0013's partial index
+#: `event_staging_unfolded`) or from the card's own events, whichever it
+#: reckons fewer; never from the campus's history.
+AWAITS_FOLD = (
+    "EXISTS (SELECT 1 FROM spine.event_staging w "
+    "WHERE w.tenant_id = c.tenant_id AND w.card_id = c.card_id "
+    "AND w.folded = false)")
+
+
+def cards_awaiting_fold(conn, *, tenant_id: str, card_ids) -> set[str]:
+    """Which of these cards `AWAITS_FOLD` names. Asked under the card's lock,
+    it sees every act that took that lock before."""
+    if not card_ids:
+        return set()
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.card_id = ANY(%s::uuid[]) AND " + AWAITS_FOLD,
+            (tenant_id, list(card_ids)))
+        return {c for (c,) in cur.fetchall()}
 
 
 def _quarantine(conn, cur, tenant_id, staging_id, card_id, literal, payload,
@@ -508,9 +552,11 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
     dead connection the whole fold is undone. A release can be broken for ONE
     kind of event, and that must not hold the chain for good: after three
     folds in a row and ten minutes at the same event, the fold goes on past
-    what is refused and quarantines it, but only once an event behind it has
-    folded. Where none can, the release is broken for all, nothing is given
-    up, and the next look past it comes ten minutes later.
+    what is refused. As soon as an event behind can fold, that one is put
+    back and what was passed over is tried once more, in its place: the cure
+    may have landed during the look. Only what is refused again is
+    quarantined. Where no event can fold, the release is broken for all,
+    nothing is given up, and the next look past it comes ten minutes later.
 
     **AND ROWS ARE REFUSED RATHER THAN MERELY FOUND UNFOLDABLE:** a
     `HUMAN_ACT_LITERALS` member staged without a human, a row with invalid
@@ -539,7 +585,8 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
     quarantined = 0
     stopped = None  # (staging_id, exc): the first refusal not the event's own
     giving_up = False
-    passed_over = []  # quarantined only if an event behind them folds
+    passed_over = []  # tried again as soon as an event behind them can fold
+    again = 0  # so many at the front of `rows` are on that second try
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -726,8 +773,11 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                 "AND folded = false AND created_at <= now() "
                 "ORDER BY created_at, staging_seq",
                 (tenant_id,))
-            rows = cur.fetchall()
-            for staging_id, card_id, literal, payload, staged_created_at in rows:
+            rows = deque(cur.fetchall())
+            while rows:
+                row = rows.popleft()
+                staging_id, card_id, literal, payload, staged_created_at = row
+                second_try, again = again > 0, max(again - 1, 0)
                 try:
                     with conn.transaction():  # savepoint per row
                         # NEVER mutate the staged payload (door F4): a
@@ -882,6 +932,12 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                             "UPDATE spine.event_staging SET folded = true "
                             "WHERE tenant_id = %s AND staging_id = %s",
                             (tenant_id, staging_id))
+                        if passed_over:
+                            raise _CanFold
+                except _CanFold:  # undone: those before it have their turn
+                    rows.extendleft(reversed([*passed_over, row]))
+                    again, stopped, passed_over = len(passed_over), None, []
+                    continue
                 except Exception as exc:
                     # A REFUSAL SPEAKS ITS OWN SENTENCE; everything else
                     # keeps the exception-class shape the surface, the
@@ -891,14 +947,15 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                     # tails (a closed-set literal), which changes nothing for
                     # the surface: it renders verbatim in the mono slot
                     # either way.
-                    row = (staging_id, card_id, literal, payload,
-                           str(exc) if isinstance(exc, _Refused)
-                           else f"unfoldable staging row: {type(exc).__name__}")
                     fault = whose_fault(exc, conn)
                     if fault is Fault.GONE:
                         raise  # nothing can be committed: undo all of it
-                    if fault is Fault.ITEM and not passed_over:
-                        _quarantine(conn, cur, tenant_id, *row)
+                    if (fault is Fault.ITEM and not passed_over
+                            or fault is Fault.RELEASE and second_try):
+                        _quarantine(
+                            conn, cur, tenant_id, staging_id, card_id, literal,
+                            payload, str(exc) if isinstance(exc, _Refused)
+                            else f"unfoldable staging row: {type(exc).__name__}")
                         quarantined += 1
                         continue
                     if fault is Fault.RELEASE and not giving_up:
@@ -923,10 +980,6 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                 prev = row_hash
                 prev_recorded_at = sealed_recorded_at
                 folded += 1
-                for row in passed_over:
-                    _quarantine(conn, cur, tenant_id, *row)
-                quarantined += len(passed_over)
-                stopped, passed_over = None, []
             cur.execute(
                 "UPDATE spine.chain_state SET head_seq = %s, head_hash = %s "
                 "WHERE tenant_id = %s",

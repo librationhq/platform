@@ -166,6 +166,9 @@ class LockedTerminalStore:
             self.order.append("write card")
             self.state = args[:5]
             self.rowcount = 1
+        elif sql.startswith("SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s AND c.card_id = ANY("):
+            # which cards have a staged event: this store folds nothing
+            self.rows = [(CARD,)] if self.events else []
         elif sql.startswith("INSERT INTO spine.event_staging"):
             self.order.append("stage event")
             self.staged_sqls.append(sql)

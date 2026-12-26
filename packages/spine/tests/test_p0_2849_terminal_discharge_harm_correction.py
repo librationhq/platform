@@ -172,6 +172,9 @@ class _TerminalStore:
             self._rows = [(True,)]
         elif q.startswith("SELECT EXISTS (SELECT 1 FROM spine.intake_overflow"):
             self._rows = [(False,)]
+        elif q.startswith("SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s AND c.card_id = ANY("):
+            # which cards have a staged event: this store folds nothing
+            self._rows = [(CARD,)] if self.staged_unconfessed or self.events else []
         elif q.startswith("UPDATE spine.cards SET base"):
             self.order.append("write card")
             self.state = args[:5]

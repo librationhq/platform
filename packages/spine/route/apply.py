@@ -1482,7 +1482,8 @@ def _advance_resolution_if_acknowledged(
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
                now, issue_class_run: str | None = None,
-               on_distress: Callable[[], None] | None = None
+               on_distress: Callable[[], None] | None = None,
+               under_lock: Callable[[], None] | None = None
                ) -> Assignment | RoutingException:
     """Resolve, then move the card and seal the reason — atomically.
 
@@ -1529,6 +1530,10 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     transaction/savepoint raises and rolls back. Callers running inside an
     outer transaction that rolls back after `route_card()` returns are
     responsible for discarding their own local callback flag.
+
+    **`under_lock`** (when provided) runs once the card is locked and before
+    anything is resolved: what the caller's claims rest on is asked again
+    there, and what it raises refuses the route with nothing written.
     """
     # `resolve` reads through the routing views and takes a CURSOR; this
     # takes a connection because it must own a transaction for §5.7's
@@ -1570,6 +1575,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             # intake and the overflow drain never wait behind `resolve()`.
             intake_distress = _intake_distress_engaged(
                 cur, tenant_id, card_id, lock=True, check_door=False)
+            if under_lock is not None:
+                under_lock()
             effective_urgency = "critical" if intake_distress else urgency
             outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
                               entities=entities, urgency=effective_urgency,

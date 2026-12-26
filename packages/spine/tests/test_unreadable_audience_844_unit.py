@@ -729,6 +729,12 @@ class _FakeCursor:
         if norm.startswith("SELECT payload->>'selection' FROM"):
             self._rows = []
             return
+        if norm.startswith("SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s AND c.card_id = ANY("):
+            # which cards have a staged event: this world folds nothing
+            self._rows = [(w.card_id,)] if any(
+                sql.startswith("INSERT INTO spine.event_staging")
+                for sql, _params in w.writes) else []
+            return
         if norm.startswith("UPDATE spine.cards SET") or norm.startswith("INSERT INTO spine.event_staging"):
             w.writes.append((norm, params))
             self.rowcount = 1

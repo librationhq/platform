@@ -321,7 +321,8 @@ from packages.spine.store.anchor import (_validate_ca_pem, checkpoint_card,
                                          checkpoint_digest, local_tsa_signer,
                                          make_query, verify_reply,
                                          verify_token)
-from packages.spine.store.fold import FoldStopped, fold_staging
+from packages.spine.store.fold import (AWAITS_FOLD, FoldStopped,
+                                       cards_awaiting_fold, fold_staging)
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.handoff import sweep
@@ -2014,6 +2015,36 @@ _LIVE_RATIFICATION = (
 _LIVE_PARAMS = (list(RATIFICATION_LITERALS), _REENTRY, _REENTRY)
 
 
+class _StoryWaits(Exception):
+    """A card has an event of its own that the chain does not hold yet."""
+
+
+def _require_whole_story(conn, tenant_id: str, card_id: str,
+                         waits: bool = False) -> None:
+    """Under the card's lock, before a step moves the card by what the chain
+    says: what a person staged since the step read the chain counts too.
+    `waits`: the step's own read found an event waiting."""
+    if waits or cards_awaiting_fold(conn, tenant_id=tenant_id,
+                                    card_ids=[card_id]):
+        raise _StoryWaits
+
+
+def _whole_story_belt(conn, tenant_id: str, card_id: str, belt, waits: bool,
+                      card) -> bool:
+    """The own `belt` of a move that names a proof, then
+    `_require_whole_story`: a hold that a person must answer is named before
+    one that ends by itself."""
+    try:
+        if not belt(card):
+            return False
+    except _SourceUnproved:
+        if waits:  # its selection could not be in any export yet
+            raise _StoryWaits from None
+        raise
+    _require_whole_story(conn, tenant_id, card_id, waits)
+    return True
+
+
 def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
     """The claims a named human ratified, read back OFF THE CHAIN.
 
@@ -2096,6 +2127,11 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
     in the next breath), and routing one without its claims would mean
     inventing an issue class and an entity — the guessed entity §5.1
     forbids.
+
+    A ratified card with an event that is not in the chain yet waits for the
+    next pass: that event may be its first ratification, or the one that
+    replaces the sealed one. It is named in `held`, a key present only when
+    there is one.
     """
     with conn.cursor() as cur:
         cur.execute(
@@ -2116,6 +2152,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             # otherwise sit in the window unrouted, the starvation above.
             "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'triaged' AND " + _LIVE_RATIFICATION
+            + " AND NOT " + AWAITS_FOLD
             # OLDEST FIRST, by the card's own clock, with `card_id` as the
             # deterministic tiebreaker when two cards share `created_at`
             # (matching sibling card-queue queries, #3151).
@@ -2131,6 +2168,19 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             "AND c.base = 'triaged' AND NOT (" + _LIVE_RATIFICATION + ")",
             (tenant_id, *_LIVE_PARAMS))
         unclaimed = int(cur.fetchone()[0])
+        # Of the cards that wait, those whose newest word is a ratification,
+        # sealed or not: the staged copy of every event is kept (0131) and
+        # is read by card, where the chain above is read by literal.
+        cur.execute(
+            "SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.base = 'triaged' AND " + AWAITS_FOLD + " AND "
+            "(SELECT s.literal FROM spine.event_staging s "
+            "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+            "AND s.literal = ANY(%s) "
+            "ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) <> %s "
+            "ORDER BY c.created_at, c.card_id",
+            (tenant_id, [*RATIFICATION_LITERALS, _REENTRY], _REENTRY))
+        held = [c for (c,) in cur.fetchall()]
     routed = drafted = 0
     failures: list[dict] = []
     for card_id in cards:
@@ -2156,7 +2206,9 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 entities=list(claims["entities"]),
                 urgency=effective_urgency,
                 calendar_window=window_at(now), now=now,
-                on_distress=_mark_distress)
+                on_distress=_mark_distress,
+                under_lock=partial(_require_whole_story, conn, tenant_id,
+                                   card_id))
             routed += 1
             if not isinstance(outcome, Assignment):
                 # A `RoutingException` — no owner resolved, so there is no
@@ -2197,6 +2249,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 urgency=effective_urgency,
                 safety_adjacent=effective_safety_adjacent)
             drafted += 1 if out["notice_id"] else 0
+        except _StoryWaits:  # a person acted since the window was read
+            held.append(card_id)
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
             if _is_fatal_world(conn, exc):
                 raise
@@ -2204,7 +2258,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
     return {"routed": routed, "drafted": drafted, "unclaimed": unclaimed,
-            "failures": failures}
+            "failures": failures, **({"held": held} if held else {})}
 
 
 # ── organ 9: the work order (§5.3) ───────────────────────────────────────
@@ -2788,6 +2842,11 @@ def _require_in_transaction(conn, what: str) -> None:
         raise RuntimeError(f"{what} requires the committing transaction")
 
 
+def _unfolded_hold(card_id: str) -> dict:
+    return {"card_id": card_id, "layer": "unfolded",
+            "detail": "an event of this card is not in the chain yet"}
+
+
 class _CorrectionHoldRefused(Exception):
     """An active or `resolved_pending_proof` card carries an unconfessed harm
     correction or an ended confession with unreached harmed people (#2849)."""
@@ -2818,13 +2877,15 @@ def _active_correction_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
 
 def _rest_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
     """Re-verify ruling 118's zero-audience rest hold and active harm-correction
-    holds under `commit_action`'s card lock."""
+    holds under `commit_action`'s card lock, then the card's whole story."""
     _require_in_transaction(conn, "resolve_pending_proof belt")
     with conn.cursor() as cur:
         waits = rest_holds(cur, tenant_id=tenant_id, card_id=card_id)
     if waits:
         raise _RestHeld(waits)
-    return _active_correction_belt(conn, tenant_id, card_id, _card)
+    _active_correction_belt(conn, tenant_id, card_id, _card)
+    _require_whole_story(conn, tenant_id, card_id)
+    return True
 
 
 def _source_belt(conn, tenant_id: str, card_id: str,
@@ -2981,6 +3042,14 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     card's in every hold. On GREEN, an `unverified:` line naming a card
     this beat seals — a garbage or tampered row over its root — is
     reported under `unverified`, a key present only when there is one.
+
+    **NO CARD MOVES WHILE AN EVENT OF ITS OWN WAITS** (`AWAITS_FOLD`). The
+    proof a seal names is the chain as the fold left it, and a fold may have
+    stopped before this card's own confirmation. Such a card is held at
+    `unfolded` until the next pass. It is looked for before the export, so a
+    pass that can move nothing exports nothing, and again under the card's
+    lock, for what was staged since. A hold a person must answer (`rest`,
+    `correction`) is named before this one, which ends by itself.
     """
     # ponytail: every attempt exports and verifies the WHOLE tenant (one
     # openssl per card) and the gate has no per-beat bound (a bound would
@@ -3029,6 +3098,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               expect_resolve="verified_resolved",
                               belt=partial(_rest_belt, conn, tenant_id,
                                            card_id))
+            except _StoryWaits:
+                held.append(_unfolded_hold(card_id))
+                continue
             except _RestHeld as exc:
                 held.append({"card_id": card_id, "layer": "rest",
                              "detail": "; ".join(
@@ -3060,20 +3132,20 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     if not pending and not returning and not reentering and not closing:
         return {"resolved": 0, "returned": 0, "held": held, **enclosure,
                 **({"recalled": recalled} if recalled else {})}
-    proved_selections = set()
+    at_gate = [*pending, *returning, *reentering, *closing]
+    waiting = cards_awaiting_fold(conn, tenant_id=tenant_id, card_ids=at_gate)
+    whole = [c for c in at_gate if c not in waiting]
+    proved_selections, export_sha256 = set(), None
+    verdict = VerifyResult(True, None, "")  # where every card waits
     try:
         # Internal non-exporting self-verification (never returns bundle bytes
         # or person data) so campus-wide terminal sealing never deadlocks once
         # cumulative subjects exceed `blast_radius_cap`.
-        verdict, export_sha256, proved_selections = (
-            verify_export_for_terminal_seal(
-                conn,
-                tenant_id=tenant_id,
-                card_id=(pending or list(returning) or reentering
-                         or list(closing))[0],
-                trusted_ca_pem=trusted_ca_pem,
-            )
-        )
+        if whole:
+            verdict, export_sha256, proved_selections = (
+                verify_export_for_terminal_seal(
+                    conn, tenant_id=tenant_id, card_id=whole[0],
+                    trusted_ca_pem=trusted_ca_pem))
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         if _is_fatal_world(conn, exc):
             raise
@@ -3115,7 +3187,11 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             "close_unverified": 0}
     first, *lines = verdict.detail.split("\n")
     for card_id, action, words, expect in moves:
-        if not verdict.ok:
+        waits = card_id in waiting
+        expect = {**expect, "belt": partial(
+            _whole_story_belt, conn, tenant_id, card_id, expect["belt"],
+            waits)}
+        if not verdict.ok and not waits:
             held.append({"card_id": card_id, "layer": verdict.failed_layer,
                          "detail": "\n".join(
                              [first, *(ln for ln in lines if card_id in ln)])})
@@ -3135,6 +3211,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               **_actor("worker.terminal")},
                           **expect)
             done[action] += 1
+        except _StoryWaits:
+            held.append(_unfolded_hold(card_id))
         except _SourceUnproved:
             held.append({"card_id": card_id, "layer": "source",
                          "detail": "the verification selection has no source proof in this export"})

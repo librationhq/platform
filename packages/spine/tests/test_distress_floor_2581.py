@@ -202,6 +202,10 @@ class _FakeCursor:
             self._rows = [(0,)]
             return
 
+        if low.startswith("select c.card_id::text from spine.cards c where c.tenant_id = %s and c.base = 'triaged' and exists (select 1 from spine.event_staging w"):
+            self._rows = []  # no event waits for the fold in this store
+            return
+
         if low.startswith("update spine.cards set base = 'understanding'"):
             tenant_id, card_id = _canon_uuid(params[0]), params[1]
             card = self._conn.cards.get((tenant_id, card_id))
