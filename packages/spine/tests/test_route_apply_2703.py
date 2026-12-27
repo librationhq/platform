@@ -39,8 +39,8 @@ HUMAN_ACTOR = {"type": "human", "ref": "dean-rivera"}
 # exponential expansion (k=28 has 536,870,911 expanded nodes). Measured: 58,703 to 114,878 with the node budget,
 # 1.5 million and more without it. A clock was no proof: without the budget the byte cap refuses k=18 in 0.1 s.
 _DAG_REJECT_MAX_CALLS = 40 * apply_mod._MAX_PAYLOAD_NODES
-# The most CPU a refusal of long strings or integers may cost. The count beside it sees what is given to `json.dumps`,
-# not how long one call into C takes.
+# The most CPU a refusal of a hostile payload may cost. The counts beside it see the calls and what is given to
+# `json.dumps`, not how long one call into C takes.
 _REFUSAL_MAX_CPU_SECONDS = 0.5
 
 
@@ -326,9 +326,15 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         self.assertEqual(conn.cur.writes, [])
 
     def _assert_refused_by_the_node_budget(self, payload):
-        with work_count.calls(_DAG_REJECT_MAX_CALLS):
-            with self.assertRaisesRegex(ValueError, "nodes"):
-                _prepare_staged_payload("route.resolved", payload)
+        """Within the budget's calls, and with little CPU: a single slow call into C is one call to the count. The CPU
+        is read with the counting switched on, so it holds the counter's own cost as well."""
+        def refuse():
+            with work_count.calls(_DAG_REJECT_MAX_CALLS):
+                with self.assertRaisesRegex(ValueError, "nodes"):
+                    _prepare_staged_payload("route.resolved", payload)
+
+        _, elapsed = work_count.least_cpu(refuse, _REFUSAL_MAX_CPU_SECONDS, alarm=10)
+        self.assertLess(elapsed, _REFUSAL_MAX_CPU_SECONDS, f"the refusal took {elapsed:.3f}s of CPU")
 
     def _assert_refused_before_it_is_serialized(self, payload):
         """The byte budget refuses while it measures: `json.dumps` sees single strings within the budget, and never
