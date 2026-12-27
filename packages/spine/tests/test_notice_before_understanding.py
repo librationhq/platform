@@ -607,33 +607,38 @@ class ReadingAndSending(unittest.TestCase):
         self.assertEqual({name: at[next(iter(phones.values()))] for name, (_, phones) in made.items()},
                          {"critical": 0, "held": CARD_CALLS, "with it": CARD_CALLS})
 
-    def test_an_urgent_notice_waits_behind_a_critical_one_that_is_HELD_at_the_start_or_in_the_middle_of_a_beat(self):
-        """Its row, then its card, held from before the beat; then the same, approved and held while the first report is read. The
+    def _behind_a_held_one(self, table, key):
+        """The critical notice is held from before the beat; then another, approved and held while the first report is read. The
         session lets go while the next report is read, so both go before the one after that, the critical one first."""
         self.conn.execute("SET lock_timeout = '3s'")  # red instead of a hang
-        for table, key in (("notices", "notice_id"), ("cards", "card_id")):
-            for middle in (0, 1):
-                with self.subTest(held=table, middle=bool(middle)):
-                    made = {urgency: self.drafted(1, urgency=urgency) for urgency in ("urgent", "critical")}
-                    other = psycopg.connect(db_util.DSN)
-                    self.addCleanup(other.close)
-                    other.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        for middle in (0, 1):
+            with self.subTest(middle=bool(middle)):
+                made = {urgency: self.drafted(1, urgency=urgency) for urgency in ("urgent", "critical")}
+                other = psycopg.connect(db_util.DSN)
+                self.addCleanup(other.close)
+                other.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
 
-                    def approve_and_hold():
-                        [wc.approve(self.client, notice) for notice, _ in made.values()]
-                        other.execute(f"SELECT 1 FROM spine.{table} WHERE tenant_id = %s AND {key} = (SELECT {key} FROM spine.notices "
-                                      "WHERE tenant_id = %s AND notice_id = %s) FOR UPDATE", (T1, T1, made["critical"][0]))
-                    self.reports(4)
-                    began, texts = self.calls, len(self.sent)
-                    if middle:
-                        self.on_call[began + 1] = approve_and_hold
-                    else:
-                        approve_and_hold()
-                    self.on_call[began + middle * CARD_CALLS + 2] = other.rollback
-                    self.assertEqual(self.beat()["understanding"]["understood"], 4)
-                    to = {phone: urgency for urgency, (_, phones) in made.items() for phone in phones.values()}
-                    self.assertEqual([(to[phone], calls - began) for phone, _, calls in self.sent[texts:]],
-                                     [(urgency, (middle + 1) * CARD_CALLS) for urgency in ("critical", "urgent")])
+                def approve_and_hold():
+                    [wc.approve(self.client, notice) for notice, _ in made.values()]
+                    other.execute(f"SELECT 1 FROM spine.{table} WHERE tenant_id = %s AND {key} = (SELECT {key} FROM spine.notices "
+                                  "WHERE tenant_id = %s AND notice_id = %s) FOR UPDATE", (T1, T1, made["critical"][0]))
+                self.reports(3)
+                began, texts = self.calls, len(self.sent)
+                if middle:
+                    self.on_call[began + 1] = approve_and_hold
+                else:
+                    approve_and_hold()
+                self.on_call[began + middle * CARD_CALLS + 2] = other.rollback
+                self.assertEqual(self.beat()["understanding"]["understood"], 3)
+                to = {phone: urgency for urgency, (_, phones) in made.items() for phone in phones.values()}
+                self.assertEqual([(to[phone], calls - began) for phone, _, calls in self.sent[texts:]],
+                                 [(urgency, (middle + 1) * CARD_CALLS) for urgency in ("critical", "urgent")])
+
+    def test_an_urgent_notice_waits_behind_a_critical_one_whose_ROW_is_held(self):
+        self._behind_a_held_one("notices", "notice_id")
+
+    def test_an_urgent_notice_waits_behind_a_critical_one_whose_CARD_is_held(self):
+        self._behind_a_held_one("cards", "card_id")
 
     # ── (17) one that waits for a second signature ─────────────────────
     def test_one_that_waits_for_a_SECOND_signature_keeps_no_other_from_going_early(self):
