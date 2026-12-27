@@ -87,6 +87,7 @@ TEST-NET ``192.0.2.x`` / ``203.0.113.x``).
 from __future__ import annotations
 
 from dataclasses import dataclass
+import functools
 import hashlib
 import html
 import pathlib
@@ -1540,6 +1541,17 @@ _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 _ASCII_DIGITS_RE = re.compile(r"[0-9]+")
 
 
+def _kept(fn):
+    """The findings of a function of ONE text, kept by that text: the live
+    audits below read one catalogue 137 times, and between two of them only
+    the planted DDL differs. Every audit still runs all its queries and gives
+    its whole verdict. `audit_sql_definition` is not kept: its answer also
+    hangs on the names the live catalogue forbids. Each caller gets its own
+    list."""
+    kept = functools.lru_cache(maxsize=None)(lambda text: tuple(fn(text)))
+    return functools.wraps(fn)(lambda text: list(kept(text)))
+
+
 def normalize_text(text: str) -> str:
     """Fold pre-NFKD homoglyphs (e.g. Greek lunate sigma U+03F2/U+03F9),
     NFKD-decompose, strip invisible/combining chars (Cf/Mn), fold post-NFKD
@@ -1553,6 +1565,7 @@ def normalize_text(text: str) -> str:
     return cleaned.translate(_HOMOGLYPHS).casefold()
 
 
+@functools.lru_cache(maxsize=None)
 def normalize_ident(name: str) -> str:
     """Normalize a single SQL identifier (pre/post-NFKD homoglyphs, no Cf/Mn, casefold)."""
     decomposed = unicodedata.normalize("NFKD", name.translate(_HOMOGLYPHS))
@@ -1594,6 +1607,7 @@ def _ident_words_and_compounds(name: str) -> tuple[list[str], set[str]]:
     return words, compounds
 
 
+@_kept
 def find_forbidden_location_identifier(name: str) -> list[str]:
     """Return sorted forbidden location/geo/IP/MAC/address hits in an identifier."""
     words, compounds = _ident_words_and_compounds(name)
@@ -1613,6 +1627,7 @@ def find_forbidden_location_identifier(name: str) -> list[str]:
     return sorted(hits)
 
 
+@_kept
 def find_forbidden_comment_terms(comment: str) -> list[str]:
     """Return sorted forbidden location/geo/IP/MAC/tracking hits in a SQL comment."""
     norm = normalize_text(comment)
