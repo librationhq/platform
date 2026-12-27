@@ -2,11 +2,13 @@
 
 The page carries the 911 line and needs no database, but its files were read in the same 40 worker threads as every
 plain `def` route: 40 requests on a silent database, and nobody could open it. The ways the cure can fail, one test
-each: a file, a refusal or an error page still needs one of those threads; slow phones hold the files' own threads;
-an answer differs from the one Starlette gives; a visitor who leaves in the middle leaves the file open.
+each: a file, a refusal or an error page still needs one of those threads; slow phones or long names hold the files' own
+threads; those are lost for good and the host never hears of it; an answer differs from the one Starlette gives; a
+visitor who leaves in the middle leaves the file open.
 
 The database here is a SOCKET THAT ACCEPTS AND NEVER REPLIES, so the hang is held by construction. "It waits for a
-shared thread" is read from the limiter's own line, so no test measures how long a thing took. No database is needed."""
+shared thread" is read from the limiter's own line, so no test measures how long a thing took; one gives an answer that
+must not come two seconds. No database is needed."""
 import asyncio
 import importlib
 import json
@@ -144,11 +146,75 @@ class PageFilesTest(unittest.TestCase):
                     while len(stuck) < len(phones):
                         await asyncio.sleep(0.01)
                     self.assertLess(tracemalloc.get_traced_memory()[0] / len(phones), 2 * FileResponse.chunk_size, "more than the piece it waits with")
+                    self.assertEqual((await ask("/healthz"))[0], 200, "slow phones cost the host its answer")
                     return await ask("/assets/page.js")
             finally:
                 [phone.cancel() for phone in phones]
                 await asyncio.gather(*phones, return_exceptions=True)
         self.assertEqual(asyncio.run(play())[2], FILES["page.js"])
+
+    def test_the_host_learns_of_it_when_nobody_can_open_the_page_any_more(self):
+        """Every look at the build hangs for good. The host replaces a process that gives no answer, and leaves alone one that says "up"."""
+        let_go, real = threading.Event(), os.stat
+
+        def hangs(path, *args, **kwargs):
+            if str(path).startswith(str(self.dist)):
+                let_go.wait(BOUND)
+            return real(path, *args, **kwargs)
+
+        async def play():
+            self.assertEqual([(await ask(path))[0] for path in ("/", "/healthz")], [200, 200])
+            with mock.patch.object(os, "stat", hangs):
+                visitors = [asyncio.ensure_future(ask("/")) for _ in range(45)]
+                try:
+                    await asyncio.sleep(0.2)
+                    probe = asyncio.ensure_future(ask("/healthz"))
+                    answered = bool((await asyncio.wait({probe}, timeout=2))[0])
+                    opened = sum(visitor.done() for visitor in visitors)
+                finally:
+                    let_go.set()
+                    await asyncio.gather(*visitors, return_exceptions=True)
+                return opened, answered, (await probe)[0]
+        self.assertEqual(asyncio.run(play()), (0, False, 200), "(people who got the page, whether the host got an answer, its answer later)")
+
+    def test_without_a_build_the_health_check_asks_for_no_thread_of_the_files(self):
+        """It also tells the host that a new version has started."""
+        api.app.router.routes[:] = [r for r in api.app.router.routes if getattr(r, "name", None) not in ("console-assets", "console_spa")]
+        with mock.patch("packages.spine.api.page_files.in_own_thread") as asked:
+            self.assertEqual(asyncio.run(ask("/healthz"))[::2], (200, b'{"status":"up"}'))
+        asked.assert_not_called()
+
+    def test_long_names_do_not_stand_between_a_person_and_the_page(self):
+        """45 connections ask for a long invented name, more than there are threads, and no look at one ends before the
+        person has the page and its style, and so sees the 911 line."""
+        let_go, real = threading.Event(), StaticFiles.lookup_path
+
+        def look(files, name):
+            if len(name) > 255:
+                let_go.wait(BOUND)
+            return real(files, name)
+
+        async def play():
+            own = importlib.import_module("packages.spine.api.page_files")._threads()
+            strangers = [asyncio.ensure_future(ask("/assets/" + "a/" * 7900)) for _ in range(45)]
+            person = asyncio.gather(ask("/"), ask("/assets/page.css"))
+            try:
+                while not person.done():
+                    self.assertEqual(own.statistics().tasks_waiting, 0, "the page stands behind the long names")
+                    await asyncio.sleep(0.001)
+            finally:
+                let_go.set()
+                names = await asyncio.gather(*strangers)
+            return [answer[0] for answer in await person], {answer[0] for answer in names}
+        with mock.patch.object(StaticFiles, "lookup_path", look):
+            self.assertEqual(asyncio.run(play()), ([200, 200], {404}))
+
+    def test_a_style_is_refused_without_a_shared_thread_when_the_build_has_lost_its_folder(self):
+        for file in (self.dist / "assets").iterdir():
+            file.unlink()
+        (self.dist / "assets").rmdir()
+        got = asyncio.run(self.while_every_thread_waits([("GET", "/"), ("GET", "/assets/page.css")]))
+        self.assertEqual([answer[0] for answer in got.values()], [200, 404])
 
     def test_a_visitor_who_leaves_in_the_middle_leaves_no_file_open(self):
         async def play():

@@ -4,7 +4,6 @@ Starlette reads a file in the same 40 worker threads that run every plain `def` 
 all of them, waiting for a database that did not reply, nobody could open the report page, and it carries the
 911 line. Here the files wait only for each other. What is sent stays Starlette's: `StaticFiles` finds the
 file and `FileResponse` answers with it."""
-import os
 import stat
 from contextlib import asynccontextmanager
 
@@ -18,11 +17,12 @@ _THREADS: RunVar[anyio.CapacityLimiter] = RunVar("_page_file_threads")
 
 
 def _threads() -> anyio.CapacityLimiter:
-    """One limiter for each event loop, like anyio's own. A thread is held for one look or one read, never while a
-    slow phone takes what was read, so four are plenty."""
+    """One limiter for each event loop, like anyio's own and as large, so that no crowd or stranger makes the line in
+    front of it longer than the line for a shared thread was. A thread is held for one look or one read, never while a
+    slow phone takes what was read."""
     limiter = _THREADS.get(None)
     if limiter is None:
-        limiter = anyio.CapacityLimiter(4)
+        limiter = anyio.CapacityLimiter(40)
         _THREADS.set(limiter)
     return limiter
 
@@ -46,11 +46,8 @@ class PageFile(FileResponse):
 
 
 def _look(files, path):
-    """`StaticFiles`' own look-up: the file's place and state, no state when there is no such file. Raises where the
-    mount refuses in another way than "not found"."""
+    """`StaticFiles`' own look-up: the file's place and state, no state when there is no such file."""
     place, seen = files.lookup_path(path)
-    if seen is None and not os.path.isdir(files.directory):
-        raise FileNotFoundError(files.directory)
     return place, seen if seen and stat.S_ISREG(seen.st_mode) else None
 
 
@@ -61,11 +58,17 @@ class PageFiles:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        answer, files = self.app, None
+        answer, files, path = self.app, None, scope.get("path", "")
+        # The build lies flat, so a name with one more `/` is not in it. The mount says so, as before this layer: the
+        # threads of the page look for nothing dearer than a file.
         if (scope["type"] == "http" and scope["method"] in ("GET", "HEAD") and not scope.get("root_path")
-                and scope["path"].startswith("/assets/")):
+                and (path == "/healthz" or path.startswith("/assets/") and "/" not in path[8:])):
             files = next((r.app for r in scope["app"].routes if getattr(r, "name", None) == "console-assets"), None)
-        if isinstance(files, StaticFiles):
+        if files and path == "/healthz":
+            # When every thread of the files is lost for good, nobody can open the page. The host replaces the process
+            # if it gets no answer, as when every shared thread is lost, and never if it hears "up".
+            await in_own_thread(int)
+        elif isinstance(files, StaticFiles):
             try:
                 place, seen = await in_own_thread(_look, files, files.get_path({**scope, "root_path": "/assets"}))
             except (OSError, ValueError):
