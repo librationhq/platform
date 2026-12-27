@@ -345,6 +345,7 @@ class ClaimsComeBack(ww._Wired):
                 self.lease_over_for(waited)
                 if worker.return_expired_claims(self.conn, tenant_id=T1):
                     return waited
+            self.fail("the claim never came back")
         self.assertEqual([wait() for _ in range(9)], [30, 60, 120, 240, 300, 300, 300, 300, 300])
 
     def test_a_notice_that_has_cost_FORTY_workers_is_still_tried_and_its_people_are_told(self):
@@ -422,6 +423,27 @@ class ClaimsComeBack(ww._Wired):
                 self.assertEqual(self.own(notice, "claims_lost"), 1)
                 self.run_beat(self.worker_connection(), wire, "one living worker")
                 self.assertEqual(sorted(p for p in wire.sent if p in phones), phones)
+
+    def test_after_an_ODD_number_of_drops_it_keeps_its_rank_and_after_an_even_one_it_waits_for_the_last_act(self):
+        """What the detour costs. The rest of each pass takes 31 of the 30 seconds for sending. After one or three drops the
+        same living worker tries the notice in its rank, and its people are told before that rest. After two or four it is
+        the last act: its rows are written, and its people are told one pass later."""
+        real = worker._retention_clock
+        for drops, passes in ((1, 1), (2, 2), (3, 1), (4, 2)):
+            with self.subTest(drops=drops):
+                notice, phones = self.notice("ada")
+                clock, wire, told_in = ww.VirtualClock(), ww.Scripted(), 0
+
+                def long(conn, **kw):
+                    clock.t += SEND_BUDGET_SECONDS + 1
+                    return real(conn, **kw)
+                self.assertEqual(self.die_in_the_checks_of(notice, wire, drops, "one living worker"), drops)
+                with mock.patch.object(worker, "_retention_clock", long):
+                    while not wire.sent and told_in < 5:
+                        told_in += 1
+                        self.run_beat(self.worker_connection(), wire, "one living worker",
+                                      send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=clock))
+                self.assertEqual((wire.sent, told_in), (phones, passes))
 
     def test_a_notice_that_ITSELF_ends_the_connection_lets_every_second_pass_through(self):
         """The database ends the session for this notice's sake, every time, and the worker lives. It is urgent, so it
@@ -672,7 +694,7 @@ class ClaimsComeBack(ww._Wired):
         db_util.step_clock(-86400, self.conn, app)
         wire = ww.Scripted()
         out = worker._dispatch(app, tenant_id=T1, adapter=wire, claimant="successor")
-        self.assertEqual(out["returned_claims"], [outbox])
+        self.assertEqual(out.get("returned_claims"), [outbox])
         self.assertEqual([p for p in wire.sent if p in phones], phones)
 
     # ── what it costs ────────────────────────────────────────────────
