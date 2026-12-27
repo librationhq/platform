@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { isSpaceKey } from './holdToSign'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 import {
@@ -589,7 +590,7 @@ function ResolveAct(
               if (!ev.repeat) start(false)
             }
           }}
-          onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+          onKeyUp={(ev) => { if (isSpaceKey(ev)) stop() }}
           onBlur={() => {
             if (inFlightRef.current || sendingRef.current) stop()
             else cancelHold()

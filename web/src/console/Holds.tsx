@@ -2,6 +2,7 @@ import {
   createContext, useCallback, useContext, useEffect, useRef, useState,
 } from 'react'
 
+import { isSpaceKey } from './holdToSign'
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
@@ -946,7 +947,7 @@ function HoldToSign(
           }
         }}
         onKeyUp={(ev) => {
-          if (ev.key === ' ' && phaseRef.current === 'holding') cancelWithDrain(false)
+          if (isSpaceKey(ev) && phaseRef.current === 'holding') cancelWithDrain(false)
         }}
         onBlur={cancelHold}
       >
