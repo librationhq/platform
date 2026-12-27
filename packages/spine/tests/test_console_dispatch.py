@@ -59,6 +59,7 @@ import sys
 import unittest
 import uuid
 from datetime import datetime, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -883,6 +884,45 @@ class Dispatch(unittest.TestCase):
         self.assertEqual([a["assignment_id"] for a in mine], [new_id],
                          "the lane shows the closed history, or lost the "
                          "live hand-off")
+
+    def test_a_REASSIGN_overtaken_by_another_never_closes_the_seat_it_did_not_name(
+            self):
+        """Two redirects of one hand-off, both past the route's guard: the
+        first commits before the second's write, and the second is refused."""
+        from packages.spine.api import console_api
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        named = r.json()["assignment_id"]
+
+        def redirect(to):
+            return self.client.post(
+                f"/api/console/assignments/{named}/reassign",
+                json={"assignee_ref": to, "ack_minutes": 30,
+                      "reason": "facilities-day does not answer the radio"})
+
+        store_reassign, first = console_api.reassign, []
+
+        def overtaken(conn, **kw):
+            with mock.patch.object(console_api, "reassign", store_reassign):
+                first.append(redirect("grounds-night"))
+            return store_reassign(conn, **kw)
+
+        with mock.patch.object(console_api, "reassign", overtaken):
+            second = redirect("switchboard-night")
+        self.assertEqual([r.status_code for r in first], [200])
+        self.assertEqual(
+            [(p["from"], p["to"]) for p in self._staged_reassignments(card)],
+            [("facilities-day", "grounds-night")],
+            "the second redirect closed an assignment it did not name")
+        self.assertEqual(
+            self._row_by_id(first[0].json()["assignment_id"])[:2],
+            ("assigned", "grounds-night"))
+        self.assertEqual(second.status_code, 409, second.text)
+        self.assertIn("not the card's live one", second.json()["detail"])
 
     def test_an_ACKNOWLEDGED_assignment_REFUSES_the_reassign(self):
         """An acknowledged assignment is someone WORKING — taking work

@@ -4963,10 +4963,12 @@ def console_reassign_assignment(
     working; taking work off them is a different decision) — surfaced
     whole as 409.
 
-    The path names the ROW, the store keys on the CARD — and since 0122
-    the named row CAN differ from the card's live one (history rows
-    exist); the live-row guard below closes that split (the acknowledge
-    route's own corrected note), so past it, named == live. The deadline is computed here from typed minutes, exactly
+    The path names the ROW, and the store closes that row alone. The
+    live-row guard below reads it before the store's transaction, so
+    another redirect can still land in between: the store then refuses
+    with the guard's own sentence.
+
+    The deadline is computed here from typed minutes, exactly
     as the assign route computes it — the same sealed-vs-typed fork,
     still ⚑ on the lane's sheet, unruled.
 
@@ -5009,6 +5011,7 @@ def console_reassign_assignment(
         try:
             new_assignment_id = reassign(
                 conn, tenant_id=tenant_id, card_id=str(row[0]),
+                assignment_id=str(assignment_id),
                 new_assignee_ref=body.assignee_ref,
                 by=operator.handle, reason=body.reason,
                 ack_deadline=now + timedelta(minutes=body.ack_minutes),
