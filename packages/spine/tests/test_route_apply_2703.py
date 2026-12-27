@@ -39,6 +39,9 @@ HUMAN_ACTOR = {"type": "human", "ref": "dean-rivera"}
 # exponential expansion (k=28 has 536,870,911 expanded nodes). Measured: 58,703 to 114,878 with the node budget,
 # 1.5 million and more without it. A clock was no proof: without the budget the byte cap refuses k=18 in 0.1 s.
 _DAG_REJECT_MAX_CALLS = 40 * apply_mod._MAX_PAYLOAD_NODES
+# The most CPU a refusal of long strings or integers may cost. The count beside it sees what is given to `json.dumps`,
+# not how long one call into C takes.
+_REFUSAL_MAX_CPU_SECONDS = 0.5
 
 
 class _FakeCursor:
@@ -329,18 +332,23 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
 
     def _assert_refused_before_it_is_serialized(self, payload):
         """The byte budget refuses while it measures: `json.dumps` sees single strings within the budget, and never
-        the payload, whose text would be many times the budget."""
+        the payload, whose text would be many times the budget. All of it costs little CPU, calls into C included."""
         real, given = json.dumps, []
 
         def dumps(value, *args, **kwargs):
             given.append(value)
             return real(value, *args, **kwargs)
 
-        with mock.patch.object(apply_mod.json, "dumps", dumps):
+        def refuse():
+            given.clear()
             with self.assertRaisesRegex(ValueError, "serialized size"):
                 _prepare_staged_payload("route.resolved", payload)
+
+        with mock.patch.object(apply_mod.json, "dumps", dumps):
+            _, elapsed = work_count.least_cpu(refuse, _REFUSAL_MAX_CPU_SECONDS, alarm=10)
         self.assertEqual({type(value) for value in given} - {str}, set())
         self.assertLessEqual(sum(map(len, given)), apply_mod._MAX_PAYLOAD_BYTES)
+        self.assertLess(elapsed, _REFUSAL_MAX_CPU_SECONDS, f"the refusal took {elapsed:.3f}s of CPU")
 
     def test_k18_shared_binary_dags_rejected_quickly_before_write(self):
         for kind in ("list", "dict", "tuple", "mixed"):

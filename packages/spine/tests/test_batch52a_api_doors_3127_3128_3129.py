@@ -37,6 +37,7 @@ import os
 import pathlib
 import re
 import sys
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -50,6 +51,7 @@ from packages.spine import record_requests  # noqa: E402
 from packages.spine.api import app as api  # noqa: E402
 from packages.spine.api import ask_door, receipt_door  # noqa: E402
 from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 
 TENANT_ID = "00000000-0000-4000-8000-0000000052a1"
 FICTIONAL_PHONE = "+12015550140"
@@ -612,10 +614,23 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
             )
         return resp, seen_during_tripwire
 
+    def _run_monitored_post_within_cpu(self, path: str, raw_body: bytes):
+        """The same, in less than 1.5 s of CPU: the number and the length of the scans do not say how long one takes.
+        The body is parsed in the event loop's thread and the door runs in a worker's, so it is the CPU of the whole
+        process; the test's own thread would show nothing."""
+        def post():
+            began = time.process_time()
+            answer = self._run_monitored_post(path, raw_body)
+            return answer, time.process_time() - began
+
+        (answer, _), elapsed = work_count.least_cpu(post, 1.5, seconds_of=lambda made: made[1])
+        self.assertLess(elapsed, 1.5, f"POST {path} 255 KiB U+FDFA took {elapsed:.3f}s of CPU")
+        return answer
+
     def test_post_ask_runs_tripwire_outside_db_conn_and_bounds_255kib_ufdfa(self):
         # 255 KiB of U+FDFA (85,000 chars -> 1.53M NFKD chars if unbounded).
         payload = b"words=" + ("\ufdfa" * 85_000).encode("utf-8")
-        resp, calls = self._run_monitored_post("/ask", payload)
+        resp, calls = self._run_monitored_post_within_cpu("/ask", payload)
 
         self.assertEqual(resp.status_code, 422)
         self.assertIn(ask_door.WHY_TOO_LONG, html.unescape(resp.text))
@@ -644,7 +659,7 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
 
     def test_post_ask_report_runs_tripwire_outside_db_conn_and_bounds_invalid_ufdfa(self):
         payload = b"words=" + ("\ufdfa" * 85_000).encode("utf-8")
-        resp, calls = self._run_monitored_post("/ask/report", payload)
+        resp, calls = self._run_monitored_post_within_cpu("/ask/report", payload)
 
         self.assertEqual(resp.status_code, 422)
         self.assertIn(ask_door.REPORT_REFUSED, html.unescape(resp.text))

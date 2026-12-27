@@ -45,6 +45,7 @@ import psycopg  # noqa: E402
 from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.intake import damper, intake, tripwire, worker  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 
 TENANT_A = "00000000-0000-4000-8000-00000000aa01"
 TENANT_B = "00000000-0000-4000-8000-00000000bb02"
@@ -922,12 +923,18 @@ class Wave56AFIssue3719JsonBudgetTest(unittest.TestCase):
             encoded.append(len(value))
             return real(value, *args, **kwargs)
 
-        with mock.patch.object(intake.json, "dumps", dumps):
+        def refuse():
+            encoded.clear()
             with self.assertRaises(ValueError):
                 intake._materialize_provenance({"source": "member_web", "chain": "\U0001f525" * 1_000_000})
+
+        with mock.patch.object(intake.json, "dumps", dumps):
+            _, elapsed = work_count.least_cpu(refuse, 0.25, alarm=10)
         self.assertTrue(encoded)
         self.assertLessEqual(max(encoded), intake._STR_BUDGET_CHUNK)
         self.assertLessEqual(sum(encoded), intake._MAX_PAYLOAD_CHARS // 12 + intake._STR_BUDGET_CHUNK)
+        # The count does not see how long one call into C takes; the CPU time of this thread does.
+        self.assertLess(elapsed, 0.25, f"the refusal took {elapsed:.3f}s of CPU")
 
         # Lawful non-BMP payload safely under 1 MiB serialized length succeeds.
         ok = intake._materialize_provenance({"source": "member_web", "chain": "\U0001f525" * 80_000})

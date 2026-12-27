@@ -286,9 +286,20 @@ def _within_the_shape_of(case, mod, value):
     case.assertLessEqual(max(map(len, given), default=0), 65_536)
 
 
+def _within_shape_and_cpu(case, mod, value, call):
+    """What `call` returns, made within the shape of `value` and within 100 ms of this thread's CPU: the counts do not
+    see how long one call into C takes."""
+    def bounded():
+        with _within_the_shape_of(case, mod, value):
+            return call()
+
+    result, elapsed = work_count.least_cpu(bounded, 0.1, alarm=10)
+    case.assertLess(elapsed, 0.1, f"{mod.__name__} took {elapsed:.3f}s of CPU")
+    return result
+
+
 def _materialize_within_its_shape(case, mod, bomb, **kwargs):
-    with _within_the_shape_of(case, mod, bomb):
-        return mod._materialize_exact(bomb, **kwargs)
+    return _within_shape_and_cpu(case, mod, bomb, lambda: mod._materialize_exact(bomb, **kwargs))
 
 
 class _Wave56XBase(unittest.TestCase):
@@ -607,11 +618,11 @@ class TestIssue3704MaterializeExact(_Wave56XBase):
         b_bomb = self._honest_bundle()
         b_bomb["events"][0]["payload"] = {"dag": dag18}
         with (
-            _within_the_shape_of(self, in_tree, b_bomb),
             work_count.calls_of(in_tree, "_find_string_defect", 0),
             work_count.calls_of(in_tree.subprocess, "run", 0),
         ):
-            res = in_tree.verify_export(b_bomb, trusted_ca_pem=self.ca_pem)
+            res = _within_shape_and_cpu(
+                self, in_tree, b_bomb, lambda: in_tree.verify_export(b_bomb, trusted_ca_pem=self.ca_pem))
         self.assertFalse(res.ok, res)
         self.assertEqual(res.failed_layer, "unusable", res)
         self.assertIn("bytes", res.detail, res)
