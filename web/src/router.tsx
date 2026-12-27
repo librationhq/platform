@@ -143,11 +143,13 @@ function RouteEffects() {
 }
 
 const DID_NOT_LOAD = 'The console didn’t load.'
+const TRYING = 'Trying to load the console again…'
+const STILL = 'The console still didn’t load.'
 
 // The console's own code did not arrive. A press asks for the page first and reloads only when it can be had: with the
 // server away the browser would put its own error page where the 911 line and the button stand. One question at a time,
-// with 10 s for the answer and 10 s for the reload. Whatever the operator begins elsewhere ends it at once, above all on a
-// phone number or the emergency link: no late answer may take the page from under a finger or a key.
+// with 10 s for the answer and 10 s for the reload. Whatever the operator begins elsewhere ends the question, and what
+// begins on a phone number or a link stops the reload too: neither may take the page from under a finger or a key.
 function ConsoleAgain() {
   const button = useRef<HTMLButtonElement>(null)
   const ask = useRef(() => {})
@@ -155,25 +157,45 @@ function ConsoleAgain() {
   const [words, say] = useState('\u00a0')
   useEffect(() => {
     let end: ((words: string) => void) | undefined
-    // What is down now on anything but the button, and by what kind of hand. A new press of the same kind on the button
+    // Our own reload, until it is stopped. In WebKit and Firefox `window.stop()` also stops a page that the operator has asked
+    // the browser itself for (its address, Back). The browser announces every page before it goes there, ours as well: the
+    // clock stops only an announced reload with nothing announced after it. Safari on a phone may announce nothing.
+    let reload: 'asked' | 'announced' | undefined
+    const stop = () => {
+      if (reload) window.stop()
+      reload = undefined
+    }
+    const announced = () => {
+      if (reload === 'asked') {
+        reload = 'announced'
+        return
+      }
+      reload = undefined
+      end?.(DID_NOT_LOAD)
+    }
+    // What is down now on a phone number or a link, and by what kind of hand. A new press of the same kind on the button
     // shows that the old one is over, also when the browser never told us.
     const held = new Map<unknown, string>()
     const forget = (kind: string) => { held.forEach((other, id) => { if (other === kind) held.delete(id) }) }
     const begins = (event: Event) => {
-      const own = event.composedPath().includes(button.current!) // a translated page puts elements of its own into the button
+      const path = event.composedPath()
+      const own = path.includes(button.current!) // a translated page puts elements of its own into the button
       const { type, pointerId, pointerType, isPrimary, button: which } = event as PointerEvent
-      const { code, repeat, metaKey, ctrlKey, altKey } = event as KeyboardEvent
+      const { key, repeat, metaKey, ctrlKey, altKey } = event as KeyboardEvent
       const pointer = type === 'pointerdown'
       const kind = pointer ? pointerType : 'key'
       if (own && (pointer ? isPrimary : type === 'keydown' && !repeat)) forget(kind)
       if (own) return
+      const link = path.some((one) => one instanceof HTMLAnchorElement)
       // Not what calls nobody and may never be reported as let go: a key with Command, the button that opens a menu.
-      if ((pointer || type === 'keydown') && !(which || metaKey || ctrlKey || altKey)) held.set(pointer ? pointerId : code, kind)
+      if (link && (pointer || (type === 'keydown' && key === 'Enter')) && !(which || metaKey || ctrlKey || altKey)) held.set(pointer ? pointerId : key, kind)
+      if (reload && !link && type !== 'popstate') return
+      stop()
       end?.(DID_NOT_LOAD)
     }
     const lets = (event: Event) => {
       if (event.target === window) held.clear() // the window itself lost the focus
-      else if (event.type !== 'blur') held.delete(event.type === 'keyup' ? (event as KeyboardEvent).code : (event as PointerEvent).pointerId)
+      else if (event.type !== 'blur') held.delete(event.type === 'keyup' ? (event as KeyboardEvent).key : (event as PointerEvent).pointerId)
     }
     ask.current = () => {
       if (end) return
@@ -181,26 +203,28 @@ function ConsoleAgain() {
         forget('key') // a dialog that the key opened may have swallowed its end; the next press must not be refused for it
         return
       }
+      stop() // beside a reload that is never answered WebKit lets no question out
       const question = new AbortController()
-      let reloading = false
       const over = (outcome: string) => {
         if (end !== over) return
         end = undefined
         clearTimeout(limit)
         question.abort()
-        if (reloading) window.stop()
         say(outcome)
       }
-      const failed = () => { over('The console still didn’t load.') }
+      const failed = () => {
+        if (end === over && reload === 'announced') stop()
+        over(STILL)
+      }
       let limit = setTimeout(failed, 10_000)
       end = over
-      say('Trying to load the console again…')
+      say(TRYING)
       fetch(window.location.href, { cache: 'no-store', signal: question.signal }).then((page) => {
         if (!page.ok) throw new Error('The page cannot be had')
         if (end !== over) return
         clearTimeout(limit)
         limit = setTimeout(failed, 10_000)
-        reloading = true
+        reload = 'asked'
         window.location.reload()
       }).catch(() => { setTimeout(failed, 500) }) // offline it fails at once, and nobody would see or hear that it was tried
     }
@@ -208,17 +232,28 @@ function ConsoleAgain() {
     const ends = ['pointerup', 'pointercancel', 'keyup', 'blur']
     starts.forEach((type) => { window.addEventListener(type, begins, true) })
     ends.forEach((type) => { window.addEventListener(type, lets, true) })
+    window.addEventListener('beforeunload', announced)
     const first = setTimeout(() => { if (!end) say(DID_NOT_LOAD) }, 100)
     return () => {
       clearTimeout(first)
+      stop()
       end?.(DID_NOT_LOAD)
       starts.forEach((type) => { window.removeEventListener(type, begins, true) })
       ends.forEach((type) => { window.removeEventListener(type, lets, true) })
+      window.removeEventListener('beforeunload', announced)
     }
   }, [])
+  // The three texts lie unseen in the place of the one that is said, so the tallest of them always keeps the room: with
+  // larger text one takes a line more, and the button and the link below would move away from under the hand.
+  const place = { gridArea: '1 / 1' }
   return (
     <>
-      <p role="status">{words}</p>
+      <p style={{ display: 'grid' }}>
+        {[DID_NOT_LOAD, TRYING, STILL].map((text) => (
+          <span key={text} aria-hidden="true" style={{ ...place, visibility: 'hidden' }}>{text}</span>
+        ))}
+        <span role="status" style={place}>{words}</span>
+      </p>
       <p><button ref={button} type="button" onClick={() => { ask.current() }}>Try loading the console again</button></p>
     </>
   )

@@ -227,7 +227,7 @@ const HANDS = {
 type Hand = keyof typeof HANDS
 
 /** Opens the failed page. `answers` holds back what the server says to each later request for the page, in order. */
-async function onFailedPage(use: (page: Page, answers: (() => void)[], heal: () => void) => Promise<void>) {
+async function onFailedPage(use: (page: Page, answers: (() => void)[], heal: () => void) => Promise<void>, before = '') {
   let gone = false
   let well = false
   const answers: (() => void)[] = []
@@ -242,7 +242,7 @@ async function onFailedPage(use: (page: Page, answers: (() => void)[], heal: () 
       for (const type of ['pointerdown', 'keydown']) ${NUMBER}.addEventListener(type, () => { window.begun++ })`)
     page.input('Emulation.setTouchEmulationEnabled', { enabled: true })
     await use(page, answers, () => { well = true })
-  }, WATCH)
+  }, WATCH + before)
 }
 const asksForPage = (page: Page) => page.asked.filter((one) => one === '/console').length
 async function comes(what: () => boolean) {
@@ -348,4 +348,173 @@ it('each text is said once, "still" after every retry that failed here, and the 
     await page.evaluate(`${AGAIN}.click()`)
     await page.until(SIGN_IN)
   }, WATCH)
+}, 60_000)
+
+// From the attack on #3917, round 2. With larger text the longest sentence takes a line more than the others. The button and
+// the link under it keep their place all the same, or a press on them would land beside them.
+const REPORT = `document.querySelector('#root main a[href="/"]')`
+const upperPart = async (page: Page, element: string) => JSON.parse(await page.evaluate(
+  `(({ x, y, width, height }) => JSON.stringify({ x: x + width / 2, y: y + height * 0.15 }))(${element}.getBoundingClientRect())`) as string) as { x: number; y: number }
+const click = async (page: Page, at: { x: number; y: number }) => {
+  page.input('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'left', buttons: 1, clickCount: 1 })
+  await pause(0.08)
+  page.input('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, button: 'left', buttons: 0, clickCount: 1 })
+}
+/** The failed page on a phone 390 px wide with text at 150 %. */
+const onPhone = (use: (page: Page, answers: (() => void)[], heal: () => void) => Promise<void>) => onFailedPage(async (page, answers, heal) => {
+  page.input('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: false })
+  await page.evaluate(`document.documentElement.style.fontSize = '150%'`)
+  await page.until('innerWidth === 390')
+  await page.evaluate(`${REPORT}.scrollIntoView()`) // it stands below the screen at this size
+  await use(page, answers, heal)
+})
+
+it('a second quick press on the same place of the button does not end the retry', async () => {
+  await onPhone(async (page, answers, heal) => {
+    const at = await upperPart(page, AGAIN)
+    await click(page, at)
+    await page.until(`${WORDS} === '${TRYING}'`)
+    await click(page, at)
+    await pause(0.3)
+    expect(await page.evaluate(WORDS)).toBe(TRYING)
+    heal()
+    answers.forEach((go) => { go() })
+    await page.until(SIGN_IN)
+  })
+}, 60_000)
+
+it('one press on "Go to the report form" during a retry opens the report form', async () => {
+  await onPhone(async (page, answers, heal) => {
+    await click(page, await upperPart(page, AGAIN))
+    await page.until(`${WORDS} === '${TRYING}'`)
+    await click(page, await upperPart(page, REPORT))
+    await pause(0.3)
+    heal()
+    answers.forEach((go) => { go() })
+    await page.until(`!!document.querySelector('#root form textarea')`)
+  })
+}, 60_000)
+
+it('the button and the link stay in one place through all texts, at every width and size of text', async () => {
+  await onFailedPage(async (page, answers) => {
+    const place = `JSON.stringify([${AGAIN}, ${REPORT}].map((one) => one.getBoundingClientRect().top))`
+    const sizes = [[320, 125], [320, 200], [360, 150], [390, 150], [412, 200], [430, 200], [768, 200], [1280, 100]]
+    const places = async () => {
+      const seen: unknown[] = []
+      for (const [width, text] of sizes) {
+        page.input('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false })
+        await page.evaluate(`document.documentElement.style.fontSize = '${text}%'`)
+        await page.until(`innerWidth === ${width}`)
+        seen.push(await page.evaluate(place))
+      }
+      return seen
+    }
+    const before = await places()
+    await page.evaluate(`${AGAIN}.click()`)
+    await page.until(`${WORDS} === '${TRYING}'`)
+    expect(await places()).toEqual(before)
+    await page.until(`${WORDS} === '${STILL}'`) // the question had its 10 s
+    expect(await places()).toEqual(before)
+    // Said once, and unseen copies are for nobody: not for the eye, not for a screen reader.
+    expect(await page.evaluate(`document.querySelector('#root main').innerText.split('load').length - 1`)).toBe(2) // the text and the button
+    expect(answers).toHaveLength(1)
+  })
+}, 60_000)
+
+// The page is not told what the operator asks of the browser itself (an address, Back), except that some page is about to
+// come. In WebKit and Firefox `window.stop()` would take that page away. In this Chromium it would not, so it is counted; and
+// while a page is on its way Chromium answers no question about the old one, so the old page tells the server.
+const NOTES = `; { const note = (what) => { navigator.sendBeacon('/api/note?' + encodeURIComponent(what)) }, stop = window.stop.bind(window)
+  window.stop = () => { note('stop'); stop() }
+  window.said.push = (...words) => { words.forEach(note); return Array.prototype.push.apply(window.said, words) } }`
+const notes = (page: Page) => page.asked.filter((one) => one.startsWith('/api/note?')).map((one) => decodeURIComponent(one.slice(10)))
+const HELP_PAGE = `!!document.querySelector('main[data-emergency-help]')`
+const HELP_LINK = `document.querySelector('#standing-safety a[href="/emergency-help"]')`
+/** Presses the button. `reloads`: also lets the question be answered, so that the reload waits for its page. */
+const retries = async (page: Page, answers: (() => void)[], reloads = true) => {
+  await HANDS.mouse.press(page)
+  await comes(() => answers.length === 1)
+  if (!reloads) return
+  answers[0]()
+  await comes(() => answers.length === 2)
+}
+const press = (page: Page, at: { x: number; y: number }) => {
+  for (const type of ['mousePressed', 'mouseReleased']) page.input('Input.dispatchMouseEvent', { type, ...at, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
+}
+
+it.each([['before the answer', false], ['after it, while the reload waits', true]] as const)('an operator who gives the browser another address %s gets there', async (_, reloads) => {
+  await onFailedPage(async (page, answers) => {
+    const url = `${await page.evaluate('location.origin') as string}/emergency-help`
+    await retries(page, answers, reloads)
+    const loaded = asksForPage(page)
+    page.input('Page.navigate', { url })
+    await comes(() => page.asked.includes('/emergency-help'))
+    answers[0]()
+    await pause(reloads ? 11 : 1) // the reload would have had its end after 10 s
+    expect(asksForPage(page)).toBe(loaded) // a late answer reloads nothing
+    expect(notes(page)).toEqual([DID_NOT, TRYING, DID_NOT])
+    answers.at(-1)!()
+    await page.until(HELP_PAGE)
+  }, NOTES)
+}, 60_000)
+
+it('a reload that is never answered ends after its 10 s, and the next press opens the console', async () => {
+  await onFailedPage(async (page, answers, heal) => {
+    await retries(page, answers)
+    await comes(() => notes(page).includes(STILL))
+    expect(notes(page).filter((one) => one === 'stop')).toHaveLength(1)
+    await neverLeft(page)
+    heal()
+    await HANDS.mouse.press(page)
+    await page.until(SIGN_IN)
+  }, NOTES)
+}, 60_000)
+
+// Safari on a phone announces no page: there the clock must not stop what may be the operator's own way.
+it('without an announcement only a press ends the reload: on a number, or on the button', async () => {
+  await onFailedPage(async (page, answers, heal) => {
+    const number = await centre(page, NUMBER)
+    await retries(page, answers)
+    await comes(() => notes(page).includes(STILL))
+    expect(notes(page)).not.toContain('stop')
+    press(page, number)
+    await comes(() => notes(page).includes('stop'))
+    await page.until('window.calls === 1')
+    await neverLeft(page)
+    heal()
+    await HANDS.mouse.press(page)
+    await page.until(SIGN_IN)
+  }, `${NOTES}; window.addEventListener('beforeunload', (event) => { event.stopImmediatePropagation() })`)
+}, 60_000)
+
+// Nothing is lost under a hand that is not on a link, and a button that does nothing must not stay silent about it.
+it.each(['a finger that rests on an empty place', 'Shift held on a number', 'Caps Lock on a number'])('%s does not keep the button from working', async (what) => {
+  await onFailedPage(async (page, answers) => {
+    if (what.startsWith('a finger')) page.input('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 5, y: await page.evaluate('innerHeight - 5') }] })
+    else {
+      await page.evaluate(`${NUMBER}.focus()`)
+      key(page, 'keyDown', what.startsWith('Shift') ? 'Shift' : 'CapsLock')
+    }
+    await pause(0.3)
+    await page.evaluate(`${AGAIN}.click()`)
+    await comes(() => answers.length === 1)
+    expect(await page.evaluate(WORDS)).toBe(TRYING)
+  })
+}, 60_000)
+
+it('a finger on an empty place does not stop a reload on its way, a press on the emergency link does', async () => {
+  await onFailedPage(async (page, answers) => {
+    const empty = { x: 5, y: await page.evaluate('innerHeight - 5') as number }
+    const help = await centre(page, HELP_LINK)
+    await retries(page, answers)
+    page.input('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [empty] })
+    page.input('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await pause()
+    expect(notes(page)).toEqual([DID_NOT, TRYING])
+    press(page, help)
+    await comes(() => page.asked.includes('/emergency-help'))
+    expect(notes(page)).toContain('stop')
+    answers.at(-1)!()
+    await page.until(HELP_PAGE)
+  }, NOTES)
 }, 60_000)

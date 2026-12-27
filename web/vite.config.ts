@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   // No preload links: when a preloaded script has failed, WebKit (Safari) does not ask for it again, not even after a
-  // reload, and `Refresh` could not bring the console back.
+  // reload, and the button on the page could not bring the console back.
   build: { modulePreload: false },
   server: {
     proxy: { '/api': 'http://127.0.0.1:8000' },
