@@ -323,18 +323,21 @@ _RECORD_OVER = (
 
 #: One row for each clock that has not rung, and whether it may.
 _RECORD_OPEN = (
-    "INSERT INTO spine.harm_risk_episodes AS e (tenant_id, signal_class, "
+    "INSERT INTO spine.harm_risk_episodes (tenant_id, signal_class, "
     "signal_kind, dedup_key, opened_at, last_observed_at, metrics, "
     "suppression_reason) "
     "SELECT %(t)s, 'notify', %(kind)s, k, now(), now(), %(at)s::jsonb, "
     "  CASE WHEN k = ANY(%(moved)s) THEN 'chain_moved' END "
     "FROM unnest(%(now)s::text[]) k "
     "ON CONFLICT (tenant_id, signal_kind, dedup_key) WHERE resolved_at IS NULL "
-    "DO UPDATE SET observation_count = e.observation_count + 1, "
-    "  last_observed_at = GREATEST(e.last_observed_at, now()) "
-    "WHERE e.page_id IS NULL "
-    "RETURNING e.episode_id::text, e.suppression_reason IS NULL "
-    "  OR e.observation_count >= %(looks)s")
+    "DO UPDATE SET "
+    "  observation_count = harm_risk_episodes.observation_count + 1, "
+    "  last_observed_at = "
+    "    GREATEST(harm_risk_episodes.last_observed_at, now()) "
+    "WHERE harm_risk_episodes.page_id IS NULL "
+    "RETURNING harm_risk_episodes.episode_id::text, "
+    "  harm_risk_episodes.suppression_reason IS NULL "
+    "  OR harm_risk_episodes.observation_count >= %(looks)s")
 
 
 def record_stands(conn, *, tenant_id: str) -> dict:
