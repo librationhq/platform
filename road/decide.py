@@ -58,13 +58,16 @@ runs, and one sentence of the summary says why.
   E2  That commit has exactly one merge-group run of .github/workflows/checks.yml and one of road.yml, in this repository,
       on the queue's own branch for main, and each ended in success. The branch's name ends with the commit main stood at
       before this push (--base): both runs then compare with the same base.
-  E3  No run of either file on that commit was started again, and none ended in anything but success: a second start of
-      this very push run (its first may have failed) or an earlier push of the same commit speaks against the first.
+  E3  No run of either file on that commit was started again, and none ended in anything but success: an earlier push of
+      the same commit, or a first start of this very push run that failed, speaks against the queue's run. So this run is
+      a first start by its own word (GITHUB_RUN_ATTEMPT is 1), and the list shows it (GITHUB_RUN_ID, checks.yml's push
+      run): a list without the run that asks is not GitHub's latest.
   E4  The jobs `fast`, `checks` and `road` passed there (a skipped job did not), and every job of the suite and `fixed`
-      when the tier asks for them; each ended within the last two hours.
+      when the tier asks for them; every job that passed there ended within the last two hours.
   E5  `checks` and `road` are the checks main requires, no more and no fewer, and main has no ruleset beside them.
-`queue_evidence` reads E2 and E3 for any one commit; the push rule asks it for its own jobs. The API answers without a
-token, but only 60 times an hour for one address, and runners share addresses; GH_TOKEN is used when the step has one.
+`queue_evidence` reads E2, and E3 but for the run that asks, for any one commit; the push rule asks it for its own jobs and
+looks for its own run in the list. The API answers without a token, but only 60 times an hour for one address, and runners
+share addresses; GH_TOKEN is used when the step has one.
 
 THE FOUNDER'S TWIN GUARD (`unseen`), for road.yml only (pull_request_target, or `--for road`): `plan` fails, in words,
 when the change touches a path on which a wall that asks for the founder stands at a name the code-owner file cannot see,
@@ -956,10 +959,11 @@ def _group_jobs(runs, name, base):
 
 
 def queue_evidence(commit, base=None):
-    """What the merge queue showed on ONE commit (E2, E3): -> {job: when it ended, in seconds} for the jobs of checks.yml
-    that passed in the commit's merge-group run, `suite` among them when every one of its jobs did, and for `road`, the
-    other check main requires. commit: a full id; base: the commit the run must have started from, when that matters.
-    Raises _Unproven with the reason when nothing can be said."""
+    """What the merge queue showed on ONE commit (E2, and E3 but for the run that asks): -> (the commit's runs, as GitHub
+    lists them; {job: when it ended, in seconds}) for the jobs of checks.yml that passed in the commit's merge-group run,
+    `suite` among them when every one of its jobs did, and for `road`, the other check main requires. commit: a full id;
+    base: the commit the run must have started from, when that matters. Raises _Unproven with the reason when nothing can
+    be said."""
     if not HEX40.fullmatch(commit):
         raise _Unproven("the commit is not named by its full id")
     runs = _whole(_github(f"actions/runs?head_sha={commit}&per_page=100"), "workflow_runs")
@@ -972,17 +976,21 @@ def queue_evidence(commit, base=None):
     parts = {name: SUITE_JOB.fullmatch(name).groups() for name in passed if SUITE_JOB.fullmatch(name)}
     if parts and set(parts.values()) == {(str(k), str(len(parts))) for k in range(1, len(parts) + 1)}:
         passed["suite"] = min(passed[name] for name in parts)
-    return {**passed, "road": road["road"]}
+    return runs, {**passed, "road": road["road"]}
 
 
 def _push_ran(commit, base, flags):
-    """The push rule's own questions (E4, E5), after `queue_evidence`: -> the jobs that passed; raises _Unproven."""
-    passed = queue_evidence(commit, base)
+    """The push rule's own questions (the run that asks, E4, E5), after `queue_evidence`: -> the jobs that passed; raises
+    _Unproven."""
+    runs, passed = queue_evidence(commit, base)
+    asks = [(r["path"], r["event"]) for r in runs if str(r["id"]) == os.environ.get("GITHUB_RUN_ID")]
+    if asks != [(".github/workflows/checks.yml", "push")]:
+        raise _Unproven("GitHub's list of this commit's runs does not show the push run that asks")
     needed = sorted(REQUIRED | {job for job, needs in plan("merge_group", "QUEUE", flags).items() if needs})
     missing = [job for job in needed if job not in passed]
     if missing:
         raise _Unproven(f"{', '.join(f'`{job}`' for job in missing)} did not pass in the merge group")
-    if any(not 0 <= time.time() - passed[job] <= FRESH for job in needed):
+    if any(not 0 <= time.time() - ended <= FRESH for ended in passed.values()):  # each suite job too
         raise _Unproven("the merge group's results are not of the last two hours")
     required = _github("branches/main")["protection"]["required_status_checks"]["contexts"]
     if sorted(required) != sorted(REQUIRED) or _github("rules/branches/main") != []:
@@ -1010,6 +1018,8 @@ def queue_ran(repo, base, head, flags):
             for name in ("HEAD", head)} | {os.environ.get("GITHUB_SHA")}
     if len(here) != 1:
         return False, "`fast` runs: the commit checked out, the one asked about and the one pushed are not the same."
+    if os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
+        return False, "`fast` runs: this push run was started again, or does not say that it is a first start."
     for pause in PAUSES:
         time.sleep(pause)
         try:

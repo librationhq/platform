@@ -2131,7 +2131,8 @@ class QueueEvidence(Tmp):
                 raise said
             return Answer(said if isinstance(said, bytes) else json.dumps(said).encode())
         out = put(self.dir, "out.txt")
-        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": self.commit, "GITHUB_OUTPUT": out, **env}
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_SHA": self.commit, "GITHUB_RUN_ID": "3", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_OUTPUT": out, **env}
         kept = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_") and k != "GH_TOKEN"}
         with patch.dict(os.environ, {**kept, **{k: v for k, v in env.items() if v is not None}}, clear=True), \
                 patch.object(advisory_http, "_public_opener", lambda _proxies: types.SimpleNamespace(open=answer)), \
@@ -2185,7 +2186,7 @@ class QueueEvidence(Tmp):
                 t[where]["total_count"] = len(t[where][key])
             return fault
         says = lambda where, answer: lambda t: t.update({where: answer})  # noqa: E731
-        cut = lambda where: lambda t: t[where].update(total_count=101)  # noqa: E731
+        cut = lambda where, count=101: lambda t: t[where].update(total_count=count)  # noqa: E731
         contexts = lambda *names: says(self.REQUIRED, {"protection": {"required_status_checks": {"contexts": list(names)}}})  # noqa: E731
         ended = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago))  # noqa: E731
         refused = lambda code: urllib.error.HTTPError("https://api.github.com/", code, "words of GitHub", {}, io.BytesIO())  # noqa: E731
@@ -2193,6 +2194,7 @@ class QueueEvidence(Tmp):
         again, branch = "was started again or did not pass", "is not on the queue's own branch for main"
         going, other = "has not ended in success", "GitHub answered about another commit or another repository"
         required, old = "main asks for other checks than", "are not of the last two hours"
+        unseen = "does not show the push run that asks"
         for name, why, fault in (
                 # GitHub's answers themselves
                 ("a refused request", "GitHub gave no answer to read (code 403)", says(self.runs, refused(403))),
@@ -2202,6 +2204,8 @@ class QueueEvidence(Tmp):
                 ("broken JSON", "(JSONDecodeError)", says(self.runs, b'{"total_count": 3, "workflow_runs": [{"id": 1')),
                 ("another shape", "GitHub's answer could not be read (TypeError)", says(self.runs, [])),
                 ("a page of runs that is cut off", "is not whole", cut(self.runs)),
+                ("a list of runs that is one short", "is not whole", cut(self.runs, 4)),
+                ("a list of runs with one too many", "is not whole", cut(self.runs, 2)),
                 ("a page of jobs that is cut off", "is not whole", cut(self.CHECKS)),
                 ("a page of road's jobs that is cut off", "is not whole", cut(self.ROAD)),
                 # the run: this commit, this repository, the trusted file, the queue's own event, branch and base
@@ -2209,6 +2213,9 @@ class QueueEvidence(Tmp):
                 ("another commit", other, run(0, head_sha=self.before)),
                 ("another repository", other, run(0, repository={"full_name": "o/other"})),
                 ("a fork's head", other, run(0, head_repository={"full_name": "fork/r"})),
+                ("another commit in a later run", other, run(2, head_sha=self.before)),
+                ("another repository in a later run", other, run(2, repository={"full_name": "o/other"})),
+                ("a fork's head in a later run", other, run(2, head_repository={"full_name": "fork/r"})),
                 ("another workflow file", "0 " + one, run(0, path=".github/workflows/other.yml")),
                 ("another event with the right commit", "0 " + one, run(0, event="pull_request")),
                 ("a push alone", "0 " + one, run(0, event="push")),
@@ -2223,14 +2230,20 @@ class QueueEvidence(Tmp):
                 ("a success not yet complete", going, run(0, status="in_progress")),
                 ("a failed run", again, run(0, conclusion="failure")),
                 ("a cancelled run", again, run(0, conclusion="cancelled")),
+                ("a neutral run", again, run(0, conclusion="neutral")),
                 ("a rerun", again, run(0, run_attempt=2)),
                 ("this very push run started again", again, run(2, run_attempt=2)),
+                ("the run that asks is not listed", unseen, lambda t: t.update({self.runs: {
+                    "total_count": 2, "workflow_runs": t[self.runs]["workflow_runs"][:2]}})),
+                ("the run that asks is another file's", unseen, run(2, path=".github/workflows/other.yml")),
+                ("the run that asks is no push", unseen, run(2, event="pull_request")),
                 ("an earlier push of this commit failed", again, another(event="push", head_branch="main", conclusion="failure")),
                 ("two runs that disagree", again, another(conclusion="failure")),
                 ("two runs, one still going", "2 " + one, another(status="queued", conclusion=None)),
                 ("two runs that agree", "2 " + one, another()),
                 # the jobs
                 ("fast was skipped", "`fast` " + ends, job(self.CHECKS, "fast", conclusion="skipped")),
+                ("fast ended neutral", "`fast` " + ends, job(self.CHECKS, "fast", conclusion="neutral")),
                 ("fast failed", "`fast` " + ends, job(self.CHECKS, "fast", conclusion="failure")),
                 ("fast still going", "`fast` " + ends, job(self.CHECKS, "fast", status="in_progress")),
                 ("no fast", "`fast` " + ends, without(self.CHECKS, "jobs", "fast")),
@@ -2241,6 +2254,8 @@ class QueueEvidence(Tmp):
                 ("one suite job failed", "`suite` " + ends, job(self.CHECKS, "suite 9 of 16", conclusion="failure")),
                 ("the last suite job is missing", "`suite` " + ends, without(self.CHECKS, "jobs", "suite 16 of 16")),
                 ("a suite job of another deal", "`suite` " + ends, job(self.CHECKS, "suite 9 of 16", name="suite 9 of 8")),
+                ("a suite that does not begin at one", "`suite` " + ends, says(self.CHECKS, self.jobs(
+                    "tier", "fast", "fixed", "checks", *(f"suite {k} of 3" for k in (2, 3, 4))))),
                 ("no suite", "`fixed`, `suite` " + ends, says(self.CHECKS, self.jobs(
                     "tier", "fast", "checks", skipped=("suite ${{ matrix.group }} of 16", "fixed")))),
                 ("results of three hours ago", old, job(self.CHECKS, "fast", completed_at=ended(3 * 3600))),
@@ -2249,11 +2264,19 @@ class QueueEvidence(Tmp):
                 ("a job without its end", "(TypeError)", job(self.CHECKS, "fast", completed_at=None)),
                 # the other required check, and what main requires
                 ("no road run", "GitHub shows 0 merge-group runs of road.yml", without(self.runs, "workflow_runs", ".github/workflows/road.yml")),
+                ("road by another event", "GitHub shows 0 merge-group runs of road.yml", run(1, event="pull_request_target")),
+                ("road on another branch", "road.yml " + branch, run(1, head_branch=self.BRANCH + self.base + "-x")),
+                ("road still going", "road.yml " + going, run(1, status="in_progress", conclusion=None)),
                 ("road failed", "road.yml on this commit " + again, run(1, conclusion="failure")),
+                ("road started again", "road.yml on this commit " + again, run(1, run_attempt=2)),
+                ("a job of road started again", "road.yml was started again or has a twin", job(self.ROAD, "road", run_attempt=2)),
+                ("two jobs named road", "road.yml was started again or has a twin", job(self.ROAD, "tier", name="road")),
+                ("the job road ended neutral", "`road` did not pass", job(self.ROAD, "road", conclusion="neutral")),
                 ("the job road was skipped", "`road` did not pass", job(self.ROAD, "road", conclusion="skipped")),
                 ("a third required check", required, contexts("checks", "road", "third")),
                 ("one required check less", required, contexts("checks")),
                 ("no protection", "(KeyError)", says(self.REQUIRED, {"protected": False})),
+                ("no list of rulesets", required, says(self.RULES, {})),
                 ("a ruleset", required, says(self.RULES, [{"type": "required_status_checks"}]))):
             with self.subTest(fault=name):
                 told = self.github()
@@ -2274,6 +2297,41 @@ class QueueEvidence(Tmp):
         self.assertFastRuns(self.github(), "started from another commit than main stood at", base=self.before)
         self.assertFastRuns(self.github(), "this run does not name its repository", GITHUB_REPOSITORY=None)
         self.assertEqual(self.asked, [])
+
+    def test_a_push_run_started_again_or_not_in_the_list_runs_fast(self):
+        """E3: the run that asks knows its own attempt, and GitHub's list must show it: an old list hides a second start."""
+        old = self.github()
+        old[self.runs]["workflow_runs"].pop(); old[self.runs]["total_count"] = 2
+        for attempt in ("2", "11", "0", "01", " 1", "", None):
+            for told in (self.github(), old):
+                with self.subTest(attempt=attempt, listed=told is not old):
+                    self.assertFastRuns(told, "this push run was started again, or does not say that it is a first start",
+                                        GITHUB_RUN_ATTEMPT=attempt)
+                    self.assertEqual((self.asked, self.slept), ([], []))
+        for number in ("4", "1", "03", "3 ", "", None):  # (1 is the merge group's own run)
+            with self.subTest(number=number):
+                self.assertFastRuns(self.github(), "does not show the push run that asks", GITHUB_RUN_ID=number)
+                self.assertEqual(self.slept, [0, 5, 10])
+        answers = iter([old[self.runs], self.github()[self.runs]])  # a list a few seconds behind is asked for again
+        got, _said = self.push({**self.github(), self.runs: lambda: next(answers)})
+        self.assertEqual((got["run_fast"], self.slept), ("false", [0, 5]))
+
+    def test_a_passed_job_counts_for_two_hours_to_the_second(self):
+        now = int(time.time())
+        with patch.object(time, "time", lambda: now):
+            def ended(ago, *names):
+                told = self.github()
+                for where in (self.CHECKS, self.ROAD):
+                    for j in told[where]["jobs"]:
+                        if not names or j["name"] in names:
+                            j["completed_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - ago))
+                return told
+            for ago in (0, 7200):
+                self.assertEqual(self.push(ended(ago))[0]["run_fast"], "false", ago)
+            for name in ("fast", "checks", "road", "fixed", "suite 9 of 16"):
+                for ago in (7201, -1):
+                    with self.subTest(job=name, ago=ago):
+                        self.assertFastRuns(ended(ago, name), "are not of the last two hours")
 
     def test_no_other_event_and_no_other_mode_asks_github(self):
         for event, mode in (("pull_request", "QUEUE"), ("pull_request", "NO-QUEUE"), ("merge_group", "QUEUE"),
@@ -2313,16 +2371,19 @@ class QueueEvidence(Tmp):
         self.assertNotIn("fictional-token", self.assertFastRuns(told, "(ValueError)", GH_TOKEN="fictional-token"))
 
     def test_the_evidence_of_one_commit_is_read_apart_from_the_push_rule(self):
-        """`queue_evidence` answers for any one commit, however old and whatever a push needs."""
+        """`queue_evidence` answers for any one commit, however old, whatever a push needs and whichever run asks."""
         told = self.github()
+        told[self.runs]["workflow_runs"].pop(); told[self.runs]["total_count"] = 2
         for j in told[self.CHECKS]["jobs"]:
-            j["completed_at"] = "2026-01-02T03:04:05Z"
+            j["completed_at"] = "2026-01-02T03:04:05Z" if j["name"] != "suite 9 of 16" else "2026-01-02T03:04:01Z"
         told[self.CHECKS]["jobs"][1]["conclusion"] = "skipped"
-        with patch.dict(os.environ, GITHUB_REPOSITORY="o/r"), patch.object(decide, "_github", told.__getitem__):
+        with patch.dict(os.environ, GITHUB_REPOSITORY="o/r", GITHUB_RUN_ID="9", GITHUB_RUN_ATTEMPT="2"), \
+                patch.object(decide, "_github", told.__getitem__):
             for base in ((), (self.base,)):
-                passed = decide.queue_evidence(self.commit, *base)
+                runs, passed = decide.queue_evidence(self.commit, *base)
+                self.assertEqual(runs, told[self.runs]["workflow_runs"])
                 self.assertEqual({j for j in passed if " of " not in j}, {"tier", "fixed", "suite", "checks", "road"})
-                self.assertEqual(passed["suite"], 1767323045)
+                self.assertEqual((passed["checks"], passed["suite"]), (1767323045, 1767323041))  # as old as its oldest job
             for bad in ((self.commit, self.before), (self.commit, ""), (self.commit[:12],), ("HEAD",), ("",)):
                 self.assertRaises(decide._Unproven, decide.queue_evidence, *bad)
 
