@@ -4167,6 +4167,17 @@ def _log_beat(out: dict) -> None:
                            else {})}, default=str))
 
 
+def _a_notice_stands_cut(conn, tenant_id: str) -> bool:
+    """A notice still `dispatching` after a beat: a lost connection, a crash
+    or an error cut its fan-out in the middle (or a second worker is in it)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT EXISTS (SELECT 1 FROM spine.notices "
+                    "WHERE tenant_id = %s AND state = 'dispatching')",
+                    (tenant_id,))
+        return cur.fetchone()[0]
+
+
 def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 once: bool = False, **seams) -> dict:  # pragma: no cover
     """The standing loop, or ONE beat under `--once`.
@@ -4195,14 +4206,28 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 if once or _stop_requested():
                     return out
                 # Page delivery's late round comes out of the pause, so that
-                # it does not hold back the next beat's first texts: what it
-                # took AFTER the dispatch. Before it the rows of a notice cut
-                # in the middle have not moved yet, and without the whole
-                # minute that `_resume_stranded` asks for no human can end it.
-                late = out.get("page_delivery", {}).get("late_seconds", 0)
+                # it does not hold back the next beat's first texts: a new
+                # emergency is found at the START of a beat, so it waits out
+                # both passes and the pause. EXCEPT, while a notice stands cut
+                # in the middle, what the round took before the dispatch: the
+                # notice's rows moved only after that, and unless they stand
+                # still for the whole minute `_resume_stranded` asks for, no
+                # human can say "it is over".
+                pause = interval
+                try:
+                    pages = out.get("page_delivery", {})
+                    late = pages.get("late_seconds", 0)
+                    early = pages.get("late_first_pass", 0)
+                    if early and _a_notice_stands_cut(conn, tenant_id):
+                        late -= early
+                    pause -= late
+                except Exception as exc:  # noqa: BLE001 — no answer, no proof
+                    # The whole pause stays; the next beat meets what broke.
+                    log.warning("beat: the next one waits its interval (%s)",
+                                type(exc).__name__)
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.
-                if _sleep_unless_stopped(max(0, interval - late)):
+                if _sleep_unless_stopped(max(0, pause)):
                     log.info("beat: stop requested between beats — exiting")
                     return out
             except WORLD as exc:

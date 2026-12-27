@@ -219,19 +219,20 @@ class TheRound(_Round):
         worker._ENDED.discard(t)
         wire = Wire(takes=19.0)
         out = self._beat(t, wire)
-        self.assertEqual((wire.pages(), wire.clock, out["not_attempted"]), (alarm[:2], 38.0, 1 + 2))
-        self.assertEqual(out["late_seconds"], 0)        # nothing after the dispatch: see `ThePause`
+        self.assertEqual((wire.pages(), out["late_seconds"], out["not_attempted"]), (alarm[:2], 38.0, 1 + 2))
+        self.assertEqual(out["late_first_pass"], 38.0)
         self._beat(t, wire)
         self.assertEqual(wire.pages()[2:], [*pages, alarm[2]])
 
 
 class ThePause(_Round):
-    def _pauses(self, t, wire, beats):
-        """The seconds the worker's own loop waits after each of its first beats."""
+    def _pauses(self, t, wire, beats, *, moves=False):
+        """The seconds the worker's own loop waits after each of its first beats. `moves`: on the wire's clock."""
         pauses = []
 
         def pause(seconds):
             pauses.append(seconds)
+            wire.clock += seconds if moves else 0
             return len(pauses) == beats
         with mock.patch.object(worker, "_sleep_unless_stopped", pause), \
                 mock.patch.object(worker, "_connect", lambda *_a: self._app_conn(t)):
@@ -255,12 +256,48 @@ class ThePause(_Round):
         self._new(t, 2)
         self.assertEqual(self._pauses(t, Wire(takes=5.0), 1), [30])
 
-    def test_what_the_round_took_before_the_dispatch_does_not_come_out_of_the_pause(self):
-        """After a beat that did not end: the alarm's text in the first pass, the held page's in the last one. A new
-        emergency loses nothing by it, since the last pass of the same beat comes after the first."""
+    def _emergency_reported(self, t):
+        """A report that the first gate took for an emergency. The worker finds it at the start of its next beat."""
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+        card = self.owner.execute("INSERT INTO spine.cards (tenant_id, base, overlay) VALUES (%s, 'received', "
+                                  "'contact_attempted') RETURNING card_id", (t,)).fetchone()[0]
+        self.owner.execute(
+            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, verification_tier, content_text, "
+            "provenance, intake_priority) VALUES (%s, %s, 'member_web', 'unverified', 'Fictional: smoke in the hall', '{}', "
+            "'tripwire_lexicon')", (t, card))
+        return card
+
+    def test_a_new_emergency_does_not_wait_longer_for_the_first_pass(self):
+        """The beat after one that did not end, five pages of the alarm. The emergency arises as the first of them is
+        texted, and its page is written at the start of the NEXT beat. RED if the first pass's seconds stay in the pause
+        although no notice is cut: 50 s and 68 s."""
+        for takes, waits in ((5.0, 30.0), (19.0, 38.0)):
+            with self.subTest(takes=takes):
+                t, card, texted = self._new_campus(), [], {}
+                self._alarm(t, 5)
+                worker._ENDED.discard(t)
+                wire = Wire(takes=takes, during=lambda t=t, card=card: card.append(self._emergency_reported(t)))
+                open_send = wire.open_send
+
+                def noted(*, endpoint, body, client_ref, wire=wire, open_send=open_send, texted=texted):
+                    texted.setdefault(held._page_of(body), wire.clock)
+                    return open_send(endpoint=endpoint, body=body, client_ref=client_ref)
+                wire.open_send = noted
+                self._pauses(t, wire, 2, moves=True)
+                page = self.owner.execute("SELECT page_id::text FROM spine.pages WHERE tenant_id = %s AND card_id = %s",
+                                          (t, card[0])).fetchone()[0]
+                self.assertEqual(texted[page], waits)
+
+    def test_the_question_about_a_cut_notice(self):
+        """It is asked only when the round began in the first pass. RED if every beat asks, or if a question that fails
+        shortens the pause: nobody knows then whether a notice stands cut."""
         t, _pages, _alarm = self._owed(1, 1)
-        worker._ENDED.discard(t)
-        self.assertEqual(self._pauses(t, Wire(takes=5.0), 2), [25.0, 30])
+        with mock.patch.object(worker, "_a_notice_stands_cut", side_effect=RuntimeError("fictional")) as asked:
+            self.assertEqual((self._pauses(t, Wire(takes=5.0), 1), asked.call_count), ([20.0], 0))
+            self._alarm(t)
+            worker._ENDED.discard(t)
+            with self.assertLogs("packages.spine.worker", "WARNING"):
+                self.assertEqual((self._pauses(t, Wire(takes=5.0), 1), asked.call_count), ([30], 1))
 
 
 class ANoticeCutInTheMiddle(unittest.TestCase):
@@ -288,8 +325,9 @@ class ANoticeCutInTheMiddle(unittest.TestCase):
 
     def test_a_human_can_end_it_although_the_alarm_was_texted_first(self):
         """The connection is lost after the first of ten texts. The next beat texts the alarm's page in its first pass,
-        and only then the notice's people. RED if the pause is shorter by that text: the rows have not stood still for a
-        whole minute when the beat after that begins, so the notice stays cut and nobody can say "it is over"."""
+        and only then the notice's people. RED if the pause is shorter by that text while the notice stands cut: its
+        rows have not stood still for a whole minute when the beat after that begins, so it stays cut and nobody can say
+        "it is over"."""
         ontology = wc.open_release(self.owner)
         wc.set_roster(self.client)
         notice, _ = wc.drafted(self.owner, ontology, {f"{wc.letters()}{c}": {} for c in "abcdefghij"})
