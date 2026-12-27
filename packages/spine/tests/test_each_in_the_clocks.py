@@ -610,6 +610,20 @@ class EachInTheClocks(unittest.TestCase):
         self.assertIsNotNone(self._request(old, "words"))
         self.assertIsNotNone(self._request(asked, "escalated_at"))
 
+    def test_a_look_for_held_words_that_fails_hides_no_removal(self):
+        old = self._answered_31_days_ago()
+
+        def cancelled():
+            raise psycopg.errors.QueryCanceled("a fictional refusal")
+        self.conn.after = "SELECT 1 FROM spine.record_requests r WHERE"
+        self.conn.then = cancelled
+        out = worker.beat(self.conn, tenant_id=self.campus,
+                          claimant="fictional-clock-worker")
+        self.assertEqual(out["errors"], {
+            "record_request_clock": "QueryCanceled: a fictional refusal"})
+        self.assertIsNone(self._request(old, "words"))
+        self.assertEqual(out["record_request_clock"], {"scrubbed": 1})
+
     def test_a_clock_with_no_number_still_removes_the_words(self):
         """The number is a policy row's; the 30 days are not."""
         old, waiting = self._answered_31_days_ago(), self._asked(minutes=9999)
@@ -778,6 +792,56 @@ class EachInTheClocks(unittest.TestCase):
                         self.assertEqual(
                             self._pages(), [] if committed
                             else [("record_request_unanswered", 1)])
+
+    def _flood(self):
+        """One request more than a quiet hour brings: the id of the one that
+        opened the flood, and that the flood's own page is about."""
+        for _ in range(record_requests.FLOOD_PER_HOUR + 1):
+            self._asked()
+        [(opener,)] = self.admin.execute(
+            "SELECT request_id::text FROM spine.record_requests WHERE "
+            "tenant_id = %s AND flood_opens", (self.campus,)).fetchall()
+        return opener
+
+    def test_a_flood_s_held_request_stops_no_page_but_its_own(self):
+        """Held on three beats: on the fourth it is free, and the flood gets
+        its own page, exactly once."""
+        kind = "card_waiting_triage_review"
+        task, flood = ("escalation_task", None), ("record_request_flood", None)
+        others = ("record_request_unanswered", record_requests.FLOOD_PER_HOUR)
+        for shield in (True, False):
+            with self.subTest(shield=shield):
+                self.conn = self._new_campus(options="-c lock_timeout=5s")
+                cards = dict.fromkeys(self._overdue(kind), kind)
+                self._on_call(shield=shield)
+                # where no seat can read them, the others share a page too
+                now = [task] * 3 + ([] if shield else [others])
+                with self._holding(self._flood()):
+                    for _ in range(3):
+                        self._night_beat()
+                        self.assertEqual(self._not_told(cards), [])
+                        self.assertCountEqual(self._pages(), now)
+                for _ in range(2):
+                    self._night_beat()
+                    self.assertCountEqual(self._pages(), now + [flood])
+
+    def test_a_flood_closed_while_it_was_held_is_never_paged(self):
+        """The product's own close: committed, then rolled back."""
+        for committed in (True, False):
+            with self.subTest(committed=committed):
+                self.conn = self._new_campus(options="-c lock_timeout=5s")
+                self._on_call()
+                opener, writer = self._flood(), self._worker()
+                with writer.transaction(force_rollback=not committed):
+                    record_requests.close_flood(
+                        writer, tenant_id=self.campus, flood_id=opener,
+                        seat="shield-officer", answer_all=False)
+                    self._night_beat()
+                    self.assertEqual(self._pages(), [])
+                for _ in range(2):
+                    self._night_beat()
+                    self.assertEqual(self._pages(), [] if committed
+                                     else [("record_request_flood", None)])
 
     # ── E9 · between a statement's look and its lock ─────────────────────
     def _at_the_gate(self, meanwhile):

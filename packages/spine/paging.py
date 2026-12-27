@@ -1411,11 +1411,14 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
             elif subject_kind == FLOOD_KIND:
                 # (issue #528) the appeal's rule for a record-request flood:
                 # a closed flood that committed after the arm's read writes
-                # no page. The row is read by `request_id`: the subject is a
-                # commitment, never the request's id.
+                # no page. While somebody else holds the row, as a close
+                # being written does, there is none on this pass, and the
+                # next pass asks again. The row is read by `request_id`: the
+                # subject is a commitment, never the request's id.
                 cur.execute(
                     "SELECT 1 FROM spine.record_requests WHERE tenant_id = %s "
-                    "AND request_id = %s AND flood_closed_at IS NULL FOR SHARE",
+                    "AND request_id = %s AND flood_closed_at IS NULL "
+                    "FOR SHARE SKIP LOCKED",
                     (tenant_id, request_id))
                 if cur.fetchone() is None:
                     return 0

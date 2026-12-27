@@ -839,7 +839,7 @@ def sweep(conn, *, tenant_id: str, stop=None) -> dict:
     Returns only the counts that moved, and those passed by that way (`held`
     due requests, `words_held` past their time), so an idle beat logs
     nothing."""
-    held = words_held = 0
+    held = words_held = scrubbed = 0
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
 
@@ -887,7 +887,7 @@ def sweep(conn, *, tenant_id: str, stop=None) -> dict:
             return 0
 
     def remove_words(tenant_id):
-        nonlocal words_held
+        nonlocal scrubbed, words_held
         with conn.transaction(), conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
@@ -900,27 +900,28 @@ def sweep(conn, *, tenant_id: str, stop=None) -> dict:
                 "  FOR NO KEY UPDATE SKIP LOCKED)",
                 (tenant_id, tenant_id, RETENTION_DAYS, MAX_AGE_DAYS))
             removed = cur.rowcount
+        scrubbed = removed
         # what is still there: looked at anew, so that what another worker
-        # has just removed is not called held, and after the removal's
-        # commit, so that a look that fails undoes nothing
+        # has just removed is not called held, and after the removal is
+        # committed and counted, so that a look that fails undoes and hides
+        # nothing
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT 1 FROM spine.record_requests r WHERE r.tenant_id = %s "
                 "AND " + _WORDS_ARE_DUE,
                 (tenant_id, RETENTION_DAYS, MAX_AGE_DAYS))
             words_held = len(cur.fetchall())
-        return removed
 
     # no `name`: a request's id in the log would outlive its salt
     escalated = each(conn, due, escalate, stop=stop)
     # and no `stop`: it is one step, and their time is up
-    scrubbed = each(conn, [tenant_id], remove_words)
+    removal = each(conn, [tenant_id], remove_words)
     return raise_first(
         {k: v for k, v in (("escalated", escalated.moved),
-                           ("scrubbed", scrubbed.moved),
+                           ("scrubbed", scrubbed),
                            ("held", held),
                            ("words_held", words_held)) if v},
-        escalated, scrubbed)
+        escalated, removal)
 
 
 def live_counted_page_counts(
