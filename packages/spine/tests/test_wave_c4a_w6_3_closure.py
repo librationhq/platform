@@ -181,6 +181,10 @@ class WaveC4AZeroDBTests(unittest.TestCase):
                 return ("__rows__", ops)
             if q.startswith("SELECT operator_id, handle FROM spine.operators"):
                 return ("__rows__", ops)
+            if (q.startswith("SELECT 1 FROM spine.work_orders")
+                    and "state IN ('draft', 'pushed', 'push_failed')" in q):
+                return ((1,) if wo_state in ("draft", "pushed", "push_failed")
+                        else None)
             if q.startswith("UPDATE spine.work_orders"):
                 if wo_state in ("linked", "status_synced"):
                     cur.rowcount = 1

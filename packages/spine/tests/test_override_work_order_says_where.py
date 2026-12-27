@@ -62,6 +62,7 @@ import uuid
 from collections import deque
 from dataclasses import asdict
 from datetime import datetime, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -81,6 +82,7 @@ from packages.spine.statespec.model import (  # noqa: E402
     INITIAL, REFINEMENT, Base, actions)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.verification import ROUTING_LITERALS  # noqa: E402
+from packages.spine.workorder import store  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
     RedactedPacketView, Refused)
 from packages.spine.workorder.store import (  # noqa: E402
@@ -595,6 +597,78 @@ class OverrideWorkOrderSaysWhere(unittest.TestCase):
             with self.subTest(after=how):
                 self._assert_drafted(tenant, card, _plain_packet(
                     card, [OPENER], 2, release), n=2)
+
+    def test_a_RELEASED_stranded_order_frees_the_card_for_ONE_new_order(self):
+        """The worker loses the port's answer after a create that succeeded
+        (`draft`), or its connection before the link (`pushed`)."""
+        real_create, real_seal = store.OwnStore.create, store._seal
+        lost = psycopg.OperationalError("the connection was lost")
+
+        def answer_lost(port, request):
+            real_create(port, request)
+            raise lost
+
+        def link_lost(cur, tenant_id, card_id, literal, payload):
+            if literal == "workorder.linked":
+                raise lost
+            real_seal(cur, tenant_id, card_id, literal, payload)
+
+        tenant, _release = self._campus()
+        seat = self._seat(tenant)
+        for state, owner, name, fault in (
+                ("draft", store.OwnStore, "create", answer_lost),
+                ("pushed", store, "_seal", link_lost)):
+            with self.subTest(stranded_at=state):
+                card, _r = self._walked(tenant, SUCCESS, [OPENER])
+                with mock.patch.object(owner, name, fault):
+                    self._beat(tenant)
+                [(wo, at, _sha)] = self._orders(tenant, card)
+                self.assertEqual(at, state)
+                for cause in ("done", "cancelled"):
+                    r = seat.post(f"/api/console/work-orders/{wo}/close",
+                                  json={"cause": cause})
+                    self.assertEqual(r.status_code, 409, r.text)
+                self._close(seat, tenant, wo, "released")
+                self.assertEqual(self._staged(tenant, card)[-1], (
+                    "workorder.closed",
+                    {"wo_id": wo, "cause": "released", "reason": None,
+                     "abandoned": True,
+                     "_actor": {"type": "human", "ref": DISPATCH}}))
+                self._beat(tenant)
+                self.assertEqual(
+                    [s for _wo, s, _sha in self._orders(tenant, card)],
+                    ["closed", "linked"])
+
+    def test_a_release_never_WAITS_for_a_worker_that_holds_the_order(self):
+        """The worker has written `linked` and not committed: the release is
+        refused at once, writes nothing, and works when the worker is gone."""
+        tenant, _release = self._campus()
+        seat = self._seat(tenant)
+        card, _r = self._walked(tenant, SUCCESS, [OPENER])
+        real_seal, during = store._seal, []
+
+        def release_then_lose(cur, tenant_id, card_id, literal, payload):
+            if literal == "workorder.linked":
+                r = seat.post(f"/api/console/work-orders/{payload['wo_id']}"
+                              "/close", json={"cause": "released"})
+                during.append((r.status_code, "was not in" in r.text))
+                raise psycopg.OperationalError("the connection was lost")
+            real_seal(cur, tenant_id, card_id, literal, payload)
+
+        # The limit ends a request that does wait; without it this would hang.
+        limited = make_conninfo(
+            db_util.DSN, options="-c role=spine_app -c lock_timeout=2s")
+        with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": limited}), \
+                mock.patch.object(store, "_seal", release_then_lose):
+            self._beat(tenant)
+        self.assertEqual(during, [(409, True)])
+        [(wo, at, _sha)] = self._orders(tenant, card)
+        written = [s[0] for s in self._staged(tenant, card)
+                   if s[0].startswith("workorder.")]
+        self.assertEqual((at, written[-1]), ("pushed", "workorder.pushed"))
+        self._close(seat, tenant, wo, "released")
+        self.assertEqual([s for _wo, s, _sha in self._orders(tenant, card)],
+                         ["closed"])
 
     # ── seals tied on created_at ────────────────────────────────────────
     def test_seals_tied_on_created_at_the_walk_wins(self):

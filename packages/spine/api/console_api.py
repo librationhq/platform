@@ -5325,8 +5325,8 @@ def console_close_work_order(
     422 beneath it, with words; a work order this seat cannot see → 404
     FLAT (`_FLAT_MISS_WORK_ORDER`, asked of the database here because
     the store speaks only `ValueError`); a work order not closable in its
-    state (never crossed, or already closed) → 409 carrying the store's
-    own sentence.
+    state (already closed, or never crossed and the cause is not
+    `released`) → 409 carrying the store's own sentence.
     """
     tenant_id = _operator_tenant_id(operator)
     if body.note is not None and not has_visible_character(body.note):

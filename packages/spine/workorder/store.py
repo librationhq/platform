@@ -790,6 +790,23 @@ def record_manual_entry(conn, *, tenant_id: str, wo_id: str,
                 "_actor": {"type": "human", "ref": actor_ref}})
 
 
+def _free_if_never_crossed(cur, tenant_id: str, wo_id: str) -> bool:
+    """Close an order that never crossed, `abandoned` on the row (0042).
+    One UPDATE decides and writes, so an order linked a moment earlier is
+    left alone."""
+    # ponytail: `draft` and `pushed` mean "nothing exists outside" only while
+    # no port writes outside our own store. A live adapter must first look
+    # its order up by idempotency key: its create may have succeeded and the
+    # answer been lost, and a freed card is drafted again (#1429).
+    cur.execute(
+        "UPDATE spine.work_orders SET state = 'closed', "
+        "abandoned = true, updated_at = now() WHERE tenant_id = %s "
+        "AND wo_id = %s AND state IN ('draft', 'pushed', "
+        "'push_failed')",
+        (tenant_id, wo_id))
+    return cur.rowcount == 1
+
+
 def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
     """Release the lease from a work order that never reached a CMMS —
     a door's Finding D, widened by a rider's P1.
@@ -827,9 +844,6 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
     orphans without a human looking — that is crash-recovery, Phase 2,
     and inventing it here would be a scheduler nobody asked for."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    # `abandoned` on the ROW, not only in the seal (0042): an auditor
-    # reading the store must tell a completed close from a released one
-    # without joining to the record.
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -841,13 +855,7 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
             if row is None:
                 raise ValueError(f"no work order {wo_id}")
             card_id = str(row[0])
-            cur.execute(
-                "UPDATE spine.work_orders SET state = 'closed', "
-                "abandoned = true, updated_at = now() WHERE tenant_id = %s "
-                "AND wo_id = %s AND state IN ('draft', 'pushed', "
-                "'push_failed')",
-                (tenant_id, wo_id))
-            if cur.rowcount != 1:
+            if not _free_if_never_crossed(cur, tenant_id, wo_id):
                 raise ValueError(
                     f"work order {wo_id} has CROSSED (or does not exist): "
                     "abandonment releases a work order that never reached "
@@ -902,12 +910,10 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
     reason when one is given)** — never a silent vanish. The move and
     its `workorder.closed` seal share one transaction.
 
-    **BOTH CROSSED STATES CLOSE HERE.** This used to read "status_synced
-    closes arrive with poll-to-track's live half (declared
-    not-landing)" — three lines above the comment announcing that they
-    had arrived. A rider found the docstring saying the opposite of its
-    own code, which is why the sentence now names what the code
-    admits rather than what was true when it was written.
+    Both crossed states close here, on any cause. An order that never
+    crossed (`draft`, `pushed`, `push_failed`) closes only when a named
+    person says `released`: that frees the card, and the worker's next pass
+    drafts it a new order.
 
     ~~**AND THE CARD'S RESOLVE TRACK DOES NOT MOVE HERE — determined, not
     defaulted (arc 3, 2026-09-02).** §5.4's `closed → work_done` edge
@@ -1037,6 +1043,20 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
                     ):
                         raise WorkOrderImplicatedRefused(
                             f"no readable work order {wo_id}")
+        payload = {"wo_id": wo_id, "cause": cause, "reason": reason, **who}
+        if cause == "released" and actor_ref is not None:
+            with conn.cursor() as cur:
+                # A row somebody else holds is refused below, at once: waiting
+                # for it would keep the card's lock as long as they do.
+                cur.execute("SELECT 1 FROM spine.work_orders WHERE tenant_id "
+                            "= %s AND wo_id = %s AND state IN ('draft', "
+                            "'pushed', 'push_failed') FOR UPDATE SKIP LOCKED",
+                            (tenant_id, wo_id))
+                if cur.fetchone() and _free_if_never_crossed(
+                        cur, tenant_id, wo_id):
+                    _seal(cur, tenant_id, card_id, "workorder.closed",
+                          {**payload, "abandoned": True})
+                    return
         # **`status_synced` WAS A ONE-WAY STREET** — the third time this
         # module built one, after `draft` and `push_failed`. A door
         # measured it: `close_work_order` wanted `linked`, `abandon_draft`
@@ -1044,9 +1064,7 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
         # went quiet held its card's lease forever.
         _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
               expect=("linked", "status_synced"), to="closed",
-              literal="workorder.closed",
-              payload={"wo_id": wo_id, "cause": cause, "reason": reason,
-                       **who})
+              literal="workorder.closed", payload=payload)
         if cause == "done":
             _walk_to_work_done(conn, tenant_id, card_id, tracks)
 

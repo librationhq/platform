@@ -2706,7 +2706,7 @@ class WorkOrderTest(unittest.TestCase):
         `draft` holding 0040's lease. The organ's pre-filter mirrors the
         lease (`state <> 'closed'`), so the next beat neither re-drafts nor
         errors; it COUNTS the row as `stranded` so the beat log shows it,
-        and the exit stays `abandon_draft` by a named human."""
+        and the exit is a named operator's `released` close."""
         card = self._routed_card()
 
         class _Dies:

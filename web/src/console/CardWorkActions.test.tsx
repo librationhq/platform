@@ -869,7 +869,7 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
     })
   })
 
-  it('P1-3: Control 6 filters out closed/draft/pushed/push_failed work orders and refuses to offer hold ceremony when none are closable', async () => {
+  it('P1-3: Control 6 filters out closed work orders, offers one that never crossed for release only, and refuses to offer hold ceremony when none are closable', async () => {
     const WO_CLOSED = '22222222-2222-4333-8444-555555555510'
     const WO_DRAFT = '22222222-2222-4333-8444-555555555511'
     const WO_PUSHED = '22222222-2222-4333-8444-555555555512'
@@ -888,14 +888,27 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
     await waitFor(() => expect(mixed.container.querySelector('[id$="-cwa-wo-select"]')).toBeTruthy())
     const sel = mixed.container.querySelector('[id$="-cwa-wo-select"]') as HTMLSelectElement
     const optionVals = [...sel.options].map((o) => o.value).filter(Boolean)
-    expect(optionVals).toEqual([WO_1])
+    expect(optionVals).toEqual([WO_DRAFT, WO_PUSHED, WO_FAILED, WO_1])
+
+    const causeSel = mixed.container.querySelector('[id$="-cwa-wo-cause"]') as HTMLSelectElement
+    const btn = sel.closest('.esc')!.querySelector('button.signhold') as HTMLButtonElement
+    const causeVals = () => [...causeSel.options].map((o) => o.value).filter(Boolean)
+    fireEvent.change(sel, { target: { value: WO_1 } })
+    fireEvent.change(causeSel, { target: { value: 'done' } })
+    expect(btn.disabled).toBe(false)
+    for (const stranded of [WO_DRAFT, WO_PUSHED, WO_FAILED]) {
+      fireEvent.change(sel, { target: { value: stranded } })
+      expect(causeVals()).toEqual(['released'])
+      expect(btn.disabled).toBe(true)
+    }
+    fireEvent.change(causeSel, { target: { value: 'released' } })
+    expect(btn.disabled).toBe(false)
     mixed.unmount()
 
     vi.restoreAllMocks()
     mockConsoleApi({
       lateDisposition: () => json(lateDispositionBody([
         { wo_id: WO_CLOSED, state: 'closed', created_at: '2026-12-20T10:00:00Z', local_close_causes: ['done'], abandoned: false, foreign_provenance: 'unknown' },
-        { wo_id: WO_DRAFT, state: 'draft', created_at: '2026-12-20T10:05:00Z', local_close_causes: [], abandoned: false, foreign_provenance: 'unknown' },
       ]), 200),
     })
     const noneClosable = render(<CardWorkActions cardId={CARD} seat={SEAT} />)
