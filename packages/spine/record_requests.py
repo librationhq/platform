@@ -583,16 +583,16 @@ _LIST = (
     "  SELECT g.*, row_number() OVER (ORDER BY g.group_waits DESC, "
     "    g.created_at DESC, g.request_id) AS place FROM ("
     "    SELECT r.*, COALESCE(m.members, 0) AS members, "
-    "      " + _WAITS + " OR COALESCE(m.members > m.answered, false) "
-    "        AS group_waits "
+    "      {WAITS} OR COALESCE(m.waits, false) AS group_waits "
     "    FROM spine.record_requests r LEFT JOIN ("
     "      SELECT r.folded_into, count(*) AS members, "
-    "        count(r.final_class) AS answered "
+    "        bool_or({WAITS}) AS waits "
     "      FROM spine.record_requests r "
     "      WHERE r.tenant_id = %s AND r.folded_into IS NOT NULL "
     "      GROUP BY r.folded_into) m ON m.folded_into = r.request_id "
     "    WHERE r.tenant_id = %s AND r.folded_into IS NULL) g) r "
-    "WHERE r.group_waits OR r.place <= %s ORDER BY r.place LIMIT %s")
+    "WHERE r.group_waits OR r.place <= %s ORDER BY r.place LIMIT %s"
+).replace("{WAITS}", _WAITS)
 _MEMBERS = (
     "SELECT " + _COLUMNS + ", r.folded_into FROM ("
     "  SELECT r.*, row_number() OVER (PARTITION BY r.folded_into "
