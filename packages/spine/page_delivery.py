@@ -88,8 +88,11 @@ clock. A bound backup still gets it, as before; with none bound it now gets
 its one first try too, by the rule of every first try, at the first pass that
 can send after the one that wrote its row. Its phase and the manual path stay
 as they are. A late page is tried only while what it is about still stands
-(`_stands_sql`), an emergency first, `LATE_TEXTS` first tries in a pass. What
-one of them raises is raised at the end of the pass, so it stops no other page.
+(`_stands_sql`); where that cannot be seen and no backup is bound, it stays
+listed and is not texted, as before. With no backup bound the late pages come
+after every new one, emergencies first, `LATE_TEXTS` in a pass, and their round
+ends when the wire cannot be opened. What a late page raises is raised at the
+end of the pass, so it stops no other page.
 
 THE SEND FREEZE: a page is a send, so either switch stops it. `_attempt`,
 the one function that calls the wire, reads `notify/freeze.py`'s
@@ -131,8 +134,9 @@ stands (not decided here, above).
 ponytail: the first beat after a roster is set, no freeze standing, delivers
 every older unanswered page at once (a burst); cap per pass if a campus ever
 needs it.
-ponytail: the first pass after a lift may burst with held pages that have no
-escalation row yet; late pages go `LATE_TEXTS` at a time.
+ponytail: the first pass after a lift may burst with held pages, including
+bound backups still owed after their manual deadline under this DRAFT; late
+pages with no backup bound go `LATE_TEXTS` at a time.
 ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
@@ -670,10 +674,10 @@ LEASE = timedelta(seconds=60)
 #: PROVISIONAL (ruling 72; PS-117): one re-send on unknown. The schema
 #: holds the same bound (`try_no IN (1, 2)`), so this is never a third.
 TRIES = 2
-#: A bound of this module, not a ruled number: how many late pages get their
-#: first try in one pass (a beat has two), bound backups and the others counted
-#: apart, so that lifting a long freeze does not send hundreds of texts to one
-#: telephone at once.
+#: A bound of this module, not a ruled number: how many late pages with no
+#: backup bound are texted in one pass (a beat has two), so that lifting a long
+#: freeze does not send hundreds of texts to one telephone at once. A bound
+#: backup's texts have no such bound, as before.
 LATE_TEXTS = 5
 
 # DRAFT (A6): operator words, unseated.
@@ -1807,12 +1811,16 @@ _LATE_SQL = (
     "      AND l0.created_at < l.escalated_at))")
 
 
-def _stands_sql() -> str:
+def _stands_sql(unseen: str = "FALSE") -> str:
     """Does what page `p` is about still stand? Asked of a late page only,
     whose first text may leave long after it was written: never after a named
     human confirmed the emergency, resolved the task or answered the appeal,
     nor once the card is closed. A closed card ends neither an appeal, which
-    is about a closed card, nor a high-need person nobody has reached."""
+    is about a closed card, nor a high-need person nobody has reached. Of
+    every other kind (harm risk, the freeze's own page among them, a stopped
+    beat, a silent observer, a quarantine, record requests) the end is not
+    seen here, and the answer is `unseen`: no text with no backup bound, one
+    ("TRUE") to a bound backup, both as before."""
     def ends(what, table, key, subject="p.subject_id"):
         # One row by its key for each page, never the whole table: these
         # tables grow with the campus's age.
@@ -1830,7 +1838,7 @@ def _stands_sql() -> str:
         + ends("ls.resolved_at IS NOT NULL", "restore_reach_tasks", "task_id")
         + "WHEN %(appeal_kind)s THEN "
         + ends(sealed_appeal_answer_sql("ls"), "appeals", "appeal_id")
-        + "END, TRUE)")
+        + "END, " + unseen + ")")
 
 
 def _late_turn(conn, out, faults, *, tenant_id, page_id, attempt) -> bool:
@@ -1955,10 +1963,20 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts b "
             "    WHERE b.tenant_id = %(t)s AND b.page_id = a.page_id "
             "      AND b.slot = a.slot AND b.try_no = 2) "
-            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql() + ")",
+            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql("TRUE") + ")",
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         resends = cur.fetchall()
+        behind: set = set()  # late, no backup bound: after the new pages
+        if resends:
+            cur.execute(
+                "SELECT p.page_id FROM spine.pages p "
+                "JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id "
+                "  AND d.page_id = p.page_id AND d.roster_revision IS NULL "
+                "WHERE p.tenant_id = %(t)s AND p.page_id = ANY(%(pages)s) "
+                "  AND " + _LATE_SQL,
+                {"t": tenant_id, "pages": [row[0] for row in resends]})
+            behind = {row[0] for row in cur.fetchall()}
     resend_live = _live_record_request_counts(
         conn, tenant_id=tenant_id,
         page_fallbacks={
@@ -1966,6 +1984,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             for pid, _s, _r, _fa, _ep, kind, ic in resends
             if kind == RECORD_KIND and ic is not None
         })
+    late_turns: list = []
     for (page_id, slot, revision, first_attempt, endpoint,
          subject_kind, item_count) in resends:
         if page_id in touched:
@@ -1976,14 +1995,18 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             if live_count == 0:
                 continue
             item_count = live_count
-        _late_turn(
-            conn, out, faults, tenant_id=tenant_id, page_id=page_id,
-            attempt=functools.partial(
+        turn = functools.partial(
+            _late_turn, conn, out, faults, tenant_id=tenant_id,
+            page_id=page_id, attempt=functools.partial(
                 _attempt, conn, out, tenant_id=tenant_id, wire=wire,
                 wire_name=wire_name, page_id=page_id, slot=slot,
                 try_no=TRIES, revision=revision, client_ref=first_attempt,
                 endpoint=endpoint, judgment=judgment,
                 subject_kind=subject_kind, item_count=item_count))
+        if page_id in behind:
+            late_turns.append((subject_kind, turn))
+        else:
+            turn()
 
     _promote_implicated_backups(
         conn, tenant_id=tenant_id, out=out, touched=touched)
@@ -2015,21 +2038,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = d.page_id "
             "      AND a.slot = 'backup' AND a.try_no = 1) "
-            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql() + ") "
-            "ORDER BY p.subject_kind <> 'emergency_handoff' AND " + _LATE_SQL
-            + ", d.escalated_at, d.page_id",
+            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql("TRUE") + ") "
+            "ORDER BY d.escalated_at, d.page_id",
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         backups = cur.fetchall()
-    late_pages, late = set(), 0
-    if len(backups) > LATE_TEXTS:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT p.page_id FROM spine.pages p "
-                "WHERE p.tenant_id = %(t)s AND p.page_id = ANY(%(pages)s) "
-                "  AND " + _LATE_SQL,
-                {"t": tenant_id, "pages": [row[0] for row in backups]})
-            late_pages = {row[0] for row in cur.fetchall()}
     backup_live = _live_record_request_counts(
         conn, tenant_id=tenant_id,
         page_fallbacks={
@@ -2077,21 +2090,18 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 if cur.fetchone() is not None:
                     out["manual"] += 1
             continue
-        if page_id in late_pages and late >= LATE_TEXTS:
-            continue
         attempt_id = uuid.uuid4()
-        late += _late_turn(
+        _late_turn(
             conn, out, faults, tenant_id=tenant_id, page_id=page_id,
             attempt=functools.partial(
                 _attempt, conn, out, tenant_id=tenant_id, wire=wire,
                 wire_name=wire_name, page_id=page_id, slot="backup",
                 try_no=1, revision=revision, client_ref=attempt_id,
                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment,
-                subject_kind=subject_kind, item_count=item_count)
-        ) and page_id in late_pages
+                subject_kind=subject_kind, item_count=item_count))
 
     # steps 2-4: a first try for every unanswered page with none, unless
-    # `_attempt` holds it: late emergencies, the new pages, the other late ones.
+    # `_attempt` holds it: the new pages, then the late ones, emergencies first.
     roster = _roster(conn, tenant_id)
     if roster is None:
         if faults:
@@ -2142,9 +2152,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id "
             "      AND a.try_no = 1) "
-            "ORDER BY CASE WHEN d.page_id IS NULL THEN 1 "
-            "  WHEN p.subject_kind = 'emergency_handoff' THEN 0 ELSE 2 END, "
-            "  p.sent_at, p.page_id",
+            "ORDER BY p.sent_at, p.page_id",
             due_params)
         due = cur.fetchall()
     primary_has_endpoint = (
@@ -2215,25 +2223,36 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  judgment=judgment, subject_kind=subject_kind,
                  item_count=item_count)
 
-    late, ended = 0, False
-    for row in due:
-        if any(row[6:]):
-            # A page this very pass put on the manual list waits for the next
-            # pass, as one that `_promote_implicated_backups` moved does.
-            if row[0] not in moved_now and late < LATE_TEXTS:
-                late += _late_turn(
-                    conn, out, faults, tenant_id=tenant_id, page_id=row[0],
-                    attempt=functools.partial(first_try, *row))
-        elif not ended:
-            try:
+    # New pages first, in the order they always had: none of them leaves later
+    # because of a late one.
+    try:
+        for row in due:
+            if not any(row[6:]):
                 first_try(*row)
-            except Exception as exc:
-                if conn.closed:
-                    raise
-                # As before, it ends the turn of the other new pages; the
-                # late ones still have theirs.
-                faults.append(exc)
-                ended = True
+    except Exception as exc:
+        if conn.closed:
+            raise
+        # As before, it ends the turn of the other new pages; the late ones
+        # still have theirs.
+        faults.append(exc)
+    # A page this very pass put on the manual list waits for the next pass, as
+    # one that `_promote_implicated_backups` moved does.
+    late_turns += [
+        (row[1], functools.partial(
+            _late_turn, conn, out, faults, tenant_id=tenant_id,
+            page_id=row[0], attempt=functools.partial(first_try, *row)))
+        for row in due if any(row[6:]) and row[0] not in moved_now]
+    late_turns.sort(key=lambda late: late[0] != "emergency_handoff")
+    late = 0
+    for _kind, turn in late_turns:
+        if late >= LATE_TEXTS:
+            break
+        shut = out.get("not_attempted", 0) + out.get("held", 0)
+        late += turn()
+        if out.get("not_attempted", 0) + out.get("held", 0) > shut:
+            # The wire could not be opened, or a freeze stands by now: the
+            # next late page would meet the same wall.
+            break
     if faults:
         raise faults[0]
     return out
@@ -2415,7 +2434,8 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                         + ") END)) "
                         # A late page: only while it stands, and its first try
                         # only when nothing was sent and no backup is bound.
-                        "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql() + ") "
+                        "  AND (NOT " + _LATE_SQL
+                        + " OR " + _stands_sql("TRUE") + ") "
                         "  AND ((%(slot)s = 'primary' AND (NOT EXISTS ("
                         "    SELECT 1 FROM spine.page_deliveries d WHERE "
                         "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
@@ -2444,7 +2464,8 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                         "      d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
                         "      AND d.phase = 'manual_required' "
                         "      AND d.roster_revision IS NULL)))))) "
-                        "    OR (" + _LATE_SQL + " AND (%(try_no)s = 2 OR ("
+                        "    OR (" + _LATE_SQL + " AND " + _stands_sql()
+                        + " AND (%(try_no)s = 2 OR ("
                         "      NOT EXISTS (SELECT 1 "
                         "        FROM spine.page_delivery_attempts a1 WHERE "
                         "        a1.tenant_id = p.tenant_id "
