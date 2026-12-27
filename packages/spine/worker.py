@@ -3412,6 +3412,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                 clock=clock,
                 stop=_stop_requested))
             judgment[0].after_break = after_break
+        # The late round waits for the last pass: a text that hangs in the
+        # first would hold back what the organs between them send and page.
         judgment[0].last_pass = last_pass
         return page_delivery.beat(conn, tenant_id=tenant_id,
                                   wire=sms_adapter, now=now,
@@ -4192,9 +4194,12 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 _log_beat(out)
                 if once or _stop_requested():
                     return out
+                # Page delivery's late round comes out of the pause, so that
+                # it does not hold back the next beat's first texts.
+                late = out.get("page_delivery", {}).get("late_seconds", 0)
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.
-                if _sleep_unless_stopped(interval):
+                if _sleep_unless_stopped(max(0, interval - late)):
                     log.info("beat: stop requested between beats — exiting")
                     return out
             except WORLD as exc:
