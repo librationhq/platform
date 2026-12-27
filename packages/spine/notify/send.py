@@ -536,7 +536,6 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                    "to": to, "detail": detail,
                    **({"wire": wire, "channel": channel} if wire else {}),
                    **({"attempted_at": attempted_at} if attempted_at else {})})
-    return False
 
 
 def _withhold(cur, *, tenant_id, card_id, notice_id, delivery_id, member_ref,
