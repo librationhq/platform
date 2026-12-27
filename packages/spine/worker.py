@@ -321,8 +321,8 @@ from packages.spine.store.anchor import (_validate_ca_pem, checkpoint_card,
                                          checkpoint_digest, local_tsa_signer,
                                          make_query, verify_reply,
                                          verify_token)
-from packages.spine.store.fold import (FoldStopped, awaits_fold,
-                                       cards_awaiting_fold, fold_staging)
+from packages.spine.store.fold import (FoldStopped, cards_awaiting_fold,
+                                       fold_staging, refused_actor)
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.handoff import sweep
@@ -1994,32 +1994,29 @@ RATIFIED_PER_BEAT = 10
 #: ratification on a `triaged` card is always the verdict error's.
 _REENTRY = _literal("reopen_verdict_error")
 
-#: DOES CARD `c` CARRY A LIVE RATIFICATION — one spelling, asked by the window
-#: and the backlog count in `_route_ratified` and by `_ratified_claims`, so the
-#: three cannot answer one card two ways (the RATIFICATION_LITERALS lesson).
-#: Live: a ratification with no return sealed AFTER it (the seal the verdict
-#: error leaves, which disowns every ratification before it), and no return
-#: STAGED and not yet folded (an unfolded row is newer than every sealed one:
-#: `seq` is assigned at the fold). Parameters: `_LIVE_PARAMS`.
-#: ponytail: a return the fold QUARANTINES is marked folded and never sealed,
-#: so it would disown nothing; the fold quarantines no row `commit_action`
-#: stages today — read `spine.staging_quarantine` here the day one does.
-_LIVE_RATIFICATION = (
-    "EXISTS (SELECT 1 FROM spine.events e WHERE e.tenant_id = c.tenant_id "
-    "AND e.card_id = c.card_id AND e.literal = ANY(%s) AND NOT EXISTS "
-    "(SELECT 1 FROM spine.events r WHERE r.tenant_id = c.tenant_id "
-    "AND r.card_id = c.card_id AND r.literal = %s AND r.seq > e.seq)) "
-    "AND NOT EXISTS (SELECT 1 FROM spine.event_staging s "
-    "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
-    "AND s.literal = %s AND NOT s.folded)")
-_LIVE_PARAMS = (list(RATIFICATION_LITERALS), _REENTRY, _REENTRY)
-
-#: THE WORDS ON A CARD'S CLAIMS: ratifications and returns. Routing reads
-#: nothing else off the chain, so a card waits for its route while one of
-#: THESE waits for the fold, and for no other event: a confirmed card must not
-#: wait with its warning for bookkeeping. Parameter: `_WORDS`.
+#: THE WORDS ON A CARD'S CLAIMS: ratifications, and the return that disowns
+#: every ratification before it.
 _WORDS = [*RATIFICATION_LITERALS, _REENTRY]
-_WORD_AWAITS_FOLD = awaits_fold("= ANY(%s)")
+
+#: THE NEWEST OF THEM ON CARD `c`, read off the staged copy: it is there from
+#: the person's act on, in one transaction with the card's move, while the
+#: fold may stand for minutes at another card's event. No writer can change or
+#: delete it (0131), and it has an index by card, which the chain has not. The
+#: order is the fold's own, so the chain, the attestation
+#: (`verification.py::_read_leaf_and_class`) and routing name the same word.
+#: A word that the fold FILES stays the newest: a person said it.
+_NEWEST_WORD = (
+    "FROM spine.event_staging s WHERE s.tenant_id = c.tenant_id "
+    "AND s.card_id = c.card_id AND s.literal = ANY(%s) "
+    "ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1")
+
+#: DOES CARD `c` CARRY A LIVE RATIFICATION: is its newest word one? One
+#: spelling, asked by the window and the backlog count in `_route_ratified`,
+#: and `_ratified_claims` reads the same row, so the three cannot answer one
+#: card two ways (the RATIFICATION_LITERALS lesson). NULL without a word.
+#: Parameters: `_LIVE_PARAMS`.
+_LIVE_RATIFICATION = "(SELECT s.literal " + _NEWEST_WORD + ") = ANY(%s)"
+_LIVE_PARAMS = (_WORDS, list(RATIFICATION_LITERALS))
 
 
 class _StoryWaits(Exception):
@@ -2036,33 +2033,12 @@ def _require_whole_story(conn, tenant_id: str, card_id: str,
         raise _StoryWaits
 
 
-def _ratification_words(conn, tenant_id: str, card_id: str) -> int:
-    """How many ratifications and returns this card has, none of them still
-    waiting for the fold; while one waits, `_StoryWaits`. The fold marks a
-    copy `folded` in the transaction that writes its chain row, so who reads
-    the chain after this reads every word counted here. The staged copies are
-    kept for good (0131) and have an index by card
-    (`event_staging_card_literal`); the chain has none."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT count(*) FROM spine.event_staging WHERE tenant_id = %s "
-            "AND card_id = %s AND literal = ANY(%s) "
-            "HAVING bool_and(folded) IS NOT FALSE",  # no row while one waits
-            (tenant_id, card_id, _WORDS))
-        row = cur.fetchone()
-    if row is None:
-        raise _StoryWaits
-    return row[0]
-
-
 def _require_same_claims(conn, tenant_id: str, card_id: str,
-                         words: int) -> None:
-    """Under the card's lock, before the route: the claims are still what the
-    chain says. `words` were counted before the claims were read, and all of
-    them were folded by then; with the same number now, and none waiting, the
-    chain has no other. (A second worker may have folded a newer ratification
-    in between, and then nothing waits.)"""
-    if _ratification_words(conn, tenant_id, card_id) != words:
+                         claims: dict) -> None:
+    """Under the card's lock, before the route: a person may have ratified the
+    card again, or disowned it, since `claims` were read. Every writer of such
+    a word takes this lock, so none comes between this and the route."""
+    if _ratified_claims(conn, tenant_id=tenant_id, card_id=card_id) != claims:
         raise _StoryWaits
 
 
@@ -2083,13 +2059,19 @@ def _whole_story_belt(conn, tenant_id: str, card_id: str, belt, waits: bool,
 
 
 def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
-    """The claims a named human ratified, read back OFF THE CHAIN.
+    """The claims a named human ratified, read back off the event they staged.
 
     **THE CHAIN IS WHERE THEY LIVE, by founder ruling (THE THIRTEENTH
     COUNCIL, 2026-08-27, ruling ②): `claim.ratified` seals into the event
-    store and nowhere else** — no projection table was invented for it. So
+    store and nowhere else** — no projection table was invented for it. ~~So
     the only honest place to read a ratification is the record that holds
-    it. Newest wins. ~~"a card ratified twice (the second correcting the
+    it.~~ — CORRECTED 2026-12-27: that was drawn from the ruling as
+    `triage/ratify.py` retells it, and is not in it. A confirmed critical
+    report waited minutes for its route while the fold stood at another
+    card's event. The staged copy IS that event before its seal, kept as
+    written (0131); the fold takes `_actor` out of the payload and changes
+    nothing else (`_NEWEST_WORD`). Newest wins.
+    ~~"a card ratified twice (the second correcting the
     first)"~~ ~~— RETIRED as unreachable the day it was written: after the
     first ratification the card is `triaged` and `ratify()`'s CAS
     refuses.~~ — **DATED LIFT 2026-08-29 (the road-walk door's F-T1; the
@@ -2118,24 +2100,32 @@ def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
     **THE DAY CAME (J-1.outsider, ruling 117): the terminal organ performs
     the act, and the fresh ratification is owed by THIS read.** Newest
     still wins, and only a LIVE ratification is read (`_LIVE_RATIFICATION`:
-    none when a return is sealed after it, or staged and not yet folded),
+    none when a return was staged after it, sealed since or not),
     so a card back in triage waits, counted `unclaimed`, until a named
     human ratifies it afresh — `claim.reratified`, pointing at the one it
     supersedes. The choice between a seal that supersedes and a read that
     refuses was the read's: the return's seal already exists and every
     read of the chain honours seal order, where a machine-made
     supersession would be a ratification no human made.
+
+    A ratification that names no person raises. The fold refuses to seal one,
+    and until this read ran ahead of the fold, that kept it from its route:
+    the same question is asked here (`refused_actor`).
     """
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT e.payload FROM spine.cards c JOIN spine.events e "
-            "ON e.tenant_id = c.tenant_id AND e.card_id = c.card_id "
-            "WHERE c.tenant_id = %s AND c.card_id = %s "
-            "AND e.literal = ANY(%s) AND " + _LIVE_RATIFICATION
-            + " ORDER BY e.seq DESC LIMIT 1",
-            (tenant_id, card_id, list(RATIFICATION_LITERALS), *_LIVE_PARAMS))
+            "SELECT (SELECT s.payload " + _NEWEST_WORD + ") "
+            "FROM spine.cards c WHERE c.tenant_id = %s AND c.card_id = %s "
+            "AND " + _LIVE_RATIFICATION,
+            (_WORDS, tenant_id, card_id, *_LIVE_PARAMS))
         row = cur.fetchone()
-    return row[0] if row else None
+    if row is None:
+        return None
+    claims = dict(row[0])
+    refused = refused_actor("claim.ratified", claims.pop("_actor", None))
+    if refused:
+        raise ValueError(refused)
+    return claims
 
 
 def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
@@ -2158,16 +2148,18 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
     mind would have made the human lane fail exactly when it is the only
     lane left.
 
-    A `triaged` card with no ratification in the chain is counted as
+    A `triaged` card with no live ratification is counted as
     `unclaimed` and never guessed at: it is the machine path's own
     momentary state (`walk.py` moves `understanding → triaged` and routes
     in the next breath), and routing one without its claims would mean
     inventing an issue class and an entity — the guessed entity §5.1
     forbids.
 
-    A card with a ratification that is not in the chain yet waits for the next
-    pass: it may be its first, or the one that replaces the sealed one. It is
-    named in `held`, a key present only when there is one.
+    **IT DOES NOT WAIT FOR THE CHAIN EITHER.** A fold may stand for minutes at
+    another card's event, and a confirmed card would wait with its warning. It
+    reads the person's newest word where it was staged (`_NEWEST_WORD`); the
+    route is staged after that word, so the chain, when it goes on, tells them
+    in that order.
     """
     with conn.cursor() as cur:
         cur.execute(
@@ -2188,12 +2180,11 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             # otherwise sit in the window unrouted, the starvation above.
             "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'triaged' AND " + _LIVE_RATIFICATION
-            + " AND NOT " + _WORD_AWAITS_FOLD
             # OLDEST FIRST, by the card's own clock, with `card_id` as the
             # deterministic tiebreaker when two cards share `created_at`
             # (matching sibling card-queue queries, #3151).
             + " ORDER BY c.created_at, c.card_id LIMIT %s",
-            (tenant_id, *_LIVE_PARAMS, _WORDS, RATIFIED_PER_BEAT))
+            (tenant_id, *_LIVE_PARAMS, RATIFIED_PER_BEAT))
         cards = [str(r[0]) for r in cur.fetchall()]
         # COUNTED, NEVER WORKED: a `triaged` card with no ratification is
         # the machine path's own momentary state, or one whose routing
@@ -2201,27 +2192,14 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
         # instead of silent — and never guessed at.
         cur.execute(
             "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'triaged' AND NOT (" + _LIVE_RATIFICATION + ")",
+            "AND c.base = 'triaged' AND (" + _LIVE_RATIFICATION
+            + ") IS NOT TRUE",
             (tenant_id, *_LIVE_PARAMS))
         unclaimed = int(cur.fetchone()[0])
-        # Of the cards that wait, those whose newest word is a ratification,
-        # sealed or not: the staged copy of every event is kept (0131) and
-        # is read by card, where the chain above is read by literal.
-        cur.execute(
-            "SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'triaged' AND " + _WORD_AWAITS_FOLD + " AND "
-            "(SELECT s.literal FROM spine.event_staging s "
-            "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
-            "AND s.literal = ANY(%s) "
-            "ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) <> %s "
-            "ORDER BY c.created_at, c.card_id",
-            (tenant_id, _WORDS, _WORDS, _REENTRY))
-        held = [c for (c,) in cur.fetchall()]
     routed = drafted = 0
     failures: list[dict] = []
     for card_id in cards:
         try:
-            words = _ratification_words(conn, tenant_id, card_id)
             claims = _ratified_claims(conn, tenant_id=tenant_id,
                                       card_id=card_id)
             if claims is None:  # raced away between the two reads
@@ -2245,7 +2223,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 calendar_window=window_at(now), now=now,
                 on_distress=_mark_distress,
                 under_lock=partial(_require_same_claims, conn, tenant_id,
-                                   card_id, words))
+                                   card_id, claims))
             routed += 1
             if not isinstance(outcome, Assignment):
                 # A `RoutingException` — no owner resolved, so there is no
@@ -2286,8 +2264,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 urgency=effective_urgency,
                 safety_adjacent=effective_safety_adjacent)
             drafted += 1 if out["notice_id"] else 0
-        except _StoryWaits:  # a person acted since the claims were read
-            held.append(card_id)
+        except _StoryWaits:  # a person acted since the claims were read:
+            continue         # the next pass reads what they said
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
             if _is_fatal_world(conn, exc):
                 raise
@@ -2295,7 +2273,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
     return {"routed": routed, "drafted": drafted, "unclaimed": unclaimed,
-            "failures": failures, **({"held": held} if held else {})}
+            "failures": failures}
 
 
 # ── organ 9: the work order (§5.3) ───────────────────────────────────────
@@ -3593,16 +3571,10 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           trusted_ca_pem if sign is not None else None,
           "sign + trusted_ca_pem (the anchor, and the authority the "
           "export is verified against)")
-    # AFTER THE CHAIN, deliberately: `ratify()` seals ~~`claim.ratified`~~
-    # A RATIFICATION WORD (`claim.ratified` first, `claim.reratified`
-    # every time after — 2026-08-29, his supersession ruling; 0123; old
-    # word kept, corrected here by the arc's own cure because this
-    # sentence was not swept when the second word was minted) into
-    # `event_staging`, and this organ reads the ratification from
-    # `spine.events` — so the fold above is what makes a ratification made
-    # since the last beat visible to the routing on this one. The read
-    # below asks for BOTH words (`RATIFICATION_LITERALS`), which is why
-    # the correction is to the sentence and not to the code.
+    # AFTER THE CHAIN, so that in an ordinary pass a ratification made since
+    # the last one is sealed before the route it leads to is staged. The
+    # routing does not depend on it: it reads the person's newest word off the
+    # staged copy (`_NEWEST_WORD`), so a chain that stands holds no route.
     organ("ratified",
           lambda: _route_ratified(conn, tenant_id=tenant_id,
                                   window_at=window_at, now=now),

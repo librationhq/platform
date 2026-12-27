@@ -814,6 +814,13 @@ class TriageExits(unittest.TestCase):
                     "that holds them — the organ has nothing to route with")
         self.assertEqual(claims["issue_class"], "access.egress_blocked")
         self.assertEqual(claims["entities"], ["space-halvorsen-1"])
+        # The organ reads the staged copy (it waits for no fold). What it
+        # routes with is, word for word, what the chain holds.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.events WHERE tenant_id = "
+                        "%s AND card_id = %s AND literal = 'claim.ratified'",
+                        (TENANT, card))
+            self.assertEqual(cur.fetchall(), [(claims,)])
 
     def test_an_UNRATIFIED_triaged_card_NEVER_OCCUPIES_the_window(self):
         """**THE STARVATION A DOOR CAUGHT.** The first cut selected every

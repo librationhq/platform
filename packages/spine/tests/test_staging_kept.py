@@ -3,8 +3,10 @@
 `spine.event_staging` is where every event waits for the fold, and after
 the fold it is still the product's read model (investigator 5099's F2:
 seventeen production read lines and six migrations' views read it, most
-not filtering on `folded` — `worker.py`'s `_LIVE_RATIFICATION` (its closing
-`NOT s.folded` clause), `notify/correction.py`'s `correction_holds` (`AND
+not filtering on `folded` — ~~`worker.py`'s `_LIVE_RATIFICATION` (its closing
+`NOT s.folded` clause)~~ (since 2026-12-27 it reads a person's newest word,
+folded or not; the fold's `awaits_fold` filters), `notify/correction.py`'s
+`correction_holds` (`AND
 NOT folded`) and `triage/ratify.py`'s `ratify` (its staged count, `AND
 folded = false`) do, and `triage/handoff.py` reads `folded` and branches on
 it (`_proof_status`; `_source_read`, whose rows `_source_stage` branches

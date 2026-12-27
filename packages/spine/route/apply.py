@@ -1511,7 +1511,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     immutable row that produced it. `None` is LAWFUL and means the leaf
     came from somewhere other than a run of this pass —
     `worker.py::_route_ratified` routes on a leaf a NAMED HUMAN ratified,
-    whose proof is the `claim.ratified` seal already on the card's chain.
+    whose proof is the `claim.ratified` event staged before this one.
     It is never back-filled with a guess, the discipline `ai_runs.provider`
     already has.
 

@@ -240,6 +240,7 @@ class FoldWhoseFault(unittest.TestCase):
                 "_leaf_source_staging_id", "leaf", "issue_class_run"),
             "verification.confirmed": (
                 "_class_selection_staging_id", "class", "leaf")}
+        person = {"type": "human", "ref": "fictional-dean"}
         staged = 0
         for literal, names in links.items():
             whole = {n: str(uuid.uuid4()) for n in names}
@@ -249,11 +250,17 @@ class FoldWhoseFault(unittest.TestCase):
                         "INSERT INTO spine.event_staging (tenant_id, card_id, "
                         "literal, payload) VALUES (%s, gen_random_uuid(), %s, "
                         "%s)", (self.campus, literal,
-                                json.dumps({**whole, name: wrong})))
+                                json.dumps({**whole, name: wrong,
+                                            "_actor": person})))
                     staged += 1
         self._stage("e1")
         self.assertEqual(self._fold(), (1, staged, None))
         self.assertEqual(self._sealed(), ["e1"])
+        # for its type, and not for something else it lacks
+        self.assertEqual(self.admin.execute(
+            "SELECT DISTINCT reason FROM spine.staging_quarantine "
+            "WHERE tenant_id = %s", (self.campus,)).fetchall(),
+            [("unfoldable staging row: TypeError",)])
 
     # ── F4, F5 · a broken release ────────────────────────────────────────
     def _ten_minutes_later(self):

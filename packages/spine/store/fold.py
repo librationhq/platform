@@ -342,6 +342,23 @@ def _has_visible_actor_ref(ref: object) -> bool:
     )
 
 
+def refused_actor(literal: str, declared: object) -> str | None:
+    """Why no event is sealed with this `_actor`, or None. The fold's rule, and
+    the reasons stand there; `worker.py::_ratified_claims` reads a word before
+    the fold has seen it, and asks the same."""
+    if literal in HUMAN_ACT_LITERALS and (
+            not declared
+            or (type(declared) is dict and declared.get("type") == "human"
+                and not _has_visible_actor_ref(declared.get("ref")))):
+        return f"human-act literal without its human: {literal}"
+    if declared and (type(declared) is not dict
+                     or set(declared) != {"type", "ref"}
+                     or type(declared["type"]) is not str
+                     or type(declared["ref"]) is not str):
+        return f"_actor is not {{type, ref}}: {literal}"
+    return None
+
+
 #: Upper bound on container nesting depth inside an event envelope so exported
 #: bundles (`export -> events -> event -> payload`, +2 containers over the
 #: envelope) stay strictly within `MAX_DEPTH = 100` in both export verifiers.
@@ -491,12 +508,12 @@ def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq)
 
 #: EVENTS THAT NAME A CARD AND DO NOT HOLD IT: who looked at it, how one
 #: message to one person fared, a page to the on-call from its sending to its
-#: answer, a clock that rang, how long its record is kept. No step that routes
-#: or closes a card reads one, and they come in the number of its readers, its
-#: recipients and the clocks on it, or on every card at once (a legal hold):
-#: a card would wait for the people who read about it. A proof made while one
-#: waits lacks it; the next fold seals it. EVERY OTHER LITERAL HOLDS ITS CARD,
-#: a new one too, until it is sorted
+#: answer, a clock that rang, how long its record is kept. They come in the
+#: number of its readers, its recipients and the clocks on it, or on every
+#: card at once (a legal hold): a card would wait for the people who read
+#: about it. A proof made while one waits lacks it; the fold that gets past it
+#: seals it. No closing rests on one, with ONE exception, which `AWAITS_FOLD`
+#: makes. EVERY OTHER LITERAL HOLDS ITS CARD, a new one too, until it is sorted
 #: (`test_a_card_waits_for_its_whole_story.py`).
 HOLDS_NO_CARD = (
     "access.audience_viewed", "access.export_generated", "access.member_view",
@@ -523,13 +540,21 @@ def awaits_fold(which: str) -> str:
 #: `awaits_fold` for a card's whole story. A STEP THAT DECIDES ON A CARD FROM
 #: SEALED EVENTS ASKS IT FIRST and leaves such a card for the next pass: a fold
 #: may stop (`FoldStopped`), and a person may act right after it, so the chain
-#: can hold half of the card's story. A step that reads only some literals off
-#: the chain asks for those alone (`worker._route_ratified`).
+#: can hold half of the card's story.
+#: THE EXCEPTION: a card that was wrong to somebody is closed because that
+#: person was REACHED (`notify/confession.py::confession_told_first`, on a
+#: notice with `harm_correction`). What says so is a `delivery.state_changed`,
+#: staged with the row that rule reads, so there it is part of the story.
 #: The server answers it from what waits on the campus (0013's partial index
 #: `event_staging_unfolded`) or from the card's own events, whichever it
 #: reckons fewer; never from the campus's history.
-AWAITS_FOLD = awaits_fold("<> ALL (ARRAY[" + ", ".join(
-    f"'{literal}'" for literal in HOLDS_NO_CARD) + "])")
+AWAITS_FOLD = (
+    "(" + awaits_fold("<> ALL (ARRAY[" + ", ".join(
+        f"'{literal}'" for literal in HOLDS_NO_CARD) + "])")
+    + " OR (" + awaits_fold("= 'delivery.state_changed'")
+    + " AND EXISTS (SELECT 1 FROM spine.notices n "
+    "WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id "
+    "AND n.harm_correction)))")
 
 
 def cards_awaiting_fold(conn, *, tenant_id: str, card_ids) -> set[str]:
@@ -880,23 +905,14 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         # fold making a person up, and is refused; a declared
                         # machine is a producer's own claim, sealed
                         # FAITHFULLY, and answered one layer up.
-                        if literal in HUMAN_ACT_LITERALS and (
-                                not declared
-                                or (type(actor) is dict
-                                    and actor.get("type") == "human"
-                                    and not _has_visible_actor_ref(
-                                        actor.get("ref")))):
-                            # THE BLANK REF IS REFUSED, and deliberately:
-                            # `record_approval`'s own words — "an approval
-                            # signed by nobody is a false record of who was
-                            # in the loop". `actor_ref` is NOT NULL in 0002
-                            # and the empty string satisfies NOT NULL, so
-                            # the schema cannot hold this one. A row that
-                            # CLAIMS a human and names none is the same
-                            # invention wearing a declaration.
-                            raise _Refused(
-                                f"human-act literal without its human: "
-                                f"{literal}")
+                        # THE BLANK REF IS REFUSED, and deliberately:
+                        # `record_approval`'s own words — "an approval
+                        # signed by nobody is a false record of who was
+                        # in the loop". `actor_ref` is NOT NULL in 0002
+                        # and the empty string satisfies NOT NULL, so
+                        # the schema cannot hold this one. A row that
+                        # CLAIMS a human and names none is the same
+                        # invention wearing a declaration.
                         # **THE SHAPE, FOR EVERY LITERAL — not just these
                         # eight.** `proof/verify.py:138` recomputes the
                         # canonical bytes from the two actor COLUMNS alone
@@ -912,12 +928,9 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         # left unverifiable. Every `_actor` in the repo,
                         # production and test, is exactly {type, ref} today
                         # — this refuses the ninth one that is not.
-                        if (type(actor) is not dict
-                                or set(actor) != {"type", "ref"}
-                                or type(actor["type"]) is not str
-                                or type(actor["ref"]) is not str):
-                            raise _Refused(
-                                f"_actor is not {{type, ref}}: {literal}")
+                        refused = refused_actor(literal, declared)
+                        if refused:
+                            raise _Refused(refused)
                         sealed = {k: v for k, v in payload.items()
                                   if k != "_actor"}
                         seq = head_seq + 1

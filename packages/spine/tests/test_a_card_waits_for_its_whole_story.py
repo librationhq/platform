@@ -1,10 +1,11 @@
-"""A STEP THAT DECIDES ON A CARD FROM THE CHAIN WAITS FOR THE CARD'S WHOLE STORY.
+"""CLOSING WAITS FOR THE CARD'S WHOLE STORY, A PERSON'S WARNING FOR NOTHING.
 
 A fold may stop before a card's newest events (`store/fold.py::FoldStopped`),
 and a person may act between the fold and the step that reads it. The chain
-then holds half of what happened to the card. Who decides on that half can
-close a card over a proof its own confirmation is not in, or route a reading
-that a named human has replaced.
+then holds half of what happened to the card. Who closes a card on that half
+names a proof its own confirmation is not in, so the closing waits. A confirmed
+report must not wait for the chain, which may stand for minutes at another
+card's event: routing reads the person's newest word where it was staged.
 
 HOW THE RULE CAN FAIL, each held here through `worker.beat`:
   W1  a step decides on a card whose own event still waits, or a new step is
@@ -16,13 +17,17 @@ HOW THE RULE CAN FAIL, each held here through `worker.beat`:
   W3  one card's waiting event holds another card.
   W4  what happens after the step looked, before it took the card's lock, is
       missed: a new event, or another worker's fold.
-  W5  cards that wait fill the routing window, and those behind them starve.
+  W5  cards that cannot be routed fill the window; those behind them starve.
   W6  while the chain stands, every pass exports and verifies the whole
       campus and then moves nothing.
   W7  a card is held by what no step reads of it: by those who open its page,
       messages on their way, a clock that rang. The more people it concerns,
-      the longer it waits; and a confirmed card waits with its warning.
+      the longer it waits.
   W8  a new kind of event that is part of a card's story is not looked for.
+  W10 a confirmed card waits for the chain, or is routed on a word that a
+      person has replaced or disowned, or on one that names no person.
+  W11 a card closes because a wronged person was reached, over a proof that
+      does not say so.
   W9  the hold has the wrong name: a person is sent to look for a proof that
       is not missing, or not sent where one is.
 
@@ -45,21 +50,27 @@ from packages.spine import worker
 from packages.spine.api.app import app
 from packages.spine.appeal import READ_ACCESS_ACTS
 from packages.spine.statespec.model import CLOSED_LITERALS, REFINEMENT, Base
+from packages.spine.store import fold
 from packages.spine.store.fold import HOLDS_NO_CARD
 from packages.spine.tests import db_util
 from packages.spine.tests import test_attestation_source as attestation
 from packages.spine.tests import test_terminal_organ as terminal
 from packages.spine.tests.local_tsa import _generate_local_tsa
 from packages.spine.tests.test_living_loop import FakeMail, FakeWire
+from packages.spine.triage.ratify import ratify
 
 NOW = datetime.now(timezone.utc)
 HUMAN = {"type": "human", "ref": "fictional-dean"}
+#: What a person says about a card, and what they say when they say it again.
+FIRST, AGAIN = "access.entrance", "access.elevator"
 
 #: What a step may write on a card while an event of that card waits: the
 #: tables, by the card's state here. Each of these steps reads the card's own
 #: rows, which every act writes in one transaction with its event, and never
 #: the chain. ANY OTHER CHANGE IS A DECISION ON HALF A STORY.
 READS_NO_CHAIN = {
+    # reads the person's newest word where it was staged
+    "ratified": {"cards", "event_staging"},
     "owned, no order yet": {"work_orders", "event_staging"},
     "nobody took it": {"cards", "escalation_tasks", "event_staging"},
 }
@@ -118,6 +129,8 @@ MOVES = {
     "correction done": "resolved",
     "turned away in error": "triaged",
 }
+#: ...and those of them that the closing step moves: these wait.
+CLOSING = [state for state in MOVES if state != "ratified"]
 
 #: Refuses, for the event a session names in `test.refuse`, with the SQLSTATE
 #: it names there.
@@ -205,14 +218,6 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
         self._stage(card, "understand.pipeline_completed", degraded=False,
                     _actor={"type": "ai_run", "ref": "understand.pipeline"})
 
-    def _half_told(self, card):
-        """One more event that the step which moves this card waits for: the
-        routing step for a word on the claims, the closing step for any."""
-        if self._base(card) == "triaged":
-            self._ratify(card, "claim.reratified")
-        else:
-            self._one_more(card)
-
     def _card(self, base, resolve="none", protect="none", age=timedelta(0),
               prior=None):
         [(card,)] = self._q(
@@ -228,11 +233,12 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
         self._ratify(card)
         return card
 
-    def _ratify(self, card, literal="claim.ratified", urgency="routine"):
-        self._stage(card, literal, issue_class="access.entrance",
+    def _ratify(self, card, literal="claim.ratified", leaf=FIRST,
+                urgency="routine", actor=HUMAN, **more):
+        self._stage(card, literal, issue_class=leaf,
                     entities=["entr-fictional-west"], urgency=urgency,
-                    safety_adjacent=False, _actor=HUMAN,
-                    ratification_reason="Fictional: the door squeaks.")
+                    safety_adjacent=False, _actor=actor,
+                    ratification_reason="Fictional: the door squeaks.", **more)
 
     def _served(self, base, resolve):
         card = self._card(base, resolve, "protect_complete")
@@ -334,8 +340,14 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
 
     @staticmethod
     def _held(out):
-        return sorted({h["card_id"] for h in out["terminal"]["held"]}
-                      | set(out["ratified"].get("held", ())))
+        return sorted({h["card_id"] for h in out["terminal"]["held"]})
+
+    def _routed_on(self, card):
+        """The class each route of this card was made on."""
+        return [leaf for (leaf,) in self._q(
+            "SELECT payload->>'issue_class' FROM spine.event_staging WHERE "
+            "card_id = %s AND literal IN ('route.exception', "
+            "'route.resolved') ORDER BY staging_seq", card)]
 
     # ── W1, W2 · every step, a card in every state ───────────────────────
     def test_no_step_decides_on_a_card_whose_own_event_waits(self):
@@ -345,7 +357,7 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
                 cards = self._a_card_in_each_state()
                 self._stage(str(uuid.uuid4()), "notice.drafted", mark="first")
                 for card in cards.values():
-                    self._half_told(card)
+                    self._one_more(card)
                 before = {s: self._rows(c) for s, c in cards.items()}
                 self._refuse(**({"first": code} if code else {}))
                 with mock.patch.object(
@@ -366,7 +378,7 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
                         {s: t for s, t in changed.items() if t},
                         READS_NO_CHAIN, "a step decided on half a story")
                     self.assertEqual(self._held(out),
-                                     sorted(cards[s] for s in MOVES))
+                                     sorted(cards[s] for s in CLOSING))
                     out = self._beat()
                     self.assertEqual(out["errors"], {})
                 self.assertEqual({s: self._base(cards[s]) for s in MOVES},
@@ -392,14 +404,13 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
             if not told:
                 told.extend(cards)
                 for card in cards:
-                    self._half_told(card)
+                    self._one_more(card)
             return real(*args, **kwargs)
 
         return mock.patch.object(worker, name, staged_first)
 
     def test_an_event_staged_after_the_look_holds_the_card_at_its_lock(self):
         for name, states in (
-                ("_ratified_claims", ["ratified"]),
                 ("_rest_belt", ["verified"]),
                 ("verify_export_for_terminal_seal", [
                     "verified", "at the proof gate", "nobody answered",
@@ -449,67 +460,181 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
         self._beat()
         self.assertEqual(self._base(gate), "resolved")
 
-    def test_claims_that_a_second_worker_s_fold_replaced_are_not_routed(self):
-        """A person ratifies a card again at one of three moments, and a
-        second worker folds that before the card is locked: nothing waits
-        there any more, and the chain says something else than was read."""
+    # ── W10 · a person's word, and the chain stands ──────────────────────
+    def _the_chain_stands(self):
+        self._stage(str(uuid.uuid4()), "notice.drafted", mark="first")
+        self._refuse(first="42501", bad="42501")
+
+    def test_a_confirmed_card_is_routed_while_the_chain_stands(self):
+        """On the newest word a person gave it, whatever of it is sealed; and
+        the chain, once it goes on, tells the word before the route."""
+        first, again, whole = (self._ratified() for _ in range(3))
+        worker._seal(self.conn, tenant_id=self.campus, sign=None)
+        self._the_chain_stands()
+        self._ratify(again, "claim.reratified", AGAIN)
+        late = self._card("triaged")
+        self._ratify(late, leaf=AGAIN)
+        out = self._beat()
+        self.assertEqual(set(out["errors"]), {"chain"})
+        self.assertEqual(
+            {c: self._routed_on(c) for c in (first, whole, again, late)},
+            {first: [FIRST], whole: [FIRST], again: [AGAIN], late: [AGAIN]})
+        self._refuse()
+        self._beat()
+        for card in (again, late):
+            told = [w for (w,) in self._q(
+                "SELECT literal FROM spine.events WHERE card_id = %s AND "
+                "literal IN ('claim.ratified', 'claim.reratified', "
+                "'route.exception') ORDER BY seq", card)]
+            self.assertEqual(told[-1], "route.exception")
+            self.assertEqual(len(told), 3 if card == again else 2)
+
+    def test_a_word_that_the_fold_files_is_still_the_person_s_word(self):
+        """The fold gives up one kind of event for good. The word is on the
+        quarantine page then, and the card went where the person sent it."""
+        for code in ("23514", "42883"):  # at once; after the look
+            with self.subTest(code=code):
+                self._new_campus()
+                card = self._ratified()
+                worker._seal(self.conn, tenant_id=self.campus, sign=None)
+                self._ratify(card, "claim.reratified", AGAIN, mark="bad")
+                self._one_more(str(uuid.uuid4()))
+                self._refuse(bad=code)
+                with mock.patch.object(fold, "_GIVE_UP_AFTER_S", 0):
+                    for _ in range(3):
+                        self._beat()
+                self.assertEqual(self._routed_on(card), [AGAIN])
+                self.assertEqual(self._q(
+                    "SELECT staging_row->>'literal' FROM "
+                    "spine.staging_quarantine WHERE tenant_id = %s",
+                    self.campus), [("claim.reratified",)])
+
+    def test_a_disowned_word_is_not_routed_and_fills_no_window(self):  # W5
+        """The return that disowns waits behind the standing chain. As many
+        such cards as the window holds, all older than a confirmed one."""
+        returned = [self._ratified(age=timedelta(minutes=30 - n))
+                    for n in range(worker.RATIFIED_PER_BEAT)]
+        worker._seal(self.conn, tenant_id=self.campus, sign=None)
+        young, bare = self._ratified(), self._card("triaged")
+        self._the_chain_stands()
+        for card in returned:
+            self._stage(card, "card.reterminalized", verdict_error=True,
+                        _actor={"type": "system_job", "ref": "fictional"})
+        out = self._beat()["ratified"]
+        self.assertEqual(self._routed_on(young), [FIRST])
+        self.assertEqual({self._base(c) for c in (*returned, bare)},
+                         {"triaged"})
+        self.assertEqual((out["routed"], out["unclaimed"], out["failures"]),
+                         (1, len(returned) + 1, []))
+        self._ratify(returned[0], "claim.reratified", AGAIN)
+        self._beat()
+        self.assertEqual(self._routed_on(returned[0]), [AGAIN])
+
+    def test_a_word_that_names_no_person_is_not_routed(self):
+        """The fold refuses to seal such a word; routing does not wait for
+        the fold, so it asks the same. It says so, and goes on."""
+        self._the_chain_stands()
+        nameless = [None, {}, {"type": "human", "ref": " \u200b"},
+                    {"type": "human"}, "fictional-dean",
+                    {**HUMAN, "also": "fictional"}]
+        cards = []
+        for actor in nameless:
+            cards.append(self._card("triaged", age=timedelta(minutes=5)))
+            self._ratify(cards[-1], actor=actor)
+        good = self._ratified()
+        out = self._beat()["ratified"]
+        self.assertEqual({self._base(c) for c in cards}, {"triaged"})
+        self.assertEqual(self._routed_on(good), [FIRST])
+        self.assertEqual(sorted(f["card_id"] for f in out["failures"]),
+                         sorted(cards))
+        self.assertEqual({f["error"] for f in out["failures"]}, {
+            "ValueError: human-act literal without its human: claim.ratified",
+            "ValueError: _actor is not {type, ref}: claim.ratified"})
+
+    def test_a_person_who_acts_while_the_card_is_routed_is_heard(self):  # W4
+        """At one of three moments, with a second worker that folds at once
+        and without one. The card is never routed on what they replaced."""
         for moment in ("while the card before it is routed",
                        "before its claims are read",
                        "after its claims were read"):
-            with self.subTest(again=moment):
-                self._new_campus()
-                other = self._ratified(age=timedelta(minutes=1))
-                card, second = self._ratified(), self._session()
-                again, asked = [], []
-                read, route = worker._ratified_claims, worker.route_card
+            for folded in (True, False):
+                with self.subTest(again=moment, folded=folded):
+                    self._new_campus()
+                    other = self._ratified(age=timedelta(minutes=1))
+                    card, second = self._ratified(), self._session()
+                    again = []
+                    read, route = worker._ratified_claims, worker.route_card
 
-                def a_person(now):
-                    if now == moment and not again:
-                        again.append(now)
-                        self._ratify(card, "claim.reratified", "critical")
+                    def a_person(now):
+                        if now == moment and not again:
+                            again.append(now)
+                            self._ratify(card, "claim.reratified", AGAIN)
+                            if folded:
+                                worker._seal(second, tenant_id=self.campus,
+                                             sign=None)
 
-                def reading(*args, **kwargs):
-                    if kwargs["card_id"] == card:
-                        a_person("before its claims are read")
-                    return read(*args, **kwargs)
+                    def reading(*args, **kwargs):
+                        if kwargs["card_id"] == card:
+                            a_person("before its claims are read")
+                        return read(*args, **kwargs)
 
-                def routing(*args, **kwargs):
-                    if kwargs["card_id"] == other:
-                        a_person("while the card before it is routed")
-                    else:
-                        asked.append(kwargs["urgency"])
-                        a_person("after its claims were read")
-                        worker._seal(second, tenant_id=self.campus, sign=None)
-                    return route(*args, **kwargs)
+                    def routing(*args, **kwargs):
+                        a_person("while the card before it is routed"
+                                 if kwargs["card_id"] == other
+                                 else "after its claims were read")
+                        return route(*args, **kwargs)
 
-                with mock.patch.multiple(worker, _ratified_claims=reading,
-                                         route_card=routing):
-                    out = self._beat()
-                    self.assertEqual(
-                        (self._base(other), self._base(card)),
-                        ("routing_exception", "triaged"), asked)
-                    self.assertEqual(out["ratified"]["held"], [card])
-                    self._beat()
-                self.assertEqual(self._base(card), "routing_exception")
-                self.assertEqual(asked[-1], "critical")
+                    with mock.patch.multiple(worker, _ratified_claims=reading,
+                                             route_card=routing):
+                        out = self._beat()
+                        self.assertEqual(out["ratified"]["failures"], [])
+                        self.assertEqual(
+                            self._routed_on(card),
+                            [] if moment.startswith("after") else [AGAIN])
+                        self._beat()
+                    self.assertEqual(self._routed_on(card), [AGAIN])
+                    self.assertEqual(self._routed_on(other), [FIRST])
 
-    # ── W5 · the routing window ──────────────────────────────────────────
-    def test_cards_that_wait_do_not_fill_the_routing_window(self):
-        waiting = [self._ratified(age=timedelta(minutes=30 - n))
-                   for n in range(worker.RATIFIED_PER_BEAT)]
-        young = self._ratified()
-        fresh = self._card("triaged", age=timedelta(minutes=1))
-        worker._seal(self.conn, tenant_id=self.campus, sign=None)
-        self._stage(str(uuid.uuid4()), "notice.drafted", mark="first")
-        for card in waiting:
-            self._ratify(card, "claim.reratified", "critical")
-        self._ratify(fresh)  # its first
-        self._refuse(first="40P01")
-        out = self._beat()
-        self.assertEqual(self._base(young), "routing_exception", out)
-        self.assertEqual({self._base(c) for c in (*waiting, fresh)},
-                         {"triaged"})
-        self.assertEqual(out["ratified"]["held"], [*waiting, fresh])
+    def test_of_two_words_at_once_routing_takes_the_chain_s_newest(self):
+        """Two people confirm one card in the same moment, and who began
+        first comes in last. The chain orders by the beginning (0096), and
+        routing must not name another word than the chain and the proof."""
+        card, slow = self._card("triaged"), self._session()
+        with slow.transaction():
+            slow.execute("SELECT now()")
+            self._ratify(card, leaf=AGAIN)
+            with mock.patch.object(self, "admin", slow):
+                self._ratify(card, "claim.reratified", FIRST)
+        self._beat()
+        self.assertEqual(self._routed_on(card), [AGAIN])
+        self.assertEqual(self._q(
+            "SELECT payload->>'issue_class' FROM spine.events WHERE card_id "
+            "= %s AND literal LIKE 'claim.%%' ORDER BY seq", card),
+            [(FIRST,), (AGAIN,)])
+
+    def test_a_second_ratification_folds_behind_one_that_waits(self):
+        """`ratify()` twice while the chain stands: the second names no
+        predecessor, for the first has no place in the chain yet, and the
+        fold seals both."""
+        card = self._card("triage_review")
+        self._the_chain_stands()
+        for leaf in (FIRST, AGAIN):
+            ratify(self.conn, tenant_id=self.campus, card_id=card,
+                   issue_class=leaf,
+                   entity_ref="entr-fictional-west", urgency="routine",
+                   safety_adjacent=False, actor_ref="fictional-dean",
+                   reason="Fictional: said again.")
+        self._beat()
+        self.assertEqual(self._routed_on(card), [AGAIN])
+        self._refuse()
+        self._beat()
+        self.assertEqual(self._q(
+            "SELECT literal, payload->>'issue_class', "
+            "payload ? 'supersedes_seq', "
+            "payload->>'supersedes_seq' FROM spine.events WHERE card_id = %s "
+            "AND literal LIKE 'claim.%%' ORDER BY seq", card), [
+            ("claim.ratified", FIRST, False, None),
+            ("claim.reratified", AGAIN, True, None)])
 
     # ── W7 · readers, messages, clocks, bookkeeping ──────────────────────
     def _a_live_notice(self, card, readers):
@@ -564,6 +689,7 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
             self.campus, card)]
 
     def test_fifty_people_who_open_its_page_hold_no_card(self):
+        """Nor does the receipt of one of them: nobody was wronged here."""
         for stands in (False, True):
             with self.subTest(chain_stands=stands):
                 self._new_campus()
@@ -583,8 +709,11 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
                         "UPDATE spine.notices SET state = 'notice_resolved' "
                         "WHERE card_id = ANY(%s::uuid[])", (read,))
                     for card in read:
-                        self.assertEqual(self._waiting(card),
-                                         ["delivery.page_fetched"] * 50)
+                        self._stage(card, "delivery.state_changed",
+                                    _actor=HUMAN)
+                        self.assertEqual(self._waiting(card), [
+                            *["delivery.page_fetched"] * 50,
+                            "delivery.state_changed"])
 
                 out = self._a_pass_in_which(they_read, stands)
                 self.assertEqual([self._base(c) for c in read],
@@ -596,7 +725,9 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
 
     def test_what_a_step_does_not_read_holds_no_card(self):
         """Every kind that holds no card, on each card a step would move; on
-        the confirmed one also what the system and the work order left."""
+        the confirmed one also what the system and the work order left. The
+        one with a correction does wait for its receipt (W11, held by
+        `test_a_card_waits_attack_r2.py`)."""
         kept = [w for w in CLOSED_LITERALS
                 if w.startswith(("understand.", "workorder."))]
         for stands in (False, True):
@@ -608,6 +739,8 @@ class ACardWaitsForItsWholeStory(unittest.TestCase):
                     for state in MOVES:
                         kinds = [*HOLDS_NO_CARD,
                                  *(kept if state == "ratified" else ())]
+                        if state == "correction done":
+                            kinds.remove("delivery.state_changed")
                         for literal in kinds:
                             self._stage(cards[state], literal, _actor=HUMAN)
                         self.assertEqual(self._waiting(cards[state]),
