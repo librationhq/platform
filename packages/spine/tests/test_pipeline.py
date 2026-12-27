@@ -7,7 +7,9 @@
 # breaker was still closed, so a system whose only defence is a timeout
 # blows its ≤5s promise on the very first failure.
 import json
+import math
 import pathlib
+import resource
 import subprocess
 import sys
 import threading
@@ -32,9 +34,10 @@ T = db_util.TENANT
 def _watch_for_landing(case, clock, card_id, out, on_landing=None):
     """TWO-PHASE witness helper (D-137): on its OWN connection, look at the
     card's base every tenth of a second of the pass's clock until it is
-    `triage_review`, and record when that was. The looks happen while the
-    model calls are still pending; `on_landing` then runs on the same
-    connection, at that moment."""
+    `triage_review`, and record when that was: the seconds the pass waited
+    and the CPU seconds it computed itself, for a person waits for both. The
+    looks happen while the model calls are still pending; `on_landing` then
+    runs on the same connection, at that moment."""
     watcher = psycopg.connect(db_util.DSN, autocommit=True)
     case.addCleanup(watcher.close)
     watcher.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
@@ -46,7 +49,7 @@ def _watch_for_landing(case, clock, card_id, out, on_landing=None):
                               "tenant_id = %s AND card_id = %s",
                               (T, card_id)).fetchone()
         if row and row[0] == "triage_review":
-            out["landed_at"] = clock.elapsed
+            out["landed_at"] = clock.elapsed + clock.computed
             if on_landing is not None:
                 on_landing(watcher)
 
@@ -60,7 +63,8 @@ def _sent_at(sent, seconds):
 
 
 #: All that the product sends between the card's deadline and the commit that lands the card. AC-5 leaves this path half
-#: a second, and the stepped clock does not see what a statement costs: one more here is a choice to make on purpose.
+#: a second. What the product computes there is in `landed_at`; what a statement costs the database is not, so one more
+#: here is a choice to make on purpose.
 THE_LANDING = ["INSERT INTO spine.event_staging", "UPDATE spine.cards SET"]
 #: How many it sends from the pass's start to its first model call, which the same half second pays for.
 THE_OPENING = 10
@@ -510,7 +514,7 @@ class PipelineTest(unittest.TestCase):
         Asserted below so a future regression cannot "pass" by dropping
         the card.
         """
-        clock = SteppedCalls()
+        clock = SteppedCalls(computes_at_most=math.inf)  # judged by the landing below, and after it
 
         def healthy_u1_then_blackhole(step, prompt, on_progress):
             on_progress()
@@ -551,6 +555,7 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(clock.elapsed, 8.0,
                          "the blackhole round outlived the one budget it "
                          "owns: a 2.0s answer, then 6.0s of silence")
+        self.assertLess(clock.computed, 0.5, "the pass itself computed for that long")
 
     def test_a_DRIBBLING_provider_is_BOUNDED_by_the_hard_cap(self):
         """§5.1's backstop, which nothing bounded. A door raised
@@ -1219,7 +1224,8 @@ class PipelineTest(unittest.TestCase):
         # bit-for-bit the symptom the commit claimed to have cured.
         #
         # The call below never returns, so the process either leaves it
-        # behind or hangs: the timeout only ends the hang.
+        # behind or hangs: the timeout only ends the hang. What the process
+        # computes itself, its start included, still has the five seconds.
         script = (
             "import sys, time, threading;"
             "sys.path.insert(0, %r);"
@@ -1229,6 +1235,7 @@ class PipelineTest(unittest.TestCase):
             "print('in flight' if s.dispatched.wait(60) else 'never started',"
             " flush=True)"
             % str(pathlib.Path(__file__).resolve().parents[3]))
+        before = resource.getrusage(resource.RUSAGE_CHILDREN)
         try:
             ran = subprocess.run([sys.executable, "-c", script], check=True,
                                  timeout=120, capture_output=True, text=True)
@@ -1237,6 +1244,11 @@ class PipelineTest(unittest.TestCase):
                       f"(it said {hung.stdout!r}) — a restart that hangs "
                       "during exactly the outage the breaker exists to survive")
         self.assertEqual(ran.stdout.strip(), "in flight")
+        after = resource.getrusage(resource.RUSAGE_CHILDREN)
+        computed = (after.ru_utime + after.ru_stime
+                    - before.ru_utime - before.ru_stime)
+        self.assertLess(computed, 5.0, f"the process computed for {computed:.1f}s "
+                        "before it was gone")
 
     def test_only_the_step_that_TOOK_the_probe_can_give_it_back(self):
         # An unowned `release_probe()` handed a second card's token
@@ -2689,7 +2701,7 @@ class DegradedLandingTest(unittest.TestCase):
         # A provider that HANGS, not one that raises instantly. The
         # instant-raise client never exercised the budget at all.
         hung = []
-        clock = SteppedCalls()
+        clock = SteppedCalls(computes_at_most=math.inf)  # judged by the landing below, and after it
 
         def hangs(step, prompt, on_progress):
             hung.append(step)
@@ -2760,6 +2772,7 @@ class DegradedLandingTest(unittest.TestCase):
         self.assertEqual(len(_sent_at(sent, 0.0)), THE_OPENING, _sent_at(sent, 0.0))
         self.assertEqual(clock.elapsed, 6.0,
                          "the pass outlived the one budget it owns")
+        self.assertLess(clock.computed, 0.5, "the pass itself computed for that long")
 
     def test_every_production_caller_carries_a_breaker_the_surface_reads(self):
         """THE INTERSTITIAL DEBT IS PAID — this is its successor law.

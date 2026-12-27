@@ -1295,6 +1295,14 @@ class Issue3217SubclassesToctouDagAndCasefoldNfkcTest(unittest.TestCase):
                         dc.canonical_payload_json({"dag": node})
                 self.assertGreater(walked.count, 0)
 
+                # One call that is slow in itself is one call to the count: the CPU time of the whole refusal.
+                def refuse(value={"dag": node}):
+                    with self.assertRaises(ValueError):
+                        dc.canonical_payload_json(value)
+
+                _, elapsed = work_count.least_cpu(refuse, 0.1, alarm=10)
+                self.assertLess(elapsed, 0.1, f"refusing a DAG of depth {depth} took {elapsed:.3f}s of CPU")
+
         # Cyclic list and cyclic dict rejected immediately
         cyc_list: list = []
         cyc_list.append(cyc_list)

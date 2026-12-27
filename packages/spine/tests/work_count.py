@@ -86,7 +86,8 @@ def cpu_alarm(seconds):
     a block that SLEEPS or waits for a lock: use it only around code that computes. Any long C call is ended when it
     returns; the `re` module looks for signals every few thousand steps, so a regex that explodes is ended as well, but
     late on a long text (a limit of 1 s and 3,000,000 characters: after 11 s on macOS, 36 s on Linux, as SIGALRM).
-    Main thread only, as every Python signal handler."""
+    Main thread only, as every Python signal handler. Do not nest, inside `least_cpu` neither: the inner one ends the
+    outer one."""
     def on_alarm(_signum, _frame):
         raise TooMuchCpu(f"more than {seconds} s of CPU")
 

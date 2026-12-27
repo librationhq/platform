@@ -749,6 +749,11 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         - the deadlock check is the one a console session really gets, asked
           of a connection opened as the console opens hers.
 
+        What the machine does itself while it holds her card delays its yield
+        as well. The statements it sends there are listed, and the CPU time it
+        uses, from taking the card to the end of its pass, is added to the lock
+        timeout: that is the thread's own, and a stalled machine spends none.
+
         Everything else then really happens, with both sessions' deadlock
         checks out of the way: she waits behind the organ, the organ yields,
         she is answered, the attempt that yielded leaves nothing, the next
@@ -797,8 +802,14 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         organ_pid = organ_conn.info.backend_pid
         steps, result = _Steps(), {}
         her_check_ms = self._deadlock_checks_out_of_the_way(organ_conn)
-        sent, while_she_waits = [], []
-        self.enterContext(noted_statements(organ_conn, sent.append))
+        sent, while_she_waits, held_since, computing_ms = [], [], [], []
+
+        def note(text):
+            sent.append(text)
+            if text.startswith(CARD_LOCK) and "holding" not in steps.marked:
+                held_since[:] = [time.thread_time()]
+
+        self.enterContext(noted_statements(organ_conn, note))
         slept = self.enterContext(noted_sleeps())
 
         def at_the_park_write():
@@ -830,6 +841,8 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                 result["organ"] = living_audience.observe_standing_notices(
                     organ_conn, tenant_id=T1, now=NOW)
             finally:
+                computing_ms.extend(1000 * (time.thread_time() - since)
+                                    for since in held_since)
                 steps.mark("organ_ended")
 
         def human():
@@ -927,6 +940,13 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             f"the machine does not yield to a named person in time: its park "
             f"write waits {yields_after_ms} ms for her, and her own deadlock "
             f"check refuses her after {her_check_ms} ms: {result}")
+        [computed_ms] = computing_ms
+        self.assertLessEqual(
+            sum(yields_after_ms) + computed_ms + W5_MARGIN_MS, her_check_ms,
+            f"the machine computes for {computed_ms:.0f} ms while it holds the "
+            f"card a named person waits for, and lets go of her "
+            f"{sum(yields_after_ms)} ms after that: too late for her own "
+            f"deadlock check at {her_check_ms} ms")
         self.assertFalse(
             organ_waited and not yields_after_ms,
             f"the organ waited for a named person outside its park write, "

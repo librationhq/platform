@@ -502,7 +502,7 @@ class Batch54AIntakePgTest(unittest.TestCase):
         )
         elapsed = time.thread_time() - t0
         self.assertEqual(out_20k["disposition"], "admitted")
-        self.assertLess(elapsed, 5.0, f"20k U+2057 submit_report took {elapsed:.3f}s of CPU")
+        self.assertLess(elapsed, 1.0, f"20k U+2057 submit_report took {elapsed:.3f}s of CPU")
 
         # #3265: single/curly-quoted doubles, >3-run doubles, and mid/leading
         # stretched threats & ES imperatives all engage Floor-1 on live PG18.

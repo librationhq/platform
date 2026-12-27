@@ -307,6 +307,7 @@ from starlette.routing import (
 from packages.spine.api import app as api
 from packages.spine.api.ask_door import DoorPolicy
 from packages.spine.api.body_limit import RequestBodyLimitMiddleware
+from packages.spine.tests import work_count
 
 # Exact enrolled HTML-capable routes on `packages.spine.api.app.app`:
 # 10 server-rendered member routes plus `POST /api/reports` (which returns
@@ -14147,11 +14148,12 @@ class _FixedPointDidNotSettle(BaseException):
 
 
 @contextmanager
-def _bounded_fixed_point(limit: int = 100):
-    """End a fixed-point loop of `_collect_symbol_env` that never settles, by its work and not by the clock.
+def _bounded_fixed_point(cpu_seconds: float, limit: int = 100):
+    """End a fixed-point loop that never settles, by its work and not by the clock on the wall.
 
     Each pass reads every raw assignment once against the call's own alias environment, so the reads of one
-    expression in one environment count the passes. A stalled or slow machine makes no more of them."""
+    expression in one environment count the passes. A stalled or slow machine makes no more of them.
+    Any other loop, and one slow call, is ended by `cpu_seconds` of CPU time."""
     real = _extract_possible_targets
     reads: dict[tuple[int, int], int] = collections.Counter()
     kept = []  # the ids stay taken while they are counted
@@ -14165,7 +14167,7 @@ def _bounded_fixed_point(limit: int = 100):
             raise _FixedPointDidNotSettle(f"{ast.unparse(node)!r} was read {limit} times and still changes")
         return real(node, env, *args, **kwargs)
 
-    with mock.patch.dict(globals(), _extract_possible_targets=counted):
+    with work_count.cpu_alarm(cpu_seconds), mock.patch.dict(globals(), _extract_possible_targets=counted):
         yield
 
 
@@ -17715,7 +17717,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
 
         # 1. Direct `_collect_symbol_env` verification: terminates without ping-ponging `alias_env`,
         #    keeps invalidated locals shadowed in `env`/`local_ast`, and preserves all candidate targets in `possible_values`.
-        with _bounded_fixed_point():
+        with _bounded_fixed_point(1.0):  # 0.01 s when sound
             syntax_safe, err_safe = _parse_callable_syntax(ep_two_safe_callables)
             self.assertIsNone(err_safe)
             assert syntax_safe is not None
@@ -17798,7 +17800,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         for _lbl, r in bad_routes:
             _insert_before_catchall(census_app, r)
 
-        with _bounded_fixed_point():
+        with _bounded_fixed_point(10.0):  # 1.8 s when sound
             obs_fp, viol_fp = html_route_inventory(census_app)
 
         for r in safe_routes:
@@ -17904,7 +17906,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                 self.assertIsNone(err)
                 assert syn is not None
                 attr_log_case: list[tuple[object, str, object]] = []
-                with _bounded_fixed_point():
+                with _bounded_fixed_point(1.0):  # 1 ms when sound
                     env_c, _, _, pv_c, _, _ = _collect_symbol_env(
                         fn_obj, syn.tree, bound_self=b_self, syntax=syn, attr_log=attr_log_case
                     )
@@ -17956,7 +17958,7 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
         for _lbl, r in bad_routes:
             _insert_before_catchall(census_app, r)
 
-        with _bounded_fixed_point():
+        with _bounded_fixed_point(10.0):  # 0.4 s when sound
             obs_bm, viol_bm = html_route_inventory(census_app)
 
         for r in safe_routes:

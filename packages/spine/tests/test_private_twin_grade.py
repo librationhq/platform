@@ -15,7 +15,7 @@ from unittest.mock import patch
 from evals.tranche import grade_private_twin, pipeline_observation
 from evals.tranche.receipt_capture import capture_receipt
 from evals.tranche.run_tranche import grade_case_model
-from packages.spine.tests import corpus_harness
+from packages.spine.tests import corpus_harness, work_count
 from packages.spine.understand.contracts import U1Relevance
 
 
@@ -482,8 +482,8 @@ class PrivateTwinGrade(unittest.TestCase):
             "positive": [make_case(i, False) for i in range(k)],
             "near_miss": [make_case(i, True) for i in range(k)],
         }
-        # The work is counted, never timed: the same work costs a busy runner
-        # more CPU, so a limit in milliseconds went red with nothing wrong.
+        # The work is counted. The same work costs a busy runner more CPU, so the
+        # limit of 100 ms went red with nothing wrong when it was measured only once.
         with patch.object(pipeline_observation, "reconcile_observation",
                           wraps=pipeline_observation.reconcile_observation) as reconciled, \
                 patch.object(grade_private_twin, "observation_grade",
@@ -504,6 +504,11 @@ class PrivateTwinGrade(unittest.TestCase):
         # rules and one for each of its three trials.
         self.assertLessEqual(ascertained.call_count, 2 * k)
         self.assertLessEqual(keyed.call_count, 5 * 2 * k)
+        # What one of these calls costs in itself, no count sees.
+        _, elapsed = work_count.least_cpu(
+            lambda: grade_private_twin.recorded_pair(non_distinguishing, corpus_harness, grade_case_model),
+            0.1, alarm=10)
+        self.assertLess(elapsed, 0.1, f"pairing 2 x {k} cases took {elapsed:.3f}s of CPU")
 
         distinguishing = copy.deepcopy(non_distinguishing)
         distinguishing["positive"][-1]["observations"][0]["claims"]["u1"]["emergency_like"] = True

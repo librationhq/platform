@@ -35,6 +35,7 @@ from packages.spine.notify.twilio_shape import TwilioShapedSms
 from packages.spine.notify.wire_transport import SendNotAttempted
 from packages.spine.tests.sms_provider_fake import FakeProvider
 from packages.spine.tests.own_work import noted_sleeps
+from packages.spine.tests import work_count
 from packages.spine.tests.timed_wire import NEVER, TimedWire, transport_clock
 
 ACCOUNT = "fictional-account"
@@ -50,6 +51,9 @@ PATIENT = {"connect_seconds": 30.0, "total_seconds": 30.0}
 HANG_SECONDS = 120.0
 #: The deadlines of the tests on `TimedWire`.
 FAST = {"connect_seconds": 0.5, "total_seconds": 1.5}
+#: How far past its deadline a send may still come back, and so the most it may compute: the seconds of `TimedWire` and
+#: of a real provider hold the waits alone. It is the CPU time of the thread that sends, which no busy machine spends.
+SLACK = 0.75
 
 SID = "SM" + "0123456789abcdef" * 2
 ACCEPTED = json.dumps({"sid": SID, "status": "queued"}).encode()
@@ -92,20 +96,20 @@ class _Case(unittest.TestCase):
 
     def send(self, adapter, endpoint=TO, body=WORDS):
         """`(returned id or None, raised exception or None, seconds taken)`; the seconds judge nothing here,
-        and the adapter may not sleep.
+        and the adapter may neither sleep nor compute for longer than `SLACK`.
 
         The send runs in its own thread, so that a blocking call nothing bounds is a FAILURE here, never a hung
         suite. (A thread left blocked ends when the test's cleanup kills the fake and its connection with it.)"""
         box = {}
 
         def run():
-            started = time.monotonic()
+            started, computed = time.monotonic(), time.thread_time()
             try:
                 box["ref"] = adapter.send(endpoint=endpoint, body=body,
                                           client_ref="00000000-0000-4000-8000-000000000142")
             except Exception as exc:  # noqa: BLE001 — the witness inspects whatever was raised
                 box["exc"] = exc
-            box["took"] = time.monotonic() - started
+            box["took"], box["computed"] = time.monotonic() - started, time.thread_time() - computed
 
         worker = threading.Thread(target=run, daemon=True)
         with noted_sleeps() as slept:
@@ -114,22 +118,31 @@ class _Case(unittest.TestCase):
         if worker.is_alive():
             self.fail("the send did not end: a blocking call is unbounded")
         self.assertEqual(slept, [], "the adapter spent its deadline asleep")
+        self.assertLess(box["computed"], SLACK, "the adapter computed past its deadline")
         return box.get("ref"), box.get("exc"), box["took"]
 
     def on_the_wire(self, arrivals=(), *, connects_at=0.0, reads=True, **kw):
         """One send over a `TimedWire`: `(returned id or None, raised exception or None, the wire)`. Whatever the
         provider does, every blocking call must have been given the time left on the one deadline (the connect no
-        more than its own), none may start once that time is spent, and what had already arrived is taken without
-        waiting."""
+        more than its own), none may start once that time is spent, what had already arrived is taken without
+        waiting, and the send may compute for no longer than `SLACK`."""
         args = {**FAST, **kw}
-        adapter, wire = self.adapter(9, **args), TimedWire(arrivals, connects_at=connects_at, reads=reads)
-        ref = exc = None
-        with wire(), noted_sleeps() as slept:
-            try:
-                ref = adapter.send(endpoint=TO, body=WORDS, client_ref="00000000-0000-4000-8000-000000000142")
-            except Exception as raised:  # noqa: BLE001 — the witness inspects whatever was raised
-                exc = raised
+        adapter, slept = self.adapter(9, **args), []
+
+        def once():
+            wire = TimedWire(arrivals, connects_at=connects_at, reads=reads)
+            ref = exc = None
+            with wire(), noted_sleeps() as asleep:
+                try:
+                    ref = adapter.send(endpoint=TO, body=WORDS, client_ref="00000000-0000-4000-8000-000000000142")
+                except Exception as raised:  # noqa: BLE001 — the witness inspects whatever was raised
+                    exc = raised
+            slept.extend(asleep)
+            return ref, exc, wire
+
+        (ref, exc, wire), computed = work_count.least_cpu(once, SLACK, alarm=10)
         self.assertEqual(slept, [], "the adapter spent its deadline asleep")
+        self.assertLess(computed, SLACK, "the adapter computed past its deadline")
         for operation, timeout, began in wire.calls:
             left = args["total_seconds"] - began
             if left < 1e-9:

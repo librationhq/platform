@@ -43,6 +43,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.intake import damper, intake, tripwire  # noqa: E402
+from packages.spine.tests import work_count  # noqa: E402
 
 
 class Damper3178IgnorableEnclosingAndFillerMarksTest(unittest.TestCase):
@@ -295,9 +296,12 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
                     f"{label}: scanned {counter.chars_scanned} chars > {max_chars}",
                 )
 
-        # O(N), by count and not by clock: `_merged_windows` reads each character
-        # of one giant token a bounded number of times. Expanding every span to
-        # the token's edges reads the whole token once per span instead.
+        # O(N), twice. By count, which no machine changes: `_merged_windows` reads
+        # each character of one giant token a bounded number of times, where
+        # expanding every span to the token's edges reads the whole token once per
+        # span. And by this thread's CPU time, because a slice or a
+        # `str` method that looks through the token again is no read to the count.
+        # On 2.4 MB, because linear and quadratic work lie far apart only there.
         class Counted(str):
             reads = 0
 
@@ -328,6 +332,19 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
                     Counted.reads, 4 * sum(passed_in),
                     f"{scale_label}: {Counted.reads} character reads over "
                     f"{sum(passed_in)} characters passed in")
+            with self.subTest(case=scale_label, characters=2_457_600):
+                giant = (unit * 409_600)[:2_457_600]
+                measured = ("measured: 0.6 to 1.3 s; 44 to 47 s with a slice of the "
+                            "whole text for each hit, more with a search over it")
+                try:
+                    hit, elapsed = work_count.least_cpu(
+                        lambda: tripwire._lexicon_match(tripwire._PATTERN, giant),
+                        9.0)
+                except work_count.TooMuchCpu as late:
+                    self.fail(f"{scale_label}: {late} ({measured})")
+                self.assertFalse(hit)
+                self.assertLess(elapsed, 9.0, f"{scale_label}: {elapsed:.2f} s of "
+                                              f"CPU ({measured})")
 
 
 class Tripwire3180SeparatorBoundaryLexiconMatchTest(unittest.TestCase):

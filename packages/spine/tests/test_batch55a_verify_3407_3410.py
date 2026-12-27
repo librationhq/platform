@@ -848,6 +848,14 @@ class TestIssue3410StandaloneVerifierParity(_Batch55ABase):
             with self.assertRaisesRegex(ValueError, f"expands to more than {standalone.MAX_NODES} values"):
                 standalone.canonical({"dag": dag})
 
+        def refuse_the_dag():
+            with self.assertRaises(ValueError):
+                standalone.canonical({"dag": dag})
+
+        # One check that is slow in itself is one check to the count.
+        _, elapsed = work_count.least_cpu(refuse_the_dag, 0.05, alarm=10)
+        self.assertLess(elapsed, 0.05, f"refusing a 40-level DAG took {elapsed:.3f}s of CPU")
+
         # 5. JSON file carrying NaN / Infinity rejected as UNUSABLE in verify_export()
         bundle, _ = self._honest_bundle_path()
         for bad_const in ("NaN", "Infinity", "-Infinity"):

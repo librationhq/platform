@@ -522,9 +522,10 @@ class BeatWatchDecisions(unittest.TestCase):
     def test_unchanged_time_is_counted_from_the_last_beat_and_never_across_one(self):
         from packages.spine.operations.beat_watch import evaluate
         timing = {}
-        for at in range(0, 41, 4):  # four stale bounds of looks, a new beat before each
-            decision, timing = evaluate(self.config, self.sample(at, 100 + at, 99 + at), timing)
-            self.assertIsNone(decision['reason'], 'a beating worker was called stopped %s s in' % at)
+        for beat in range(0, 41, 4):  # four stale bounds of beats, and two looks at each: the second finds no change
+            for at in (beat, beat + 2):
+                decision, timing = evaluate(self.config, self.sample(at, 100 + at, 99 + beat), timing)
+                self.assertIsNone(decision['reason'], 'a beating worker was called stopped %s s in' % at)
         for at in (44, 48, 52):  # and then the beats stop
             decision, timing = evaluate(self.config, self.sample(at, 100 + at, 139), timing)
         self.assertEqual(decision['reason'], 'no_completed_beat_recorded')

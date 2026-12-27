@@ -1127,7 +1127,8 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
         """[P1] Clean (no NUL/surrogates) 40-level binary diamond DAG must fail
         unusable via the bottom-up expanded node count cap, after a walk of its 41
         distinct containers (about 120 checks), not of its 2^40 paths. The same
-        refusal after an expanding walk takes over a million checks."""
+        refusal after an expanding walk takes over a million checks. One check that is
+        slow in itself is one check to the count, so the CPU time is bounded beside it."""
 
         def refuse(bundle):
             with work_count.calls_of(proof_verify, "_is_exact_container", 1_000):
@@ -1135,6 +1136,9 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
             self.assertFalse(res.ok, res)
             self.assertEqual(res.failed_layer, "unusable", res)
             self.assertEqual(res.detail, proof_verify._TOO_LARGE, res)
+            _, elapsed = work_count.least_cpu(
+                lambda: verify_export(bundle, trusted_ca_pem=self.ca_pem), 0.05, alarm=10)
+            self.assertLess(elapsed, 0.05, f"refusing a 40-level DAG took {elapsed:.3f}s of CPU")
 
         dag: object = {"leaf": "clean"}
         for _ in range(40):

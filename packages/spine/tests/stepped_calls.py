@@ -13,9 +13,11 @@ finished or is parked in `sleep`, and then goes straight to whatever comes next.
         run_pipeline(...)
         clock.elapsed                    # how long the pass took, exactly
 
-The product's own work: a `time.sleep` in the collecting thread moves the clock too, and `statements` lists what the
-pass sends, so that a test can hold the number. Not seen: a statement, a lock or a computation that has itself become
-slow takes no time here.
+The product's own work: a `time.sleep` in the collecting thread moves the clock too, `statements` lists what the pass
+sends, so that a test can hold the number, and `computed` is the CPU time that the pass has used itself. That time does
+not move the clock. A test of a promise in seconds adds it to the clock; for every other one the block fails at its end
+when the pass computed for `COMPUTES_AT_MOST` or longer. Not seen: a statement that the database takes long for, and
+a wait for a lock.
 """
 import contextlib
 import heapq
@@ -33,6 +35,9 @@ HANG_SECONDS = 60.0
 #: How often the pass may read the clock between two waits. A few readings per call is what it needs; a collector that
 #: never waits reads it for ever, and the clock, which only waiting moves, would never end it.
 READINGS = 10_000
+#: The most CPU time one pass may use itself: half a second is what AC-5 leaves between the card's deadline and the
+#: operator (measured for a whole pass: 0.016 s at most, on a machine under heavy load).
+COMPUTES_AT_MOST = 0.5
 
 
 class CallsEnded(BaseException):
@@ -69,11 +74,13 @@ class _Wake:
 
 
 class SteppedCalls:
-    def __init__(self):
+    def __init__(self, computes_at_most=COMPUTES_AT_MOST):
+        self._computes_at_most = computes_at_most
         self._start = self._now = 0.0
         self._turn = threading.Condition()
         self._running = self._readings = 0
         self._closed = False
+        self._cpu, self._marks = 0.0, {}   # booked so far; each product thread's own CPU time when it last took over
         self._order = itertools.count()
         self._agenda = []               # (when, order, a parked call's gate or a test's act)
         self._noted = contextlib.ExitStack()
@@ -81,6 +88,19 @@ class SteppedCalls:
     @property
     def elapsed(self):
         return round(self._now - self._start, 6)
+
+    @property
+    def computed(self):
+        """The CPU seconds that the pass has used so far: in the collecting thread and in the threads of its calls,
+        without what this clock and the test's own acts use."""
+        return self._cpu
+
+    def _takes_over(self):
+        self._marks[threading.get_ident()] = time.thread_time()
+
+    def _hands_over(self):
+        with self._turn:
+            self._cpu += time.thread_time() - self._marks.pop(threading.get_ident())
 
     def monotonic(self):
         self._readings += 1
@@ -98,13 +118,16 @@ class SteppedCalls:
     def sleep(self, seconds):
         """For a call's thread: let `seconds` of the product's time pass."""
         gate = threading.Event()
+        self._hands_over()
         with self._turn:
             if self._closed:
+                self._takes_over()
                 raise CallsEnded()
             self._plan(self._now + seconds, gate)
             self._running -= 1
             self._turn.notify_all()
         gate.wait()
+        self._takes_over()
         if self._closed:
             raise CallsEnded()
 
@@ -135,6 +158,13 @@ class SteppedCalls:
                                      f"clock's sleep within {HANG_SECONDS:.0f} s")
 
     def _run_until(self, wake, timeout):
+        self._hands_over()
+        try:
+            return self._move_until(wake, timeout)
+        finally:
+            self._takes_over()
+
+    def _move_until(self, wake, timeout):
         self._readings = 0
         limit = float("inf") if timeout is None else self._now + timeout
         while True:
@@ -172,9 +202,11 @@ class SteppedCalls:
                 raise
 
         def counted_run_step(*args):
+            self._takes_over()
             try:
                 run_step(*args)
             finally:
+                self._hands_over()
                 started(-1)
 
         self._collector, self._real_sleep = threading.get_ident(), time.sleep
@@ -184,9 +216,11 @@ class SteppedCalls:
             time=_Over(time, monotonic=self.monotonic), threading=_Over(threading, Event=self.wake))
         self._patch.start()
         self._sleep.start()
+        self._takes_over()
         return self
 
     def __exit__(self, *exc):
+        self._hands_over()
         with self._turn:
             self._closed = True
             for _, _, what in self._agenda:
@@ -200,3 +234,6 @@ class SteppedCalls:
             self._sleep.stop()
             self._patch.stop()
             self._noted.close()
+        if exc == (None, None, None) and self.computed >= self._computes_at_most:
+            raise AssertionError(f"the pass computed for {self.computed:.2f} s of CPU, which its clock does not feel: "
+                                 f"{self._computes_at_most} s is all that a card's five seconds leave")
