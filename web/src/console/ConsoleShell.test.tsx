@@ -822,14 +822,19 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   it.each([
     ['stop', 'held to the end, is sent once with the words she held on', pointer, null, 1],
     ['stop', 'by Space, held to the end, is sent once with the words she held on', space, null, 1],
+    // Safari reports the disabled button's loss of focus; Chromium does not
+    ['stop', 'by Space, its focus lost with it, held to the end, is sent once', space, (btn) => fireEvent.blur(btn), 1],
+    ['stop', 'let go early, by pointer, is not sent', pointer, (btn) => fireEvent.pointerUp(btn), 0],
     // the browser sends a key's release to the body once the button is disabled
     ['stop', 'by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0],
     ['lift', 'by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0],
+    ['lift', 'by Space, Command down and no release, is not sent', space, () => fireEvent.keyDown(document.body, { key: 'Meta' }), 0],
     ['stop', 'its button gone, let go early, is not sent', pointer, () => fireEvent.pointerUp(document.body), 0, 'frozen meanwhile'],
     ['stop', 'its button gone, the touch cancelled, is not sent', pointer, () => fireEvent.pointerCancel(document.body), 0, 'frozen meanwhile'],
     ['stop', 'its button gone, by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0, 'frozen meanwhile'],
-  ] as const)('a re-read that empties the box mid-hold: a %s, %s',
-     async (kind, _name, press, letGo, sent, gone?: string) => {
+  ] as [string, string, (btn: Element) => void, ((btn: Element) => void) | null, number, string?][],
+  )('a re-read that empties the box mid-hold: a %s, %s',
+     async (kind, _name, press, letGo, sent, gone) => {
     const [was, now] = kind === 'stop'
       ? [FROZEN_POSTURE, OPEN_POSTURE] : [OPEN_POSTURE, FROZEN_POSTURE]
     const episode = (n: number) => `11111111-0000-4000-8000-00000000000${n}`
@@ -871,8 +876,8 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
         expect(btn.disabled).toBe(true)
         expect(btn.classList.contains('holding')).toBe(true)
       }
-      if (letGo) letGo()
-      if (letGo && !gone) expect(btn.classList.contains('holding')).toBe(false)
+      if (letGo) letGo(btn)
+      if (!gone) expect(btn.classList.contains('holding')).toBe(sent > 0)
       await pass(FREEZE_HOLD_MS)
       expect(throws(calls).slice(1).map((c) => JSON.parse(String(c.init!.body)).reason))
         .toEqual(Array(sent).fill('the words she holds on'))
@@ -905,12 +910,34 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   })
 
   it.each([
+    ['she moves the focus off the button: a hold by Space ends', space,
+      (btn: Element) => fireEvent.blur(btn), 0],
     ['the window loses focus: a hold by Space ends', space,
       () => fireEvent.blur(window), 0],
     ['the window loses focus: a finger\'s hold goes on', pointer,
       () => fireEvent.blur(window), 1],
     ['Space comes down twice and is let go: the hold ends', space,
       (btn: Element) => { space(btn); fireEvent.keyUp(btn, { key: ' ' }) }, 0],
+    // macOS then sends no release for Space
+    ['Command goes down: a hold by Space ends', space,
+      (btn: Element) => fireEvent.keyDown(btn, { key: 'Meta' }), 0],
+    ['Command goes down: a finger\'s hold goes on', pointer,
+      (btn: Element) => fireEvent.keyDown(btn, { key: 'Meta' }), 1],
+    ['Shift, Control and Option go down: a hold by Space goes on', space,
+      (btn: Element) => { for (const key of ['Shift', 'Control', 'Alt']) fireEvent.keyDown(btn, { key }) }, 1],
+    ['Command is already down when Space is pressed: no hold starts',
+      (btn: Element) => fireEvent.keyDown(btn, { key: ' ', metaKey: true }), () => {}, 0],
+    ['Command then comes up and Space, still down, repeats: no hold starts',
+      (btn: Element) => fireEvent.keyDown(btn, { key: ' ', metaKey: true }),
+      (btn: Element) => { fireEvent.keyUp(btn, { key: 'Meta' }); fireEvent.keyDown(btn, { key: ' ', repeat: true }) }, 0],
+    ['Shift, Control and Option are already down when Space is pressed: the hold starts',
+      (btn: Element) => fireEvent.keyDown(btn, { key: ' ', shiftKey: true, ctrlKey: true, altKey: true }), () => {}, 1],
+    // macOS then gives the release a no-break space for its character
+    ['Space is let go with Option down: the hold ends', space,
+      (btn: Element) => fireEvent.keyUp(btn, { key: '\u00a0', code: 'Space', altKey: true }), 0],
+    ['a Space tapped before it: a finger\'s hold outlives a Space let go in the reason box',
+      (btn: Element) => { space(btn); fireEvent.keyUp(btn, { key: ' ' }); pointer(btn) },
+      () => fireEvent.keyUp(document.querySelector('.reasonin')!, { key: ' ', code: 'Space' }), 1],
   ] as const)('mid-hold, %s', async (_name, press, then, sent) => {
     const { container, calls } = await withFreeze()
     const btn = uncover(container)
@@ -924,6 +951,27 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('mid-hold the window is listened to, and no longer once the hold ends', async () => {
+    const { container } = await withFreeze()
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!, { target: { value: 'a burst main' } })
+    const live: unknown[][] = []
+    const { addEventListener: add, removeEventListener: remove } = window
+    vi.spyOn(window, 'addEventListener').mockImplementation((...a: unknown[]) => {
+      live.push([a[0], a[1], Boolean(a[2])])
+      Reflect.apply(add, window, a)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((...a: unknown[]) => {
+      const at = live.findIndex((l) => l[0] === a[0] && l[1] === a[1] && l[2] === Boolean(a[2]))
+      if (at >= 0) live.splice(at, 1)
+      Reflect.apply(remove, window, a)
+    })
+    space(btn)
+    expect(live.map((l) => l[0])).toContain('blur')
+    fireEvent.keyUp(btn, { key: ' ' })
+    expect(live.map((l) => l[0])).toEqual([])
   })
 
   it('a full hold POSTS a reason and NOTHING that names a thrower',

@@ -946,15 +946,23 @@ function FreezeSwitch(
   // must not cancel her stop.
   useEffect(() => {
     if (!holding) return
-    const key = (e: KeyboardEvent) => { if (e.key === ' ' && bySpace.current) stop() }
+    // Option turns the character of Space's release into a no-break space.
+    const key = (e: KeyboardEvent) => {
+      if ((e.key === ' ' || e.code === 'Space') && bySpace.current) stop()
+    }
+    // With Command down macOS sends no release for Space at all. With any other
+    // modifier it does, so only Command ends a hold.
+    const command = (e: KeyboardEvent) => { if (e.key === 'Meta' && bySpace.current) stop() }
     const away = () => { if (bySpace.current) stop() }
     const lifted = () => { if (!signer.current) stop() }
     window.addEventListener('keyup', key, true)
+    window.addEventListener('keydown', command, true)
     window.addEventListener('blur', away)
     window.addEventListener('pointerup', lifted)
     window.addEventListener('pointercancel', lifted)
     return () => {
       window.removeEventListener('keyup', key, true)
+      window.removeEventListener('keydown', command, true)
       window.removeEventListener('blur', away)
       window.removeEventListener('pointerup', lifted)
       window.removeEventListener('pointercancel', lifted)
@@ -1219,11 +1227,15 @@ function FreezeSwitch(
                 if (e.key === 'Enter') e.preventDefault()
                 if (e.key === ' ' && !e.repeat) {
                   e.preventDefault()
+                  // with Command already down its release would be lost too
+                  if (e.metaKey) return
                   bySpace.current ||= timer.current === null
                   start()
                 }
               }}
-              onBlur={stop}
+              // Safari reports the loss of focus when a re-read disables the
+              // button; she has not let go, and the window hears it when she does.
+              onBlur={(e) => { if (!e.currentTarget.disabled) stop() }}
             >
               {/* A43 hold:freeze · A43-RAT 2026-08-15 */}
               {throwing ? 'Hold to stop every send' : 'Hold to let sends resume'}
