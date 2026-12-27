@@ -122,6 +122,13 @@ class _Held(unittest.TestCase):
         set_freeze(self._app_conn(tenant), actor_ref=DESK, reason="Fictional: a drill.", frozen=frozen,
                    tenant_id=tenant)
 
+    def _every_model_call_fails(self):
+        self.addCleanup(self.owner.execute, "DELETE FROM spine.provider_health")
+        health = DbProviderHealth(lambda: psycopg.connect(db_util.DSN, autocommit=True), provider="anthropic")
+        for _ in range(4):
+            health.record(ok=False, latency_ms=25000)
+        self.assertTrue(health.is_open)
+
     def _worker_beat(self, tenant, wire):
         """One beat of the real worker; the numbers it texted."""
         before = len(wire.sent)
@@ -709,13 +716,6 @@ class OtherPagesThatCouldNotLeave(_Held):
             with self.subTest("then the held ones", held=held):
                 self.assertEqual((beats[2][0], len(beats[2][1])), ([], 1))
                 self.assertIn(beats[2][1][0], pages)
-
-    def _every_model_call_fails(self):
-        self.addCleanup(self.owner.execute, "DELETE FROM spine.provider_health")
-        health = DbProviderHealth(lambda: psycopg.connect(db_util.DSN, autocommit=True), provider="anthropic")
-        for _ in range(4):
-            health.record(ok=False, latency_ms=25000)
-        self.assertTrue(health.is_open)
 
     def test_21_the_first_pass_of_a_beat_sends_what_it_always_sent_and_no_more(self):
         """RED if a held page is tried in it, or if a bound backup, or the second try of a page that was texted in time,
