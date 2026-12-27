@@ -24,15 +24,17 @@ import psycopg  # noqa: E402
 
 from packages.spine import page_delivery, paging, worker  # noqa: E402
 from packages.spine.escalation import APPEAL_KIND  # noqa: E402
+from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous, SendNotAttempted  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_wave_c4e_paging_w6_3_pg as c4e  # noqa: E402
 from packages.spine.triage import release  # noqa: E402
+from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
 
 PRIMARY, BACKUP, DESK, NEXT = c4e.SEAT_PRIMARY, c4e.SEAT_BACKUP, c4e.SEAT_DESK, c4e.SEAT_OTHER
 EP_PRIMARY, EP_BACKUP = c4e.EP_PRIMARY, c4e.EP_BACKUP
-#: BY HAND: how many held pages with no backup bound one delivery pass texts at most.
+#: BY HAND: how many held pages with no backup bound one beat texts at most, in the last of its two passes.
 LATE = 5
 
 
@@ -44,13 +46,14 @@ class Wire:
     """A text service that opens first, as the shipped one does. `down`: it cannot be reached. `during` runs once,
     while the first send is open and before its intent is written. `dies`: the worker dies with the request unsent.
     `lost`: the request left and no answer came. `breaks`: it left and then something nobody expected was raised.
-    `fault`: pages whose text cannot even be opened, for a reason nobody expected."""
+    `fault`: pages whose text cannot even be opened, for a reason nobody expected. `takes`: the seconds each request
+    takes, on `clock`, which the worker reads and nothing else moves."""
 
     wire = "fake_held"
 
-    def __init__(self, *, down=False, during=None, dies=False, lost=False, breaks=False, fault=()):
+    def __init__(self, *, down=False, during=None, dies=False, lost=False, breaks=False, fault=(), takes=0.0):
         self.down, self.during, self.dies, self.lost = down, during, dies, lost
-        self.breaks, self.fault = breaks, fault
+        self.breaks, self.fault, self.takes, self.clock = breaks, fault, takes, 0.0
         self.opened, self.sent = [], []
 
     def open_send(self, *, endpoint, body, client_ref):
@@ -79,6 +82,7 @@ class _Open:
         if self.wire.dies:
             raise Crash()
         self.wire.sent.append(self.call)
+        self.wire.clock += self.wire.takes
         if self.wire.lost:
             raise SendAmbiguous("fictional: no answer came")
         if self.wire.breaks:
@@ -122,16 +126,28 @@ class _Held(unittest.TestCase):
         """One beat of the real worker; the numbers it texted."""
         before = len(wire.sent)
         out = worker.beat(self._app_conn(tenant), tenant_id=tenant, adapter=wire, window_at=c4e.BUSINESS_HOURS,
-                          claimant="fictional-held")
+                          claimant="fictional-held",
+                          send_budget=SendBudget(SEND_BUDGET_SECONDS, clock=lambda: wire.clock))
         for organ in ("emergency_handoff", "page", "page_delivery"):
             self.assertNotIn(organ, out["errors"], out)
         return wire.numbers()[before:]
 
+    def _halves(self, tenant, wire):
+        """One beat of the real worker: the pages texted in its first delivery pass, and in its last."""
+        lane, marks = worker._page_lane, [len(wire.sent)]
+
+        def between(*args, **kw):
+            marks.append(len(wire.sent))
+            return lane(*args, **kw)
+        with mock.patch.object(worker, "_page_lane", between):
+            self._worker_beat(tenant, wire)
+        return wire.pages()[marks[0]:marks[1]], wire.pages()[marks[1]:]
+
     def _pass(self, tenant, wire):
-        """One of the two delivery passes of a beat; the pages it texted."""
+        """A delivery pass by itself, which is a last one; the pages it texted."""
         before = len(wire.sent)
         page_delivery.beat(self._app_conn(tenant), tenant_id=tenant, wire=wire,
-                           judgment=page_delivery.Judgment(clock=lambda: 0.0))
+                           judgment=page_delivery.Judgment(clock=lambda: wire.clock))
         return wire.pages()[before:]
 
     def _tries(self, tenant, page):
@@ -522,7 +538,7 @@ class OtherPagesThatCouldNotLeave(_Held):
 
     def test_11_a_lost_answer_is_tried_once_more_and_no_third_time(self):
         t, page = self._one()
-        self.assertEqual([self._worker_beat(t, Wire(lost=True)) for _ in range(3)], [[EP_PRIMARY] * 2, [], []])
+        self.assertEqual([self._worker_beat(t, Wire(lost=True)) for _ in range(4)], [[EP_PRIMARY]] * 2 + [[], []])
         self.assertEqual([try_[1:3] for try_ in self._tries(t, page)], [(1, "unknown"), (2, "unknown")])
         with self.subTest("nor once it is settled"):
             t, page = self._one()
@@ -672,6 +688,63 @@ class OtherPagesThatCouldNotLeave(_Held):
                     self.assertEqual([self._pass(t, wire) for _ in range(2)], [[], []])
                     self.assertEqual(len(wire.opened), 2 * (len(new) + 1))
                 self.assertCountEqual(self._pass(t, Wire()), new + held)
+
+    def test_20_a_danger_found_in_the_middle_of_a_beat_waits_for_no_held_page(self):
+        """The service takes every text and never answers, which ends the beat's texts (#946). Between the two passes
+        the worker finds that every model call fails, and pages somebody. RED if a held page is tried in the first
+        pass: that new page would then get no try in this beat, and it always got one."""
+        for held in (1, LATE):
+            t = self._new_campus()
+            pages = [self._page_about(t) for _ in range(held)]
+            self._list(t, pages)
+            self._freeze(t, False)
+            self._every_model_call_fails()
+            wire = Wire(lost=True, takes=10.0)
+            beats = [self._halves(t, wire) for _ in range(3)]
+            [danger] = self.owner.execute("SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
+                                          "AND subject_kind = 'harm_risk_model'", (t,)).fetchone()
+            self.owner.execute("DELETE FROM spine.provider_health")
+            with self.subTest("the new page: its try at once, its second in the next beat", held=held):
+                self.assertEqual(beats[:2], [([], [danger]), ([danger], [])])
+            with self.subTest("then the held ones", held=held):
+                self.assertEqual((beats[2][0], len(beats[2][1])), ([], 1))
+                self.assertIn(beats[2][1][0], pages)
+
+    def _every_model_call_fails(self):
+        self.addCleanup(self.owner.execute, "DELETE FROM spine.provider_health")
+        health = DbProviderHealth(lambda: psycopg.connect(db_util.DSN, autocommit=True), provider="anthropic")
+        for _ in range(4):
+            health.record(ok=False, latency_ms=25000)
+        self.assertTrue(health.is_open)
+
+    def test_21_the_first_pass_of_a_beat_sends_what_it_always_sent_and_no_more(self):
+        """RED if a held page is tried in it, or if a bound backup, or the second try of a page that was texted in time,
+        now waits for the last pass."""
+        for backup in (None, BACKUP):
+            with self.subTest(backup=backup):
+                t, page = self._one(backup=backup)
+                self.assertEqual(self._halves(t, Wire()), ([], [page]) if backup is None else ([page], []))
+        with self.subTest("a second try"):
+            t = self._new_campus()
+            page = self._page_about(t, overdue=False)
+            self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+            self.assertEqual(self._halves(t, Wire()), ([page], []))
+        with self.subTest("a held page's second try"):
+            t, page = self._one()
+            self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+            self.assertEqual(self._halves(t, Wire()), ([], [page]))
+
+    def test_22_a_slow_service_ends_the_turn_of_the_held_pages(self):
+        """It answers each text after 19 seconds. RED if only their number bounds them: five would hold the codes
+        members wait for, and the next beat, for a minute and a half. What a new page takes is not counted."""
+        t = self._new_campus()
+        held = [self._page_about(t) for _ in range(LATE)]
+        self._list(t, held)
+        self._freeze(t, False)
+        new = self._page_about(t, overdue=False)
+        wire = Wire(takes=19.0)
+        self.assertEqual([len(self._pass(t, wire)) for _ in range(4)], [1 + 2, 2, 1, 0])
+        self.assertEqual((wire.pages()[0], sorted(wire.pages())), (new, sorted(held + [new])))
 
 
 if __name__ == "__main__":

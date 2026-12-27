@@ -90,9 +90,12 @@ can send after the one that wrote its row. Its phase and the manual path stay
 as they are. A late page is tried only while what it is about still stands
 (`_stands_sql`); where that cannot be seen and no backup is bound, it stays
 listed and is not texted, as before. With no backup bound the late pages come
-after every new one, emergencies first, `LATE_TEXTS` in a pass, and their round
-ends when the wire cannot be opened. What a late page raises is raised at the
-end of the pass, so it stops no other page.
+after every new one, emergencies first, and only in the last of a beat's two
+passes: a text that hangs ends the beat's page tries, so in the first pass it
+would hold back a page written between the two. Their round texts `LATE_TEXTS`
+at most, opens no text after `LATE_ROUND_SECONDS`, and ends when the wire
+cannot be opened. What a late page raises is raised at the end of the pass, so
+it stops no other page.
 
 THE SEND FREEZE: a page is a send, so either switch stops it. `_attempt`,
 the one function that calls the wire, reads `notify/freeze.py`'s
@@ -136,7 +139,7 @@ every older unanswered page at once (a burst); cap per pass if a campus ever
 needs it.
 ponytail: the first pass after a lift may burst with held pages, including
 bound backups still owed after their manual deadline under this DRAFT; late
-pages with no backup bound go `LATE_TEXTS` at a time.
+pages with no backup bound go `LATE_TEXTS` in a beat.
 ponytail: a page answered between the intent and the send is still sent;
 the seal stays true (an attempt was made). Re-read `acked_at` before the
 send if the second buzz ever matters.
@@ -166,7 +169,7 @@ from packages.spine.escalation import APPEAL_KIND, sealed_appeal_answer_sql
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
-from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
+from packages.spine.notify.twilio_shape import DEADLINE_FLOOR, SMS_TOTAL_SECONDS
 from packages.spine.paging import (
     MANUAL_REQUIRED_CONTACT,
     _appeal_implicated_sql,
@@ -675,9 +678,9 @@ LEASE = timedelta(seconds=60)
 #: holds the same bound (`try_no IN (1, 2)`), so this is never a third.
 TRIES = 2
 #: A bound of this module, not a ruled number: how many late pages with no
-#: backup bound are texted in one pass (a beat has two), so that lifting a long
-#: freeze does not send hundreds of texts to one telephone at once. A bound
-#: backup's texts have no such bound, as before.
+#: backup bound are texted in one beat, so that lifting a long freeze does not
+#: send hundreds of texts to one telephone at once. A bound backup's texts have
+#: no such bound, as before.
 LATE_TEXTS = 5
 
 # DRAFT (A6): operator words, unseated.
@@ -733,14 +736,20 @@ BACKUP_ACK = "oncall_backup_ack"
 #: ends a try's wait before it.
 WIRE_BOUND = DEADLINE_FLOOR
 
+#: The late round (A LATE PAGE, above) opens no further text once it has taken
+#: this long: the time one text may hold a beat, the wire's own limit for one
+#: call. The rest stay owed for the next beat.
+LATE_ROUND_SECONDS = SMS_TOTAL_SECONDS
+
 
 class Judgment:
     """One beat's finding that the provider is down (#946; the module's ONE
     FINDING PER ROUND). `clock` is monotonic seconds (the process's by
     default; `worker.beat` hands in its send budget's clock); `stop` is the
-    worker's stop flag, or None. Kept by nothing past the beat."""
+    worker's stop flag, or None. `last_pass` is False while the beat has a
+    pass of page delivery still to come. Kept by nothing past the beat."""
 
-    __slots__ = ("_clock", "_stop", "found")
+    __slots__ = ("_clock", "_stop", "found", "last_pass")
 
     def __init__(self, *, clock=time.monotonic, stop=None):
         if not callable(clock):
@@ -753,6 +762,7 @@ class Judgment:
             )
         self._clock, self._stop = clock, stop
         self.found = False
+        self.last_pass = True
 
     def closed(self) -> bool:
         """Asked before each page opens the wire: a finding, or a stop."""
@@ -2235,24 +2245,26 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         # As before, it ends the turn of the other new pages; the late ones
         # still have theirs.
         faults.append(exc)
-    # A page this very pass put on the manual list waits for the next pass, as
-    # one that `_promote_implicated_backups` moved does.
-    late_turns += [
-        (row[1], functools.partial(
-            _late_turn, conn, out, faults, tenant_id=tenant_id,
-            page_id=row[0], attempt=functools.partial(first_try, *row)))
-        for row in due if any(row[6:]) and row[0] not in moved_now]
-    late_turns.sort(key=lambda late: late[0] != "emergency_handoff")
-    late = 0
-    for _kind, turn in late_turns:
-        if late >= LATE_TEXTS:
-            break
-        shut = out.get("not_attempted", 0) + out.get("held", 0)
-        late += turn()
-        if out.get("not_attempted", 0) + out.get("held", 0) > shut:
-            # The wire could not be opened, or a freeze stands by now: the
-            # next late page would meet the same wall.
-            break
+    if judgment.last_pass:
+        # A page this very pass put on the manual list waits for the next pass,
+        # as one that `_promote_implicated_backups` moved does.
+        late_turns += [
+            (row[1], functools.partial(
+                _late_turn, conn, out, faults, tenant_id=tenant_id,
+                page_id=row[0], attempt=functools.partial(first_try, *row)))
+            for row in due if any(row[6:]) and row[0] not in moved_now]
+        late_turns.sort(key=lambda late: late[0] != "emergency_handoff")
+        late, began = 0, judgment.now()
+        for _kind, turn in late_turns:
+            if (late >= LATE_TEXTS
+                    or judgment.now() - began >= LATE_ROUND_SECONDS):
+                break
+            shut = out.get("not_attempted", 0) + out.get("held", 0)
+            late += turn()
+            if out.get("not_attempted", 0) + out.get("held", 0) > shut:
+                # The wire could not be opened, or a freeze stands by now: the
+                # next late page would meet the same wall.
+                break
     if faults:
         raise faults[0]
     return out
