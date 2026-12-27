@@ -30,15 +30,19 @@ class LoadTieWitnessTest(unittest.TestCase):
         class TEST) is a correct change: the renamed module becomes unmeasured
         and is dealt at the median, as the change says. The change's own
         witnesses must stay green on the tree it makes. For each measured
-        module in turn, the witness of the count tie-break is run on the real
-        tree with that one module renamed."""
+        weight in turn, the witness of the count tie-break is run on the real
+        tree with one module of that weight renamed. One stands for all: the
+        renamed module weighs the median, so two modules of equal weight
+        leave the same loads in the same order, the same ties and the same
+        choices, and only the names differ."""
         from packages.spine.tests import test_gate_shards as witnesses
         runner = witnesses.statespec_shards
         modules, weights = runner.discover(), runner.read_weights()
         name = "test_a_LOAD_TIE_goes_to_the_shard_with_FEWER_modules"
         red = []
-        for module in sorted(m for m in modules
-                             if m in weights and m != "test_gate_shards"):
+        one_of_each_weight = {weights[m]: m for m in modules
+                              if m in weights and m != "test_gate_shards"}
+        for module in sorted(one_of_each_weight.values()):
             renamed = [m + "_renamed" if m == module else m for m in modules]
             with mock.patch.object(runner, "discover",
                                    lambda tree=renamed: list(tree)):
@@ -48,7 +52,8 @@ class LoadTieWitnessTest(unittest.TestCase):
                 red.append(module)
         self.assertEqual(
             red, [],
-            f"renaming any ONE of these {len(red)} test modules turns "
+            f"renaming any ONE of these {len(red)} test modules (or another "
+            "of the same weight) turns "
             f"`{name}` red at the CI width, with nothing wrong in the landing: "
             "it asserts that today's tree has no exact load tie at width 6, "
             "which an ordinary rename or a regenerated weights file undoes")
