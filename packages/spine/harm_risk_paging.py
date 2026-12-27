@@ -54,6 +54,7 @@ from packages.spine.pii import addresses_a_person
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.pipeline import BREAKER, BUDGETS, NO_INPUT_KIND
+from packages.spine.waiting_alarm import WAITING
 
 log = logging.getLogger(__name__)
 
@@ -1058,8 +1059,10 @@ def _storm_count(cur, *, tenant_id: str, signal_kind: str, since: datetime, now:
         "SELECT count(*) FROM spine.harm_risk_episodes "
         "WHERE tenant_id = %(t)s AND signal_kind = %(kind)s "
         "  AND paged_at IS NOT NULL "
-        "  AND paged_at >= %(since)s",
-        {"t": tenant_id, "kind": signal_kind, "since": since},
+        "  AND paged_at >= %(since)s "
+        "  AND NOT starts_with(dedup_key, %(other)s)",
+        {"t": tenant_id, "kind": signal_kind, "since": since,
+         "other": WAITING},
     )
     row = cur.fetchone()
     return int(row[0]) if row is not None else 0
@@ -1264,8 +1267,11 @@ def sweep_harm_risk_pages(
                 "FROM spine.harm_risk_episodes "
                 "WHERE tenant_id = %(t)s AND resolved_at IS NULL "
                 "  AND signal_kind = ANY(%(kinds)s::text[]) "
+                # `waiting_alarm` keeps its own rows in this table: resolving
+                # them here would silence or repeat its pages.
+                "  AND NOT starts_with(dedup_key, %(other)s) "
                 "ORDER BY opened_at, episode_id",
-                {"t": tenant_id, "kinds": load_kinds},
+                {"t": tenant_id, "kinds": load_kinds, "other": WAITING},
             )
             open_rows = cur.fetchall()
 

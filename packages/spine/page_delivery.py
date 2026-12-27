@@ -114,6 +114,12 @@ The short page lock ends when the intent commits. A send admitted before a
 phase change can physically finish after it; the same boundary already
 applies to an acknowledgement between intent and wire.
 
+THE PAGES OF `waiting_alarm` GO LAST: every try of one (re-send, backup, first)
+comes after all other tries, in the beat's last pass. They ring most when the
+provider hangs, and then one try is all that a beat has. After a beat that did
+not end the first pass sends them too, behind its own: a worker that dies in
+every beat never reaches the last one.
+
 WHAT THIS DOES NOT DO: page by subject; show delivery on the dispatch list
 (the dispatch read is another owner's); acknowledge by text or by link;
 page an assignee directly; wake anyone while a freeze
@@ -147,6 +153,7 @@ import psycopg
 from psycopg import IsolationLevel as _PgIsolationLevel
 from psycopg.pq import TransactionStatus as _PgTransactionStatus
 
+from packages.spine import waiting_alarm
 from packages.spine.appeal import _NON_CONTESTED_ACTS
 from packages.spine.escalation import APPEAL_KIND
 from packages.spine.notify.freeze import send_frozen
@@ -718,9 +725,11 @@ class Judgment:
     """One beat's finding that the provider is down (#946; the module's ONE
     FINDING PER ROUND). `clock` is monotonic seconds (the process's by
     default; `worker.beat` hands in its send budget's clock); `stop` is the
-    worker's stop flag, or None. Kept by nothing past the beat."""
+    worker's stop flag, or None. `last_pass` is False while the beat has a
+    pass of page delivery still to come; `after_break` is True when the beat
+    before it did not end, or there was none. Kept by nothing past the beat."""
 
-    __slots__ = ("_clock", "_stop", "found")
+    __slots__ = ("_clock", "_stop", "found", "last_pass", "after_break")
 
     def __init__(self, *, clock=time.monotonic, stop=None):
         if not callable(clock):
@@ -733,6 +742,8 @@ class Judgment:
             )
         self._clock, self._stop = clock, stop
         self.found = False
+        self.last_pass = True
+        self.after_break = False
 
     def closed(self) -> bool:
         """Asked before each page opens the wire: a finding, or a stop."""
@@ -1807,6 +1818,14 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  out=None, judgment=None) -> dict:
     out = _validate_out(out, int_keys=_DELIVER_OUT_KEYS, require_failed=False)
     judgment = _validate_judgment(judgment)
+    last: list = []  # the tries of `waiting_alarm`'s pages
+
+    def _in_turn(conn, out, **how):
+        if waiting_alarm.wrote(conn, how):
+            last.append(how)
+        else:
+            _attempt(conn, out, **how)
+
     with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
         with conn.cursor() as cur:
             _require_read_committed(
@@ -1892,7 +1911,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             if live_count == 0:
                 continue
             item_count = live_count
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+        _in_turn(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
                  endpoint=endpoint, judgment=judgment,
@@ -1980,7 +1999,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                     out["manual"] += 1
             continue
         attempt_id = uuid.uuid4()
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+        _in_turn(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot="backup",
                  try_no=1, revision=revision, client_ref=attempt_id,
                  endpoint=endpoint, attempt_id=attempt_id, judgment=judgment,
@@ -2096,12 +2115,15 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                     out["manual"] += 1
                 continue
         attempt_id = uuid.uuid4()
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+        _in_turn(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=1, revision=revision, client_ref=attempt_id,
                  endpoint=target_endpoint, attempt_id=attempt_id,
                  judgment=judgment, subject_kind=subject_kind,
                  item_count=item_count)
+    if judgment.last_pass or judgment.after_break:
+        for how in last:
+            _attempt(conn, out, **how)
     return out
 
 

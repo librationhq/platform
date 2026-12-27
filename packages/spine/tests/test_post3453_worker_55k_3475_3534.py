@@ -181,6 +181,7 @@ def _patch_quiet_organs(case: unittest.TestCase, *, skip: set[str] | None = None
     defaults = {
         "_handoff": {},
         "_expire_serious_event_modes": [],
+        "_waiting_too_long": None,
         "_understand": {},
         "_expire": {},
         "_dispatch": {},
@@ -528,6 +529,7 @@ class TestIssue3475FatalWorldAndTruthyClosed(unittest.TestCase):
             defaults = {
                 "_handoff": {},
                 "_expire_serious_event_modes": [],
+                "_waiting_too_long": None,
                 "_understand": {},
                 "_expire": {},
                 "_dispatch": {},

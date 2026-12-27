@@ -164,6 +164,7 @@ from packages.spine.route.apply import (
 )
 from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.waiting_alarm import watch
 
 #: **RATIFIED, NOT INVENTED.** GROUNDWORK §7d row 21 — *"k-threshold
 #: (audience samples / trace survival) | **k = 5** | §5.6/B-11"* — one
@@ -1479,4 +1480,6 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s,%s,'notice.approved',%s)",
             (tenant_id, card_id, json.dumps(payload)))
+        # Signed, and not yet on its way: its clock starts with the signature.
+        watch(cur, tenant_id=tenant_id, notice_ids=[canonical_notice_id])
     return approval_id

@@ -156,6 +156,8 @@ class _ParityCursor:
             self._rows = [(False,)]
         elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
             self._rows = [(None,)]
+        elif q.startswith("INSERT INTO spine.harm_risk_episodes"):
+            self.rowcount = 1  # the clock of an urgent approval (`waiting_alarm.watch`)
         else:
             raise AssertionError(f"unexpected SQL in parity cursor: {q}")
 

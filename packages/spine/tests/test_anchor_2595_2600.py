@@ -837,6 +837,7 @@ class Anchor2595WorkerRecoveryTests(unittest.TestCase):
         self.enterContext(patch.multiple(
             worker,
             _handoff=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _expire=DEFAULT,
             _sweep=DEFAULT,
             _draft_work_orders=DEFAULT,

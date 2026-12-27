@@ -167,6 +167,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
             ("_retention_clock", {}),
             # Phase 3 [P1]: serious-event TTL expiry organ, the same
             ("_expire_serious_event_modes", []),
+            # the two waiting alarms' step, the same
+            ("_waiting_too_long", None),
             # 3_Engineering.md §8 (harm-risk paging): the page lane runs any-hour harm-risk checks, the same
             ("_page_lane", {}),
             ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),

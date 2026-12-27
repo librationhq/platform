@@ -3228,6 +3228,35 @@ def _handoff(conn, *, tenant_id: str, fake, claimant: str) -> dict:
         raise _Partial(report, f"{type(exc).__name__}: {exc}") from exc
 
 
+def _waiting_too_long(conn, *, tenant_id: str, out: dict) -> None:
+    """An approved notice that is not sent, and a chain that takes nothing in,
+    page the on-call. Each is asked on its own, and an error in one is the
+    beat's to report, never the other's to pay for. Not an `organ()`, for the
+    serious-event expiry's reason: the organ list is bound."""
+    from packages.spine import waiting_alarm  # ponytail: local; the import block is a hot file
+
+    for ask in (waiting_alarm.record_stands, waiting_alarm.notice_not_sent):
+        if _stop_requested():
+            return
+        name = ask.__name__
+        try:
+            rang = ask(conn, tenant_id=tenant_id)
+            if rang:
+                out[name] = rang
+        except Exception as exc:  # noqa: BLE001 — one alarm, never the beat
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                raise fatal
+            out["errors"][name] = f"{type(exc).__name__}: {exc}"
+        if _conn_is_dead(conn):
+            raise psycopg.OperationalError(
+                f"the connection closed during {name}")
+
+
+#: The campuses whose latest beat in this process has ended.
+_ENDED: set[str] = set()
+
+
 # ── the beat ─────────────────────────────────────────────────────────────
 def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
@@ -3283,6 +3312,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     else:
         claimant = require_visible_single_line(claimant, field="claimant")
     out: dict = {"errors": {}}
+    after_break = tenant_id not in _ENDED
+    _ENDED.discard(tenant_id)
     # THE GOVERNED HANDOFF FAKE RIDES THE EXISTING SEAM, recognised by its
     # exact concrete type — never a subclass, never a `wire` string a caller
     # chooses (Contract §5). With it in the seam the ordinary SMS organ gets
@@ -3345,6 +3376,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     organ("emergency_handoff",
           lambda: _handoff(conn, tenant_id=tenant_id, fake=handoff_fake,
                            claimant=claimant))
+    # ── WHAT WAITS TOO LONG (`waiting_alarm.py`) ── asked HERE, after the
+    # handoff and before every step that can hang, or kill, this worker: the
+    # page lane runs after them, so what stops them would silence it too. The
+    # beat's last page delivery sends what it writes; the first one does when
+    # the beat before this did not end.
+    _waiting_too_long(conn, tenant_id=tenant_id, out=out)
     # ── PAGES FIRST (#502 slice 2) ── page delivery runs HERE, before every
     # slow organ and above all before the dispatch organ's fan-out, and again
     # after the page lane below. A page owed from an earlier beat (a try 2, a
@@ -3364,7 +3401,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # never the beat's; kept by nothing past this beat.
     judgment = []
 
-    def deliver_pages():
+    def deliver_pages(*, last_pass):
         if not judgment:
             budget_clock = (
                 getattr(send_budget, "clock", None)
@@ -3374,10 +3411,13 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             judgment.append(page_delivery.Judgment(
                 clock=clock,
                 stop=_stop_requested))
+            judgment[0].after_break = after_break
+        judgment[0].last_pass = last_pass
         return page_delivery.beat(conn, tenant_id=tenant_id,
                                   wire=sms_adapter, now=now,
                                   judgment=judgment[0])
-    organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
+    organ("page_delivery", lambda: deliver_pages(last_pass=False),
+          merge=page_delivery.merge_passes)
     # ── serious-event mode auto-expiry (Phase 3 [P1], R2-4) ── BEFORE
     # understanding (so automation resumes cleanly on the exact expiry beat)
     # and BEFORE chain (so `degrade.exited` folds into `spine.events` on this
@@ -3509,7 +3549,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
     # the organ: `page_delivery.beat` reports the missing SMS seam itself.
     # Its first pass ran before the dispatch organ (PAGES FIRST, above).
-    organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
+    organ("page_delivery", lambda: deliver_pages(last_pass=True),
+          merge=page_delivery.merge_passes)
     # ── the member's code lane (#504 slice 1.1) ── LAST, after every notice and both page passes, and on a budget
     # of its own (`member_code_budget`, as `send_budget`): a code never holds back a person in harm's way.
     organ("member_code",
@@ -3537,6 +3578,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     if _conn_is_dead(conn):
         raise psycopg.OperationalError(
             "the connection closed during last_beat")
+    _ENDED.add(tenant_id)
     return out
 
 
