@@ -2072,6 +2072,94 @@ class LateRoundTest(unittest.TestCase):
         campus.beat(wire)
         self.assertEqual([p for _t, p, _e in wire.texts], silent)
 
+    def test_the_late_rounds_seconds_count_from_its_own_start(self):
+        """RED if the first texts of the same pass use them up."""
+        campus = _Campus(self)
+        [silent] = campus.silent(1)
+        new = []
+        campus.organs["_page_lane"].side_effect = lambda *_a, **_kw: (
+            new.extend(campus.page() for _ in range(5)) or {})
+        wire = _TimedWire(campus, answers=5.0)
+        report, _errors = campus.beat(wire)
+        self.assertEqual([(t, p) for t, p, _e in wire.texts], [
+            (0.0, new[0]), (5.0, new[1]), (10.0, new[2]), (15.0, new[3]),
+            (20.0, new[4]), (25.0, silent)])
+        self.assertEqual(report["late_seconds"], 5.0)
+
+
+class PauseAfterALateRoundTest(unittest.TestCase):
+    def _run(self, campus, wire):
+        """The worker's own loop over the campus, until it stops."""
+        with mock.patch.object(worker, "_connect", return_value=campus.conn):
+            return worker.run_forever(
+                "postgresql://fictional.example.edu/db", tenant_id=TENANT,
+                adapter=wire, now=FIXED_NOW,
+                send_budget=SendBudget(30.0, clock=lambda: campus.t))
+
+    def _pauses(self, campus, wire, beats):
+        """The seconds the worker waits after each of its first `beats`."""
+        pauses = []
+
+        def pause(seconds):
+            pauses.append(seconds)
+            campus.pass_time(seconds)
+            return len(pauses) == beats
+        with mock.patch.object(worker, "_sleep_unless_stopped", pause):
+            self._run(campus, wire)
+        return pauses
+
+    def test_a_late_round_comes_out_of_the_pause(self):
+        """RED if `run_forever` waits its whole interval after a late round:
+        an emergency that arises in the round then waits that much longer."""
+        campus = _Campus(self)
+        campus.silent(6)
+        self.assertEqual(
+            self._pauses(campus, _TimedWire(campus, answers=5.0), 3),
+            [10.0, 20.0, 30])
+
+    def test_the_pause_is_never_below_zero(self):
+        campus = _Campus(self)
+        campus.silent(2)
+        self.assertEqual(
+            self._pauses(campus, _TimedWire(campus, answers=19.5), 2), [0, 30])
+
+    def test_other_texts_leave_the_pause_as_it_is(self):
+        """RED if more than the late round comes out of the pause, and RED if
+        a round that sent nothing shortens it: the service hangs before it."""
+        campus = _Campus(self)
+        campus.page()
+        self.assertEqual(
+            self._pauses(campus, _TimedWire(campus, answers=5.0), 2), [30, 30])
+        campus.silent(1)
+        campus.page()
+        wire = _TimedWire(campus, hangs=(EP_PRIMARY, EP_BACKUP))
+        self.assertEqual(self._pauses(campus, wire, 1), [30])
+
+    def test_a_stop_is_heard_when_the_pause_is_zero(self):
+        """RED if a pause of zero skips the question whether to stop."""
+        for moment in ("in the late round", "after the beat"):
+            with self.subTest(moment):
+                campus, beats, stop = _Campus(self), [], [False]
+                campus.organs["_stop_requested"].side_effect = (
+                    lambda: stop.pop(0) if len(stop) > 1 else stop[0])
+                campus.silent(2)
+                wire = _TimedWire(campus, answers=19.5)
+
+                def log_beat(out):
+                    beats.append(out)
+                    self.assertEqual(len(beats), 1, "a beat after the stop")
+                    if moment == "after the beat":
+                        stop[:] = [False, True]  # past the loop's own look
+
+                def pass_time(seconds):
+                    _Campus.pass_time(campus, seconds)
+                    if moment == "in the late round" and len(wire.texts) == 2:
+                        stop[:] = [True]
+                campus.pass_time = pass_time
+                with mock.patch.object(worker, "_log_beat", log_beat):
+                    out = self._run(campus, wire)
+                self.assertEqual(out["page_delivery"]["late_seconds"], 39.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -721,9 +721,10 @@ BACKUP_ACK = "oncall_backup_ack"
 #: ends a try's wait before it.
 WIRE_BOUND = DEADLINE_FLOOR
 
-#: The late round (THE ORDER, above) opens no further text once it has taken
-#: this long: the time one text may hold a beat, the wire's own limit for one
-#: call. The rest stay owed for the next beat.
+#: PROVISIONAL (ruling 72; PS-121): the late round (THE ORDER, above) opens no
+#: further text once it has taken this long: the time one text may hold a
+#: beat, the wire's own limit for one call. The rest stay owed for the next
+#: beat.
 LATE_ROUND_SECONDS = SMS_TOTAL_SECONDS
 
 
@@ -2185,6 +2186,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 break
             _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                      wire_name=wire_name, judgment=judgment, **one)
+        if late:  # `worker.run_forever` takes it out of its pause
+            out["late_seconds"] = round(judgment.now() - began, 3)
     return out
 
 
