@@ -32,7 +32,9 @@ the early share would otherwise text nobody for as long as reports keep coming. 
 alone; the rest is kept for the pass after the last report, which sends everything. An early pass that has used its
 share YIELDS, which reads as a stop and never as a spent budget: a spent budget fails the rows that have waited past
 `send.NOT_ATTEMPTED_BOUND`, and this beat still has seconds to send them in. For the same reason it fails no row
-because the wire cannot be reached (`yields`): the last pass asks the wire again.
+because the wire cannot be reached (`yields`): the last pass asks the wire again. And it yields where a notice that
+still waits could not go (`give_way`): a freeze lifted a moment later would let the next one take its people's place
+under the day's cap, or its seconds.
 
 **IT ALSO HEARS A STOP.** A SIGTERM is honoured between organs (`worker.beat`); the budget the worker builds reads
 the same flag, so a stop asked during a fan-out moves no further row.
@@ -89,6 +91,12 @@ class SendBudget:
     def yields(self) -> bool:
         """True when a later pass of the same beat follows this one: what this one cannot do, that one tries again."""
         return self._yield_after is not None
+
+    def give_way(self) -> None:
+        """A notice that still waits could not go. When a later pass of the same beat follows, this one yields here, so
+        that nothing which ranks behind that notice goes ahead of it; the last pass goes on, as a single pass does."""
+        if self.yields():
+            self._stopped = True
 
     def stopped(self) -> bool:
         """True when the worker's stop flag (`stop()`) fired (#945), or this pass has yielded: distinct

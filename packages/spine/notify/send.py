@@ -907,6 +907,16 @@ def _handing_over(budget) -> None:
         tell()
 
 
+def _give_way(budget, refusal="") -> None:
+    """A notice that still waits could not go: an early pass ends here
+    (`SendBudget.give_way`), so that nothing ranked behind it goes first.
+    Not when it waits for a DISTINCT SECOND approval (the fence's own words,
+    E9.2's cap): no pass of this beat could send it."""
+    tell = getattr(budget, "give_way", None)
+    if callable(tell) and "DISTINCT SECOND" not in str(refusal):
+        tell()
+
+
 #: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
 #: has reached the database's clock, before the wire is asked (#483 with
 #: #502). No value is ever in it.
@@ -2157,6 +2167,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 refused = str(exc)
             except SendNotAttempted as exc:
                 unreachable = str(exc)
+                _give_way(budget)
         if wire_open is None and refused is None:
             if (due_since + NOT_ATTEMPTED_BOUND <= send_clock
                     and not _yields(budget)):
@@ -2791,6 +2802,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             # UPDATE is lawful): a row refused every morning for a week
             # must not be byte-identical to one merely pending. The
             # sealed word for this fact awaits ratification (Q-34).
+            _give_way(budget, exc)
             refusal = {"notice_id": str(notice_id), "epoch_refused": str(exc)}
             if (refusals_told is not None
                     and refusals_told.get(str(notice_id)) == str(exc)):

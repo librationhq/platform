@@ -22,7 +22,12 @@ corrections and life-safety notices alone. The ways that can fail, each a witnes
       its zone, the ride-back asks, the provider's lookup of an unknown send;
  (14) an early pass arms, claims or sends an ORDINARY notice (what that costs an urgent one, and what a broken send does
       to the reading: `test_notice_before_understanding_attack_r1.py`);
- (15) a notice whose row or card another session holds keeps the reports from being read.
+ (15) a notice whose row or card another session holds keeps the reports from being read;
+ (16) an early pass sends a notice ahead of one that is approved, still waits and ranks higher, which then finds the day's
+      cap of people or the beat's seconds used up: the higher one was met before, is held by another session
+      (`test_notice_before_understanding_attack_r2.py`), or is refused in the pass a moment before it could go;
+ (17) one that waits for a second signature keeps every other from going early;
+ (18) a refused notice that further passes meet again is written and sealed again.
 
 Every act is `worker.beat` or a console route. The model and the wire are in-process stubs, and time is virtual: it moves
 only when a model round or a text says it took time, so no witness depends on how fast this machine is. Fictional data only.
@@ -519,6 +524,154 @@ class ReadingAndSending(unittest.TestCase):
                 self.assertEqual(out["understanding"]["understood"], 3)
                 self.assertEqual([calls - began for _, _, calls in self.sent[texts:]], [CARD_CALLS],
                                  "it did not go out as soon as it was free")
+
+    # ── (16) never ahead of one that waits ─────────────────────────────
+    def test_the_next_notice_does_not_pass_one_REFUSED_just_before_the_freeze_was_lifted(self):
+        """60 people and 100 others are 10 more than the day's cap. The freeze ends in the moment after the critical notice
+        was refused, or while the first report is read if nobody has tried it by then (as with one pass a beat)."""
+        critical, _ = self.approved(60, urgency="critical")
+        self.approved(100)
+        self.freeze(True)
+        self.reports(2)
+        lift = [lambda: self.freeze(False)]
+
+        def tried(*a, **kw):
+            try:
+                return send_mod.run_send(*a, **kw)
+            except send_mod.EpochStale:
+                [f() for f in lift]
+                lift.clear()
+                raise
+        self.on_call[1] = lambda: [f() for f in lift]
+        with mock.patch.object(worker, "run_send", tried):
+            out = self.beat()
+        self.assertEqual(out["understanding"]["understood"], 2)
+        self.assertEqual(self.states(critical), ["dispatched"] * 60, out["dispatch"]["refused"])
+
+    def test_the_next_notice_does_not_pass_one_BEGUN_and_refused_just_before_the_freeze_was_lifted(self):
+        """The same for the people left over from an earlier beat: 15 of them, 1 s each, and 20 of the next notice."""
+        self.send_s = 1.0
+        critical, _ = self.approved(45, urgency="critical")
+        self.beat()
+        self.assertEqual(self.states(critical).count("queued"), 15)
+        self.approved(20)
+        self.freeze(True)
+        self.reports(2)
+        lift = [lambda: self.freeze(False)]
+
+        def tried(*a, **kw):
+            got = send_mod.release_deferred(*a, **kw)
+            if any("epoch_refused" in entry for entry in got):
+                [f() for f in lift]
+                lift.clear()
+            return got
+        self.on_call[self.calls + 1] = lambda: [f() for f in lift]
+        with mock.patch.object(worker, "release_deferred", tried):
+            self.beat()
+        self.assertEqual(self.states(critical), ["dispatched"] * 45)
+
+    def test_the_next_notice_does_not_pass_one_whose_wire_came_back_a_moment_later(self):
+        """The first try to reach the provider fails, the next would not. 60 people need 15 s, 80 others 20 s."""
+        case, down = self, [True]
+
+        class Wire:
+            wire = "fake"
+
+            def send(self, **kwargs):
+                return case.send(**kwargs)
+
+            def open_send(self, **kwargs):
+                if down:
+                    down.clear()
+                    raise provider.SendNotAttempted("the wire cannot be reached")
+                return provider._Later(case, kwargs)
+        critical, _ = self.approved(60, urgency="critical")
+        self.approved(80)
+        self.reports(2)
+        self.on_call[1] = down.clear
+        worker.beat(self.conn, tenant_id=T1, adapter=Wire(), understanding=self.mind)
+        self.assertEqual(self.states(critical), ["dispatched"] * 60)
+
+    def test_what_ranks_before_a_HELD_notice_goes_early_and_what_ranks_with_it_or_behind_it_waits(self):
+        """Another session holds the card of an urgent notice until the first report is being read."""
+        kinds = {"held": "urgent", "critical": "critical", "with it": "urgent"}
+        made = {name: self.approved(1, urgency=urgency) for name, urgency in kinds.items()}
+        other = psycopg.connect(db_util.DSN)
+        self.addCleanup(other.close)
+        other.execute("SELECT 1 FROM spine.cards c JOIN spine.notices n USING (tenant_id, card_id) WHERE n.notice_id = %s "
+                      "FOR UPDATE OF c", (made["held"][0],))
+        self.reports(2)
+        self.on_call[1] = other.rollback
+        self.beat()
+        at = {to: calls for to, _, calls in self.sent}
+        self.assertEqual({name: at[next(iter(phones.values()))] for name, (_, phones) in made.items()},
+                         {"critical": 0, "held": CARD_CALLS, "with it": CARD_CALLS})
+
+    def test_an_urgent_notice_waits_behind_a_critical_one_that_is_HELD_at_the_start_or_in_the_middle_of_a_beat(self):
+        """Its row, then its card, held from before the beat; then the same, approved and held while the first report is read. The
+        session lets go while the next report is read, so both go before the one after that, the critical one first."""
+        self.conn.execute("SET lock_timeout = '3s'")  # red instead of a hang
+        for table, key in (("notices", "notice_id"), ("cards", "card_id")):
+            for middle in (0, 1):
+                with self.subTest(held=table, middle=bool(middle)):
+                    made = {urgency: self.drafted(1, urgency=urgency) for urgency in ("urgent", "critical")}
+                    other = psycopg.connect(db_util.DSN)
+                    self.addCleanup(other.close)
+                    other.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+
+                    def approve_and_hold():
+                        [wc.approve(self.client, notice) for notice, _ in made.values()]
+                        other.execute(f"SELECT 1 FROM spine.{table} WHERE tenant_id = %s AND {key} = (SELECT {key} FROM spine.notices "
+                                      "WHERE tenant_id = %s AND notice_id = %s) FOR UPDATE", (T1, T1, made["critical"][0]))
+                    self.reports(4)
+                    began, texts = self.calls, len(self.sent)
+                    if middle:
+                        self.on_call[began + 1] = approve_and_hold
+                    else:
+                        approve_and_hold()
+                    self.on_call[began + middle * CARD_CALLS + 2] = other.rollback
+                    self.assertEqual(self.beat()["understanding"]["understood"], 4)
+                    to = {phone: urgency for urgency, (_, phones) in made.items() for phone in phones.values()}
+                    self.assertEqual([(to[phone], calls - began) for phone, _, calls in self.sent[texts:]],
+                                     [(urgency, (middle + 1) * CARD_CALLS) for urgency in ("critical", "urgent")])
+
+    # ── (17) one that waits for a second signature ─────────────────────
+    def test_one_that_waits_for_a_SECOND_signature_keeps_no_other_from_going_early(self):
+        """A critical notice to 151 people, more than one signature may reach; then one whose people are too many for the day."""
+        large, _ = self.approved(151, urgency="critical")
+        first, _ = self.approved(100)
+        self.reports(2)
+        self.beat()
+        too_many, _ = self.approved(60, urgency="critical")
+        last, _ = self.approved(1)
+        self.reports(2)
+        self.beat()
+        self.assertEqual([self.states(n) for n in (large, too_many)], [[], []])
+        self.assertEqual(self.states(first) + self.states(last), ["dispatched"] * 101)
+        self.assertEqual({calls for _, _, calls in self.sent}, {0, 2 * CARD_CALLS}, "it waited for the reading")
+
+    # ── (18) met again and again ───────────────────────────────────────
+    def test_a_refused_notice_that_every_further_pass_meets_again_is_written_and_sealed_ONCE(self):
+        self.send_s = 1.0
+        half, _ = self.approved(40, urgency="critical")
+        self.beat()
+        self.freeze(True)
+        more = [self.drafted(1)[0] for _ in range(3)]
+        self.reports(5)
+        writes = []
+
+        def row():
+            writes.append(self.conn.execute("SELECT array_agg(xmin::text ORDER BY delivery_id) FROM spine.delivery_projections "
+                                            "WHERE tenant_id = %s AND notice_id = %s", (T1, half)).fetchone()[0])
+        for i, notice in enumerate(more):
+            self.on_call[self.calls + i * CARD_CALLS + 1] = functools.partial(wc.approve, self.client, notice)
+        for i in range(5):
+            self.on_call[self.calls + (i + 1) * CARD_CALLS] = row
+        with mock.patch.object(worker, "_dispatch", wraps=worker._dispatch) as dispatch:
+            self.beat()
+        self.assertEqual(dispatch.call_count, 5)
+        self.assertEqual(self._refusals(half), 1)
+        self.assertEqual(len({tuple(w) for w in writes}), 1, "a later pass wrote the refusal again")
 
     # ── (9) one report, one error ──────────────────────────────────────
     def test_a_pass_that_fails_the_same_way_is_told_once_and_the_reading_goes_on(self):
