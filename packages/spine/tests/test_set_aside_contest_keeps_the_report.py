@@ -41,6 +41,23 @@ def _asks_the_quarantine(sql: str) -> bool:
     return "FROM spine.staging_quarantine q" in sql and "'appeal.opened'" in sql
 
 
+def _jsonb_typeof(text):
+    kinds = {dict: "object", list: "array", str: "string", bool: "boolean", type(None): "null"}
+    return None if text is None else kinds.get(type(json.loads(text)), "number")
+
+
+def _jsonb_minus(text, *keys):
+    """PostgreSQL's `jsonb - text[]`, its error on a scalar included."""
+    if text is None:
+        return None
+    value = json.loads(text)
+    if isinstance(value, dict):
+        return json.dumps({k: v for k, v in value.items() if k not in keys})
+    if isinstance(value, list):
+        return json.dumps([v for v in value if v not in keys])
+    raise ValueError("cannot delete from scalar")
+
+
 def _on_sqlite(sql: str, params, rows) -> bool:
     """Run the product's statement over `rows`: (tenant, staging_row, reconciled_at)."""
     def regexp_replace(text, pattern, by, flags=""):
@@ -53,6 +70,8 @@ def _on_sqlite(sql: str, params, rows) -> bool:
         db.create_function("btrim", 2, lambda s, chars: s.strip(chars))
         db.create_function(
             "strpos", 2, lambda s, part: None if None in (s, part) else s.find(part) + 1)
+        db.create_function("jsonb_typeof", 1, _jsonb_typeof)
+        db.create_function("jsonb_minus", -1, _jsonb_minus)
         db.executescript(
             "ATTACH ':memory:' AS spine;"
             "CREATE TABLE spine.reports (tenant_id, card_id, report_id);"
@@ -64,6 +83,7 @@ def _on_sqlite(sql: str, params, rows) -> bool:
         for postgres, sqlite in (
                 ("E' \\t\\r\\n'", "' \t\r\n'"), ("::uuid", ""), ("::text", ""), ("%s", "?")):
             sql = sql.replace(postgres, sqlite)
+        sql = re.sub(r"(\(q\.[^()]*\)) - ARRAY\[([^]]*)\]", r"jsonb_minus(\1, \2)", sql)
         return bool(db.execute(sql, params).fetchone()[0])
 
 
@@ -135,7 +155,11 @@ class ASetAsideContestKeepsTheReport(unittest.TestCase):
                 ("urn and white space", {"report_id": f" urn:uuid: {HERS}\t"}),
                 ("a subject reference", {"report_id": f"report:{HERS}"}),
                 ("a list", {"report_id": [HERS]}),
-                ("not an object", HERS)):
+                ("inside any other key", {"note": [{"where": HERS}]}),
+                ("a report, and a place", {"where": "Loop Hall", "when": "Monday",
+                                           "report_id": HERS}),
+                ("text, not an object", HERS),
+                ("a list, not an object", [HERS])):
             with self.subTest(label):
                 self.assertKept([(T, _from_the_queue(contest), None)])
 
@@ -144,6 +168,17 @@ class ASetAsideContestKeepsTheReport(unittest.TestCase):
             with self.subTest(literal):
                 self.assertKept([(T, {"literal": literal, "card_id": f"urn:uuid:{CARD}",
                                       "payload": {}}, None)])
+
+    def test_ids_typed_as_a_place_or_a_time_hold_nobodys_report(self):
+        """`where` and `when` are what a member typed about an object she could not name. An
+        open or a queued contest is not read for ids there, so neither is this one."""
+        ids = f"{HERS} {SIBLING} {CARD}"
+        for label, contest in (
+                ("the place", {"where": ids, "when": None, "report_id": None}),
+                ("the time", {"where": None, "when": ids, "report_id": None}),
+                ("both", {"where": ids, "when": ids, "report_id": None})):
+            with self.subTest(label):
+                self.assertErased([(T, _from_the_queue(contest), None)])
 
     def test_nothing_else_that_is_set_aside_stops_an_erasure(self):
         report = _from_the_queue(None)
@@ -160,6 +195,7 @@ class ASetAsideContestKeepsTheReport(unittest.TestCase):
                 ("a value that names no report", (T, _from_the_queue(
                     {"report_id": "not-an-id"}), None)),
                 ("a value that is not text", (T, _from_the_queue({"report_id": 7}), None)),
+                ("a number", (T, _from_the_queue(7), None)),
                 ("no contest at all", (T, _from_the_queue(None), None)),
                 ("an ordinary report", (T, report, None)),
                 ("the copy cut after a re-admission", (T, {

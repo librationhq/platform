@@ -1974,10 +1974,11 @@ class Retention854LivePgWitness(unittest.TestCase):
                 (value, tenant_id),
             )
 
-    def test_pg_2917_a_set_aside_contest_holds_until_a_named_human_reconciles_it(self):
-        """Door, queue, drain, sweep, re-admission, sweep: while her contest is set aside the
-        sweep reports her report as held (not as a failure), a report nobody contests is
-        erased on time, and the hold ends when the row is reconciled."""
+    def test_pg_2917_a_set_aside_contest_holds_for_as_long_as_its_row_is_open(self):
+        """Door, queue, drain, sweep: while her contest is set aside the sweep reports her
+        report as held (not as a failure), and a report nobody contests is erased on time.
+        Once the row is closed, and nothing else holds her report, its clock runs again. The
+        row is closed here by hand: what a re-admission makes of her contest is not asked."""
         t = "00000000-0000-4000-8000-000000291701"
         self._seed_campus(t, "retention-2917-a", "q1-shield")
         door, worker_conn = self._app_conn(t), self._app_conn(t)
@@ -2039,11 +2040,21 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertEqual(self._words(door, t, hers["report_id"]), "The report she contests.")
         self.assertEqual(self._words(door, t, plain["report_id"]), "")
 
-        damper.readmit_quarantined(
-            door, tenant_id=t, quarantine_id=qid, operator_ref="q1-shield",
-            reason="The campus was not marked fictional while the queue drained.",
+        closed = self._q(
+            door,
+            "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+            "reconciled_by = %s, reconciled_reason = %s "
+            "WHERE tenant_id = %s AND quarantine_id = %s RETURNING quarantine_id",
+            "q1-shield",
+            "Closed by hand in this test.",
+            t,
+            qid,
         )
-        retention.sweep_retention(worker_conn, tenant_id=t, now=due + timedelta(minutes=1))
+        self.assertEqual(len(closed), 1)
+        after = retention.sweep_retention(
+            worker_conn, tenant_id=t, now=due + timedelta(minutes=1)
+        )
+        self.assertEqual((after.get("resumed"), after.get("held")), (1, None), after)
         self.assertEqual(self._words(door, t, hers["report_id"]), "")
 
     def test_pg_2917_a_set_aside_contest_holds_the_other_reports_on_its_card(self):
@@ -2100,8 +2111,16 @@ class Retention854LivePgWitness(unittest.TestCase):
             ("urn and white space", {"report_id": f" urn:uuid: {rid}\t"}, True),
             ("the card alone", {"card_id": cid}, True),
             ("inside emergency", {"emergency": {"card_id": cid.upper()}}, True),
-            ("not an object", f"report:{rid}", True),
+            ("inside any other key", {"note": [{"where": rid}]}, True),
+            ("a report, and a place", {"where": "Loop Hall", "when": None, "report_id": rid}, True),
+            ("text, not an object", f"report:{rid}", True),
+            ("a list", [rid], True),
+            ("a number", 7, False),
             ("un-anchored", {"where": "Loop Hall", "when": "Monday", "report_id": None}, False),
+            ("ids typed as a place", {"where": f"{rid} {cid}", "when": None, "report_id": None},
+             False),
+            ("ids typed as a time", {"where": None, "when": f"{rid} {cid}", "report_id": None},
+             False),
             ("names nothing", {"report_id": "not-an-id"}, False),
             ("another report", {"report_id": "00000000-0000-4000-8000-0000000fffff"}, False),
         ):

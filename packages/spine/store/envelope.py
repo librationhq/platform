@@ -190,13 +190,18 @@ def _set_aside_appeal_covers(cur, *, tenant_id: str, card_id: str) -> bool:
     The queue's rows keep the contest under `payload.appeal`. The card and its reports are
     looked for there by the 32 digits of their ids, wherever they stand and however they
     are spelled: a row in a shape nobody foresaw still keeps what it names, and a row that
-    names nothing of this campus does not stop the erasure of everybody's reports.
+    names nothing of this campus does not stop the erasure of everybody's reports. Only
+    `where` and `when` are left out: a member types them about an object she could not name,
+    and an id typed there would keep somebody else's report.
 
     Under READ COMMITTED, ask after `spine.intake_overflow`: the drain moves a contest from
     there to here in one transaction, so this order cannot miss it between the two reads.
     """
+    # CASE, because `-` raises on a scalar and AND promises no order.
+    contest = "(q.staging_row->'payload'->'appeal')"
     named = (
-        "regexp_replace(lower((q.staging_row->'payload'->'appeal')::text), "
+        f"regexp_replace(lower((CASE WHEN jsonb_typeof({contest}) = 'object' "
+        f"THEN {contest} - ARRAY['where', 'when'] ELSE {contest} END)::text), "
         "'[^0-9a-f]', '', 'g')"
     )
     cur.execute(
