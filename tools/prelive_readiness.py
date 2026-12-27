@@ -581,11 +581,17 @@ def _is_mod_alias_expr(expr: ast.AST, mod_aliases: set[str]) -> bool:
     return False
 
 
-def _collect_expected_failure_aliases(tree: ast.Module) -> tuple[set[str], set[str]]:
-    """Collect direct/aliased expectedFailure names and unittest/unittest.case module aliases."""
+def _collect_expected_failure_aliases(
+    imports: list[ast.AST],
+    bindings: list[ast.AST],
+) -> tuple[set[str], set[str]]:
+    """Collect direct/aliased expectedFailure names and unittest/unittest.case module aliases.
+
+    `imports` and `bindings` are all the module's imports and all its (annotated) assignments, at any depth.
+    """
     aliases: set[str] = {"expectedFailure"}
     mod_aliases: set[str] = {"unittest"}
-    for node in ast.walk(tree):
+    for node in imports:
         if isinstance(node, ast.Import):
             for al in node.names:
                 if al.name in ("unittest", "unittest.case"):
@@ -601,7 +607,7 @@ def _collect_expected_failure_aliases(tree: ast.Module) -> tuple[set[str], set[s
     changed = True
     while changed:
         changed = False
-        for node in ast.walk(tree):
+        for node in bindings:
             if isinstance(node, ast.Assign):
                 if _is_xfail_expr(node.value, aliases, mod_aliases):
                     for tgt in node.targets:
@@ -2520,19 +2526,42 @@ def _setattr_bind_triple(node: ast.AST) -> tuple[ast.AST, str, ast.AST] | None:
 
 
 _MAX_TEST_AST_DEPTH = 256
+# The node kinds that can carry a mark, name an alias of one, or bind one (ast.parse makes no subclasses of them).
+_MARK_NODE_KINDS: dict[type, str] = {
+    ast.Constant: "constant",
+    ast.Attribute: "attribute",
+    ast.Subscript: "subscript",
+    ast.Import: "import",
+    ast.ImportFrom: "import",
+    ast.Assign: "binding",
+    ast.AnnAssign: "binding",
+    ast.Call: "construct",
+    ast.FunctionDef: "construct",
+    ast.AsyncFunctionDef: "construct",
+    ast.ClassDef: "construct",
+}
 
 
-def _ast_exceeds_max_depth(tree: ast.AST, max_depth: int) -> bool:
-    """Iteratively check whether an AST exceeds max_depth without Python recursion."""
-    stack: list[tuple[ast.AST, int]] = [(tree, 0)]
-    while stack:
-        node, depth = stack.pop()
+def _nodes_within_depth(tree: ast.AST, max_depth: int) -> list[ast.AST] | None:
+    """All nodes in the order of ast.walk, or None if one lies deeper than max_depth; no Python recursion."""
+    nodes: list[ast.AST] = []
+    level: list[ast.AST] = [tree]
+    depth = 0
+    while level:
         if depth > max_depth:
-            return True
-        next_depth = depth + 1
-        for child in ast.iter_child_nodes(node):
-            stack.append((child, next_depth))
-    return False
+            return None
+        nodes += level
+        below: list[ast.AST] = []
+        for node in level:
+            for field in node._fields:
+                value = getattr(node, field, None)
+                if value.__class__ is list:
+                    below.extend([item for item in value if isinstance(item, ast.AST)])
+                elif isinstance(value, ast.AST):
+                    below.append(value)
+        level = below
+        depth += 1
+    return nodes
 
 
 def _scan_python_test_source(
@@ -2552,13 +2581,40 @@ def _scan_python_test_source(
     except (RecursionError, ValueError, MemoryError) as exc:
         malformed.append(sanitize_text(f"{display_rel}: parse error ({type(exc).__name__})"))
         return marks, malformed
-    if _ast_exceeds_max_depth(tree, _MAX_TEST_AST_DEPTH):
+    nodes = _nodes_within_depth(tree, _MAX_TEST_AST_DEPTH)
+    if nodes is None:
         malformed.append(
             sanitize_text(f"{display_rel}: parse error (AST depth exceeds {_MAX_TEST_AST_DEPTH})")
         )
         return marks, malformed
 
-    aliases, mod_aliases = _collect_expected_failure_aliases(tree)
+    # One pass over the module's nodes sorts out the few kinds the phases below look at, in the order of ast.walk.
+    imports: list[ast.AST] = []
+    bindings: list[ast.AST] = []
+    constructs: list[ast.AST] = []
+    dunder_stores: list[ast.AST] = []
+    names_dunder = False  # an attribute or a string of the module is `__unittest_expecting_failure__`
+    for node in nodes:
+        kind = _MARK_NODE_KINDS.get(node.__class__)
+        if kind is None:
+            continue
+        if kind == "constant":
+            if isinstance(node.value, str) and node.value == "__unittest_expecting_failure__":
+                names_dunder = True
+        elif kind == "attribute":
+            if node.attr == "__unittest_expecting_failure__":
+                names_dunder = True
+                dunder_stores.append(node)
+        elif kind == "subscript":
+            dunder_stores.append(node)
+        elif kind == "import":
+            imports.append(node)
+        else:
+            constructs.append(node)
+            if kind == "binding":
+                bindings.append(node)
+
+    aliases, mod_aliases = _collect_expected_failure_aliases(imports, bindings)
     mod_stmts = list(_iter_scope_statements(tree.body))
     covered_nodes: set[int] = set()
     mod_xfail_def_nodes: dict[str, list[ast.AST]] = {}
@@ -2755,7 +2811,7 @@ def _scan_python_test_source(
                     cls_xfail_def_nodes.setdefault((cls.name, stmt.name), []).append(stmt)
                 # Detect `self.__unittest_expecting_failure__ = True` or `setattr(self, ..., True)` inside method body.
                 method_sets_dunder = False
-                for sub in ast.walk(stmt):
+                for sub in ast.walk(stmt) if names_dunder else ():
                     if isinstance(sub, (ast.Assign, ast.AnnAssign)):
                         for sub_tgt, sub_val in _iter_stmt_assign_pairs(sub):
                             if isinstance(sub_tgt, ast.Attribute) and sub_tgt.attr == "__unittest_expecting_failure__":
@@ -2942,11 +2998,11 @@ def _scan_python_test_source(
                                 _mark_origin_covered(b_val.attr, b_val.value.id)
                             _record_mark(f"{module_label}.{b_obj.id}.{b_attr}", "functional_wrap")
 
-    # Phase 4: Fail-closed `ast.walk(tree)` pass catching ANY remaining xfail construct anywhere
+    # Phase 4: Fail-closed pass over every node of the tree catching ANY remaining xfail construct anywhere
     #          in the AST (cross-file decorated helpers, nested-def factories, load_tests wraps,
     #          starred-unpack/expression calls, __dict__['__unittest_expecting_failure__'] writes,
     #          and expression-embedded setattr/__setattr__ calls).
-    for node in ast.walk(tree):
+    for node in constructs:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             if id(node) not in covered_nodes and any(
                 _is_xfail_expr(d, aliases, mod_aliases) for d in node.decorator_list
@@ -2993,7 +3049,7 @@ def _scan_python_test_source(
 
     # Catch any remaining Store to `__unittest_expecting_failure__` outside Assign/AnnAssign
     # (e.g., `for obj.__unittest_expecting_failure__ in ...`, AugAssign, starred target).
-    for node in ast.walk(tree):
+    for node in dunder_stores:
         if id(node) in covered_nodes:
             continue
         if (
@@ -4939,6 +4995,48 @@ def _validate_git_entry(repo_root: pathlib.Path) -> pathlib.Path | None:
     return git_dir
 
 
+# What a hit of pii.EMAIL and of pii.PHONE is made of. Both patterns try every byte of the tree; these find first,
+# and quickly, the few places where a hit can lie, and the pattern itself then judges those. An e-mail hit holds an
+# `@` and no line end. A telephone hit begins with a digit, `(` or `+`, has seven or more bytes, all of them digits,
+# spaces or `.()+-`, and looks at one byte on either side. That is so of these very patterns, so they are named by
+# digest: when packages/spine/pii.py changes one, the whole file goes through the new pattern again, until somebody
+# has looked at what a hit of the new one is made of.
+_NARROWED_PATTERNS_SHA256 = {
+    "email": "5d5e2ca63d1a899b9067d162841616d36496a82f5a3540471d303c0b8d5986d6",
+    "phone": "9f412666ada05657678a6f361dece454733b2e8a01dc3ed8572f018b1b60c37a",
+}
+_PHONE_STRETCH_RE = re.compile(rb"[0-9(+][0-9 .()+-]{6,}")
+
+
+def _is_narrowed_pattern(kind: str, pattern: re.Pattern[bytes]) -> bool:
+    digest = hashlib.sha256(b"%d:%s" % (pattern.flags, pattern.pattern)).hexdigest()
+    return digest == _NARROWED_PATTERNS_SHA256[kind]
+
+
+def _email_hits(data: bytes) -> list[bytes]:
+    """pii.EMAIL.findall(data)."""
+    if not _is_narrowed_pattern("email", pii.EMAIL):
+        return pii.EMAIL.findall(data)
+    hits: list[bytes] = []
+    at = data.find(b"@")
+    while at >= 0:
+        end = data.find(b"\n", at)
+        end = len(data) if end < 0 else end
+        hits += pii.EMAIL.findall(data[data.rfind(b"\n", 0, at) + 1 : end])
+        at = data.find(b"@", end)
+    return hits
+
+
+def _phone_hits(data: bytes) -> list[bytes]:
+    """pii.PHONE.findall(data)."""
+    if not _is_narrowed_pattern("phone", pii.PHONE):
+        return pii.PHONE.findall(data)
+    hits: list[bytes] = []
+    for stretch in _PHONE_STRETCH_RE.finditer(data):
+        hits += pii.PHONE.findall(data[max(0, stretch.start() - 1) : stretch.end() + 1])
+    return hits
+
+
 def _list_repo_files_for_scan(repo_root: pathlib.Path, guard: WallGuard) -> tuple[list[str], int, str]:
     """Return (repo_relative_files, protected_skipped, source_kind).
 
@@ -4979,11 +5077,11 @@ def check_gate_4_fictional_posture(repo_root: pathlib.Path, guard: WallGuard) ->
 
         if rel == _PII_SELF_TEST_REL or rel.endswith(_PII_SKIP_SUFFIXES):
             continue
-        for hit in pii.EMAIL.findall(data):
+        for hit in _email_hits(data):
             if not pii.registered_email(hit) and not _is_exempt_email_hit(rel, hit):
                 pii_findings.append({"file": display_rel, "kind": "non_fictional_email"})
                 break
-        for hit in pii.PHONE.findall(data):
+        for hit in _phone_hits(data):
             if not pii.ALLOWED_PHONE.search(hit) and not _is_exempt_phone_hit(rel, hit):
                 pii_findings.append({"file": display_rel, "kind": "non_fictional_phone"})
                 break
@@ -5176,7 +5274,7 @@ def _python_surface_has_nontrivial_code(source: str, rel: str) -> tuple[bool, st
         return False, f"{rel}: Python syntax error ({exc.msg})"
     except (RecursionError, ValueError, MemoryError) as exc:
         return False, f"{rel}: Python parse error ({type(exc).__name__})"
-    if _ast_exceeds_max_depth(tree, _MAX_TEST_AST_DEPTH):
+    if _nodes_within_depth(tree, _MAX_TEST_AST_DEPTH) is None:
         return False, f"{rel}: Python parse error (AST depth exceeds {_MAX_TEST_AST_DEPTH})"
     for idx, stmt in enumerate(tree.body):
         if isinstance(stmt, ast.Pass):

@@ -2943,6 +2943,129 @@ class TestMarkdownSanitizationAndDeterminism(unittest.TestCase):
             self.assertIsNone(re.search(r"\b[0-9a-fA-F]{40}\b", j1))
 
 
+class TestShorterRoadsGiveTheSameAnswers(unittest.TestCase):
+    """The tool takes shorter ways; none of them may change what it finds."""
+
+    @staticmethod
+    def _tool():
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from tools import prelive_readiness  # noqa: E402
+
+        return prelive_readiness
+
+    def test_narrowed_search_finds_every_hit_of_the_person_data_patterns(self):
+        tool = self._tool()
+        # Every number and address is put together here, so that no literal of one lands in this file.
+        dash, dot, gap, at = b"-", b".", b" ", b"@"
+        area, exchange, line = b"202", b"456", b"1111"
+        phones = (
+            dash.join((area, exchange, line)),
+            b"(" + area + b") " + dash.join((exchange, line)),
+            gap.join((b"+1", area, exchange, line)),
+            gap.join((b"+44", b"20", b"7946", b"0958")),
+            b"+44" + b"20" + b"7946" + b"0958",
+            gap.join((b"+1", b"22", b"33")),
+            area + exchange + line,
+            dash.join((b"011", b"44", area, exchange, line)),
+            dash.join((b"617", b"555", b"0142")) + dot + b"77",
+            gap.join((b"+1", area, b"555", b"0142", b"3020")),  # without its `+` the hit is another, shorter number
+        )
+        emails = (
+            b"real.person" + at + b"realcampus.org",
+            b"contact" + at + b"example.edu",
+            b"a" + at + b"b" + at + b"realcampus.org",
+            b"x%y+z" + at + b"sub-1.realcampus.co",
+        )
+        around = (b"", b" ", b"\n", b"\r\n", b"\t", b"a", b"F", b"x", b"0", b"7", b"-", b".", b"(", b")", b"+", b"@", b"\x00", b"\xc2\xa0")
+        for kind, pattern, narrowed, values in (
+            ("phone", tool.pii.PHONE, tool._phone_hits, phones),
+            ("email", tool.pii.EMAIL, tool._email_hits, emails),
+        ):
+            self.assertTrue(
+                tool._is_narrowed_pattern(kind, pattern),
+                f"{kind}: pii.py has a new pattern, so the tool searches whole files with it: right, but slow. Look at "
+                "what a hit is made of, then give the pattern's digest (or drop the narrowed search) in the tool.",
+            )
+            for value in values:
+                self.assertEqual(narrowed(value), pattern.findall(value))
+                self.assertTrue(narrowed(value), f"{kind}: not a hit at all: {value!r}")
+                for before in around:
+                    for after in around:
+                        for data in (
+                            before + value + after,
+                            b"line one\n" + before + value + after + value + b"\nlast " + value,
+                        ):
+                            self.assertEqual(narrowed(data), pattern.findall(data), f"{kind}: {data!r}")
+
+    def test_changed_person_data_pattern_is_searched_over_the_whole_file(self):
+        tool = self._tool()
+        # Neither hit has the form the narrowed searches look for: a tab-separated number, an address without an @.
+        patterns = {
+            "PHONE": (re.compile(rb"\d{3}\t\d{3}\t\d{4}"), "\t".join(("202", "456", "1111")), "non_fictional_phone"),
+            "EMAIL": (re.compile(rb"[a-z]+ at\n[a-z]+[.]org"), "person at\nrealcampus.org", "non_fictional_email"),
+        }
+        for name, (pattern, planted, finding) in patterns.items():
+            with self.subTest(pattern=name), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "docs/note.md", f"Reach {planted}\n")
+                with mock.patch.object(tool.pii, name, pattern):
+                    code, out, err = _run_cli(
+                        ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                    )
+                self.assertEqual(code, 1, err)
+                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
+                self.assertEqual(g4["details"]["pii_findings"], [{"file": "docs/note.md", "kind": finding}])
+
+    def test_mark_bound_outside_a_plain_assignment_is_found(self):
+        # The one pass over a module's nodes must hand each of these to the phase that knows it.
+        name = "__unittest_expecting_failure__"
+        bodies = {
+            "for_attribute": f"for T.test_a.{name} in (True,):\n    pass\n",
+            "for_subscript": f"for T.test_a.__dict__['{name}'] in (True,):\n    pass\n",
+            "with_attribute": f"with ctx() as T.test_a.{name}:\n    pass\n",
+            "starred": f"*T.test_a.{name}, last = (1, 2)\n",
+            "in_a_call": f"print(setattr(T.test_a, '{name}', True))\n",
+            "annotated_alias": (
+                "xf: object = unittest.expectedFailure\n\n\nclass U(unittest.TestCase):\n"
+                "    @xf\n    def test_b(self):\n        pass\n"
+            ),
+        }
+        header = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n\n\n"
+        for kind, body in bodies.items():
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "tools/marked.py", header + body)
+                code, out, err = _run_cli(["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"])
+                self.assertEqual(code, 1, err)
+                g1 = _gate_by_id(json.loads(out), "standing_expected_failures")
+                self.assertEqual(g1["status"], "fail")
+                self.assertEqual(g1["details"]["python_mark_count"], 1, g1["details"])
+
+    def test_marks_that_only_one_word_or_one_node_kind_carries(self):
+        cases = {
+            "async in a function": (
+                "tools/marked.py",
+                "import unittest\n\n\ndef make():\n    @unittest.expectedFailure\n    async def test_b(self):\n        pass\n",
+            ),
+            "class in a function": (
+                "tools/marked.py",
+                "import unittest\n\n\ndef make():\n    @unittest.expectedFailure\n    class T(unittest.TestCase):\n        pass\n",
+            ),
+            "module under another name": (
+                "tools/marked.py",
+                "import unittest as u\n\n\nclass T(u.TestCase):\n    @u.expectedFailure\n    def test_a(self):\n        pass\n",
+            ),
+        }
+        for kind, (rel, text) in cases.items():
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, rel, text)
+                code, out, err = _run_cli(["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"])
+                self.assertEqual(code, 1, err)
+                self.assertEqual(_gate_by_id(json.loads(out), "standing_expected_failures")["details"]["total_marks"], 1)
+
+
 class TestLiveRepoSmoke(unittest.TestCase):
     def _run_cli_subprocess(
         self, repo: pathlib.Path, mode: str, fmt: str
