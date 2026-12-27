@@ -8,6 +8,7 @@ minute. Fictional data only.
 from __future__ import annotations
 
 import functools
+import itertools
 import os
 import pathlib
 import sys
@@ -313,6 +314,8 @@ class ANoticeCutInTheMiddle(unittest.TestCase):
         self.client = TestClient(app)
         self.owner = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(self.owner.close)
+        # A database of its own, so the campus's 99 numbers begin again: one process of the suite shares them out.
+        self.enterContext(mock.patch.object(wc, "_numbers", itertools.count(101)))
 
     def _the_alarm_rings(self):
         episode = self.owner.execute(
