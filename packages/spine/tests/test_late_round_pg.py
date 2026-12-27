@@ -7,19 +7,27 @@ minute. Fictional data only.
 """
 from __future__ import annotations
 
+import functools
+import os
 import pathlib
 import sys
 import time
+import types
 import unittest
 import uuid
+from datetime import timedelta
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+import psycopg  # noqa: E402
+
 from packages.spine import page_delivery, paging, worker  # noqa: E402
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_held_page_still_rings_pg as held  # noqa: E402
 from packages.spine.tests import test_wave_c4e_paging_w6_3_pg as c4e  # noqa: E402
+from packages.spine.tests import wired_campus as wc  # noqa: E402
 
 PRIMARY, BACKUP, EP_PRIMARY, EP_BACKUP = held.PRIMARY, held.BACKUP, held.EP_PRIMARY, held.EP_BACKUP
 LATE, Wire = held.LATE, held.Wire
@@ -211,7 +219,8 @@ class TheRound(_Round):
         worker._ENDED.discard(t)
         wire = Wire(takes=19.0)
         out = self._beat(t, wire)
-        self.assertEqual((wire.pages(), out["late_seconds"], out["not_attempted"]), (alarm[:2], 38.0, 1 + 2))
+        self.assertEqual((wire.pages(), wire.clock, out["not_attempted"]), (alarm[:2], 38.0, 1 + 2))
+        self.assertEqual(out["late_seconds"], 0)        # nothing after the dispatch: see `ThePause`
         self._beat(t, wire)
         self.assertEqual(wire.pages()[2:], [*pages, alarm[2]])
 
@@ -245,6 +254,83 @@ class ThePause(_Round):
         t = self._new_campus()
         self._new(t, 2)
         self.assertEqual(self._pauses(t, Wire(takes=5.0), 1), [30])
+
+    def test_what_the_round_took_before_the_dispatch_does_not_come_out_of_the_pause(self):
+        """After a beat that did not end: the alarm's text in the first pass, the held page's in the last one. A new
+        emergency loses nothing by it, since the last pass of the same beat comes after the first."""
+        t, _pages, _alarm = self._owed(1, 1)
+        worker._ENDED.discard(t)
+        self.assertEqual(self._pauses(t, Wire(takes=5.0), 2), [25.0, 30])
+
+
+class ANoticeCutInTheMiddle(unittest.TestCase):
+    """The real loop on a virtual clock: a text and a pause move it, and nothing else does."""
+
+    def setUp(self):
+        self.addCleanup(db_util.stop_db)
+        db_util.start_db()
+        self.enterContext(mock.patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN, SPINE_TENANT_ID=wc.T1,
+                                          SPINE_SESSION_SECRET="test-session-secret"))
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        self.client = TestClient(app)
+        self.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(self.owner.close)
+
+    def _the_alarm_rings(self):
+        episode = self.owner.execute(
+            "INSERT INTO spine.harm_risk_episodes (tenant_id, signal_class, signal_kind, dedup_key, opened_at, "
+            "last_observed_at, resolved_at) VALUES (%s, 'notify', 'notify_dead_letter_surge', %s, now(), now(), now()) "
+            "RETURNING episode_id", (wc.T1, f"waiting:notice:{uuid.uuid4()}:{uuid.uuid4()}")).fetchone()[0]
+        self.owner.execute(
+            "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, contact_ref, channel, ack_deadline) "
+            "VALUES (%s, 'harm_risk_notify', %s, %s, 'seam', now() + interval '9 hours')", (wc.T1, episode, wc.ONCALL))
+
+    def test_a_human_can_end_it_although_the_alarm_was_texted_first(self):
+        """The connection is lost after the first of ten texts. The next beat texts the alarm's page in its first pass,
+        and only then the notice's people. RED if the pause is shorter by that text: the rows have not stood still for a
+        whole minute when the beat after that begins, so the notice stays cut and nobody can say "it is over"."""
+        ontology = wc.open_release(self.owner)
+        wc.set_roster(self.client)
+        notice, _ = wc.drafted(self.owner, ontology, {f"{wc.letters()}{c}": {} for c in "abcdefghij"})
+        wc.approve(self.client, notice)
+        start, case = wc.db_now(self.owner), self
+        self.now, texts, pauses = 0.0, [], []
+
+        class Service:
+            wire = "fake"
+
+            def send(self, *, endpoint, body, client_ref):
+                case.now += 10.5
+                texts.append(endpoint)
+                return f"SM{len(texts):032x}"
+
+        def clock():                                    # the send budget asks it before each person
+            if len(texts) == 1 and not lost:
+                lost.append(True)
+                self._the_alarm_rings()
+                self.owner.execute(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
+                    "AND datname = current_database() AND backend_type = 'client backend'")
+            return self.now
+
+        def pause(seconds):
+            pauses.append(seconds)
+            self.now += seconds
+            return len(pauses) == 3
+        lost, virtual = [], types.SimpleNamespace(**{**vars(time), "monotonic": lambda: self.now})
+        with mock.patch.object(worker, "wall_clock", lambda: start + timedelta(seconds=self.now)), \
+                mock.patch.object(worker, "time", virtual), \
+                mock.patch.object(worker, "SendBudget", functools.partial(SendBudget, clock=clock)), \
+                mock.patch.object(worker, "_sleep_unless_stopped", pause), \
+                self.assertLogs("packages.spine.worker", "WARNING"):
+            worker.run_forever(db_util.DSN, tenant_id=wc.T1, adapter=Service())
+        self.assertEqual([n for n, endpoint in enumerate(texts) if endpoint == wc.EP_ONCALL], [1])
+        self.assertIn("queued", {state for state, *_ in wc.rows(self.owner, notice).values()})
+        wc.sign_in(self.client)
+        answer = self.client.post(f"/api/console/notices/{notice}/resolve", json={"reason": "the outage is over"})
+        self.assertEqual(answer.status_code, 200, answer.text[:200])
+        self.assertEqual(pauses, [worker.BACKOFF_SECONDS, worker.BEAT_SECONDS, worker.BEAT_SECONDS])
 
 
 if __name__ == "__main__":

@@ -4195,7 +4195,10 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 if once or _stop_requested():
                     return out
                 # Page delivery's late round comes out of the pause, so that
-                # it does not hold back the next beat's first texts.
+                # it does not hold back the next beat's first texts: what it
+                # took AFTER the dispatch. Before it the rows of a notice cut
+                # in the middle have not moved yet, and without the whole
+                # minute that `_resume_stranded` asks for no human can end it.
                 late = out.get("page_delivery", {}).get("late_seconds", 0)
                 # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
                 # further beat runs: the mark stays the last completed one's.

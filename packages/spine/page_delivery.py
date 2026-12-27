@@ -101,10 +101,11 @@ others of them, `LATE_TEXTS` in all; then every try (re-send, backup, first) of
 a page of `waiting_alarm`, which ring most when the provider hangs. It is one
 round for all: it opens no text after `LATE_ROUND_SECONDS`, and it ends at a
 wire that cannot be opened and at a freeze, which the next one would meet too.
-The rest is counted and stays owed. `late_seconds` is the time it took, which
-`worker.run_forever` takes out of its pause. After a beat that did not end it
-begins at the end of the first pass, for the alarm's pages alone: a worker that
-dies in every beat never reaches the last pass.
+The rest is counted and stays owed. After a beat that did not end it begins at
+the end of the first pass, for the alarm's pages alone: a worker that dies in
+every beat never reaches the last pass. The report's `late_seconds` is the time
+it took in the last pass, which `worker.run_forever` takes out of its pause; the
+first pass comes before the dispatch, so for a notice's rows it was no wait.
 
 THE SEND FREEZE: a page is a send, so either switch stops it. `_attempt`,
 the one function that calls the wire, reads `notify/freeze.py`'s
@@ -2296,7 +2297,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 if judgment.after_break and one[0] == _ALARM]
     if late:
         late = _in_late_order(conn, tenant_id, late)
-        held_texts, began = 0, judgment.now() - judgment.late_seconds
+        held_texts, start = 0, judgment.now()
+        began = start - judgment.late_seconds
         for n, (_place, held, one) in enumerate(late):
             if judgment.now() - began >= LATE_ROUND_SECONDS:
                 out["not_attempted"] = (
@@ -2319,8 +2321,10 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             if wall:
                 out[wall[0]] += len(late) - n - 1
                 break
-        judgment.late_seconds = judgment.now() - began
-        out["late_seconds"] = round(judgment.late_seconds, 3)
+        end = judgment.now()
+        judgment.late_seconds = end - began
+        if judgment.last_pass:
+            out["late_seconds"] = round(end - start, 3)
     if faults:
         raise faults[0]
     return out
