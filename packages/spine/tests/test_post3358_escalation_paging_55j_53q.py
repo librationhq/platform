@@ -68,8 +68,13 @@ from psycopg.pq import TransactionStatus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine import escalation, page_delivery, paging  # noqa: E402
+from packages.spine import escalation, page_delivery, paging, worker  # noqa: E402
+from packages.spine.notify.budget import SendBudget  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous, SendNotAttempted  # noqa: E402
+from packages.spine.tests import test_counted_record_pages_attack_3836_r1 as counted  # noqa: E402
+from packages.spine.tests.test_counted_record_pages_attack_3836_r1 import TENANT  # noqa: E402
+from packages.spine.tests.test_post3453_worker_55k_3475_3534 import _patch_quiet_organs  # noqa: E402
+from packages.spine.triage import handoff  # noqa: E402
 
 TENANT_A = "00000000-0000-4000-8000-0000000055a1"
 TENANT_B = "00000000-0000-4000-8000-0000000055a2"
@@ -1851,6 +1856,221 @@ class UnansweredEmergencyPageTest(unittest.TestCase):
             old.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION").replace(
                 fixed, "jsonb_build_object('cascade',CASE WHEN "
                 "j->>'cascade'='backup' THEN 'backup' ELSE 'none_configured' END);"))
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# A silent emergency page's text to its backup goes after everybody's first
+# ═══════════════════════════════════════════════════════════════════════════
+class _EmergencyCursor(counted._FakeCursor):
+    """`_FakeCursor`, and the statements of an emergency page and of the one
+    re-send of an unknown try."""
+
+    def execute(self, sql, params=None):
+        st, q = self.conn.state, " ".join(sql.split())
+        st.statements.append(q)
+        if q.startswith("UPDATE spine.pages SET stale_sealed_at=now()"):
+            page = st.pages[params[1]]
+            page["stale_sealed_at"] = st.now
+            self._rows = [(page["card_id"], page["ack_deadline"])]
+        elif "JOIN spine.emergency_handoffs h" in q:
+            self._rows = []
+        elif (q.startswith("INSERT INTO spine.page_deliveries")
+                and "'manual_required', now(), now(), now() +" in q):
+            cascade, revision, minutes, _m, _version, tenant, page = params
+            st.page_deliveries[page] = {
+                "tenant_id": tenant, "page_id": page, "sealed_cascade": cascade,
+                "roster_revision": revision, "phase": "manual_required",
+                "escalated_at": st.now, "manual_required_at": st.now,
+                "backup_deadline": st.now + timedelta(minutes=minutes)}
+            self._rows = [(page,)]
+        elif q.startswith("SELECT 1 FROM spine.page_deliveries d WHERE"):
+            row = st.page_deliveries.get(params[1])
+            self._rows = [(1,)] if row and (
+                row["roster_revision"]
+                or "d.roster_revision IS NOT NULL" not in q) else []
+        elif q.startswith("SELECT a.page_id, a.slot, a.roster_revision, a.attempt_id,"):
+            self._rows = [
+                (a["page_id"], a["slot"], a["roster_revision"], a["attempt_id"],
+                 {"primary": EP_PRIMARY, "backup": EP_BACKUP}[a["slot"]],
+                 st.pages[a["page_id"]]["subject_kind"], None)
+                for a in st.page_delivery_attempts
+                if (a["try_no"], a["state"]) == (1, "unknown")
+                and not any((b["page_id"], b["slot"], b["try_no"])
+                            == (a["page_id"], a["slot"], 2)
+                            for b in st.page_delivery_attempts)
+                and (a["slot"] == "backup"
+                     or st.page_deliveries.get(a["page_id"], {}).get(
+                         "phase", "backup") == "backup")]
+        else:
+            super().execute(sql, params)
+        return self
+
+
+class _EmergencyConn(counted._FakeConn):
+    def cursor(self):
+        return _EmergencyCursor(self)
+
+
+class _TimedWire:
+    """Answers after `answers` seconds, or hangs for ten on the endpoints in
+    `hangs`. `texts` is (seconds, page, endpoint) of each text handed over."""
+
+    wire = "fake"
+
+    def __init__(self, campus, *, answers=0.0, hangs=()):
+        self.campus, self.answers, self.hangs = campus, answers, hangs
+        self.texts = []
+
+    def open_send(self, *, endpoint, body, client_ref):
+        page = body.rsplit("(ref ", 1)[1].split(")", 1)[0]
+
+        def send():
+            self.texts.append((self.campus.t, page, endpoint))
+            if endpoint in self.hangs:
+                self.campus.pass_time(10.0)
+                raise SendAmbiguous("fictional: no answer came")
+            self.campus.pass_time(self.answers)
+            return f"SM-{len(self.texts)}"
+        return SimpleNamespace(send=send, close=lambda: None)
+
+
+class _Campus:
+    """The real `worker.beat` over an in-memory campus and a clock that moves
+    only when a text takes time. The handoff organ seals what is overdue."""
+
+    def __init__(self, case):
+        self.state = counted._SpineState()
+        self.state.roster = [
+            (TENANT, 1, "primary", counted.ONCALL, EP_PRIMARY),
+            (TENANT, 1, "backup", counted.BACKUP, EP_BACKUP)]
+        self.state.statements = []
+        self.conn, self.t = _EmergencyConn(self.state), 0.0
+        self.organs = _patch_quiet_organs(case, skip={"page_delivery"})
+        self.organs["_handoff"].side_effect = self._seal_overdue
+
+    def pass_time(self, seconds):
+        self.t += seconds
+        self.state.now += timedelta(seconds=seconds)
+
+    def page(self, kind="emergency_handoff", *, tried=None, silent=False,
+             bound=False):
+        """One page. `tried` is the state of the primary's first try; a
+        `silent` page is past its deadline."""
+        st, page = self.state, str(uuid.uuid4())
+        st.pages[page] = {
+            "page_id": page, "tenant_id": TENANT, "subject_kind": kind,
+            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "contact_ref": counted.ONCALL, "channel": "seam", "sent_at": st.now,
+            "ack_deadline": st.now + timedelta(minutes=-1 if silent else 30),
+            "acked_at": None, "acked_by": None, "stale_sealed_at": None,
+            "item_count": None}
+        if tried is not None:
+            st.page_delivery_attempts.append({
+                "tenant_id": TENANT, "attempt_id": uuid.uuid4(),
+                "page_id": page, "slot": "primary", "try_no": 1,
+                "roster_revision": 1, "state": tried, "lease_token": None})
+        if bound:
+            st.page_deliveries[page] = {
+                "tenant_id": TENANT, "page_id": page,
+                "sealed_cascade": "backup", "roster_revision": 1,
+                "phase": "backup", "escalated_at": st.now,
+                "manual_required_at": None,
+                "backup_deadline": st.now + timedelta(minutes=30)}
+        return page
+
+    def silent(self, count):
+        return [self.page(tried="accepted", silent=True) for _ in range(count)]
+
+    def _seal_overdue(self, *_a, **_kw):
+        with mock.patch.object(handoff, "_pre"), \
+                mock.patch.object(handoff, "_rows"):
+            for page, row in self.state.pages.items():
+                if (row["subject_kind"] == "emergency_handoff"
+                        and row["ack_deadline"] < self.state.now
+                        and row["stale_sealed_at"] is None):
+                    handoff._page_stale(self.conn, TENANT, page,
+                                        row["subject_id"], {"stale": 0})
+        return {}
+
+    def beat(self, wire):
+        out = worker.beat(self.conn, tenant_id=TENANT, adapter=wire,
+                          now=FIXED_NOW,
+                          send_budget=SendBudget(30.0, clock=lambda: self.t))
+        return out["page_delivery"], out["errors"]
+
+
+class LateRoundTest(unittest.TestCase):
+    def test_everybodys_first_text_goes_before_a_silent_pages_backup(self):
+        """RED if `_deliver_due` sends a bound emergency page's text where the
+        other bound backups go, or moves those too."""
+        campus = _Campus(self)
+        silent = campus.silent(2)
+        unknown = campus.page("escalation_task", tried="unknown")
+        other = campus.page("escalation_task", tried="accepted", bound=True)
+        new = campus.page()
+        wire = _TimedWire(campus)
+        report, errors = campus.beat(wire)
+        self.assertEqual(errors, {})
+        self.assertEqual([(p, e) for _t, p, e in wire.texts], [
+            (unknown, EP_PRIMARY), (other, EP_BACKUP), (new, EP_PRIMARY),
+            (silent[0], EP_BACKUP), (silent[1], EP_BACKUP)])
+        self.assertEqual((report["manual"], report["accepted"]), (2, 5))
+
+    def test_a_backup_whose_number_hangs_holds_back_no_first_text(self):
+        """RED in the old order, and RED if the first of the beat's two passes
+        already sends the late texts: the page lane's own page then waits for
+        the next beat."""
+        campus = _Campus(self)
+        silent, new, lane = campus.silent(5), campus.page(), []
+        campus.organs["_page_lane"].side_effect = lambda *_a, **_kw: (
+            lane.append(campus.page("harm_risk_notify")) or {})
+        wire = _TimedWire(campus, hangs=(EP_BACKUP,))
+        campus.beat(wire)
+        self.assertEqual(wire.texts, [
+            (0.0, new, EP_PRIMARY), (0.0, lane[0], EP_PRIMARY),
+            (0.0, silent[0], EP_BACKUP)])
+
+    def test_a_silent_pages_backup_is_texted_and_texted_again_once(self):
+        """RED if the late round is dropped, or loses the one re-send; RED if
+        that re-send goes before a first text."""
+        campus = _Campus(self)
+        silent = campus.silent(1)
+        wire = _TimedWire(campus, hangs=(EP_BACKUP,))
+        campus.beat(wire)
+        new = campus.page()
+        campus.beat(wire)
+        campus.beat(wire)
+        self.assertEqual([(p, e) for _t, p, e in wire.texts], [
+            (silent[0], EP_BACKUP), (new, EP_PRIMARY), (silent[0], EP_BACKUP)])
+
+    def test_a_first_text_that_went_to_the_backup_keeps_its_place(self):
+        """RED if `_bound_to_backup` says yes to an emergency page nobody was
+        texted for yet because the primary could not be."""
+        campus = _Campus(self)
+        campus.state.operators[(TENANT, counted.ONCALL)] = False
+        first = campus.page()
+        hanging = _TimedWire(campus, hangs=(EP_BACKUP,))
+        campus.beat(hanging)
+        campus.state.pages[first]["ack_deadline"] = (
+            campus.state.now - timedelta(minutes=1))
+        new = campus.page()
+        wire = _TimedWire(campus)
+        campus.beat(wire)
+        self.assertEqual([p for _t, p, _e in hanging.texts + wire.texts],
+                         [first, first, new])
+        self.assertIsNone(campus.state.page_deliveries[first]["roster_revision"])
+
+    def test_the_late_round_ends_and_goes_on_in_the_next_beat(self):
+        """RED if slow answers let the late round hold a beat for as long as
+        there are silent pages, or if the rest are never sent."""
+        campus = _Campus(self)
+        silent = campus.silent(6)
+        wire = _TimedWire(campus, answers=5.0)
+        report, _errors = campus.beat(wire)
+        self.assertEqual((campus.t, report["accepted"], report.get("not_attempted")),
+                         (20.0, 4, 2))
+        campus.beat(wire)
+        self.assertEqual([p for _t, p, _e in wire.texts], silent)
 
 
 if __name__ == "__main__":

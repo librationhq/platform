@@ -82,6 +82,13 @@ escalation row goes to the primary of the current roster, any
 at escalation. WINDOW-BLIND: the hour was decided when the page row was written
 (paging.py's arms, 0127's handoff pass), so delivery never re-asks it.
 
+THE ORDER: re-sends, bound backups, then first texts. One kind of text goes
+after all of them, and only in the beat's last pass: an emergency-handoff
+page's to the backup bound after its silence, re-send included. The manual
+path is already asked for on such a page, and a text that hangs ends the
+beat's page tries, so in its natural place it would hold back the first text
+of a new emergency. `LATE_ROUND_SECONDS` bounds this late round.
+
 THE SEND FREEZE: a page is a send, so either switch stops it. `_attempt`,
 the one function that calls the wire, reads `notify/freeze.py`'s
 `send_frozen` before it writes the intent, in the intent's transaction: no
@@ -153,7 +160,7 @@ from packages.spine.escalation import APPEAL_KIND
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
-from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
+from packages.spine.notify.twilio_shape import DEADLINE_FLOOR, SMS_TOTAL_SECONDS
 from packages.spine.paging import (
     MANUAL_REQUIRED_CONTACT,
     _appeal_implicated_sql,
@@ -714,14 +721,20 @@ BACKUP_ACK = "oncall_backup_ack"
 #: ends a try's wait before it.
 WIRE_BOUND = DEADLINE_FLOOR
 
+#: The late round (THE ORDER, above) opens no further text once it has taken
+#: this long: the time one text may hold a beat, the wire's own limit for one
+#: call. The rest stay owed for the next beat.
+LATE_ROUND_SECONDS = SMS_TOTAL_SECONDS
+
 
 class Judgment:
     """One beat's finding that the provider is down (#946; the module's ONE
     FINDING PER ROUND). `clock` is monotonic seconds (the process's by
     default; `worker.beat` hands in its send budget's clock); `stop` is the
-    worker's stop flag, or None. Kept by nothing past the beat."""
+    worker's stop flag, or None. `last_pass` is False while the beat has a
+    pass of page delivery still to come. Kept by nothing past the beat."""
 
-    __slots__ = ("_clock", "_stop", "found")
+    __slots__ = ("_clock", "_stop", "found", "last_pass")
 
     def __init__(self, *, clock=time.monotonic, stop=None):
         if not callable(clock):
@@ -734,6 +747,7 @@ class Judgment:
             )
         self._clock, self._stop = clock, stop
         self.found = False
+        self.last_pass = True
 
     def closed(self) -> bool:
         """Asked before each page opens the wire: a finding, or a stop."""
@@ -1817,6 +1831,17 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             continue
 
 
+def _bound_to_backup(conn, tenant_id: str, page_id) -> bool:
+    """Was the page escalated to a named backup? Not so for one whose FIRST
+    text went to the backup because the primary could not be texted."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM spine.page_deliveries d WHERE d.tenant_id = %s "
+            "  AND d.page_id = %s AND d.roster_revision IS NOT NULL",
+            (tenant_id, page_id))
+        return cur.fetchone() is not None
+
+
 def _frozen(cur, tenant_id: str, out: dict) -> bool:
     """Is a send freeze standing? If so, name it in the pass's result."""
     platform, campus = send_frozen(cur, tenant_id)
@@ -1852,6 +1877,18 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 cur, conn=conn, default_only=opened_rr, action="deliver_due"
             )
     touched: set = set()
+    late: list[dict] = []
+
+    def attempt(**one) -> None:
+        """One try now, or in the late round (THE ORDER)."""
+        if (one["slot"] == "backup"
+                and one["subject_kind"] == "emergency_handoff"
+                and _bound_to_backup(conn, tenant_id, one["page_id"])):
+            late.append(one)
+            return
+        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+                 wire_name=wire_name, judgment=judgment, **one)
+
     with conn.cursor() as cur:
         _frozen(cur, tenant_id, out)
 
@@ -1931,11 +1968,9 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             if live_count == 0:
                 continue
             item_count = live_count
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot=slot,
-                 try_no=TRIES, revision=revision, client_ref=first_attempt,
-                 endpoint=endpoint, judgment=judgment,
-                 subject_kind=subject_kind, item_count=item_count)
+        attempt(page_id=page_id, slot=slot, try_no=TRIES, revision=revision,
+                client_ref=first_attempt, endpoint=endpoint,
+                subject_kind=subject_kind, item_count=item_count)
 
     _promote_implicated_backups(
         conn, tenant_id=tenant_id, out=out, touched=touched)
@@ -2019,11 +2054,10 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                     out["manual"] += 1
             continue
         attempt_id = uuid.uuid4()
-        _attempt(conn, out, tenant_id=tenant_id, wire=wire,
-                 wire_name=wire_name, page_id=page_id, slot="backup",
-                 try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment,
-                 subject_kind=subject_kind, item_count=item_count)
+        attempt(page_id=page_id, slot="backup", try_no=1, revision=revision,
+                client_ref=attempt_id, endpoint=endpoint,
+                attempt_id=attempt_id, subject_kind=subject_kind,
+                item_count=item_count)
 
     # steps 2-4: a first try for every unanswered page with none, unless
     # `_attempt` holds it.
@@ -2141,6 +2175,16 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  endpoint=target_endpoint, attempt_id=attempt_id,
                  judgment=judgment, subject_kind=subject_kind,
                  item_count=item_count)
+
+    if judgment.last_pass:
+        began = judgment.now()
+        for n, one in enumerate(late):
+            if judgment.now() - began >= LATE_ROUND_SECONDS:
+                out["not_attempted"] = (
+                    out.get("not_attempted", 0) + len(late) - n)
+                break
+            _attempt(conn, out, tenant_id=tenant_id, wire=wire,
+                     wire_name=wire_name, judgment=judgment, **one)
     return out
 
 

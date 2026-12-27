@@ -1873,6 +1873,14 @@ class WaveC4EPagingW63LivePGTest(unittest.TestCase):
         self.assertEqual(self._asked_for_by_hand(t), [page])
         # Counted once: a later beat has nothing to move.
         self.assertNotIn("manual", self._beat(machine, t))
+        # With one, a new page's first text goes before the backup's.
+        self._seed_page_row(
+            t, card_id=self._seed_card(t, shield_level="default"),
+            contact_ref=SEAT_PRIMARY)
+        wire = _FakeWire()
+        self._beat(machine, t, wire=wire)
+        self.assertEqual([ep for ep, _b, _r in wire.sent],
+                         [EP_PRIMARY, EP_BACKUP])
 
     def test_17_a_confirmed_handoff_texts_no_backup(self):
         """RED if `_escalate_one` does not ask `_handoff_confirmed`: the

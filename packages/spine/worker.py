@@ -3364,7 +3364,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # never the beat's; kept by nothing past this beat.
     judgment = []
 
-    def deliver_pages():
+    def deliver_pages(*, last_pass):
         if not judgment:
             budget_clock = (
                 getattr(send_budget, "clock", None)
@@ -3374,10 +3374,15 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             judgment.append(page_delivery.Judgment(
                 clock=clock,
                 stop=_stop_requested))
+        # A silent emergency page's text to its backup waits for the last
+        # pass: hanging in the first, it would hold back what the organs
+        # between them send and page.
+        judgment[0].last_pass = last_pass
         return page_delivery.beat(conn, tenant_id=tenant_id,
                                   wire=sms_adapter, now=now,
                                   judgment=judgment[0])
-    organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
+    organ("page_delivery", lambda: deliver_pages(last_pass=False),
+          merge=page_delivery.merge_passes)
     # ── serious-event mode auto-expiry (Phase 3 [P1], R2-4) ── BEFORE
     # understanding (so automation resumes cleanly on the exact expiry beat)
     # and BEFORE chain (so `degrade.exited` folds into `spine.events` on this
@@ -3509,7 +3514,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
     # the organ: `page_delivery.beat` reports the missing SMS seam itself.
     # Its first pass ran before the dispatch organ (PAGES FIRST, above).
-    organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
+    organ("page_delivery", lambda: deliver_pages(last_pass=True),
+          merge=page_delivery.merge_passes)
     # ── the member's code lane (#504 slice 1.1) ── LAST, after every notice and both page passes, and on a budget
     # of its own (`member_code_budget`, as `send_budget`): a code never holds back a person in harm's way.
     organ("member_code",
