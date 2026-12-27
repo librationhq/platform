@@ -48,8 +48,8 @@ class WorkerNoticeClock(unittest.TestCase):
             record_unsendable=DEFAULT,
             # Phase 3 [P1]: serious-event dispatch batch prioritization boundary
             prioritize_pending_dispatches=DEFAULT,
-            # a dead worker's claims and a refused one's turn, the same
-            return_expired_claims=DEFAULT, goes_last=DEFAULT))
+            # a dead worker's claims, the same
+            return_expired_claims=DEFAULT))
         for name, value in {
             "_arm_approved": 1, "_pending_items": [OUTBOX], "run_send": {"accepted": 1},
             "mark_ambiguous": 1, "reconcile_ambiguous": {"waiting": 1}, "release_deferred": [],

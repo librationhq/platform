@@ -425,12 +425,8 @@ class _SendLockStore:
                 self.writes.append("outbox:claimed->pending")
                 self.order.append("release outbox:pending")
                 self.rowcount = 1
-        elif sql.startswith("UPDATE spine.outbox o SET state = 'pending'"):
-            assert "o.lease_expires_at <=" in sql  # `return_expired_claims`: no lease has run out here
-        elif sql.startswith("SELECT count(*) FROM spine.outbox o WHERE") and "lease_expires_at" in sql:
-            self.rows = [(0,)]
-        elif sql.startswith("UPDATE spine.outbox o SET payload_ref = o.payload_ref || jsonb_build_object('tried_at'"):
-            self.rowcount = 1   # `goes_last`: a refused item's turn, which moves nothing
+        elif sql.startswith("SELECT o.outbox_id, EXISTS (") and "o.lease_expires_at <=" in sql:
+            self.rows = []      # `return_expired_claims`: no lease has run out here
         elif sql.startswith("INSERT INTO spine.outbox"):
             self.writes.append("outbox:armed")
             self.order.append("write outbox:armed")

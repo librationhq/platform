@@ -288,8 +288,6 @@ from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import (
     EpochStale,
-    OUTBOX_TURN,
-    goes_last,
     prioritize_pending_dispatches,
     return_expired_claims,
     verify_hold_epoch,
@@ -1166,7 +1164,7 @@ def _pending_items(conn, *, tenant_id: str) -> list:
             "  CASE n.urgency WHEN 'critical' THEN 0 "
             "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
             "    WHEN 'routine' THEN 3 ELSE 4 END ASC, "
-            f"  {OUTBOX_TURN}, o.outbox_id", (tenant_id,))
+            "  o.created_at, o.outbox_id", (tenant_id,))
         out = []
         for row in cur.fetchall():
             if len(row) >= 4:
@@ -1358,7 +1356,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # A DEAD WORKER'S CLAIMS, before the pending set is read, so that what
     # comes back is sent on this same beat.
     try:
-        returned, too_old = return_expired_claims(conn, tenant_id=tenant_id)
+        returned, left = return_expired_claims(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the return, never the sends
         if _is_fatal_world(conn, exc):
             raise
@@ -1366,7 +1364,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     else:
         lost_claims.update({
             **({"returned_claims": returned} if returned else {}),
-            **({"lost_claims_too_old": too_old} if too_old else {})})
+            **({"lost_claims_left": left} if left else {})})
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
     suppressed_dup_ids = {
@@ -1501,17 +1499,6 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         _record_release_entries(entries)
         return False
 
-    def _refused(outbox_id: str, **why) -> None:
-        refused.append({"outbox_id": outbox_id, **why})
-        refused_outbox_ids.append(outbox_id)
-        try:
-            goes_last(conn, tenant_id=tenant_id, outbox_id=outbox_id)
-        except Exception as exc:  # noqa: BLE001 — its turn, never the beat
-            if _is_fatal_world(conn, exc):
-                raise
-            log.warning("beat: the turn of outbox item %s is not written "
-                        "down: %s", outbox_id, type(exc).__name__)
-
     def _drive_pending_batch(batch_ids: list[str]) -> tuple[bool, set[str]]:
         nonlocal over_budget
         driven_nids: set[str] = set()
@@ -1532,12 +1519,15 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                 # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
                 # lost claim. It is a refusal to send, never an ending: the
                 # item is back on `pending` and the next beat re-validates it.
-                _refused(outbox_id, refused=str(exc))
+                refused.append({"outbox_id": outbox_id, "refused": str(exc)})
+                refused_outbox_ids.append(outbox_id)
                 continue
             except Exception as exc:  # noqa: BLE001 — one item, never the beat
                 if _is_fatal_world(conn, exc):
                     raise
-                _refused(outbox_id, error=f"{type(exc).__name__}: {exc}")
+                refused.append({"outbox_id": outbox_id,
+                                "error": f"{type(exc).__name__}: {exc}"})
+                refused_outbox_ids.append(outbox_id)
                 continue
             dispatched.append(out)
             if isinstance(out, dict) and isinstance(out.get("notice_id"), str):

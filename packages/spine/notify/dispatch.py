@@ -55,8 +55,8 @@ page list, never silently."*
     the head of every dispatch pass. Before that a claim whose worker died
     sat in `claimed` forever, and §5.6a is explicit that *"an indefinite
     visible hold is a drop with a dashboard entry, and this machine does not
-    take that trade for anyone."* One lost more than `CLAIM_TOO_OLD_HOURS`
-    ago is left as it is, and counted in the pass's report.
+    take that trade for anyone."* One that is too old, or that a later
+    notice has overtaken, is left as it is and counted in the pass's report.
   * **NO DEAD-LETTER.** `attempt_count` increments and ~~nothing ever
     writes `dead_letter` or `dead_lettered_at`~~ **nothing dead-letters a
     FAILING item (2026-09-26, ruling 118: the one writer of `dead_letter`
@@ -152,7 +152,6 @@ from packages.spine.notify.aggregate_cap import (
     _collect_members,
     _require_aware_utc,
     _require_exact_bool,
-    _safe_jsonb_timestamptz,
     _validate_lease_id,
     canonical_notice_id,
     check_windowed_aggregate_cap,
@@ -166,6 +165,7 @@ from packages.spine.notify.aggregate_cap import (
     should_stamp_aggregate_cap_hold,
     stamp_aggregate_cap_hold,
     stamp_notice_thaw,
+    _outbox_notice_uuid,
 )
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.statespec.model import NOTICE_TERMINAL
@@ -2526,53 +2526,64 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             (tenant_id, outbox_id, claimant))
 
 
-#: PROVISIONAL, all four (ruling 72). The 30 s are PS-5's lease grace. The
-#: 24 hours: a warning's words are about the day it was approved for, and a
-#: campus may hold claims lost long before this return was built.
+#: PROVISIONAL, all three (ruling 72). The 30 s are PS-5's lease grace. The
+#: 24 hours: a warning's words are about the day it was approved for.
 CLAIM_GRACE_SECONDS = 30
 CLAIM_GRACE_LONGEST_SECONDS = 300
 CLAIM_TOO_OLD_HOURS = 24
-TRIED_BEHIND_SECONDS = 60
 
-#: How often a claim of item `o` was lost and put back.
-_CLAIMS_LOST = (
-    "(CASE WHEN jsonb_typeof(o.payload_ref->'claims_lost') = 'number' "
-    "THEN (o.payload_ref->>'claims_lost')::numeric ELSE 0 END)")
-
-#: When the item was last refused or put back; none when that lies ahead (the
-#: clock was set back since).
-_TRIED_TEXT = _safe_jsonb_timestamptz("o.payload_ref->>'tried_at'")
-_TRIED_AT = f"(CASE WHEN {_TRIED_TEXT} <= now() THEN {_TRIED_TEXT} END)"
-
-#: An item's place among those of ITS OWN RANK: whoever was tried last goes
-#: last. It is the item's age or, once tried, `TRIED_BEHIND_SECONDS` after that,
-#: so that it is also behind one written down since. Nobody waits for good: a
-#: try moves an item, waiting does not.
-OUTBOX_TURN = (
-    f"GREATEST(o.created_at, "
-    f"{_TRIED_AT} + {TRIED_BEHIND_SECONDS} * interval '1 second')")
-
-
-def goes_last(conn, *, tenant_id: str, outbox_id: str) -> None:
-    """The item was refused and waits again: its equals go first now. Written
-    after the refusal and not before the try, so that a worker or a connection
-    lost in the item's checks costs it no place."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "UPDATE spine.outbox o SET payload_ref = o.payload_ref || "
-            "  jsonb_build_object('tried_at', clock_timestamp()) "
-            "WHERE o.tenant_id = %s AND o.outbox_id = %s "
-            "AND o.state = 'pending' "
-            "AND jsonb_typeof(o.payload_ref) = 'object'",
-            (tenant_id, outbox_id))
+#: A lost claim that is not sent any more, while its notice still stands
+#: approved: it is too old, or a text of ANY notice approved after it has gone
+#: out. That one may be its all-clear, and what stands last on a phone is what
+#: its owner acts on; whether the two are about one thing, no record says.
+#: A row that waits for its hour has told nobody yet, and nor has one that was
+#: withheld or has failed; one that is due goes out before this one could.
+#: A correction (`harm_correction`) speaks of the past and is owed whatever
+#: was said since; a notice that was withdrawn comes back, so that
+#: `lifecycle.complete_recalls` can end it.
+#:
+#: Asked on every pass while such a claim stands, so it reads the rail once
+#: (a notice approved later was also claimed later) and every other table by its
+#: key. `OFFSET 0` and `LIMIT 1` hold the planner to that: under row-level
+#: security a key still wrapped in its cast reaches no index, and joined freely
+#: it read every approval of a year (5,400 pages, not 350).
+_LEFT = f"""EXISTS (
+    SELECT 1 FROM (SELECT {_outbox_notice_uuid("o")} AS id OFFSET 0) k
+    CROSS JOIN LATERAL (
+        SELECT n.tenant_id, n.approval_id FROM spine.notices n
+        WHERE n.tenant_id = o.tenant_id AND n.notice_id = k.id
+          AND n.state = 'approved' AND n.harm_correction IS NOT TRUE LIMIT 1) n
+    JOIN spine.approvals a
+      ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+    WHERE o.lease_expires_at
+            < clock_timestamp() - make_interval(hours => %(old)s)
+       OR EXISTS (
+        SELECT 1 FROM (
+            SELECT {_outbox_notice_uuid("gone")} AS id FROM spine.outbox gone
+            WHERE gone.tenant_id = a.tenant_id
+              AND gone.side_effect_type = 'notice.dispatch'
+              AND gone.state IN ('executed', 'acknowledged')
+              AND gone.claimed_at >= a.approved_at OFFSET 0) g
+        CROSS JOIN LATERAL (
+            SELECT l.approval_id FROM spine.notices l
+            WHERE l.tenant_id = a.tenant_id AND l.notice_id = g.id LIMIT 1) l
+        CROSS JOIN LATERAL (
+            SELECT 1 FROM spine.approvals later
+            WHERE later.tenant_id = a.tenant_id
+              AND later.approval_id = l.approval_id
+              AND later.approved_at >= a.approved_at LIMIT 1) later
+        CROSS JOIN LATERAL (
+            SELECT 1 FROM spine.delivery_projections d
+            WHERE d.tenant_id = a.tenant_id AND d.notice_id = g.id
+              AND d.state NOT IN ('endpoint_suppressed', 'failed')
+              AND (d.state <> 'queued' OR d.deferred_until IS NULL
+                   OR d.deferred_until <= clock_timestamp()) LIMIT 1) d))"""
 
 
 def return_expired_claims(conn, *, tenant_id: str) -> tuple[list[str], int]:
     """§5.7: *"an expired claim returns to the queue"*. Puts back each notice
-    whose worker claimed it and has let its lease run out, last among its
-    equals. Returns their outbox ids, and how many claims were lost more than
-    `CLAIM_TOO_OLD_HOURS` ago: those are left as they are, for a person.
+    whose worker claimed it and has let its lease run out. Returns their outbox
+    ids, and how many lost claims are left as they are, for a person (`_LEFT`).
 
     **NOBODY IS TEXTED TWICE.** While an item is `claimed` nothing has left:
     `run_send` calls the provider only after `executed` has committed. An
@@ -2581,43 +2592,39 @@ def return_expired_claims(conn, *, tenant_id: str) -> tuple[list[str], int]:
     that is inside that transaction holds the row, which is skipped here and
     not waited for.
 
-    The wait after the lease doubles with each loss, up to
-    `CLAIM_GRACE_LONGEST_SECONDS`: an item that ends its worker each time
-    must not do so every minute and a half. A claim that was made AHEAD of
-    the clock comes back at once: the clock was set back since, and its lease
-    would stand for as long as the clock was wrong."""
+    The wait after the lease doubles with each time the item came back
+    (`attempt_count`), up to `CLAIM_GRACE_LONGEST_SECONDS`: an item that ends
+    its worker each time must not do so every minute and a half. A claim that
+    was made AHEAD of the clock comes back at once: the clock was set back
+    since, and its lease would stand for as long as the clock was wrong."""
+    which = {"t": tenant_id, "old": CLAIM_TOO_OLD_HOURS,
+             "grace": CLAIM_GRACE_SECONDS,
+             "longest": CLAIM_GRACE_LONGEST_SECONDS}
+    lost = ("o.tenant_id = %(t)s AND o.state = 'claimed' "
+            "AND o.side_effect_type = 'notice.dispatch' "
+            "AND (o.claimed_at > clock_timestamp() + "
+            "       make_interval(secs => %(grace)s) "
+            "  OR o.lease_expires_at <= clock_timestamp() - "
+            "       make_interval(secs => {}))")
+    waited = ("LEAST(%(longest)s, %(grace)s * "
+              "power(2, LEAST(o.attempt_count, 10)))::float8")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            f"UPDATE spine.outbox o SET {_BACK_TO_PENDING}, "
-            "  payload_ref = o.payload_ref || jsonb_build_object("
-            f"    'claims_lost', {_CLAIMS_LOST} + 1, "
-            "     'tried_at', clock_timestamp()) "
-            # `ANY(ARRAY(...))`, not `IN`: the rail is read once, not twice.
-            "WHERE o.tenant_id = %(t)s AND o.outbox_id = ANY(ARRAY("
-            "  SELECT o.outbox_id FROM spine.outbox o "
-            "  WHERE o.tenant_id = %(t)s AND o.state = 'claimed' "
-            "    AND o.side_effect_type = 'notice.dispatch' "
-            "    AND (o.claimed_at > clock_timestamp() + "
-            "           make_interval(secs => %(grace)s) "
-            "      OR o.lease_expires_at >= clock_timestamp() - "
-            "           make_interval(hours => %(old)s) "
-            "         AND o.lease_expires_at <= clock_timestamp() - "
-            "           make_interval(secs => LEAST(%(longest)s, %(grace)s * "
-            f"            power(2, LEAST({_CLAIMS_LOST}, 10)))::float8)) "
-            "  FOR UPDATE SKIP LOCKED)) "
-            "RETURNING o.outbox_id::text",
-            {"t": tenant_id, "grace": CLAIM_GRACE_SECONDS,
-             "longest": CLAIM_GRACE_LONGEST_SECONDS,
-             "old": CLAIM_TOO_OLD_HOURS})
-        returned = sorted(row[0] for row in cur.fetchall())
-        cur.execute(
-            "SELECT count(*) FROM spine.outbox o "
-            "WHERE o.tenant_id = %s AND o.state = 'claimed' "
-            "AND o.side_effect_type = 'notice.dispatch' "
-            "AND o.lease_expires_at < clock_timestamp() - "
-            "  make_interval(hours => %s)", (tenant_id, CLAIM_TOO_OLD_HOURS))
-        return returned, cur.fetchone()[0]
+        # The one read of the whole rail; nearly always it finds nothing.
+        cur.execute(f"SELECT o.outbox_id, {_LEFT} FROM spine.outbox o "
+                    f"WHERE {lost.format('%(grace)s')}", which)
+        rows = cur.fetchall()
+        which["ids"] = [outbox_id for outbox_id, left in rows if not left]
+        if which["ids"]:
+            cur.execute(
+                f"UPDATE spine.outbox o SET {_BACK_TO_PENDING} "
+                "WHERE o.tenant_id = %(t)s AND o.outbox_id = ANY(ARRAY("
+                "  SELECT o.outbox_id FROM spine.outbox o "
+                "  WHERE o.outbox_id = ANY(%(ids)s) "
+                f"   AND {lost.format(waited)} FOR UPDATE SKIP LOCKED)) "
+                "RETURNING o.outbox_id::text", which)
+            which["ids"] = sorted(row[0] for row in cur.fetchall())
+        return which["ids"], sum(left for _, left in rows)
 
 
 def verify_epoch_on_cursor(

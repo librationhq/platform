@@ -3,12 +3,12 @@
 A worker claims an approved notice, and only later, in one transaction, marks it executed and writes a row per person;
 the provider is called after that. A worker that died in between left the notice `claimed`, and nobody was told. The
 ways the return of such a claim can go wrong are the witnesses here: it never comes back; it is taken from a worker
-that still lives; a person is texted twice; a warning of weeks ago goes out; what comes back, or is refused on every
-beat, goes before its equals, or loses its place to a lower rank; the cost grows with the notices sent before.
+that still lives; a person is texted twice; a warning of weeks ago goes out; a warning goes out after its own
+all-clear; the cost grows with the notices sent before.
 
 Every beat is `worker.beat` or its dispatch organ, on the shipped role (`spine_app`, row-level security on). A worker's
-death is its connection cut at the server between the claim and the mint. Time passes by moving the lease and the last
-try back, or on the test database's own clock; nothing sleeps. Fictional data only.
+death is its connection cut at the server between the claim and the mint. Time passes by moving the lease back, or on
+the test database's own clock; nothing sleeps. Fictional data only.
 """
 import os
 import pathlib
@@ -16,7 +16,6 @@ import sys
 import threading
 import unittest
 import uuid
-from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -26,10 +25,8 @@ from psycopg.conninfo import make_conninfo  # noqa: E402
 from psycopg.types.json import Jsonb  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
-from packages.spine.notify import dispatch as dispatch_mod  # noqa: E402
 from packages.spine.notify import lifecycle  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
-from packages.spine.notify import serious_event as se  # noqa: E402
 from packages.spine.notify.dispatch import (  # noqa: E402
     EpochStale, claim_for_send, prepare_proceed_to_wire)
 from packages.spine.tests import db_util  # noqa: E402
@@ -87,34 +84,16 @@ class ClaimsComeBack(ww._Wired):
             "WHERE tenant_id = %s AND payload_ref->>'notice_id' = %s", (T1, notice)).fetchone()
 
     def lease_over_for(self, seconds):
-        """Every claim's lease ran out `seconds` ago, and its try began with it. Set anew before each look, so that a
-        slow machine adds only the time between two statements."""
+        """Every claim's lease ran out `seconds` ago. Set anew before each look, so that a slow machine adds only the
+        time between two statements."""
         self.conn.execute(
             "UPDATE spine.outbox SET claimed_at = clock_timestamp() - make_interval(secs => %s), "
             "lease_expires_at = clock_timestamp() - make_interval(secs => %s) WHERE state = 'claimed'",
             (LEASE + seconds, seconds))
-        self.tried_before(LEASE + seconds)
-
-    def tried_before(self, seconds):
-        """Every last try began `seconds` ago."""
-        self.conn.execute(
-            "UPDATE spine.outbox SET payload_ref = payload_ref || jsonb_build_object('tried_at', clock_timestamp() - "
-            "make_interval(secs => %s)) WHERE state IN ('pending', 'claimed') AND payload_ref ? 'tried_at'", (seconds,))
 
     def older(self, notice, minutes):
         self.conn.execute("UPDATE spine.outbox SET created_at = now() - make_interval(mins => %s) "
                           "WHERE payload_ref->>'notice_id' = %s", (minutes, notice))
-
-    def cap(self, people):
-        """The most people one signature reaches: a notice to more is refused before it is claimed."""
-        self.conn.execute("UPDATE spine.send_policy SET value = %s WHERE policy_key = 'blast_radius_cap'",
-                          (Jsonb({"cap": people, "window_seconds": 86400}),))
-
-    def noon(self):
-        """It is noon on this campus: quiet hours are not the matter."""
-        offset = 12 - datetime.now(timezone.utc).hour
-        self.conn.execute("UPDATE spine.tenants SET timezone = %s WHERE tenant_id = %s",
-                          (f"Etc/GMT{-offset:+d}" if offset else "UTC", T1))
 
     def run_beat(self, conn, wire, name, **kw):
         return worker.beat(conn, tenant_id=T1, adapter=wire, now=wc.NOW, claimant=name, **kw)
@@ -132,17 +111,6 @@ class ClaimsComeBack(ww._Wired):
                 self.assertRaises(psycopg.OperationalError):
             self.run_beat(conn, wire, name)
         self.assertEqual(self.item(notice)[1:3], ("claimed", name))
-
-    def serious_event(self):
-        se.activate_serious_event_mode(self.conn, tenant_id=T1, actor_ref=wc.SEAT, reason="a fictional storm",
-                                       now=datetime.now(timezone.utc) - timedelta(minutes=1), ttl_minutes=60)
-
-    def scheduled(self):
-        """The rail's order as the dispatch organ meets it, with the mode's own order where it applies."""
-        batch = worker.prioritize_pending_dispatches(self.conn, tenant_id=T1, now=datetime.now(timezone.utc))
-        if batch.mode_applied:
-            return [it.outbox_id for it in batch.scheduled]
-        return [row[0] for row in worker._pending_items(self.conn, tenant_id=T1)]
 
     # ── it comes back, and nobody is texted twice ────────────────────
     def test_a_worker_that_DIES_after_its_claim_leaves_a_notice_the_next_worker_sends_ONCE(self):
@@ -248,166 +216,104 @@ class ClaimsComeBack(ww._Wired):
         successor = self.worker_connection()
         for returned in ([self.item(later)[0]], None):
             out = self.run_beat(successor, wire, "successor")
-            self.assertEqual((out["dispatch"].get("returned_claims"), out["dispatch"]["lost_claims_too_old"]), (returned, 1))
+            self.assertEqual([out["dispatch"].get(key) for key in ("returned_claims", "lost_claims_left")], [returned, 1])
             with self.assertLogs(worker.log, "INFO") as logs:
                 worker._log_beat(out)
-            self.assertEqual(sum('"lost_claims_too_old": 1' in line for line in logs.output), 1, logs.output)
+            self.assertEqual(sum('"lost_claims_left": 1' in line for line in logs.output), 1, logs.output)
         self.assertEqual(wire.sent, phones)
         self.assertEqual(self.item(weeks)[1], "claimed")
 
-    def test_a_notice_WITHDRAWN_after_its_worker_died_is_not_texted(self):
-        notice, _ = self.notice("tom")
+    def test_a_warning_whose_ALL_CLEAR_has_gone_out_meanwhile_is_left_and_COUNTED(self):
+        """The worker dies with "shelter now" claimed. "It is over" is approved and goes out while the wait of the lost
+        one still runs. What stands last on a phone is what its owner acts on.
+
+        First red, with every lost claim put back: the warning arrived last."""
+        warning, phones = self.notice("ada", "bea")
         wire = ww.Scripted()
-        self.die_on(notice, wire)
-        r = self.client.post(f"/api/console/notices/{notice}/withdraw", json={"reason": "it was never sent"})
-        self.assertEqual(r.status_code, 200, r.text)
+        self.die_on(warning, wire)
+        over, _ = self.approved({self.letters(n): {"endpoint": p} for n, p in zip(("cal", "dov"), phones)})
+        conn = self.worker_connection()
+        self.assertNotIn("lost_claims_left", self.run_beat(conn, wire, "next")["dispatch"], "its worker may still live")
+        self.assertEqual((self.item(over)[1], sorted(wire.sent)), ("executed", phones))
+        for _ in range(3):
+            self.lease_over_for(LONGEST + 1)
+            out = self.run_beat(conn, wire, "next")["dispatch"]
+            self.assertEqual([out.get(key) for key in ("returned_claims", "lost_claims_left")], [None, 1])
+        self.assertEqual((self.item(warning)[1], sorted(wire.sent)), ("claimed", phones))
+
+    def test_a_later_notice_that_still_WAITS_does_not_hold_it_back_and_goes_after_it(self):
+        warning, phones = self.notice("ada")
+        wire = ww.Scripted()
+        self.die_on(warning, wire)
+        over, _ = self.approved({self.letters("cal"): {"endpoint": phones[0]}})
         self.lease_over_for(GRACE + 1)
-        self.run_beat(self.worker_connection(), wire, "survivor")
-        lifecycle.complete_recalls(self.conn, tenant_id=T1)
-        self.assertEqual((self.item(notice)[1], wire.sent), ("dead_letter", []))
+        with mock.patch.object(wire, "send", side_effect=wire.send) as sent:
+            self.run_beat(self.worker_connection(), wire, "next")
+        rows = dict(self.conn.execute("SELECT delivery_id::text, notice_id::text FROM spine.delivery_projections"))
+        self.assertEqual([rows[c.kwargs["client_ref"]] for c in sent.call_args_list], [warning, over])
 
-    # ── its place: last among its equals, never behind a lower rank ──
-    def test_what_comes_back_goes_AFTER_its_equals_and_before_a_lower_rank(self):
-        """The notice ends every worker that claims it. When it comes back, an equal one approved since is told first,
-        on that same beat; the routine one waits for one beat more. In the rail's own order and in a serious event's.
-
-        First red, with the claim put back in its old place: the equal one's person was not told."""
-        for mode in (False, True):
-            with self.subTest(serious_event=mode):
-                self.setUp()
-                self.noon()
-                if mode:
-                    self.serious_event()
-                deadly, _ = self.notice("flo", urgency="urgent")
-                wire = ww.Scripted()
-                self.die_on(deadly, wire)
-                _, equal = self.notice("gus", urgency="urgent")
-                _, routine = self.notice("ivy", urgency="routine")
-                self.lease_over_for(GRACE + 1)
-                self.die_on(deadly, wire)
-                self.assertEqual(wire.sent, equal)
-                self.run_beat(self.worker_connection(), wire, "next")
-                self.assertEqual(wire.sent, equal + routine)
-
-    def test_a_connection_DROPPED_in_a_notices_checks_costs_it_no_place(self):
-        """Under the day's cap of people, its equal behind it could take what it needs. So nothing is written before
-        the checks are over, and the order is the one before."""
-        notice, _ = self.notice("ada")
-        first = self.armed_item(notice)
-        self.older(notice, 5)
-        second = self.armed("bea")[0]
-        real = dispatch_mod.current_epoch
-
-        def cut(c, **kw):
-            self.conn.execute("SELECT pg_terminate_backend(%s, 5000)", (c.info.backend_pid,))
-            return real(c, **kw)
-        with mock.patch.object(dispatch_mod, "current_epoch", cut), self.assertRaises(psycopg.OperationalError):
-            self.run_beat(self.worker_connection(), ww.Scripted(), "w")
-        self.assertEqual(self.scheduled(), [first, second])
-
-    def test_a_notice_the_fence_REFUSES_goes_behind_a_younger_one_and_has_its_turn_again(self):
-        """Its audience is over the cap, so nothing is ever claimed. In the rail's own order and in a serious event's.
-
-        First red: six refusals, nothing written down, and the refused notice still first."""
-        for mode in (False, True):
-            with self.subTest(serious_event=mode):
-                self.setUp()
-                if mode:
-                    self.serious_event()
-                old, its_people = self.notice("abe", "bob", "cyn")
-                self.cap(2)
-                worker._arm_approved(self.conn, tenant_id=T1)
-                self.older(old, 90)
-                conn, wire = self.worker_connection(), ww.Scripted()
-                for _ in range(4):
-                    out = self.run_beat(conn, wire, "w")["dispatch"]
-                    self.assertEqual([r["outbox_id"] for r in out["refused"]], [self.item(old)[0]], out)
-                self.assertEqual(self.item(old)[3], 0, "the harm-risk page counts these: a refusal must not raise it")
-                young, _ = self.notice("dan")
-                worker._arm_approved(self.conn, tenant_id=T1)
-                self.assertEqual(self.scheduled(), [self.item(young)[0], self.item(old)[0]])
-                self.tried_before(40 * 60)
-                self.assertEqual(self.scheduled(), [self.item(old)[0], self.item(young)[0]], "never its turn again")
-                self.cap(150)
-                out = self.run_beat(conn, wire, "w")["dispatch"]
-                self.assertEqual(sorted(p for p in wire.sent if p in its_people), its_people, out)
-
-    def test_a_REFUSED_urgent_notice_stays_before_a_waiting_routine_one(self):
-        """The turn never crosses a rank; and the refused one does not keep the other from its people. (The on-call is
-        texted too: an urgent notice to more people than the cap allows is a page of its own, as before.)"""
-        for mode in (False, True):
-            with self.subTest(serious_event=mode):
-                self.setUp()
-                self.noon()
-                if mode:
-                    self.serious_event()
-                urgent, _ = self.notice("abe", "bob", "cyn", urgency="urgent")
-                self.cap(2)
-                worker._arm_approved(self.conn, tenant_id=T1)
-                conn, wire = self.worker_connection(), ww.Scripted()
-                for _ in range(3):
-                    self.assertEqual(len(self.run_beat(conn, wire, "w")["dispatch"]["refused"]), 1)
-                routine, phones = self.notice("dan", urgency="routine")
-                worker._arm_approved(self.conn, tenant_id=T1)
-                self.older(routine, 90)
-                self.assertEqual(self.scheduled(), [self.item(urgent)[0], self.item(routine)[0]])
-                self.run_beat(conn, wire, "w")
-                self.assertEqual([p for p in wire.sent if p != wc.EP_ONCALL], phones)
-
-    def test_in_a_serious_event_a_REFUSED_critical_notice_keeps_its_place_before_a_younger_URGENT_one(self):
-        """The mode's own order goes by age across the ranks. A turn that crossed them would let the urgent one take the
-        day's cap of people first. Two critical ones take turns between them, in the two places they have.
-
-        First red, with the turn in the place of the age: the urgent one came first."""
-        self.serious_event()
-        self.cap(2)
-        notice, _ = self.notice("abe", "bob", "cyn", urgency="critical")
-        refused = self.armed_item(notice)
-        self.older(notice, 5)
-        self.run_beat(self.worker_connection(), ww.Scripted(), "w")
-        urgent = self.armed("dan", urgency="urgent")[0]
-        self.assertEqual(self.scheduled(), [refused, urgent])
-        critical = self.armed("eli", urgency="critical")[0]
-        self.assertEqual(self.scheduled(), [critical, urgent, refused])
-
-    def test_in_a_serious_event_a_REFUSED_notice_trades_places_with_none_of_ANOTHER_zone(self):
-        """The mode counts its ordinary places for each zone. Traded with a younger equal of the south, the northern
-        notice's place would be behind the northern routine one, which could take the last one of the north.
-
-        First red, with the zones left out: the southern one first, the refused one last."""
-        self.serious_event()
-        north, _ = self.notice("abe", urgency="elevated")
-        routine, _ = self.notice("dan", urgency="routine")
-        south, _ = self.notice("eli", urgency="elevated")
-        worker._arm_approved(self.conn, tenant_id=T1)
-        for minutes, notice in ((9, north), (6, routine), (3, south)):
-            self.older(notice, minutes)
-        dispatch_mod.goes_last(self.conn, tenant_id=T1, outbox_id=self.item(north)[0])
-        batch = se.order_pending_outbox_items(
-            self.conn, tenant_id=T1, now=datetime.now(timezone.utc), ordinary_max_per_beat=3,
-            notice_zones={north: "north", routine: "north", south: "south"})
-        self.assertEqual([it.notice_id for it in batch.scheduled], [north, routine, south])
-
-    def test_a_claim_or_a_try_from_a_clock_that_stood_AHEAD_does_not_hold_for_as_long_as_the_clock_was_wrong(self):
-        """The database's clock stood a day ahead when a worker claimed one notice and died, and when another was
-        refused; it was then set right.
-
-        First red: the claim had 23 h 55 min still to wait."""
-        (notice, phones), (tried, _) = self.notice("xia"), self.notice("yun")
-        outbox, other = self.armed_item(notice), self.armed_item(tried)
-        self.older(tried, 5)
-        app = self.worker_connection()
-        db_util.step_clock(86400, self.conn, app)
-        self.addCleanup(db_util.reset_clock)
-        claim_for_send(app, tenant_id=T1, outbox_id=outbox, claimant="gone", lease_seconds=LEASE)
-        dispatch_mod.goes_last(app, tenant_id=T1, outbox_id=other)
-        db_util.step_clock(-86400, self.conn, app)
-        young = self.armed("zoe")[0]
-        self.assertEqual(self.scheduled(), [other, young])
+    def test_an_EARLIER_notice_that_goes_out_meanwhile_does_not_hold_it_back(self):
+        """Only a later word can have taken it back. First red, with the order of approval not asked: the lost one's
+        people were never told."""
+        earlier, first = self.notice("eli")
+        lost, second = self.notice("fay")
         wire = ww.Scripted()
-        out = worker._dispatch(app, tenant_id=T1, adapter=wire, claimant="successor")
-        self.assertEqual(out.get("returned_claims"), [outbox])
-        self.assertEqual([p for p in wire.sent if p in phones], phones)
+        worker._arm_approved(self.conn, tenant_id=T1)
+        self.older(earlier, -1)                     # it waits behind the lost one, though it was approved before it
+        self.die_on(lost, wire)
+        self.run_beat(self.worker_connection(), wire, "next")
+        self.assertEqual((self.item(lost)[1], wire.sent), ("claimed", first))
+        self.lease_over_for(GRACE + 1)
+        self.run_beat(self.worker_connection(), wire, "next")
+        self.assertEqual(wire.sent, first + second)
+
+    def test_a_later_notice_that_told_NOBODY_does_not_hold_it_back_and_one_that_is_DUE_does(self):
+        """Its rows were withheld, have failed, or wait for their hour. One that is due goes out before the lost one."""
+        lost, phones = self.notice("ada")
+        self.die_on(lost, ww.Scripted())
+        over, _ = self.approved({self.letters("cal"): {"endpoint": phones[0]}})
+        conn = self.worker_connection()
+        self.run_beat(conn, ww.Scripted(), "next")
+        self.lease_over_for(GRACE + 1)
+        # The table's own guard allows no such move; this campus ends with the test.
+        self.conn.execute("ALTER TABLE spine.delivery_projections DISABLE TRIGGER delivery_moves_are_lawful")
+        for state, hour, comes in (("endpoint_suppressed", None, True), ("failed", None, True), ("queued", "1 hour", True),
+                                   ("queued", None, False), ("queued", "-1 second", False), ("dispatched", None, False)):
+            with self.subTest(state=state, hour=hour):
+                self.conn.execute("UPDATE spine.delivery_projections SET state = %s, deferred_until = now() + %s::interval "
+                                  "WHERE notice_id = %s", (state, hour, over))
+                with conn.transaction(force_rollback=True):
+                    self.assertEqual(worker.return_expired_claims(conn, tenant_id=T1),
+                                     ([self.item(lost)[0]], 0) if comes else ([], 1))
+
+    def test_a_CORRECTION_comes_back_however_late_and_whatever_was_said_since(self):
+        """It tells people that an earlier notice misled them. No later text makes that untrue, and it cannot be drafted
+        a second time."""
+        lost, phones = self.notice("ada")
+        self.die_on(lost, ww.Scripted())
+        self.approved({self.letters("cal"): {"endpoint": phones[0]}})
+        conn = self.worker_connection()
+        self.run_beat(conn, ww.Scripted(), "next")
+        self.lease_over_for(2 * 86400)
+        self.assertEqual(worker.return_expired_claims(conn, tenant_id=T1), ([], 1))
+        self.conn.execute("SET session_replication_role = replica")
+        self.conn.execute("UPDATE spine.notices SET harm_correction = true WHERE notice_id = %s", (lost,))
+        self.conn.execute("RESET session_replication_role")
+        self.assertEqual(worker.return_expired_claims(conn, tenant_id=T1), ([self.item(lost)[0]], 0))
+
+    def test_a_notice_WITHDRAWN_after_its_worker_died_is_not_texted_and_its_recall_ENDS_however_late(self):
+        """First red, for the day-old one: it stayed claimed, counted on every pass, and no act ended it."""
+        for lost_for in (GRACE + 1, 2 * 86400):
+            with self.subTest(lost_for=lost_for):
+                notice, _ = self.notice("tom")
+                wire = ww.Scripted()
+                self.die_on(notice, wire)
+                r = self.client.post(f"/api/console/notices/{notice}/withdraw", json={"reason": "it was never sent"})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.lease_over_for(lost_for)
+                out = self.run_beat(self.worker_connection(), wire, "survivor")["dispatch"]
+                lifecycle.complete_recalls(self.conn, tenant_id=T1)
+                self.assertEqual((self.item(notice)[1], wire.sent, out.get("lost_claims_left")), ("dead_letter", [], None))
 
     # ── what it costs ────────────────────────────────────────────────
     def test_the_return_touches_ONE_row_and_runs_as_many_statements_after_1000_notices_as_after_10(self):
@@ -435,14 +341,10 @@ class ClaimsComeBack(ww._Wired):
             self.assertEqual(dict(self.conn.execute(rows).fetchall()), after, "an idle beat wrote a row")
         self.assertEqual(counts[0], counts[1])
 
-    def test_only_a_notices_claim_comes_back_and_one_odd_row_stops_nobody(self):
-        """The rail carries other side effects, whose leases are not this worker's; and a count that is no number
-        is read as none."""
+    def test_only_a_notices_claim_comes_back(self):
+        """The rail carries other side effects, whose leases are not this worker's."""
         outbox, _ = self.armed("max")
         claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox, claimant="gone", lease_seconds=LEASE)
-        self.conn.execute(
-            "UPDATE spine.outbox SET payload_ref = payload_ref || '{\"claims_lost\": \"many\"}' WHERE outbox_id = %s",
-            (outbox,))
         push = self.conn.execute(
             "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref, state, claimant, claimed_at, "
             "lease_expires_at, claimed_epoch) VALUES (%s, 'workorder.push', '{}', 'claimed', 'someone', now(), now(), "
