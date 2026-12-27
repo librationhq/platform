@@ -343,9 +343,11 @@ class _Witness:
                         "tenant_id = %s", (T1,))
             return cur.fetchone()[0] is True
 
-    def _page(self, token):
+    def _page(self, token, *, approval_withheld=False):
         """`GET /n/{token}` with no session, checked whole (W6, the
-        structure, the headers) for every state this module serves."""
+        structure, the headers) for every state this module serves.
+        `approval_withheld`: the notice's approval could not be read or
+        verified, so its page has no approval line."""
         self.client.cookies.clear()
         r = self.client.get(f"/n/{token}")
         self.assertEqual(r.status_code, 200, r.text)
@@ -421,7 +423,9 @@ class _Witness:
         # owns the notice, who approved it, until when it holds, the fetch
         # line and 911. Without this a withheld page that dropped the first
         # three passed every test in the tree (the reviewer's round two).
-        self.assertEqual([p for p in place if p >= 3], [3, 4, 5, 6, 7],
+        self.assertEqual([p for p in place if p >= 3],
+                         [3, 5, 6, 7] if approval_withheld
+                         else [3, 4, 5, 6, 7],
                          "the page lost one of its own lines")
         self.assertNotIn("color", r.text.lower(),
                          "information carried by colour")
@@ -1037,7 +1041,7 @@ class SealRefused(_Witness, unittest.TestCase):
                                  "the drive refused it")
                 token, delivery = rows[OKAFOR][0], rows[OKAFOR][1]
                 with self.assertLogs(APP_LOG, "ERROR") as logged:
-                    r, page = self._page(token)
+                    r, page = self._page(token, approval_withheld=True)
                 self._withheld(r, page, CANNOT)
                 [line] = [m for m in logged.output if notice in m]
                 self.assertIn(f"({cls})", line,

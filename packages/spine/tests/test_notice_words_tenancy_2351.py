@@ -498,6 +498,9 @@ class NoticeWordsTenancyContract(unittest.TestCase):
         self.assertIn("911", resp.text)
         self.assertNotIn("<blockquote", resp.text)
         self.assertNotIn("DRAFT", resp.text)
+        # The approval on the row is neither shown nor denied.
+        self.assertIn("<p>Owner: Campus Ops.</p>"
+                      "<p>This notice was valid until ", resp.text)
         self.assertEqual(len(logged.records), 1, logged.output)
         self.assertIn(delivery_id, logged.records[0].getMessage())
         self.assertIn("(read)", logged.records[0].getMessage())
