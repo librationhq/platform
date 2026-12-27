@@ -2527,7 +2527,10 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
 
 
 #: PROVISIONAL, all three (ruling 72). The 30 s are PS-5's lease grace. The
-#: 24 hours: a warning's words are about the day it was approved for.
+#: 24 hours: a lost notice comes back only while its loss is younger than that,
+#: and from the second return on only while its approval is, too. The approval
+#: alone would refuse one that a freeze had held for longer; the loss alone
+#: would never end for one that is lost again and again.
 CLAIM_GRACE_SECONDS = 30
 CLAIM_GRACE_LONGEST_SECONDS = 300
 CLAIM_TOO_OLD_HOURS = 24
@@ -2538,8 +2541,9 @@ CLAIM_TOO_OLD_HOURS = 24
 #: its owner acts on; whether the two are about one thing, no record says.
 #: A row that waits for its hour has told nobody yet, and nor has one that was
 #: withheld or has failed; one that is due goes out before this one could.
-#: A correction (`harm_correction`) speaks of the past and is owed whatever
-#: was said since; a notice that was withdrawn comes back, so that
+#: A correction (`harm_correction`) is no exception: its words name neither the
+#: notice it corrects nor the time, so after a newer instruction it reads as if
+#: that one were wrong. A notice that was withdrawn comes back, so that
 #: `lifecycle.complete_recalls` can end it.
 #:
 #: Asked on every pass while such a claim stands, so it reads the rail once
@@ -2552,11 +2556,13 @@ _LEFT = f"""EXISTS (
     CROSS JOIN LATERAL (
         SELECT n.tenant_id, n.approval_id FROM spine.notices n
         WHERE n.tenant_id = o.tenant_id AND n.notice_id = k.id
-          AND n.state = 'approved' AND n.harm_correction IS NOT TRUE LIMIT 1) n
+          AND n.state = 'approved' LIMIT 1) n
     JOIN spine.approvals a
       ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
     WHERE o.lease_expires_at
             < clock_timestamp() - make_interval(hours => %(old)s)
+       OR (o.attempt_count > 0 AND a.approved_at
+            < clock_timestamp() - make_interval(hours => %(old)s))
        OR EXISTS (
         SELECT 1 FROM (
             SELECT {_outbox_notice_uuid("gone")} AS id FROM spine.outbox gone

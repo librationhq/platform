@@ -40,6 +40,12 @@ GRACE = 30        # PS-5's
 LONGEST = 300     # the longest wait after a lease
 
 
+def told(wire):
+    """The residents' phones it called, in order. The on-call's is left out: a page for a notice that stays behind is
+    another change's, and right."""
+    return [phone for phone in wire.sent if phone != wc.EP_ONCALL]
+
+
 class _Counting(psycopg.Cursor):
     """Every statement this connection runs, for the guard on growth."""
 
@@ -97,6 +103,11 @@ class ClaimsComeBack(ww._Wired):
 
     def run_beat(self, conn, wire, name, **kw):
         return worker.beat(conn, tenant_id=T1, adapter=wire, now=wc.NOW, claimant=name, **kw)
+
+    def console(self, path, **body):
+        wc.sign_in(self.client)
+        r = self.client.post("/api/console" + path, json=body)
+        self.assertEqual(r.status_code, 200, r.text)
 
     def die_on(self, notice, wire):
         """One beat of a new worker, whose connection is cut after it claimed `notice` and before it minted a row."""
@@ -199,29 +210,124 @@ class ClaimsComeBack(ww._Wired):
             self.fail("the claim never came back")
         self.assertEqual([wait() for _ in range(9)], [30, 60, 120, 240, 300, 300, 300, 300, 300])
 
-    def test_a_claim_lost_more_than_a_DAY_ago_is_left_and_the_log_COUNTS_it_and_one_of_yesterday_goes_out(self):
-        """Its words are of the day it was approved for. First red, on the change that returned every claim: a warning
-        of three weeks ago went out on the first beat of the new worker."""
-        wire, day = ww.Scripted(), 86400
-        lost = []
-        for name, seconds in (("hal", day + 60), ("ida", day - 60)):
-            lost.append(self.notice(name))
-            notice = lost[-1][0]
-            self.die_on(notice, wire)
-            self.conn.execute(
-                "UPDATE spine.outbox SET claimed_at = clock_timestamp() - make_interval(secs => %s), "
-                "lease_expires_at = clock_timestamp() - make_interval(secs => %s) WHERE outbox_id = %s",
-                (LEASE + seconds, seconds, self.item(notice)[0]))
-        (weeks, _), (later, phones) = lost
-        successor = self.worker_connection()
-        for returned in ([self.item(later)[0]], None):
+    def test_one_lost_AGAIN_AND_AGAIN_is_left_once_its_APPROVAL_is_a_day_old_and_the_log_COUNTS_it(self):
+        """Its words are of the day it was approved for. First red, with the day counted from the last loss: it came
+        back every time, and ended a worker each time, for ever."""
+        outbox, _ = self.armed("hal")
+        self.addCleanup(db_util.reset_clock)
+        came_back = []
+        for _ in range(25):
+            claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox, claimant="gone", lease_seconds=LEASE)
+            db_util.step_clock(3600, self.conn)
+            came_back.append(worker.return_expired_claims(self.conn, tenant_id=T1))
+            if came_back[-1] != ([outbox], 0):
+                break
+        self.assertEqual(came_back, [([outbox], 0)] * 23 + [([], 1)])
+        successor, wire = self.worker_connection(), ww.Scripted()
+        for _ in range(2):
             out = self.run_beat(successor, wire, "successor")
-            self.assertEqual([out["dispatch"].get(key) for key in ("returned_claims", "lost_claims_left")], [returned, 1])
+            self.assertEqual([out["dispatch"].get(key) for key in ("returned_claims", "lost_claims_left")], [None, 1])
             with self.assertLogs(worker.log, "INFO") as logs:
                 worker._log_beat(out)
             self.assertEqual(sum('"lost_claims_left": 1' in line for line in logs.output), 1, logs.output)
-        self.assertEqual(wire.sent, phones)
-        self.assertEqual(self.item(weeks)[1], "claimed")
+        self.assertEqual(told(wire), [])
+
+    def test_one_lost_a_SECOND_time_twenty_three_hours_after_its_approval_still_comes_back(self):
+        notice, phones = self.notice("ida")
+        self.addCleanup(db_util.reset_clock)
+        wire = ww.Scripted()
+        self.die_on(notice, wire)
+        db_util.step_clock(LEASE + GRACE + 1, self.conn)
+        self.assertEqual(worker.return_expired_claims(self.conn, tenant_id=T1), ([self.item(notice)[0]], 0))
+        db_util.step_clock(23 * 3600, self.conn)
+        self.die_on(notice, wire)
+        db_util.step_clock(LEASE + 2 * GRACE + 1, self.conn)
+        self.run_beat(self.worker_connection(), wire, "successor")
+        self.assertEqual(told(wire), phones)
+
+    # ── what counts as a return: only a claim that was lost, or refused after it was made ──
+    def frozen(self):
+        self.console("/send-posture/freeze", reason="a fictional stop")
+
+    def lifted(self):
+        self.console("/send-posture/freeze/lift", reason="go on", freeze_episode=self.conn.execute(
+            "SELECT episode_id::text FROM spine.send_freeze_episodes ORDER BY episode_seq DESC LIMIT 1").fetchone()[0])
+
+    def limit(self, people):
+        self.conn.execute("UPDATE spine.send_policy SET value = %s, version = version + 1 "
+                          "WHERE policy_key = 'blast_radius_cap'", (Jsonb({"cap": people, "window_seconds": 86400}),))
+
+    def held(self, notice, wire, returns=0):
+        """Five passes in 25 hours, none of which sends it or counts as a return."""
+        before = len(told(wire))
+        for _ in range(5):
+            db_util.step_clock(5 * 3600, self.conn)
+            self.run_beat(self.worker_connection(), wire, "w")
+            self.assertEqual(self.item(notice)[1:], ("pending", None, returns))
+        self.assertEqual(len(told(wire)), before)
+
+    def lost_once(self, notice, wire):
+        """What the next worker's pass says and sends, after one worker died on it."""
+        self.die_on(notice, wire)
+        before = len(told(wire))
+        db_util.step_clock(LEASE + 2 * GRACE + 1, self.conn)
+        out = self.run_beat(self.worker_connection(), wire, "successor")["dispatch"]
+        return out.get("lost_claims_left"), sorted(told(wire)[before:])
+
+    def test_one_that_a_FREEZE_held_for_more_than_a_day_and_that_is_lost_only_then_comes_back(self):
+        """First red, with the day counted from the approval alone: it was never sent, while the ones that had waited
+        as long beside it went out."""
+        notice, phones = self.notice("ida")
+        self.addCleanup(db_util.reset_clock)
+        wire = ww.Scripted()
+        self.frozen()
+        self.held(notice, wire)
+        self.lifted()
+        self.assertEqual(self.lost_once(notice, wire), (None, phones))
+
+    def test_one_that_waited_through_an_OUTAGE_of_sixty_hours_and_is_lost_only_then_comes_back(self):
+        notice, phones = self.notice("ida")
+        self.addCleanup(db_util.reset_clock)
+        db_util.step_clock(60 * 3600, self.conn)
+        self.assertEqual(self.lost_once(notice, ww.Scripted()), (None, phones))
+
+    def test_one_that_waited_for_a_SECOND_SIGNATURE_for_more_than_a_day_comes_back_too(self):
+        notice, phones = self.notice("ida", "joe")
+        self.addCleanup(db_util.reset_clock)
+        wire = ww.Scripted()
+        self.limit(1)
+        self.held(notice, wire)
+        self.limit(50)
+        self.assertEqual(self.lost_once(notice, wire), (None, phones))
+
+    def test_one_that_the_DAYS_LIMIT_holds_does_not_count_as_returned(self):
+        """Each notice is under the limit alone; the people of the first one leave no room for the second. Such a one is
+        not freed by the day passing, only by a second approval, so what is shown here is the count."""
+        wire = ww.Scripted()
+        self.addCleanup(db_util.reset_clock)
+        self.limit(3)
+        first, _ = self.notice("ada", "bea")
+        self.run_beat(self.worker_connection(), wire, "w")
+        self.assertEqual((self.item(first)[1], len(told(wire))), ("executed", 2))
+        notice, _ = self.notice("ida", "joe")
+        self.assertIn("rolling-window", str(self.run_beat(self.worker_connection(), wire, "w")["dispatch"]["refused"]))
+        self.held(notice, wire)
+
+    def test_a_freeze_BETWEEN_the_claim_and_the_sending_counts_ONCE_and_costs_the_try_after_a_day(self):
+        """A limit, named: the count does not tell this refusal from a loss, so its first loss is taken for the second."""
+        notice, _ = self.notice("ida")
+        self.addCleanup(db_util.reset_clock)
+        wire, real = ww.Scripted(), send_mod.prepare_proceed_to_wire
+
+        def freeze_first(c, **kw):
+            self.frozen()
+            return real(c, **kw)
+        with mock.patch.object(send_mod, "prepare_proceed_to_wire", freeze_first):
+            self.run_beat(self.worker_connection(), wire, "w")
+        self.assertEqual(self.item(notice)[1:], ("pending", None, 1))
+        self.held(notice, wire, returns=1)
+        self.lifted()
+        self.assertEqual(self.lost_once(notice, wire), (1, []))
 
     def test_a_warning_whose_ALL_CLEAR_has_gone_out_meanwhile_is_left_and_COUNTED(self):
         """The worker dies with "shelter now" claimed. "It is over" is approved and goes out while the wait of the lost
@@ -233,13 +339,14 @@ class ClaimsComeBack(ww._Wired):
         self.die_on(warning, wire)
         over, _ = self.approved({self.letters(n): {"endpoint": p} for n, p in zip(("cal", "dov"), phones)})
         conn = self.worker_connection()
-        self.assertNotIn("lost_claims_left", self.run_beat(conn, wire, "next")["dispatch"], "its worker may still live")
-        self.assertEqual((self.item(over)[1], sorted(wire.sent)), ("executed", phones))
+        for _ in range(2):          # the second looks when the all-clear is out and the lost one's lease still runs
+            self.assertNotIn("lost_claims_left", self.run_beat(conn, wire, "next")["dispatch"], "its worker may still live")
+        self.assertEqual((self.item(over)[1], sorted(told(wire))), ("executed", phones))
         for _ in range(3):
             self.lease_over_for(LONGEST + 1)
             out = self.run_beat(conn, wire, "next")["dispatch"]
             self.assertEqual([out.get(key) for key in ("returned_claims", "lost_claims_left")], [None, 1])
-        self.assertEqual((self.item(warning)[1], sorted(wire.sent)), ("claimed", phones))
+        self.assertEqual((self.item(warning)[1], sorted(told(wire))), ("claimed", phones))
 
     def test_a_later_notice_that_still_WAITS_does_not_hold_it_back_and_goes_after_it(self):
         warning, phones = self.notice("ada")
@@ -262,10 +369,10 @@ class ClaimsComeBack(ww._Wired):
         self.older(earlier, -1)                     # it waits behind the lost one, though it was approved before it
         self.die_on(lost, wire)
         self.run_beat(self.worker_connection(), wire, "next")
-        self.assertEqual((self.item(lost)[1], wire.sent), ("claimed", first))
+        self.assertEqual((self.item(lost)[1], told(wire)), ("claimed", first))
         self.lease_over_for(GRACE + 1)
         self.run_beat(self.worker_connection(), wire, "next")
-        self.assertEqual(wire.sent, first + second)
+        self.assertEqual(told(wire), first + second)
 
     def test_a_later_notice_that_told_NOBODY_does_not_hold_it_back_and_one_that_is_DUE_does(self):
         """Its rows were withheld, have failed, or wait for their hour. One that is due goes out before the lost one."""
@@ -286,23 +393,35 @@ class ClaimsComeBack(ww._Wired):
                     self.assertEqual(worker.return_expired_claims(conn, tenant_id=T1),
                                      ([self.item(lost)[0]], 0) if comes else ([], 1))
 
-    def test_a_CORRECTION_comes_back_however_late_and_whatever_was_said_since(self):
-        """It tells people that an earlier notice misled them. No later text makes that untrue, and it cannot be drafted
-        a second time."""
+    def a_lost_correction(self, wire):
         lost, phones = self.notice("ada")
-        self.die_on(lost, ww.Scripted())
-        self.approved({self.letters("cal"): {"endpoint": phones[0]}})
-        conn = self.worker_connection()
-        self.run_beat(conn, ww.Scripted(), "next")
-        self.lease_over_for(2 * 86400)
-        self.assertEqual(worker.return_expired_claims(conn, tenant_id=T1), ([], 1))
+        self.die_on(lost, wire)
         self.conn.execute("SET session_replication_role = replica")
         self.conn.execute("UPDATE spine.notices SET harm_correction = true WHERE notice_id = %s", (lost,))
         self.conn.execute("RESET session_replication_role")
-        self.assertEqual(worker.return_expired_claims(conn, tenant_id=T1), ([self.item(lost)[0]], 0))
+        return lost, phones
+
+    def test_a_lost_CORRECTION_comes_back_when_nothing_newer_was_said(self):
+        lost, _ = self.a_lost_correction(ww.Scripted())
+        self.lease_over_for(GRACE + 1)
+        self.assertEqual(worker.return_expired_claims(self.worker_connection(), tenant_id=T1), ([self.item(lost)[0]], 0))
+
+    def test_a_lost_CORRECTION_that_a_newer_text_has_overtaken_is_left_for_a_person(self):
+        """It says "we told you something wrong" and not what. After a newer instruction it would read as if that one
+        were wrong."""
+        wire = ww.Scripted()
+        lost, phones = self.a_lost_correction(wire)
+        self.approved({self.letters("cal"): {"endpoint": phones[0]}})
+        conn = self.worker_connection()
+        self.run_beat(conn, wire, "next")
+        self.assertEqual(told(wire), phones)
+        self.lease_over_for(GRACE + 1)
+        self.assertEqual(worker.return_expired_claims(conn, tenant_id=T1), ([], 1))
+        self.assertEqual(self.item(lost)[1], "claimed")
 
     def test_a_notice_WITHDRAWN_after_its_worker_died_is_not_texted_and_its_recall_ENDS_however_late(self):
         """First red, for the day-old one: it stayed claimed, counted on every pass, and no act ended it."""
+        self.addCleanup(db_util.reset_clock)
         for lost_for in (GRACE + 1, 2 * 86400):
             with self.subTest(lost_for=lost_for):
                 notice, _ = self.notice("tom")
@@ -310,10 +429,10 @@ class ClaimsComeBack(ww._Wired):
                 self.die_on(notice, wire)
                 r = self.client.post(f"/api/console/notices/{notice}/withdraw", json={"reason": "it was never sent"})
                 self.assertEqual(r.status_code, 200, r.text)
-                self.lease_over_for(lost_for)
+                db_util.step_clock(LEASE + lost_for, self.conn)
                 out = self.run_beat(self.worker_connection(), wire, "survivor")["dispatch"]
                 lifecycle.complete_recalls(self.conn, tenant_id=T1)
-                self.assertEqual((self.item(notice)[1], wire.sent, out.get("lost_claims_left")), ("dead_letter", [], None))
+                self.assertEqual((self.item(notice)[1], told(wire), out.get("lost_claims_left")), ("dead_letter", [], None))
 
     # ── what it costs ────────────────────────────────────────────────
     def test_the_return_touches_ONE_row_and_runs_as_many_statements_after_1000_notices_as_after_10(self):
