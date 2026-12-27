@@ -415,20 +415,21 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
         send_clock = _validate_exact_clock(send_clock, label="send_clock")
     stamp = "%(clock)s" if send_clock is not None else "now()"
     since, read_attempts = observed_attempt or (None, None)
-    handoff_legs = ""
+    freeze_legs = handoff_legs = ""
     if to == "sending":
-        handoff_legs = (
+        freeze_legs = (
             " AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
             "FROM spine.send_policy p "
             "WHERE p.policy_key = 'global_send_freeze'), true) "
             "AND NOT COALESCE((SELECT f.frozen "
             "FROM spine.tenant_send_freeze f "
-            "WHERE f.tenant_id = %(t)s), false)"
-            # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the parent
-            # lock taken below, the row moves to `sending` only while its own
-            # notice has not ended and its expiry has not reached the
-            # database's clock, so a notice the sweeper ended hands nothing
-            # more to a wire.
+            "WHERE f.tenant_id = %(t)s), false)")
+        # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the parent
+        # lock taken below, the row moves to `sending` only while its own
+        # notice has not ended and its expiry has not reached the
+        # database's clock, so a notice the sweeper ended hands nothing
+        # more to a wire.
+        handoff_legs = freeze_legs + (
             " AND notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
             "spine.notices n WHERE n.tenant_id = %(t)s "
             "AND n.notice_id = %(n)s AND " + NOTICE_OPEN_FOR_HANDOFF + ")")
