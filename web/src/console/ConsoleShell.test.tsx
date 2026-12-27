@@ -822,7 +822,7 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   it.each([
     ['stop', 'held to the end, is sent once with the words she held on', pointer, null, 1],
     ['stop', 'by Space, held to the end, is sent once with the words she held on', space, null, 1],
-    // Safari reports the disabled button's loss of focus; Chromium does not
+    // in Safari the disabled button's loss of focus reaches React, in Chromium not
     ['stop', 'by Space, its focus lost with it, held to the end, is sent once', space, (btn) => fireEvent.blur(btn), 1],
     ['stop', 'let go early, by pointer, is not sent', pointer, (btn) => fireEvent.pointerUp(btn), 0],
     // the browser sends a key's release to the body once the button is disabled
@@ -832,6 +832,7 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     ['stop', 'its button gone, let go early, is not sent', pointer, () => fireEvent.pointerUp(document.body), 0, 'frozen meanwhile'],
     ['stop', 'its button gone, the touch cancelled, is not sent', pointer, () => fireEvent.pointerCancel(document.body), 0, 'frozen meanwhile'],
     ['stop', 'its button gone, by Space, let go early, is not sent', space, () => fireEvent.keyUp(document.body, { key: ' ' }), 0, 'frozen meanwhile'],
+    ['stop', 'its button gone, by Space, Command down and no release, is not sent', space, () => fireEvent.keyDown(document.body, { key: 'Meta' }), 0, 'frozen meanwhile'],
   ] as [string, string, (btn: Element) => void, ((btn: Element) => void) | null, number, string?][],
   )('a re-read that empties the box mid-hold: a %s, %s',
      async (kind, _name, press, letGo, sent, gone) => {
@@ -930,8 +931,11 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     ['Command then comes up and Space, still down, repeats: no hold starts',
       (btn: Element) => fireEvent.keyDown(btn, { key: ' ', metaKey: true }),
       (btn: Element) => { fireEvent.keyUp(btn, { key: 'Meta' }); fireEvent.keyDown(btn, { key: ' ', repeat: true }) }, 0],
-    ['Shift, Control and Option are already down when Space is pressed: the hold starts',
+    ['a plain space is pressed with Shift, Control and Option down: the hold starts',
       (btn: Element) => fireEvent.keyDown(btn, { key: ' ', shiftKey: true, ctrlKey: true, altKey: true }), () => {}, 1],
+    ['Space refused under Command and let go under a finger\'s hold: that hold goes on',
+      (btn: Element) => { fireEvent.keyDown(btn, { key: ' ', metaKey: true }); pointer(btn) },
+      (btn: Element) => fireEvent.keyUp(btn, { key: ' ' }), 1],
     // macOS then gives the release a no-break space for its character
     ['Space is let go with Option down: the hold ends', space,
       (btn: Element) => fireEvent.keyUp(btn, { key: '\u00a0', code: 'Space', altKey: true }), 0],
