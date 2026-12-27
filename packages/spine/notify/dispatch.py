@@ -52,12 +52,12 @@ the queue, a repeatedly-failing item dead-letters VISIBLY on the §8.1
 page list, never silently."*
 
   * **AN EXPIRED CLAIM RETURNS (2026-12-25): `return_expired_claims`**, at
-    the head of every dispatch pass, until it has cost five workers. Before
-    that a claim whose worker died sat in `claimed` forever, and §5.6a is
-    explicit that *"an indefinite visible hold is a drop with a dashboard
-    entry, and this machine does not take that trade for anyone."* The end
-    after five is that trade, for one notice instead of a campus's worker:
-    the page for it is part of the dead-letter below.
+    the head of every dispatch pass, for as long as the notice is approved.
+    Before that a claim whose worker died sat in `claimed` forever, and
+    §5.6a is explicit that *"an indefinite visible hold is a drop with a
+    dashboard entry, and this machine does not take that trade for anyone."*
+    A notice that ends its worker each time is tried on, last in the pass
+    and minutes apart; the page for it is part of the dead-letter below.
   * **NO DEAD-LETTER.** `attempt_count` increments and ~~nothing ever
     writes `dead_letter` or `dead_lettered_at`~~ **nothing dead-letters a
     FAILING item (2026-09-26, ruling 118: the one writer of `dead_letter`
@@ -151,7 +151,6 @@ from packages.spine.notify.aggregate_cap import (
     _SNAPSHOT_UUID,
     _canonical_uuid,
     _collect_members,
-    _outbox_notice_uuid,
     _require_aware_utc,
     _require_exact_bool,
     _safe_jsonb_timestamptz,
@@ -2528,21 +2527,19 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             (tenant_id, outbox_id, claimant))
 
 
-#: PROVISIONAL, all five (ruling 72). The 30 s and the count of 3 are PS-5's
-#: lease grace and count; the longest wait, the five workers and the minute
-#: behind are not yet registered (the register of provisional settings is the
-#: founder's).
+#: PROVISIONAL, all four (ruling 72). The 30 s and the count of 3 are PS-5's
+#: lease grace and count; the longest wait and the minute behind are not yet
+#: registered (the register of provisional settings is the founder's).
 CLAIM_GRACE_SECONDS = 30
 CLAIM_GRACE_LONGEST_SECONDS = 300
 CLAIMS_LOST_BEFORE_LAST = 3
-CLAIMS_LOST_AT_MOST = 5
 TRIED_BEHIND_SECONDS = 60
 
-#: How many tries of item `o` were begun and never ended: the workers that
-#: ended on it. `begin_try` adds one BEFORE the item's own checks, so a death
-#: in them counts too; `end_try` takes the count away when the worker comes
-#: back from a refusal. (A sent item keeps the one of its last try; nobody
-#: reads it there.) What is no number reads as 0.
+#: How many workers began a try of item `o` and never ended it. `begin_try`
+#: adds one BEFORE the item's own checks, so a death in them counts too;
+#: `end_try` takes the count away when the worker comes back from a refusal.
+#: (A sent item keeps the one of its last try; nobody reads it there.) What is
+#: no number reads as 0.
 CLAIMS_LOST = (
     "(CASE WHEN jsonb_typeof(o.payload_ref->'claims_lost') = 'number' "
     "THEN LEAST(GREATEST((o.payload_ref->>'claims_lost')::numeric, 0), 1000) "
@@ -2567,33 +2564,54 @@ _LOST_WAIT = (
     "10)))::double precision)")
 
 #: A `pending` item that is not tried now: it has ended several workers and
-#: the last a moment ago, or it has ended `CLAIMS_LOST_AT_MOST` under the
-#: approval its notice `n` still has.
+#: the last a moment ago. It is tried again once the wait is over, always.
 OUTBOX_RESTS = (
     f"COALESCE({CLAIMS_LOST} >= {CLAIMS_LOST_BEFORE_LAST} "
-    f"AND ({_TRIED_AT} > now() - {_LOST_WAIT} "
-    f"     OR ({CLAIMS_LOST} >= {CLAIMS_LOST_AT_MOST} AND "
-    "         o.payload_ref->>'tried_under' = n.approval_id::text)), false)")
+    f"AND {_TRIED_AT} > now() - {_LOST_WAIT}, false)")
+
+#: The item was set aside by a beat whose database session is gone: that beat
+#: ended before its last act. While the session lives, its worker comes to the
+#: item itself, be it another worker or this one in the same beat. An age would
+#: not do: a beat has no longest duration. A session is its number and its
+#: start, because the server gives the number out again; a role sees the start
+#: of its own login's sessions only (the worker logs in as `spine_app`), and
+#: where it is hidden the number stands alone.
+_SESSION = ("a.pid::text || ' ' || "
+            "COALESCE(extract(epoch FROM a.backend_start)::text, '')")
+OUTBOX_PASSED_OVER = (
+    "(o.payload_ref ? 'set_aside' AND NOT EXISTS ("
+    "SELECT 1 FROM pg_stat_activity a "
+    f"WHERE {_SESSION} = o.payload_ref->>'set_aside'))")
 
 
-def begin_try(conn, *, tenant_id: str, outbox_id: str) -> None:
+def begin_try(conn, *, tenant_id: str, outbox_id: str, claimant: str) -> None:
     """The item's try is written down BEFORE its checks run, in a statement
     of its own: a refusal that never reaches the claim costs its turn too, and
     a worker that ends in the checks is counted. `attempt_count` follows the
     count of lost workers, so that the harm-risk page's own count sees them;
-    a refusal alone does not raise it here."""
+    a refusal alone does not raise it here.
+
+    **A DROPPED CONNECTION IS NO LOST WORKER.** If the last try that never
+    ended was this same `claimant`'s, it lives, so it is not counted again.
+    `twice` then turns with each such try: the beat tries the item in its rank
+    after one drop and as its last act after the next, by turns, because the
+    item itself may be what ends the connection."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "UPDATE spine.outbox o SET "
             f"attempt_count = GREATEST(o.attempt_count, {CLAIMS_LOST}::int), "
             "payload_ref = (o.payload_ref - 'set_aside') || jsonb_build_object("
-            f"  'claims_lost', {CLAIMS_LOST} + 1, "
+            f"  'claims_lost', {CLAIMS_LOST} + "
+            "     (o.payload_ref->>'tried_by' IS DISTINCT FROM %(me)s)::int, "
+            "  'tried_by', %(me)s::text, "
+            "  'twice', o.payload_ref->>'tried_by' IS NOT DISTINCT FROM %(me)s "
+            "     AND o.payload_ref->'twice' IS DISTINCT FROM 'true'::jsonb, "
             "  'tried_at', clock_timestamp()) "
-            "WHERE o.tenant_id = %s AND o.outbox_id = %s "
+            "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "
             "AND o.state = 'pending' "
             "AND jsonb_typeof(o.payload_ref) = 'object'",
-            (tenant_id, outbox_id))
+            {"me": claimant, "t": tenant_id, "o": outbox_id})
 
 
 def end_try(conn, *, tenant_id: str, outbox_id: str) -> None:
@@ -2603,7 +2621,7 @@ def end_try(conn, *, tenant_id: str, outbox_id: str) -> None:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "UPDATE spine.outbox o SET "
-            "payload_ref = o.payload_ref - 'claims_lost' "
+            "payload_ref = o.payload_ref - 'claims_lost' - 'tried_by' - 'twice' "
             "WHERE o.tenant_id = %s AND o.outbox_id = %s "
             "AND o.state = 'pending' "
             "AND jsonb_typeof(o.payload_ref) = 'object'",
@@ -2611,19 +2629,16 @@ def end_try(conn, *, tenant_id: str, outbox_id: str) -> None:
 
 
 def set_aside(conn, *, tenant_id: str, outbox_ids: list[str]) -> None:
-    """These items are left for the beat's last act. Written on the row, so
-    that the next beat knows of an item whose beat never came to it; and with
-    the approval they are tried under, which is what the end after
-    `CLAIMS_LOST_AT_MOST` workers holds for."""
+    """These items are left for the beat's last act. Written on the row with
+    this beat's own session, so that the next beat knows of an item whose beat
+    ended before it came to it (`OUTBOX_PASSED_OVER`)."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "UPDATE spine.outbox o SET "
             "payload_ref = o.payload_ref || jsonb_build_object("
-            "  'set_aside', true, "
-            "  'tried_under', (SELECT n.approval_id FROM spine.notices n "
-            "     WHERE n.tenant_id = o.tenant_id "
-            f"      AND n.notice_id = {_outbox_notice_uuid('o')})) "
+            f"  'set_aside', (SELECT {_SESSION} FROM pg_stat_activity a "
+            "                WHERE a.pid = pg_backend_pid())) "
             "WHERE o.tenant_id = %s AND o.outbox_id = ANY(%s::uuid[]) "
             "AND o.state = 'pending'",
             (tenant_id, outbox_ids))
@@ -2647,12 +2662,8 @@ def return_expired_claims(conn, *, tenant_id: str) -> list[str]:
     the clock comes back at once: the clock was set back since, and its lease
     would stand for as long as the clock was wrong.
 
-    **AND IT ENDS.** A notice that has cost `CLAIMS_LOST_AT_MOST` workers
-    stays `claimed`, as every lost claim did before this return: one notice
-    must not stop a campus's worker for ever. The worker's log names it
-    before that last try (`worker._dispatch`). A person has the way
-    out: once the approval it was claimed under no longer stands, the claim
-    comes back, so a withdrawal completes and a fresh signature is tried."""
+    **AND IT NEVER ENDS.** However many workers a notice has cost, its claim
+    comes back: an approved notice is not given up."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -2665,11 +2676,6 @@ def return_expired_claims(conn, *, tenant_id: str) -> list[str]:
             f"    AND (o.lease_expires_at <= clock_timestamp() - {_LOST_WAIT} "
             "         OR o.claimed_at > clock_timestamp() + "
             f"           {CLAIM_GRACE_SECONDS} * interval '1 second') "
-            f"    AND ({CLAIMS_LOST} < {CLAIMS_LOST_AT_MOST} OR NOT EXISTS ("
-            "      SELECT 1 FROM spine.notices n WHERE n.tenant_id = %(t)s "
-            f"      AND n.notice_id = {_outbox_notice_uuid('o')} "
-            "      AND n.approval_id::text = "
-            "        o.claimed_epoch->'approval'->>'approval_id')) "
             "  FOR UPDATE SKIP LOCKED)) "
             "RETURNING o.outbox_id::text",
             {"t": tenant_id})

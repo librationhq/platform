@@ -3,8 +3,8 @@
 A worker claims an approved notice, and only later, in one transaction, marks it executed and writes a row per person;
 the provider is called after that. A worker that died in between left the notice `claimed`, and nobody was told. The
 ways the return of such a claim can go wrong are the witnesses here: it never comes back; it is taken from a worker
-that still lives; a person is texted twice; the notice that costs a worker each time holds the others back, or ends
-workers for ever, or is itself never tried; a notice refused on every beat holds the others back, or loses its place for
+that still lives; a person is texted twice; the notice that costs a worker each time holds the others back, or is itself
+given up; a dropped connection is taken for a dead worker; a notice refused on every beat holds the others back, or loses its place for
 good; the cost grows with the notices sent before.
 
 Every beat is `worker.beat` or its dispatch organ, on the shipped role (`spine_app`, row-level security on). A worker's
@@ -43,7 +43,6 @@ T1 = wc.T1
 LEASE = 60        # `run_send`'s
 GRACE = 30        # PS-5's
 LONGEST = 300     # the longest wait after a lease
-AT_MOST = 5       # the workers one notice may cost
 
 
 class _Counting(psycopg.Cursor):
@@ -123,9 +122,9 @@ class ClaimsComeBack(ww._Wired):
         return self.conn.execute("SELECT payload_ref->%s FROM spine.outbox WHERE payload_ref->>'notice_id' = %s",
                                  (key, notice)).fetchone()[0]
 
-    def die_in_the_checks_of(self, notice, wire, beats):
-        """So many beats, each of a worker whose connection is cut in the checks of `notice`, before the claim is
-        written. Returns how many of them ended."""
+    def die_in_the_checks_of(self, notice, wire, beats, name=None):
+        """So many beats, each cut off in the checks of `notice`, before the claim is written: of a new worker each time,
+        or all of the one living worker `name`. Returns how many were cut off."""
         ended, real = 0, dispatch_mod.current_epoch
 
         def cut(c, **kw):
@@ -133,9 +132,9 @@ class ClaimsComeBack(ww._Wired):
                 self.conn.execute("SELECT pg_terminate_backend(%s, 5000)", (c.info.backend_pid,))
             return real(c, **kw)
         with mock.patch.object(dispatch_mod, "current_epoch", cut):
-            for k in range(beats):
+            for _ in range(beats):
                 try:
-                    self.run_beat(self.worker_connection(), wire, f"w{k}")
+                    self.run_beat(self.worker_connection(), wire, name or f"w{uuid.uuid4()}")
                 except psycopg.OperationalError:
                     ended += 1
         return ended
@@ -143,9 +142,9 @@ class ClaimsComeBack(ww._Wired):
     def run_beat(self, conn, wire, name, **kw):
         return worker.beat(conn, tenant_id=T1, adapter=wire, now=wc.NOW, claimant=name, **kw)
 
-    def die_on(self, notice, wire, name="worker-that-dies"):
-        """One beat of a worker whose connection is cut after it claimed `notice` and before it minted a row."""
-        conn = self.worker_connection()
+    def die_on(self, notice, wire):
+        """One beat of a new worker, whose connection is cut after it claimed `notice` and before it minted a row."""
+        conn, name = self.worker_connection(), f"w{uuid.uuid4()}"
         real = send_mod.prepare_proceed_to_wire
 
         def cut(c, **kw):
@@ -334,105 +333,169 @@ class ClaimsComeBack(ww._Wired):
         self.assertEqual(self.conn.execute("SELECT state, claimant FROM spine.outbox WHERE outbox_id = %s",
                                            (second,)).fetchone(), ("pending", None))
 
-    def test_each_loss_doubles_the_wait_and_the_FIFTH_claim_stays(self):
-        """So a notice that ends every worker ends five in all, minutes apart, and not one every minute and a half for
-        ever; and its lease stands over long enough to be noticed."""
+    def test_each_loss_doubles_the_wait_up_to_FIVE_minutes_and_the_claim_comes_back_EVERY_time(self):
+        """So a notice that ends every worker ends one every few minutes, not one every minute and a half; and it is
+        never given up."""
         outbox, _ = self.armed("hal")
 
         def wait():
-            dispatch_mod.begin_try(self.conn, tenant_id=T1, outbox_id=outbox)
+            dispatch_mod.begin_try(self.conn, tenant_id=T1, outbox_id=outbox, claimant=f"w{uuid.uuid4()}")
             claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox, claimant="gone", lease_seconds=LEASE)
-            for waited in (*range(0, 2 * LONGEST, 15), 10 ** 7):
+            for waited in range(0, 2 * LONGEST, 15):
                 self.lease_over_for(waited)
                 if worker.return_expired_claims(self.conn, tenant_id=T1):
                     return waited
-        self.assertEqual([wait() for _ in range(AT_MOST)], [30, 60, 120, 240, None])
+        self.assertEqual([wait() for _ in range(9)], [30, 60, 120, 240, 300, 300, 300, 300, 300])
 
-    def test_a_notice_that_has_cost_FIVE_workers_stops_nobody_any_more_and_a_person_can_still_end_it(self):
-        """It stays `claimed`, as every lost claim did before, and the log said so before the last try. The other
-        notices go out. A withdrawal frees the claim, so the recall completes."""
-        deadly, its_people = self.notice("sal")
-        outbox, wire = self.armed_item(deadly), ww.Scripted()
-        self.lost(outbox, AT_MOST - 1)
-        with self.assertLogs(worker.log, "WARNING") as logs:
-            self.die_on(deadly, wire)
-        said = [r.getMessage() for r in logs.records if outbox in r.getMessage()]
-        self.assertEqual(len(said), 1, logs.output)
-        self.assertIn("ended 4 workers", said[0])
-        self.assertIn("its people are not told, until somebody withdraws", said[0])
-        self.lease_over_for(10 ** 7)
-        _, others_people = self.notice("tom")
-        survivor = self.worker_connection()
-        out = self.run_beat(survivor, wire, "survivor")["dispatch"]
-        self.assertEqual([k for k in ("returned_claims", "held_back") if k in out], [], out)
-        self.assertEqual(self.item(deadly)[1:3], ("claimed", "worker-that-dies"))
-        self.assertEqual(wire.sent, others_people)
+    def test_a_notice_that_has_cost_FORTY_workers_is_still_tried_and_its_people_are_told(self):
+        """An approved notice is never given up. The log names it and names no way out that does not exist: the console
+        refuses to sign an approved notice again. A withdrawal still ends it.
 
-        r = self.client.post(f"/api/console/notices/{deadly}/withdraw", json={"reason": "it was never sent"})
-        self.assertEqual(r.status_code, 200, r.text)
-        out = self.run_beat(survivor, wire, "survivor")["dispatch"]
-        self.assertEqual(out["returned_claims"], [outbox])
-        self.assertEqual(lifecycle.complete_recalls(self.conn, tenant_id=T1), 1)
-        self.assertEqual(self.item(deadly)[1], "dead_letter")
-        self.assertEqual([p for p in wire.sent if p in its_people], [])
-
-    def test_a_FRESH_signature_gives_the_stopped_notice_one_more_try(self):
-        """The five were lost under the old approval. The new one is tried last, and once: a sixth loss stays again."""
-        notice, phones = self.notice("uma")
+        First red: after five it was not tried any more, and only a new signature was to bring it back."""
+        for claimed in (False, True):
+            with self.subTest(ends="after the claim" if claimed else "in the checks"):
+                notice, phones = self.notice("sal")
+                outbox, wire = self.armed_item(notice), ww.Scripted()
+                self.lost(outbox, 39)
+                if claimed:
+                    self.die_on(notice, wire)
+                else:
+                    self.assertEqual(self.die_in_the_checks_of(notice, wire, 1), 1)
+                self.lease_over_for(LONGEST + 1)
+                self.tried_before(LONGEST + 1)
+                with self.assertLogs(worker.log, "WARNING") as logs:
+                    out = self.run_beat(self.worker_connection(), wire, "survivor")["dispatch"]
+                self.assertEqual(out["held_back"], {outbox: 40}, out)
+                self.assertEqual([p for p in wire.sent if p in phones], phones)
+                self.assertEqual([r.getMessage() for r in logs.records if outbox in r.getMessage()],
+                                 [f"beat: outbox item {outbox} has ended 40 workers and is tried last"])
+        notice, _ = self.notice("tom")
         outbox, wire = self.armed_item(notice), ww.Scripted()
-
-        def sign_again():
-            """The second look returns it to the seat (`reassess.py`'s own write), and a person signs it."""
-            self.conn.execute("UPDATE spine.notices SET state = 'pending_approval', approval_id = NULL "
-                              "WHERE notice_id = %s", (notice,))
-            wc.approve(self.client, notice)
-        self.lost(outbox, AT_MOST - 1)
+        self.lost(outbox, 39)
         self.die_on(notice, wire)
-        for _ in range(2):
-            self.lease_over_for(LONGEST + 1)
-            self.assertEqual(worker.return_expired_claims(self.conn, tenant_id=T1), [])
-            sign_again()
-            self.die_on(notice, wire)
+        r = self.client.post(f"/api/console/notices/{notice}/withdraw", json={"reason": "it was never sent"})
+        self.assertEqual(r.status_code, 200, r.text)
         self.lease_over_for(LONGEST + 1)
-        sign_again()
-        out = self.run_beat(self.worker_connection(), wire, "survivor")["dispatch"]
-        self.assertEqual(out["held_back"], {outbox: AT_MOST + 2}, out)
-        self.assertEqual(wire.sent, phones)
+        self.run_beat(self.worker_connection(), wire, "survivor")
+        lifecycle.complete_recalls(self.conn, tenant_id=T1)
+        self.assertEqual((self.item(notice)[1], wire.sent), ("dead_letter", []))
 
     def test_a_notice_that_ends_its_worker_IN_THE_CHECKS_before_its_claim_holds_up_nobody_else(self):
         """The checks read the campus's history, so a worker can end there too, and nothing was written yet. The
-        younger notice of the same rank goes out on the second worker; the third death is followed by a wait, the
-        fourth and fifth come as the last act, and then it is not tried again until a person signs anew.
+        younger notice of the same rank goes out on the second worker; the third death is followed by a wait, and from
+        then on it is the last act, once in a wait, for as long as it ends its worker; and then it goes out.
 
         First red: 12 of 12 workers ended and the younger notice never went out."""
         deadly, its_people = self.notice("oz")
-        other, phones = self.notice("pam")
+        _, phones = self.notice("pam")
         worker._arm_approved(self.conn, tenant_id=T1)
         self.older(deadly, 5)
         wire = ww.Scripted()
         self.assertEqual(self.die_in_the_checks_of(deadly, wire, 2), 2)
         self.assertEqual([p for p in wire.sent if p in phones], phones)
         self.assertEqual(self.die_in_the_checks_of(deadly, wire, 3), 1, "no wait after the third")
-        ended, last = 0, []
         for _ in range(4):
             self.tried_before(LONGEST + 1)
-            with self.assertLogs(worker.log, "WARNING") as logs:
-                worker.log.warning("a line, so that assertLogs has one")
-                ended += (died := self.die_in_the_checks_of(deadly, wire, 1))
-            named = [r.getMessage() for r in logs.records if self.item(deadly)[0] in r.getMessage()]
-            self.assertEqual(len(named), died, named)
-            last = named or last
-        self.assertEqual(ended, AT_MOST - 3)
-        self.assertIn("ended 4 workers and is tried last. If it ends this one too it is not tried again", last[0])
-        self.assertEqual(self.item(deadly)[1:], ("pending", None, 4), "the harm-risk page counts three tries and more")
-        self.run_beat(self.worker_connection(), wire, "survivor")
+            _, others = self.notice("quinn")
+            before = self.mark()
+            self.assertEqual(self.die_in_the_checks_of(deadly, wire, 3), 1, "more than one worker in one wait")
+            self.assertEqual([p for p in wire.sent if p in others], others)
+            self.assertNotEqual(self.mark(), before)
+        self.assertEqual(self.item(deadly)[1:], ("pending", None, 6), "the harm-risk page counts three tries and more")
         self.assertEqual([p for p in wire.sent if p in its_people], [])
-        self.conn.execute("UPDATE spine.notices SET state = 'pending_approval', approval_id = NULL "
-                          "WHERE notice_id = %s", (deadly,))
-        wc.approve(self.client, deadly)
+        self.tried_before(LONGEST + 1)
         out = self.run_beat(self.worker_connection(), wire, "survivor")["dispatch"]
         self.assertEqual((out["held_back"], [p for p in wire.sent if p in its_people]),
-                         ({self.item(deadly)[0]: 5}, its_people))
+                         ({self.item(deadly)[0]: 7}, its_people))
+
+    # ── a dropped connection is no lost worker ───────────────────────
+    def test_after_ANY_number_of_dropped_connections_the_first_sound_pass_tells_its_people(self):
+        """One living worker, a sound urgent notice. The database drops the connection in the notice's checks; the worker
+        reconnects. However often, that counts as one worker lost and not more, so there is no wait: no time passes here.
+
+        First red: from the third drop on it waited 2 to 5 minutes, and after five it was never tried again."""
+        for drops in (1, 2, 3, 5, 8):
+            with self.subTest(drops=drops):
+                notice, phones = self.notice("ada", "bea")
+                wire = ww.Scripted()
+                self.assertEqual(self.die_in_the_checks_of(notice, wire, drops, "one living worker"), drops)
+                self.assertEqual(self.own(notice, "claims_lost"), 1)
+                self.run_beat(self.worker_connection(), wire, "one living worker")
+                self.assertEqual(sorted(p for p in wire.sent if p in phones), phones)
+
+    def test_a_notice_that_ITSELF_ends_the_connection_lets_every_second_pass_through(self):
+        """The database ends the session for this notice's sake, every time, and the worker lives. It is urgent, so it
+        stands before the routine ones, the pages, the later steps and the mark. By turns it is tried in its rank and as
+        the last act: nobody waits longer than one pass more, however long this goes on. Then it is cured, and goes out."""
+        self.noon()
+        deadly, its_people = self.notice("flo", urgency="urgent")
+        wire, through, everybody = ww.Scripted(), [], []
+        for _ in range(8):
+            everybody += self.notice("gus", urgency="routine")[1]
+            before = self.mark()
+            self.assertEqual(self.die_in_the_checks_of(deadly, wire, 1, "one living worker"), 1)
+            through.append((all(p in wire.sent for p in everybody), self.mark() != before))
+        self.assertEqual(through, [(k in (3, 5, 7),) * 2 for k in range(1, 9)])
+        self.assertEqual([p for p in wire.sent if p in its_people], [])
+        self.run_beat(self.worker_connection(), wire, "one living worker")
+        self.assertEqual(sorted(wire.sent), sorted(its_people + everybody), "somebody was not told, or twice")
+
+    def test_ANOTHER_worker_tries_in_its_rank_what_cost_this_one_its_connection(self):
+        """Two drops of the first worker say nothing about the second one's connection: no detour for it."""
+        notice, phones = self.notice("ada")
+        wire = ww.Scripted()
+        self.assertEqual(self.die_in_the_checks_of(notice, wire, 2, "one living worker"), 2)
+        out = self.run_beat(self.worker_connection(), wire, "another")["dispatch"]
+        self.assertNotIn("held_back", out)
+        self.assertEqual(wire.sent, phones)
+
+    # ── two workers at once, and one that dispatches twice ───────────
+    def test_two_workers_that_overlap_END_ONE_of_them_on_a_deadly_notice_and_not_both(self):
+        """The first has set the notice aside and is in its later steps when the second begins its pass. The first still
+        runs, so nothing was passed over: the second leaves it for its own last act too, dies there, and the first finds
+        it tried a moment ago and leaves it alone.
+
+        First red: the second tried it in its rank, both ended, and the count went from 3 to 5."""
+        deadly, _ = self.notice("vic")
+        outbox, wire = self.armed_item(deadly), ww.Scripted()
+        self.lost(outbox, 3)
+        first, real, ended = self.worker_connection(), worker._retention_clock, []
+
+        def meanwhile(conn, **kw):
+            if conn is first:
+                ended.append(self.die_in_the_checks_of(deadly, wire, 1))
+            return real(conn, **kw)
+        with mock.patch.object(worker, "_retention_clock", meanwhile), self.assertLogs(worker.log, "WARNING") as logs:
+            out = self.run_beat(first, wire, "first")
+        self.assertEqual((ended, out["errors"], self.own(deadly, "claims_lost")), ([1], {}, 4))
+        self.assertEqual([line.split(" is tried ")[1] for line in logs.output if outbox in line], ["last", "last"])
+
+    def test_a_SECOND_dispatch_pass_in_the_same_beat_does_not_take_its_own_mark_for_passed_over(self):
+        """A worker that runs its dispatch step twice in one beat meets what it set aside itself a moment ago. It is
+        still to be the last act, whether the second step is given the first one's dict or one of its own."""
+        deadly, its_people = self.notice("vic")
+        outbox, wire, conn = self.armed_item(deadly), ww.Scripted(), self.worker_connection()
+        self.lost(outbox, 3)
+        same = {}
+        for given in (same, same, {}):
+            worker._dispatch(conn, tenant_id=T1, adapter=wire, claimant="w", held_back=given)
+            self.assertEqual((given, wire.sent, self.own(deadly, "claims_lost")), ({outbox: 3}, [], 3))
+        worker._dispatch_held_back(conn, same, tenant_id=T1, adapter=wire, email_adapter=None, claimant="w",
+                                   send_clock=datetime.now(timezone.utc), budget=None)
+        self.assertEqual(wire.sent, its_people)
+
+    def test_a_beat_that_is_GONE_is_not_taken_for_a_later_session_of_the_same_NUMBER(self):
+        """The server gives a session's number out again. A later session that carries it, with another start, is not
+        the beat that set the notice aside, so the notice was passed over and is tried in its rank. The first look is one
+        that may read the starts, as the shipped worker may, who logs in as `spine_app`; the second one may not."""
+        outbox, _ = self.armed("vic")
+        for conn in (self.conn, self.worker_connection()):
+            passed_over = lambda: [item[5] for item in worker._pending_items(conn, tenant_id=T1)]
+            dispatch_mod.set_aside(conn, tenant_id=T1, outbox_ids=[outbox])
+            self.assertEqual(passed_over(), [False], "its beat still runs")
+            self.conn.execute("UPDATE spine.outbox SET payload_ref = payload_ref || jsonb_build_object('set_aside', "
+                              "%s || ' 1.5') WHERE outbox_id = %s", (str(conn.info.backend_pid), outbox))
+            self.assertEqual(passed_over(), [True])
 
     def ends_in(self, step, at_call=1):
         """Every worker's connection is cut when its beat calls `step`, `module.function`, for the nth time."""
@@ -515,6 +578,7 @@ class ClaimsComeBack(ww._Wired):
                 for _ in range(4):
                     out = self.run_beat(conn, wire, "w")["dispatch"]
                     self.assertEqual([r["outbox_id"] for r in out["refused"]], [self.item(old)[0]], out)
+                    self.assertNotIn("held_back", out, "refused again and again by one worker, which lost nothing")
                 self.assertEqual(self.item(old)[3], 0, "the harm-risk page counts these: a refusal must not raise it")
                 real, other, inside = send_mod.claim_for_send, self.worker_connection(), []
 
@@ -575,15 +639,14 @@ class ClaimsComeBack(ww._Wired):
         out = self.run_beat(conn, wire, "w")
         self.assertEqual([p for p in wire.sent if p in phones], phones, out)
 
-    def test_two_notices_that_have_ENDED_FIVE_workers_hold_no_place_of_a_serious_event(self):
-        """Nor do they end a sixth: the mode's own order leaves them out as the other one does."""
+    def test_two_notices_that_ENDED_THEIR_WORKERS_a_moment_ago_hold_no_place_of_a_serious_event(self):
+        """While they wait for their next try, the mode's own order leaves them out as the other one does."""
         self.noon()
         outboxes = [self.armed(name, urgency="elevated")[0] for name in ("lux", "mia")]
         for outbox in outboxes:
-            self.lost(outbox, AT_MOST - 1)
-            dispatch_mod.set_aside(self.conn, tenant_id=T1, outbox_ids=[outbox])
-            dispatch_mod.begin_try(self.conn, tenant_id=T1, outbox_id=outbox)
-        self.tried_before(LONGEST + 1)
+            self.lost(outbox, 4)
+            dispatch_mod.begin_try(self.conn, tenant_id=T1, outbox_id=outbox, claimant="gone")
+        self.tried_before(LONGEST - 60)
         _, phones = self.notice("ned", urgency="elevated")
         self.serious_event()
         wire = ww.Scripted()
@@ -592,7 +655,7 @@ class ClaimsComeBack(ww._Wired):
                          (phones, 0, None), out)
         self.assertEqual(self.conn.execute("SELECT DISTINCT state, payload_ref->'claims_lost' FROM spine.outbox "
                                            "WHERE outbox_id::text = ANY(%s)", (outboxes,)).fetchall(),
-                         [("pending", AT_MOST)])
+                         [("pending", 5)])
 
     def test_a_claim_or_a_try_from_a_clock_that_stood_AHEAD_does_not_hold_for_as_long_as_the_clock_was_wrong(self):
         """The database's clock stood a day ahead when the worker claimed and died, and was then set right.
@@ -603,7 +666,7 @@ class ClaimsComeBack(ww._Wired):
         app = self.worker_connection()
         db_util.step_clock(86400, self.conn, app)
         self.addCleanup(db_util.reset_clock)
-        dispatch_mod.begin_try(app, tenant_id=T1, outbox_id=outbox)
+        dispatch_mod.begin_try(app, tenant_id=T1, outbox_id=outbox, claimant="gone")
         claim_for_send(app, tenant_id=T1, outbox_id=outbox, claimant="gone", lease_seconds=LEASE)
         self.lost(outbox, 3)            # with three lost, its last try would make it rest as well
         db_util.step_clock(-86400, self.conn, app)

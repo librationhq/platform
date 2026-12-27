@@ -217,8 +217,8 @@ is now IMPOSSIBLE rather than merely refused.
     which is an honest cost of a heartbeat and is why the per-item refusal
     rides the beat's return where an operator's future surface can read it.
     *(2026-12-25: the reaper this entry also named is built. A claim whose
-    worker died comes back at the head of the dispatch organ, until it has
-    cost five workers: `dispatch.return_expired_claims`.)*
+    worker died comes back at the head of the dispatch organ, however many
+    workers it has cost: `dispatch.return_expired_claims`.)*
   * **A card that reached `triaged` with no notice is not re-drafted.**
     `assess_and_draft` is not idempotent (its own F4: a second call seals a
     second snapshot and drafts a second notice), so drafting happens once,
@@ -288,9 +288,9 @@ from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import (
     CLAIMS_LOST,
-    CLAIMS_LOST_AT_MOST,
     CLAIMS_LOST_BEFORE_LAST,
     EpochStale,
+    OUTBOX_PASSED_OVER,
     OUTBOX_RESTS,
     OUTBOX_TURN,
     begin_try,
@@ -1148,8 +1148,9 @@ def _pending_items(conn, *, tenant_id: str) -> list:
     flags `(outbox_id, harm_correction, safety_adjacent, urgency)` so
     `_partition_pending_tiers` never demotes a Tx-2 pending notice that was
     absent from Tx-1's `se_batch.scheduled` (#945), and last how many workers
-    the item has cost and whether the beat before set it aside and never came
-    to it. An item that rests (`OUTBOX_RESTS`) is not among them.
+    the item has cost, whether a beat set it aside and never came to it, and
+    whose try of it never ended, and whether twice (`begin_try`). An item that
+    rests (`OUTBOX_RESTS`) is not among them.
 
     `side_effect_type = 'notice.dispatch'` is a FILTER, not a courtesy:
     §5.7's rail carries every external side effect, and `dispatch.py`
@@ -1162,7 +1163,9 @@ def _pending_items(conn, *, tenant_id: str) -> list:
         cur.execute(
             "SELECT o.outbox_id, COALESCE(n.harm_correction, false), "
             "  COALESCE(n.safety_adjacent, false), n.urgency, "
-            f"  {CLAIMS_LOST}, o.payload_ref ? 'set_aside' "
+            f"  {CLAIMS_LOST}, {OUTBOX_PASSED_OVER}, "
+            "  o.payload_ref->>'tried_by', "
+            "  o.payload_ref->'twice' = 'true'::jsonb "
             "FROM spine.outbox o "
             "LEFT JOIN spine.notices n ON n.tenant_id = o.tenant_id "
             f"  AND n.notice_id = {_ARM_OUTBOX_NOTICE_UUID} "
@@ -1314,7 +1317,7 @@ def _drive_pending(conn, outbox_ids: list[str], *, tenant_id: str, adapter,
             left += 1
             continue
         which = {"tenant_id": tenant_id, "outbox_id": outbox_id}
-        _note_try(conn, begin_try, **which)
+        _note_try(conn, begin_try, claimant=claimant, **which)
         try:
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                            claimant=claimant, adapter=adapter,
@@ -1342,16 +1345,20 @@ def _drive_pending(conn, outbox_ids: list[str], *, tenant_id: str, adapter,
 
 def _dispatch_held_back(conn, held_back: dict[str, int], **how) -> dict:
     """**THE LAST ACT OF A BEAT: the notices that have ended
-    `CLAIMS_LOST_BEFORE_LAST` workers or more** (`{outbox_id: how many}`).
+    `CLAIMS_LOST_BEFORE_LAST` workers or more** (`{outbox_id: how many}`),
+    and those in whose tries this worker lost its connection twice.
     Such a notice may end this worker too, so everybody else's texts, the
-    pages and the beat's mark come first. It runs on the dispatch organ's own
+    pages and the beat's mark come first. One that another worker has tried
+    since it was set aside is left alone. It runs on the dispatch organ's own
     instant and budget, so `budget.py`'s inequality holds for it; and it is
     begun even when that budget is spent, or a busy campus would never reach
     it: its rows are then written and wait, and the next beat's release texts
     its people. `_dispatch` named each in the log when it set it aside."""
     report: dict = {"dispatched": [], "refused": []}
-    _drive_pending(conn, list(held_back), even_if_spent=held_back,
-                   **report, **how)
+    free = {str(item[0])
+            for item in _pending_items(conn, tenant_id=how["tenant_id"])}
+    _drive_pending(conn, [oid for oid in held_back if oid in free],
+                   even_if_spent=held_back, **report, **how)
     return report
 
 
@@ -1382,10 +1389,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     caller that passes none gets `wall_clock()` once, here.
 
     `held_back`: a dict that gets the items `_dispatch_held_back` is to drive
-    after the beat's mark, with the workers each has cost. One that the beat
-    before set aside and never came to (it ended in a later organ) is driven
-    here, in its rank: else it would wait for as long as beats end early. A
-    caller that gives no dict has them all driven here.
+    after the beat's mark, with the workers each has cost. One that a beat set
+    aside and never came to (it ended in a later organ) is driven here, in its
+    rank: else it would wait for as long as beats end early. A caller that
+    gives no dict has them all driven here.
     """
     send_clock = send_clock or wall_clock()
     claimant = require_visible_single_line(claimant, field="claimant")
@@ -1472,7 +1479,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                 pending_meta[oid.lower()] = (
                     bool(item[1]), bool(item[2]), item[3],
                 )
-            if len(item) >= 6 and item[4] >= CLAIMS_LOST_BEFORE_LAST:
+            if len(item) >= 8 and (item[4] >= CLAIMS_LOST_BEFORE_LAST
+                                   or item[7] and item[6] == claimant):
                 deadly[oid] = int(item[4])
                 if item[5]:
                     passed_over.add(oid)
@@ -1508,14 +1516,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             # NAMED BEFORE IT IS TRIED, and before anything else of this beat
             # can fail: a killed worker reports nothing.
             log.warning(
-                "beat: outbox item %s has ended %d workers and is tried %s%s",
-                oid, deadly[oid],
+                "beat: outbox item %s has %s and is tried %s", oid,
+                f"ended {deadly[oid]} workers"
+                if deadly[oid] >= CLAIMS_LOST_BEFORE_LAST
+                else "cost this worker its connection more than once",
                 "in its rank, because the beat before never came to it"
-                if oid in passed_over else "last",
-                ". If it ends this one too it is not tried again and its "
-                "people are not told, until somebody withdraws the notice or "
-                "signs it again"
-                if deadly[oid] + 1 >= CLAIMS_LOST_AT_MOST else "")
+                if oid in passed_over else "last")
             if oid not in passed_over:
                 held_back[oid] = deadly[oid]
         if held_back:
