@@ -2391,6 +2391,15 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     return {"notice_id": str(notice_id), **counts}
 
 
+#: When a human approved the notice of `d`. Notices one pass could not hand to
+#: the wire, or one quiet window held, come due at one moment: without this an
+#: instruction and its correction left in the order of their random ids.
+_APPROVED_AT = (
+    "(SELECT ap.approved_at FROM spine.notices an "
+    "JOIN spine.approvals ap ON ap.tenant_id = an.tenant_id "
+    "AND ap.approval_id = an.approval_id WHERE an.notice_id = d.notice_id)")
+
+
 def release_deferred(conn, *, tenant_id: str, adapter,
                      email_adapter=None,
                      send_clock: datetime | None = None,
@@ -2519,7 +2528,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             # across all modes (Tier 1 harm_correction -> Tier 2 life-safety
             # `safety_adjacent` / `critical` / `urgent` -> Tier 3 `elevated` /
             # `routine`), then active declared-dependency (high-need) rows,
-            # then oldest coalesced `due_since`, then `d.notice_id`.
+            # then oldest coalesced `due_since`, then the earliest approval
+            # (`_APPROVED_AT`), then `d.notice_id`.
             if priority_tier == "harm_correction":
                 cur.execute(
                     "SELECT d.notice_id, n.card_id, "
@@ -2545,7 +2555,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                     "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                     "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
                     "         bool_or(dd.dep_id IS NOT NULL) DESC, "
-                    "         due_since ASC, d.notice_id",
+                    f"         due_since ASC, {_APPROVED_AT}, d.notice_id",
                     (tenant_id, send_clock))
             elif priority_tier == "life_safety":
                 cur.execute(
@@ -2573,7 +2583,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                     "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                     "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
                     "         bool_or(dd.dep_id IS NOT NULL) DESC, "
-                    "         due_since ASC, d.notice_id",
+                    f"         due_since ASC, {_APPROVED_AT}, d.notice_id",
                     (tenant_id, send_clock))
             elif priority_tier == "priority":
                 cur.execute(
@@ -2601,7 +2611,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                     "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                     "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
                     "         bool_or(dd.dep_id IS NOT NULL) DESC, "
-                    "         due_since ASC, d.notice_id",
+                    f"         due_since ASC, {_APPROVED_AT}, d.notice_id",
                     (tenant_id, send_clock))
             elif priority_tier == "ordinary":
                 cur.execute(
@@ -2630,7 +2640,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                     "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                     "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
                     "         bool_or(dd.dep_id IS NOT NULL) DESC, "
-                    "         due_since ASC, d.notice_id",
+                    f"         due_since ASC, {_APPROVED_AT}, d.notice_id",
                     (tenant_id, send_clock))
             else:
                 cur.execute(
@@ -2656,7 +2666,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                     "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                     "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
                     "         bool_or(dd.dep_id IS NOT NULL) DESC, "
-                    "         due_since ASC, d.notice_id",
+                    f"         due_since ASC, {_APPROVED_AT}, d.notice_id",
                     (tenant_id, send_clock))
             due = [(n, c) for n, c, _ in cur.fetchall()]
     if only_nids is not None or exclude_nids:
