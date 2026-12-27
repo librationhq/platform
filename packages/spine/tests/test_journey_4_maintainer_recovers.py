@@ -56,7 +56,8 @@ crossed through `TestClient` in this process.
     4559, doored SAFE by door 4564). A half-open socket psycopg
     has not noticed is walked nowhere (`worker.py`'s ponytail);
   * **a claimant that dies holding its lease** (J-4, AC-10): the item
-    stays `claimed` forever — `dispatch.py`'s NO REAPER;
+    comes back once its lease and a grace are over
+    (`dispatch.return_expired_claims`), walked by `test_claims_come_back_pg`;
   * **a send crash mid-fan-out** (J-4, AC-10): `resume_send` and
     `mark_ambiguous` have no production caller;
   * **an ambiguous send** (J-3.delivery): `outcome_ambiguous` is terminal

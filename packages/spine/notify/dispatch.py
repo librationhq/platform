@@ -45,19 +45,18 @@ door counted it. Of the five obligations:
     before a second is required. Inventing it would be fabricating a
     floor.
 
-**AND TWO MORE OF §5.7's OWN PARAGRAPH ARE UNBUILT, NEITHER PREVIOUSLY
-DECLARED — a door found them in the sentence this module quotes.** It
-says *"an expired claim returns to the queue, a repeatedly-failing item
-dead-letters VISIBLY on the §8.1 page list, never silently."*
+**AND TWO MORE OF §5.7's OWN PARAGRAPH WERE UNBUILT, NEITHER PREVIOUSLY
+DECLARED — a door found them in the sentence this module quotes; the
+first is built since 2026-12-27.** It says *"an expired claim returns to
+the queue, a repeatedly-failing item dead-letters VISIBLY on the §8.1
+page list, never silently."*
 
-  * **NO REAPER.** `claim_for_send` only accepts a `pending` row, so a
-    claim whose lease expired sits in `claimed` forever — no code in
-    this repo returns it to the queue. The fence now REFUSES an expired
-    claim (§5.7's "with expiry" was decorative before), which turns a
-    wrong send into a stuck one; **a stuck notification is still a
-    notification that silently never goes out**, and §5.6a is explicit
-    that *"an indefinite visible hold is a drop with a dashboard entry,
-    and this machine does not take that trade for anyone."*
+  * **AN EXPIRED CLAIM RETURNS (2026-12-27): `return_expired_claims`**, at
+    the head of every dispatch pass. Before that a claim whose worker died
+    sat in `claimed` forever, and §5.6a is explicit that *"an indefinite
+    visible hold is a drop with a dashboard entry, and this machine does not
+    take that trade for anyone."* One lost more than `CLAIM_TOO_OLD_HOURS`
+    ago is left as it is, and counted in the pass's report.
   * **NO DEAD-LETTER.** `attempt_count` increments and ~~nothing ever
     writes `dead_letter` or `dead_lettered_at`~~ **nothing dead-letters a
     FAILING item (2026-09-26, ruling 118: the one writer of `dead_letter`
@@ -67,8 +66,8 @@ dead-letters VISIBLY on the §8.1 page list, never silently."*
     fail-closed cycles and watched the counter climb with no ceiling
     and no page.
 
-Both are mechanism, not ratified values, so they are mine to build —
-they are named here rather than built because they belong with the
+The dead-letter is mechanism, not a ratified value, so it is mine to
+build — it is named here rather than built because it belongs with the
 §8.1 page surface, ~~which does not exist either~~ — which exists since
 2026-08-28 for its RULED triggers (the page lane, the seam: open
 escalation tasks and fold quarantines); these dead-letter and
@@ -153,6 +152,7 @@ from packages.spine.notify.aggregate_cap import (
     _collect_members,
     _require_aware_utc,
     _require_exact_bool,
+    _safe_jsonb_timestamptz,
     _validate_lease_id,
     canonical_notice_id,
     check_windowed_aggregate_cap,
@@ -232,7 +232,7 @@ def _assert_connection_contract(conn) -> None:
       check-then-hope again, one layer down.**
     * **Without autocommit**, the fail-closed `_release` write is inside
       the caller's transaction, so an ordinary `except → rollback()`
-      erases it and the item stays claimed forever.
+      erases it and the item stays claimed until its lease has run out.
 
     Every test used autocommit at READ COMMITTED, so the suite
     structurally could not see either. The contract is now refused
@@ -244,7 +244,7 @@ def _assert_connection_contract(conn) -> None:
     # PASSED inside a caller's transaction, and F4's second failure mode
     # came back verbatim THROUGH THE CHECK WRITTEN TO PREVENT IT: the
     # `EpochStale` rolls back with the caller's block and the
-    # fail-closed release is erased, leaving the item claimed forever.
+    # fail-closed release is erased: the item waits out its lease.
     # A door also showed the other direction — a caller whose provider
     # call raises after a successful `proceed_to_wire` rolls the
     # `executed` transition back and the send re-queues, which is F5's
@@ -273,7 +273,7 @@ def _assert_connection_contract(conn) -> None:
             f"transaction that may not exist): its "
             "fail-closed release has to be durable independently of the "
             "caller, and inside a caller's transaction a rollback erases "
-            "it — leaving a claim no reaper will ever return. See the "
+            "it — leaving a claim that waits out its lease. See the "
             "ATOMICITY note in this module's header for why that is a "
             "constraint and not an inconvenience")
     with conn.cursor() as cur:
@@ -2497,6 +2497,12 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     return now_epoch
 
 
+_BACK_TO_PENDING = (
+    "state = 'pending', claimant = NULL, "
+    "claimed_at = NULL, lease_expires_at = NULL, "
+    "claimed_epoch = NULL, attempt_count = attempt_count + 1")
+
+
 def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
     """Fail CLOSED — §5.7's *"back to re-validation before the wire"*.
 
@@ -2506,9 +2512,7 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
     """
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE spine.outbox SET state = 'pending', claimant = NULL, "
-            "claimed_at = NULL, lease_expires_at = NULL, "
-            "claimed_epoch = NULL, attempt_count = attempt_count + 1 "
+            f"UPDATE spine.outbox SET {_BACK_TO_PENDING} "
             # **`AND state = 'claimed'` — a door un-executed a
             # COMMITTED send without it.** Two `proceed_to_wire` calls
             # under one claimant: the winner committed `executed`, the
@@ -2520,6 +2524,100 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             "WHERE tenant_id = %s AND outbox_id = %s AND claimant = %s "
             "AND state = 'claimed'",
             (tenant_id, outbox_id, claimant))
+
+
+#: PROVISIONAL, all four (ruling 72). The 30 s are PS-5's lease grace. The
+#: 24 hours: a warning's words are about the day it was approved for, and a
+#: campus may hold claims lost long before this return was built.
+CLAIM_GRACE_SECONDS = 30
+CLAIM_GRACE_LONGEST_SECONDS = 300
+CLAIM_TOO_OLD_HOURS = 24
+TRIED_BEHIND_SECONDS = 60
+
+#: How often a claim of item `o` was lost and put back.
+_CLAIMS_LOST = (
+    "(CASE WHEN jsonb_typeof(o.payload_ref->'claims_lost') = 'number' "
+    "THEN (o.payload_ref->>'claims_lost')::numeric ELSE 0 END)")
+
+#: When the item was last refused or put back; none when that lies ahead (the
+#: clock was set back since).
+_TRIED_TEXT = _safe_jsonb_timestamptz("o.payload_ref->>'tried_at'")
+_TRIED_AT = f"(CASE WHEN {_TRIED_TEXT} <= now() THEN {_TRIED_TEXT} END)"
+
+#: An item's place among those of ITS OWN RANK: whoever was tried last goes
+#: last. It is the item's age or, once tried, `TRIED_BEHIND_SECONDS` after that,
+#: so that it is also behind one written down since. Nobody waits for good: a
+#: try moves an item, waiting does not.
+OUTBOX_TURN = (
+    f"GREATEST(o.created_at, "
+    f"{_TRIED_AT} + {TRIED_BEHIND_SECONDS} * interval '1 second')")
+
+
+def goes_last(conn, *, tenant_id: str, outbox_id: str) -> None:
+    """The item was refused and waits again: its equals go first now. Written
+    after the refusal and not before the try, so that a worker or a connection
+    lost in the item's checks costs it no place."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "UPDATE spine.outbox o SET payload_ref = o.payload_ref || "
+            "  jsonb_build_object('tried_at', clock_timestamp()) "
+            "WHERE o.tenant_id = %s AND o.outbox_id = %s "
+            "AND o.state = 'pending' "
+            "AND jsonb_typeof(o.payload_ref) = 'object'",
+            (tenant_id, outbox_id))
+
+
+def return_expired_claims(conn, *, tenant_id: str) -> tuple[list[str], int]:
+    """§5.7: *"an expired claim returns to the queue"*. Puts back each notice
+    whose worker claimed it and has let its lease run out, last among its
+    equals. Returns their outbox ids, and how many claims were lost more than
+    `CLAIM_TOO_OLD_HOURS` ago: those are left as they are, for a person.
+
+    **NOBODY IS TEXTED TWICE.** While an item is `claimed` nothing has left:
+    `run_send` calls the provider only after `executed` has committed. An
+    owner that still lives cannot reach that any more, because the fence asks
+    for `claimed`, its own name and a running lease in one UPDATE; and one
+    that is inside that transaction holds the row, which is skipped here and
+    not waited for.
+
+    The wait after the lease doubles with each loss, up to
+    `CLAIM_GRACE_LONGEST_SECONDS`: an item that ends its worker each time
+    must not do so every minute and a half. A claim that was made AHEAD of
+    the clock comes back at once: the clock was set back since, and its lease
+    would stand for as long as the clock was wrong."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            f"UPDATE spine.outbox o SET {_BACK_TO_PENDING}, "
+            "  payload_ref = o.payload_ref || jsonb_build_object("
+            f"    'claims_lost', {_CLAIMS_LOST} + 1, "
+            "     'tried_at', clock_timestamp()) "
+            # `ANY(ARRAY(...))`, not `IN`: the rail is read once, not twice.
+            "WHERE o.tenant_id = %(t)s AND o.outbox_id = ANY(ARRAY("
+            "  SELECT o.outbox_id FROM spine.outbox o "
+            "  WHERE o.tenant_id = %(t)s AND o.state = 'claimed' "
+            "    AND o.side_effect_type = 'notice.dispatch' "
+            "    AND (o.claimed_at > clock_timestamp() + "
+            "           make_interval(secs => %(grace)s) "
+            "      OR o.lease_expires_at >= clock_timestamp() - "
+            "           make_interval(hours => %(old)s) "
+            "         AND o.lease_expires_at <= clock_timestamp() - "
+            "           make_interval(secs => LEAST(%(longest)s, %(grace)s * "
+            f"            power(2, LEAST({_CLAIMS_LOST}, 10)))::float8)) "
+            "  FOR UPDATE SKIP LOCKED)) "
+            "RETURNING o.outbox_id::text",
+            {"t": tenant_id, "grace": CLAIM_GRACE_SECONDS,
+             "longest": CLAIM_GRACE_LONGEST_SECONDS,
+             "old": CLAIM_TOO_OLD_HOURS})
+        returned = sorted(row[0] for row in cur.fetchall())
+        cur.execute(
+            "SELECT count(*) FROM spine.outbox o "
+            "WHERE o.tenant_id = %s AND o.state = 'claimed' "
+            "AND o.side_effect_type = 'notice.dispatch' "
+            "AND o.lease_expires_at < clock_timestamp() - "
+            "  make_interval(hours => %s)", (tenant_id, CLAIM_TOO_OLD_HOURS))
+        return returned, cur.fetchone()[0]
 
 
 def verify_epoch_on_cursor(

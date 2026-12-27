@@ -90,7 +90,7 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     now reconciles or resends an ambiguous row on the ratified window —
     0130, `test_ac10_crash_replay`; `mark_ambiguous` is still not run, and
     the operator task after the one resend is not built.)*
-  * **A dead-letter and a reaper** (J-3.delivery, AC-10; G-A10-a): an item
+  * **A dead-letter** (J-3.delivery, AC-10; G-A10-a): an item
     the fence refuses goes back to `pending` and is retried on every beat
     (`worker.py::_dispatch`'s own words) — ⑦'s refused apology among them;
     named, not asserted here.

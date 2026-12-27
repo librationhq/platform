@@ -3481,6 +3481,7 @@ def order_pending_outbox_items(
         _outbox_notice_uuid,
         is_two_human_approval,
     )
+    from packages.spine.notify.dispatch import OUTBOX_TURN
 
     tid = _validate_uuid(tenant_id, name="tenant_id")
     _require_idle_autocommit_connection(
@@ -3511,7 +3512,8 @@ def order_pending_outbox_items(
             "             AND o_sib.state <> 'dead_letter' "
             f"             AND {_outbox_notice_uuid('o_sib')} = n.notice_id "
             f"             AND {_outbox_cap_held_sql('o_sib')}"
-            "       ) AS sibling_cap_held "
+            "       ) AS sibling_cap_held, "
+            f"       {OUTBOX_TURN} AS turn "
             "FROM spine.outbox o "
             "JOIN spine.notices n "
             "  ON n.tenant_id = o.tenant_id "
@@ -3611,17 +3613,29 @@ def order_pending_outbox_items(
                 for nid_lower, z in resolved_explicit.items():
                     zones[nid_lower] = z
 
+    # THE TURN (`OUTBOX_TURN`) IS TAKEN AMONG EQUALS ONLY. The schedule below goes
+    # by age across the ranks, so the places stay where age puts them, and each
+    # one goes to the notice of that zone and rank whose turn it is.
+    def equals(row):
+        return zones.get(str(row[2]).lower()), row[3], row[4], row[5]
+
+    places = sorted(rows, key=lambda row: (row[1], str(row[2])))
+    by_turn: dict[tuple, list] = {}
+    for row in sorted(places,
+                      key=lambda row: row[11] if len(row) >= 12 else row[1]):
+        by_turn.setdefault(equals(row), []).append(row)
+    rows = [by_turn[equals(row)].pop(0) for row in places]
     items = [
         NoticeScheduleItem(
             notice_id=str(row[2]),
             outbox_id=str(row[0]),
-            created_at=row[1],
+            created_at=now_utc + timedelta(microseconds=place),
             urgency=row[3],
             safety_adjacent=bool(row[4]),
             harm_correction=bool(row[5]),
             notice_zone=zones.get(str(row[2]).lower()),
         )
-        for row in rows
+        for place, row in enumerate(rows)
     ]
     batch = schedule_pending_notices(
         items,

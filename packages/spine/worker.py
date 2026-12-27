@@ -210,13 +210,15 @@ is now IMPOSSIBLE rather than merely refused.
     PS-5's PROVISIONAL 60 s (`send.SEND_UNKNOWN_SECONDS`), the number the
     hand set under ruling 72 and the founder may strike. The entry above
     stays as the record of the earlier call.)*
-  * **No dead-letter, no reaper.** `dispatch.py` declares both as missing
-    and they still are: an item the fence refuses returns to `pending` and
-    is retried on the NEXT beat, forever, with `attempt_count` climbing and
-    no page. This worker makes that gap REACHABLE (before it, nothing
-    claimed at all), which is an honest cost of a heartbeat and is why the
-    per-item refusal rides the beat's return where an operator's future
-    surface can read it.
+  * **No dead-letter.** `dispatch.py` declares it as missing and it still
+    is: an item the fence refuses returns to `pending` and is retried on
+    the NEXT beat, forever, with `attempt_count` climbing and no page. This
+    worker makes that gap REACHABLE (before it, nothing claimed at all),
+    which is an honest cost of a heartbeat and is why the per-item refusal
+    rides the beat's return where an operator's future surface can read it.
+    *(2026-12-27: the reaper this entry also named is built. A claim whose
+    worker died comes back at the head of the dispatch organ:
+    `dispatch.return_expired_claims`.)*
   * **A card that reached `triaged` with no notice is not re-drafted.**
     `assess_and_draft` is not idempotent (its own F4: a second call seals a
     second snapshot and drafts a second notice), so drafting happens once,
@@ -286,7 +288,10 @@ from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import (
     EpochStale,
+    OUTBOX_TURN,
+    goes_last,
     prioritize_pending_dispatches,
+    return_expired_claims,
     verify_hold_epoch,
 )
 from packages.spine.notify.draft import assess_and_draft
@@ -1161,7 +1166,7 @@ def _pending_items(conn, *, tenant_id: str) -> list:
             "  CASE n.urgency WHEN 'critical' THEN 0 "
             "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
             "    WHEN 'routine' THEN 3 ELSE 4 END ASC, "
-            "  o.created_at, o.outbox_id", (tenant_id,))
+            f"  {OUTBOX_TURN}, o.outbox_id", (tenant_id,))
         out = []
         for row in cur.fetchall():
             if len(row) >= 4:
@@ -1307,10 +1312,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     swept: int | str = 0
     reconciled: dict = {}
     released: list = []
+    lost_claims: dict = {}
 
     def _enclosure_stop() -> dict:
         committed = (
-            armed or dispatched or refused or over_budget or resumed
+            armed or lost_claims
+            or dispatched or refused or over_budget or resumed
             or swept or (isinstance(reconciled, dict)
                          and any(reconciled.values()))
             or released or unsendable or epoch_refused
@@ -1320,7 +1327,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         partial_report = {
             "enclosure": "not_fictional",
             "armed": armed, "dispatched": dispatched, "refused": refused,
-            "released": released,
+            "released": released, **lost_claims,
             **({"over_budget": over_budget} if over_budget else {}),
             **({"resumed": resumed} if resumed else {}),
             **({"swept": swept} if swept else {}),
@@ -1348,6 +1355,18 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                               fictional_only=fictional_only)
     except NotFictional:
         return _enclosure_stop()
+    # A DEAD WORKER'S CLAIMS, before the pending set is read, so that what
+    # comes back is sent on this same beat.
+    try:
+        returned, too_old = return_expired_claims(conn, tenant_id=tenant_id)
+    except Exception as exc:  # noqa: BLE001 — the return, never the sends
+        if _is_fatal_world(conn, exc):
+            raise
+        lost_claims["returned_claims"] = f"{type(exc).__name__}: {exc}"
+    else:
+        lost_claims.update({
+            **({"returned_claims": returned} if returned else {}),
+            **({"lost_claims_too_old": too_old} if too_old else {})})
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
     suppressed_dup_ids = {
@@ -1482,6 +1501,17 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         _record_release_entries(entries)
         return False
 
+    def _refused(outbox_id: str, **why) -> None:
+        refused.append({"outbox_id": outbox_id, **why})
+        refused_outbox_ids.append(outbox_id)
+        try:
+            goes_last(conn, tenant_id=tenant_id, outbox_id=outbox_id)
+        except Exception as exc:  # noqa: BLE001 — its turn, never the beat
+            if _is_fatal_world(conn, exc):
+                raise
+            log.warning("beat: the turn of outbox item %s is not written "
+                        "down: %s", outbox_id, type(exc).__name__)
+
     def _drive_pending_batch(batch_ids: list[str]) -> tuple[bool, set[str]]:
         nonlocal over_budget
         driven_nids: set[str] = set()
@@ -1502,15 +1532,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                 # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
                 # lost claim. It is a refusal to send, never an ending: the
                 # item is back on `pending` and the next beat re-validates it.
-                refused.append({"outbox_id": outbox_id, "refused": str(exc)})
-                refused_outbox_ids.append(outbox_id)
+                _refused(outbox_id, refused=str(exc))
                 continue
             except Exception as exc:  # noqa: BLE001 — one item, never the beat
                 if _is_fatal_world(conn, exc):
                     raise
-                refused.append({"outbox_id": outbox_id,
-                                "error": f"{type(exc).__name__}: {exc}"})
-                refused_outbox_ids.append(outbox_id)
+                _refused(outbox_id, error=f"{type(exc).__name__}: {exc}")
                 continue
             dispatched.append(out)
             if isinstance(out, dict) and isinstance(out.get("notice_id"), str):
@@ -1735,6 +1762,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     report = {"armed": armed, "dispatched": dispatched, "refused": refused,
               "released": released, **({"ride_back": asks} if asks else {}),
+              **lost_claims,
               **({"over_budget": over_budget} if over_budget else {}),
               **({"resumed": resumed} if resumed else {}),
               **({"swept": swept} if swept else {}),
@@ -4290,10 +4318,13 @@ def main(argv=None) -> int:  # pragma: no cover
         understanding = assemble_understanding(conn, window_at=window_at)
     finally:
         _close_quietly(conn)
+    # A NAME OF ITS OWN: every worker is process 1 of its own container, and
+    # the fence tells two owners of one item apart by this name alone.
+    claimant = f"spine.worker:{os.getpid()}:{uuid.uuid4().hex[:12]}"
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
                 window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem,
-                adapter=sms)
+                adapter=sms, claimant=claimant)
     return 0
 
 
