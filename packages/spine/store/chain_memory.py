@@ -53,6 +53,9 @@ PAGE = 5000
 #: hashes (3.4 MB here), however long the history is.
 BLOCK = 50_000
 LOWEST = -(2 ** 63)
+#: For the transaction it is run in: the names in a statement are PostgreSQL's
+#: own functions, operators and types, whatever path the session has.
+OWN_NAMES = "SET LOCAL search_path = pg_catalog, pg_temp"
 
 
 class ReadHash:
@@ -320,6 +323,7 @@ def look(conn, tenant_id: str) -> Chain | None:
     forget()  # one campus; and half a look is no memory
     with conn.transaction(), conn.cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        cur.execute(OWN_NAMES)
         # before the snapshot: a table emptied or rewritten between the
         # question and the reading would read as an empty one. Events first,
         # as the migrations that changed both tables took them

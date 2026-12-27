@@ -14,6 +14,8 @@ its whole history, and still refuses to sign over a rewritten one.
     different hashes, and what the reading of the whole history refuses, the
     step refuses too;
   * a signed row with no token is named in the log by a step that owes a row;
+  * the step's questions run with a fixed search path, and the session keeps
+    its own;
   * a row at the lowest or the highest seq or id is read like any other, and a
     row that is on no page stops the signing;
   * a row another worker signed late is told from a rewrite;
@@ -41,6 +43,7 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.store import anchor  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tenancy import TenancyContextError  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_chain_step_history_has_one_reading import (  # noqa: E402
     i4, i8, pairs)
@@ -87,13 +90,18 @@ class TheChainStepReadsWhatIsNew(unittest.TestCase):
             "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
             "VALUES (%s,%s,'Chain Step Campus (synthetic)',true)",
             (self.tenant, f"chain-step-{self.tenant[:8]}"))
+        self.su.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
+        self._connect()
+
+    def _connect(self):
+        """The worker's connection: a new session."""
         self.conn = psycopg.connect(
             db_util.DSN, autocommit=True, options="-c role=spine_app",
             cursor_factory=_Counting)
         self.conn.server_cursor_factory = _CountingServer
         self.addCleanup(self.conn.close)
-        for c in (self.su, self.conn):
-            c.execute("SELECT set_config('app.tenant_id',%s,false)", (self.tenant,))
+        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",
+                          (self.tenant,))
 
     def _card(self, *, at_the_gate=False, events=1):
         card = self.su.execute(
@@ -502,6 +510,91 @@ class TheChainStepReadsWhatIsNew(unittest.TestCase):
             said = named()
         self.assertEqual(len(said), 3)
         self.assertIn("1 more malformed checkpoints with no token", said)
+
+    # ── a fixed search path ──────────────────────────────────────────────
+    def _other_names_first(self, *statements):
+        """A new session, in which the names these make come first."""
+        name = self.su.info.dbname
+        self.su.execute("CREATE SCHEMA other")
+        self.addCleanup(self.su.execute, "DROP SCHEMA other CASCADE")
+        self.su.execute("GRANT USAGE ON SCHEMA other TO PUBLIC")
+        for sql in statements:
+            self.su.execute(sql)
+        self.su.execute(f'ALTER DATABASE "{name}" SET search_path = '
+                        "other, pg_catalog, public")
+        self.addCleanup(self.su.execute,
+                        f'ALTER DATABASE "{name}" RESET search_path')
+        self._connect()
+
+    def _rewritten(self):
+        """The events' bytes under the hash, before and after a rewrite at rest."""
+        def stored():
+            return b"".join(
+                i4(8) + i8(seq) + i4(len(h)) + h + i4(-1) for seq, h in
+                self.su.execute("SELECT seq, row_hash FROM spine.events WHERE "
+                                "tenant_id = %s ORDER BY seq", (self.tenant,)))
+        before = stored()
+        self._at_rest("events", "UPDATE spine.events SET row_hash = sha256(row_hash) "
+                      "WHERE tenant_id = %s AND seq = 2", self.tenant)
+        return before, stored()
+
+    def test_another_function_of_the_same_name_is_not_asked(self):
+        self._stage(None, 3)
+        self.assertEqual(self._seal()[0]["tenant_anchored"], 1)
+        before, after = self._rewritten()
+        self._other_names_first(
+            "CREATE FUNCTION other.sha256(bytea) RETURNS bytea LANGUAGE sql "
+            "IMMUTABLE AS $$ SELECT pg_catalog.sha256(CASE WHEN $1 = "
+            f"'\\x{after.hex()}'::bytea THEN '\\x{before.hex()}'::bytea "
+            "ELSE $1 END) $$")
+        for _ in range(2):
+            self._stage(None)
+            self.assertIn(REFUSED, self._seal()[0])
+
+    def test_another_operator_of_the_same_name_is_not_asked(self):
+        self._stage(None, 3)
+        self.assertEqual(self._seal()[0]["tenant_anchored"], 1)
+        row = self.su.execute("SELECT checkpoint_id::text FROM spine.checkpoints "
+                              "WHERE tenant_id = %s", (self.tenant,)).fetchone()[0]
+        self._rewritten()
+        self._other_names_first(
+            "CREATE FUNCTION other.same(uuid, uuid) RETURNS boolean LANGUAGE sql "
+            "IMMUTABLE AS $$ SELECT $1 OPERATOR(pg_catalog.=) $2 AND $1 "
+            f"OPERATOR(pg_catalog.<>) '{row}' $$",
+            "CREATE OPERATOR other.= (LEFTARG = uuid, RIGHTARG = uuid, "
+            "FUNCTION = other.same)")
+        for _ in range(2):
+            self._stage(None)
+            self.assertIn(REFUSED + row, self._seal()[0])
+
+    def test_the_session_keeps_its_own_path(self):
+        from packages.spine.store import chain_memory
+
+        def path():
+            return self.conn.execute("SHOW search_path").fetchone()[0]
+        self.conn.execute("SET search_path = spine, public")
+        self._stage(None, 3)
+        self.assertEqual(self._seal()[0]["tenant_anchored"], 1)
+        self.assertEqual(path(), "spine, public")
+        self._rewritten()
+        self._stage(None)
+        self.assertIn(REFUSED, self._seal()[0])
+        self.assertEqual(path(), "spine, public")
+        with self.assertRaises(TenancyContextError):  # inside the look
+            chain_memory.look(self.conn, str(uuid.uuid4()))
+        self.assertEqual(path(), "spine, public")
+
+        def refused():
+            with self.assertRaisesRegex(ValueError, "^the chain no longer matches"):
+                anchor.checkpoint_tenant(self.conn, tenant_id=self.tenant,
+                                         sign=self.sign, trusted_ca_pem=self.ca)
+        with self.conn.transaction():  # a caller's own, still open afterwards
+            refused()
+            self.assertEqual(path(), "spine, public")
+        self.conn.autocommit = False   # the step opens the transaction itself
+        refused()
+        self.assertEqual(path(), "spine, public")
+        self.conn.rollback()
 
     def test_a_leaf_deleted_at_rest_is_written_again(self):
         self._card(events=3)

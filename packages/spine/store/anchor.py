@@ -1252,13 +1252,16 @@ def _name_rows_without_a_token(cur, tenant_id: str, unmatched: list) -> None:
     the first `_NAMED` by id, the rest by number. The server knows them by the
     token's length and opens none. `_with_tokens` names those over no root of
     the chain itself; a token that is broken is named only there."""
-    cur.execute("SELECT checkpoint_id::text, seq_from, seq_to, tsa1_ref, "
-                "count(*) OVER () FROM spine.checkpoints WHERE tenant_id = %s "
-                "AND coalesce(octet_length(tsa1_ref), 0) = 0 "
-                "AND checkpoint_id <> ALL(%s::uuid[]) "
-                "ORDER BY seq_to DESC, seq_from, checkpoint_id LIMIT %s",
-                (tenant_id, [row[0] for row in unmatched], _NAMED))
-    rows = cur.fetchall()
+    with cur.connection.transaction():
+        cur.execute(chain_memory.OWN_NAMES)
+        cur.execute(
+            "SELECT checkpoint_id::text, seq_from, seq_to, tsa1_ref, "
+            "count(*) OVER () FROM spine.checkpoints WHERE tenant_id = %s "
+            "AND coalesce(octet_length(tsa1_ref), 0) = 0 "
+            "AND checkpoint_id <> ALL(%s::uuid[]) "
+            "ORDER BY seq_to DESC, seq_from, checkpoint_id LIMIT %s",
+            (tenant_id, [row[0] for row in unmatched], _NAMED))
+        rows = cur.fetchall()
     for checkpoint_id, seq_from, seq_to, token, _all in rows:
         log.warning("ignoring malformed checkpoint %r over seq %r..%r: %s",
                     checkpoint_id, seq_from, seq_to, _decode_token(token)[1])
@@ -1271,11 +1274,13 @@ def _with_tokens(cur, tenant_id: str, rows: list):
     """`Chain.unmatched`'s rows with their tokens, read a hundred at a time;
     a malformed one is logged and left out."""
     for i in range(0, len(rows), 100):
-        cur.execute("SELECT checkpoint_id::text, tsa1_ref FROM "
-                    "spine.checkpoints WHERE tenant_id = %s AND "
-                    "checkpoint_id = ANY(%s::uuid[])",
-                    (tenant_id, [row[0] for row in rows[i:i + 100]]))
-        tokens = dict(cur.fetchall())
+        with cur.connection.transaction():
+            cur.execute(chain_memory.OWN_NAMES)
+            cur.execute("SELECT checkpoint_id::text, tsa1_ref FROM "
+                        "spine.checkpoints WHERE tenant_id = %s AND "
+                        "checkpoint_id = ANY(%s::uuid[])",
+                        (tenant_id, [row[0] for row in rows[i:i + 100]]))
+            tokens = dict(cur.fetchall())
         for checkpoint_id, seq_from, seq_to, root_hash in rows[i:i + 100]:
             root_bytes, token_der, refusal = _row_syntax_check(
                 seq_from, seq_to, root_hash, tokens.get(checkpoint_id))
