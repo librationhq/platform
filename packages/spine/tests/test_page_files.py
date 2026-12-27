@@ -20,6 +20,7 @@ import unittest
 from unittest import mock
 
 import anyio.to_thread
+from fastapi import FastAPI
 from starlette.responses import FileResponse
 from starlette.staticfiles import StaticFiles
 
@@ -168,6 +169,10 @@ class PageFilesTest(unittest.TestCase):
 
     def test_every_answer_is_the_one_starlette_gives(self):
         assets, index = StaticFiles(directory=self.dist / "assets"), FileResponse(self.dist / "index.html")
+        # The build and its layer alone: the app's other layers may add a header of their own, such as `Vary`.
+        ours = FastAPI()
+        api.mount_console(ours, self.dist)
+        ours.add_middleware(api.PageFiles)
 
         async def play():
             tag = dict((await ask("/assets/page.js"))[1])[b"etag"].decode()
@@ -178,7 +183,7 @@ class PageFilesTest(unittest.TestCase):
                                     {"range": "bytes=65530-70000"}, {"range": "bytes=9999999-"}, {"range": "lines=1-2"},
                                     {"range": "bytes=2-9", "if_range": tag}, {"range": "bytes=2-9", "if_range": '"x"'}):
                         with self.subTest(path=path, method=method, **headers):
-                            self.assertEqual(await ask(path, method, **headers), await ask(there, method, to=stock, **headers))
+                            self.assertEqual(await ask(path, method, to=ours, **headers), await ask(there, method, to=stock, **headers))
             for path in ("/assets/", "/assets/../index.html", "/assets/link.js", "/assets/gone.js", "/assets/page.js/x",
                          "/assets/page.js\0", "/assets/" + "a" * 5000):
                 with self.subTest(path=path[:40]):
