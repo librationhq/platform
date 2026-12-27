@@ -399,6 +399,7 @@ class OtherPagesThatCouldNotLeave(_Held):
                 self.assertEqual({kind: self._tries(t, page) for kind, page in pages.items()},
                                  {kind: [(slot, 1, "accepted", who)] if kind in texted else [] for kind in self.KINDS})
                 self.assertCountEqual(wire.pages(), [pages[kind] for kind in texted])
+                self.assertEqual(len(wire.opened), len(texted), "the text service was called for nothing")
                 if backup is None:
                     self.assertLessEqual(set(pages.values()), set(self._asked_for_by_hand(t)))
 
