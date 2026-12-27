@@ -1328,7 +1328,10 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     one counted page row (`item_count`) and records every surviving request in
     `spine.record_request_page_items` under a per-campus paging advisory lock
     and `FOR SHARE` on the candidate request rows, so concurrent beats never
-    double-page a request and an answer committing before the lock wins.
+    double-page a request and an answer committing before the lock wins. A
+    request somebody else holds, as an answer being written does, is not
+    waited for (`SKIP LOCKED`): it is left out of this page, and once free
+    and still unanswered it gets one of its own.
     Other subjects are untouched.)"""
     item_count = None
     surviving_subjects: list[str] = []
@@ -1379,7 +1382,7 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     "      AND o.request_id = r.flood_of "
                     "      AND o.flood_closed_at IS NULL) "
                     "ORDER BY r.request_id "
-                    "FOR SHARE OF r",
+                    "FOR SHARE OF r SKIP LOCKED",
                     (tenant_id, [rid for rid, _s in candidates], interim_too))
                 live_ids = {rid for (rid,) in cur.fetchall()}
                 surviving = [(rid, subj) for rid, subj in candidates

@@ -2495,7 +2495,8 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
     `record_requests.sweep`, a module-level seam like its siblings so the
     beat's in-memory witnesses stub it by name."""
     from packages.spine import record_requests  # ponytail: local; the import block is a hot file
-    return record_requests.sweep(conn, tenant_id=tenant_id)
+    return record_requests.sweep(conn, tenant_id=tenant_id,
+                                 stop=_stop_requested)
 
 
 def _retention_clock(conn, *, tenant_id: str, now: datetime) -> dict:
@@ -3318,6 +3319,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                     raise
                 raise fatal
             error = f"{type(exc).__name__}: {exc}"
+            # what moved before and after it (`work.raise_first`)
+            report = getattr(exc, "walked", None)
         # AN ORGAN THAT RUNS TWICE IN A BEAT (#502: page delivery) reports
         # once: its second report is merged into its first by its own rule,
         # and a second error is told beside the first, never over it.
@@ -3480,7 +3483,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # No seam: 0115 seeds its two policy rows, and a missing row raises
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
-    organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
+    organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now,
+                                       stop=_stop_requested))
     # ── the appeal's own clock (issue #634, 2026-11-22) ── its OWN organ,
     # after the stale organ and BEFORE the page lane, deliberately: a
     # missing `appeal_answer_escalation` row refuses loudly HERE alone and

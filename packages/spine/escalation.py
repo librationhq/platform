@@ -62,6 +62,7 @@ import json
 import re
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from unittest.mock import Base as _MockBase
 
 try:
@@ -117,6 +118,7 @@ from packages.spine.roles import (
 )
 from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.work import each, raise_first
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 _MISSING = object()
@@ -689,10 +691,15 @@ def _clock_minutes(cur, key: str) -> dict:
     return row[0]
 
 
-def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
+def sweep_stale(conn, *, tenant_id: str, now=None, stop=None) -> dict:
     """One pass of the clock. Returns counts, never rows with people in
     them: `{"notice_tasks": n, "card_tasks": m}` — tasks OPENED this
     pass (an already-open task is idempotently skipped by the store).
+
+    ONE FAILING CARD, OR ONE LIST THAT CANNOT BE READ, STOPS NOTHING BEHIND
+    IT: each clock walks its own list (`work.each`), and the first error is
+    raised after the last clock, the handoff's. `stop` is the worker's stop
+    flag, heard between two cards; what is left stays on its list.
 
     `now` is accepted for signature symmetry with the beat's organs and
     deliberately unused: the ages below are measured by the DATABASE's
@@ -701,8 +708,6 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     """
     del now  # the database's clock is the clock — see docstring
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    opened_notices = 0
-    opened_cards = 0
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             # THE ONE GUARD, before any tenant-scoped read — the oracle's own
@@ -716,10 +721,11 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             assert_session_tenant(cur, tenant_id)
             approval = _clock_minutes(cur, "approval_escalation")
             waiting = _clock_minutes(cur, "waiting_card_escalation")
+    walk = partial(each, conn, name=lambda row: str(row[0]), stop=stop)
 
     # ── the APPROVAL clock: drafts older than the policy SLA ──────────
-    with _read_snapshot(conn):
-        with conn.cursor() as cur:
+    def overdue_drafts():
+        with _read_snapshot(conn), conn.cursor() as cur:
             cur.execute(
                 "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
                 "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
@@ -741,16 +747,20 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 "GROUP BY n.card_id",
                 (tenant_id, approval["urgent_minutes"],
                  approval["routine_minutes"]))
-            breached = cur.fetchall()
-    for card_id, notice_id, oldest, tight_clock in breached:
+            return cur.fetchall()
+
+    def escalate_draft(row):
+        card_id, notice_id, oldest, tight_clock = row
         clock = (approval["urgent_minutes"] if tight_clock
                  else approval["routine_minutes"])
-        opened_notices += _open(
+        return _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
             kind="notice_draft", literal="notice.stale_escalated",
             payload={"notice_id": notice_id,
                      "clock_minutes": clock,
                      "oldest_draft_at": oldest.isoformat()})
+
+    drafts = walk(overdue_drafts, escalate_draft)
 
     # ── the WAITING-CARD clock: pre-track cards nobody is moving ──────
     # NOT the card an un-anchored appeal births (ruling 252, 2026-10-11;
@@ -769,8 +779,8 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # (2026-11-22, issue #634: ~~"The appeal's own aging is `appeal.py`'s
     # owed clock"~~: it is built, as its own organ, `sweep_appeal_clocks`
     # below; the exclusion here is unchanged.)
-    with _read_snapshot(conn):
-        with conn.cursor() as cur:
+    def waiting_cards():
+        with _read_snapshot(conn), conn.cursor() as cur:
             cur.execute(
                 "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
                 "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
@@ -809,9 +819,11 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 "    )"
                 "  )",
                 (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
-            stuck = cur.fetchall()
-    for card_id, base, since in stuck:
-        opened_cards += _open(
+            return cur.fetchall()
+
+    def escalate_waiting(row):
+        card_id, base, since = row
+        return _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
             kind=f"card_waiting_{base}", literal="report.stale_escalated",
             # `card_created_at`, not "waiting_since": the age measured is
@@ -821,6 +833,8 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             # must not claim a finer clock than the one that ran.
             payload={"base": base, "clock_minutes": waiting["minutes"],
                      "card_created_at": since.isoformat()})
+
+    cards = walk(waiting_cards, escalate_waiting)
     # ── the ASSIGNMENT-ACK clock: §5.4's promise, measurable at last ──
     # (R-2, 2026-08-28: the table has a WRITE PATH now — assign/store.py
     # seals both acts — so the calm-campus refusal this module carried
@@ -834,9 +848,8 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # policy row, no borrowed number. The sweep performs Q-18 ②'s ruled
     # `assign_stale` action in the same three-writes shape: the task,
     # the ratified literal `assign.stale_escalated`, the axis.
-    opened_acks = 0
-    with _read_snapshot(conn):
-        with conn.cursor() as cur:
+    def unacked():
+        with _read_snapshot(conn), conn.cursor() as cur:
             cur.execute(
                 "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
                 "       a.ack_deadline "
@@ -848,8 +861,10 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 "  AND c.base NOT IN ('resolved','closed_unverified',"
                 "'closed_not_campus','merged')",
                 (tenant_id,))
-            unacked = cur.fetchall()
-    for card_id, assignment_id, assignee, deadline in unacked:
+            return cur.fetchall()
+
+    def escalate_unacked(row):
+        card_id, assignment_id, assignee, deadline = row
         cid = str(card_id)
         aid = str(assignment_id)
 
@@ -870,13 +885,15 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 "ack_deadline": live_deadline.isoformat(),
             }
 
-        opened_acks += _open(
+        return _open(
             conn, tenant_id=tenant_id, card_id=cid,
             kind="assignment_ack", literal="assign.stale_escalated",
             payload={"assignment_id": aid,
                      "assignee": assignee,
                      "ack_deadline": deadline.isoformat()},
             before_open=_verify_ack)
+
+    acks = walk(unacked, escalate_unacked)
     # ── the ROUTED-UNASSIGNED clock: a card at (active, owner_assigned)
     # that no dispatcher assigns — Journey 2's G2, FOUNDER RULING 74 of
     # 2026-09-24 (`exchange/RULINGS_2026-09-24.md`; design
@@ -903,9 +920,8 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # guard admits `Base.ACTIVE`, and this sweep bypasses `commit_action`
     # by this module's own header; `assign.stale_escalated` is §5.4's word
     # for "`assigned` without ack", and no assignment exists here.
-    opened_routed = 0
-    with _read_snapshot(conn):
-        with conn.cursor() as cur:
+    def unassigned():
+        with _read_snapshot(conn), conn.cursor() as cur:
             cur.execute(
                 "SELECT c.card_id, r.ack_deadline, c.created_at, "
                 "       c.created_at + make_interval(mins => %s) "
@@ -927,8 +943,10 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 "           ELSE now() - c.created_at > make_interval(mins => %s) "
                 "      END",
                 (waiting["minutes"], tenant_id, waiting["minutes"]))
-            unassigned = cur.fetchall()
-    for card_id, sealed, born, by_row in unassigned:
+            return cur.fetchall()
+
+    def escalate_unassigned(row):
+        card_id, sealed, born, by_row = row
         if sealed is not None:
             clock = {"clock": "ack_deadline", "deadline": sealed.isoformat()}
         else:
@@ -936,12 +954,14 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                      "clock_minutes": waiting["minutes"],
                      "card_created_at": born.isoformat(),
                      "deadline": by_row.isoformat()}
-        opened_routed += _open(
+        return _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
             kind="card_waiting_owner_assigned",
             literal="report.stale_escalated",
             payload={"resolve": "owner_assigned", "card_id": str(card_id),
                      **clock})
+
+    routed = walk(unassigned, escalate_unassigned)
     # ── the HANDOFF-UNCONFIRMED clock: a claimed emergency nobody ends ──
     # (J6, 2026-10-11; the founder's ruling 246, and §5.8: "the handoff wait
     # is a named member of the W3-2 floor-4 waiting-task clock class", with
@@ -957,9 +977,8 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # attempt since stands; the clock opens another only once a new attempt
     # or a re-claim follows it, so at most one task per attempt count and an
     # answer is not undone by the next sweep.)
-    opened_handoffs = 0
-    with _read_snapshot(conn):
-        with conn.cursor() as cur:
+    def unconfirmed():
+        with _read_snapshot(conn), conn.cursor() as cur:
             cur.execute(
                 "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
                 "FROM spine.emergency_handoffs h "
@@ -994,9 +1013,11 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 "      AND s.created_at >= k.at)))",
                 (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
                  HANDOFF_MINUTES_PER_CONTACT))
-            unconfirmed = cur.fetchall()
-    for card_id, episode_id, since in unconfirmed:
-        opened_handoffs += _open(
+            return cur.fetchall()
+
+    def escalate_unconfirmed(row):
+        card_id, episode_id, since = row
+        return _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
             kind="handoff_unconfirmed", literal="report.stale_escalated",
             payload={"episode_id": str(episode_id),
@@ -1008,9 +1029,13 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                      "cadence_from": since.isoformat(),
                      "minutes_per_contact": HANDOFF_MINUTES_PER_CONTACT,
                      "attempts_per_rung": HANDOFF_ATTEMPTS_PER_RUNG})
-    return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
-            "ack_tasks": opened_acks, "routed_tasks": opened_routed,
-            "handoff_tasks": opened_handoffs}
+
+    handoffs = walk(unconfirmed, escalate_unconfirmed)
+    return raise_first(
+        {"notice_tasks": drafts.moved, "card_tasks": cards.moved,
+         "ack_tasks": acks.moved, "routed_tasks": routed.moved,
+         "handoff_tasks": handoffs.moved},
+        drafts, cards, acks, routed, handoffs)
 
 
 def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
