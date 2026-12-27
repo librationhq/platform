@@ -74,6 +74,7 @@ from packages.spine.roles import (
 )
 from packages.spine.store.envelope import (
     _lock_slice,
+    _set_aside_appeal_covers,
     _slice_lock_key,
     shred_envelope,
 )
@@ -3851,6 +3852,11 @@ def _collect_slice_external_holds(
     ov_row = cur.fetchone()
     if ov_row is not None and bool(ov_row[0]):
         reasons.append("waiting_alarm")
+
+    # 2c. A contest the queue could not file, set aside for a named human. It is unanswered
+    #     like any other; it has no appeal id yet, so `appeal_ids` does not name it.
+    if _set_aside_appeal_covers(cur, tenant_id=tenant_id, card_id=card_id_lower):
+        reasons.append("active_appeal")
 
     # 3. Life-safety hold: active emergency overlay (`engaged` or
     #    `contact_attempted`) must never be shredded by a short clock.

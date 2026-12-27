@@ -180,6 +180,44 @@ def _legal_hold_matches_slice(
     return True, "unknown_scope_kind_fail_closed"
 
 
+def _set_aside_appeal_covers(cur, *, tenant_id: str, card_id: str) -> bool:
+    """Whether a contest set aside in `spine.staging_quarantine` waits on this card.
+
+    `sweep_retention` and `shred_envelope` both ask here, so neither can erase what the
+    other would keep. Like an open appeal and a queued one, it covers every report on the
+    card, until a named human reconciles the row.
+
+    The queue's rows keep the contest under `payload.appeal`. The card and its reports are
+    looked for there by the 32 digits of their ids, wherever they stand and however they
+    are spelled: a row in a shape nobody foresaw still keeps what it names, and a row that
+    names nothing of this campus does not stop the erasure of everybody's reports.
+
+    Under READ COMMITTED, ask after `spine.intake_overflow`: the drain moves a contest from
+    there to here in one transaction, so this order cannot miss it between the two reads.
+    """
+    named = (
+        "regexp_replace(lower((q.staging_row->'payload'->'appeal')::text), "
+        "'[^0-9a-f]', '', 'g')"
+    )
+    cur.execute(
+        "SELECT EXISTS ("
+        "  SELECT 1 FROM spine.staging_quarantine q "
+        "  LEFT JOIN spine.reports r "
+        "    ON r.tenant_id = q.tenant_id AND r.card_id = %s::uuid "
+        "  WHERE q.tenant_id = %s AND q.reconciled_at IS NULL "
+        "    AND ("
+        "      (q.staging_row->>'literal' IN ('appeal.opened', 'appeal.routed') "
+        f"       AND {_sql_canon_uuid("q.staging_row->>'card_id'")} = %s) "
+        f"     OR strpos({named}, replace(%s, '-', '')) > 0 "
+        f"     OR strpos({named}, replace(r.report_id::text, '-', '')) > 0"
+        "    )"
+        ")",
+        (card_id, tenant_id, card_id, card_id),
+    )
+    row = cur.fetchone()
+    return row is not None and bool(row[0])
+
+
 def _assert_slice_not_held_or_paused(
     cur,
     *,
@@ -354,25 +392,10 @@ def _assert_slice_not_held_or_paused(
             "intake_overflow covers this card"
         )
 
-    cur.execute(
-        "SELECT EXISTS ("
-        "  SELECT 1 FROM spine.staging_quarantine q "
-        "  WHERE q.tenant_id = %s AND q.reconciled_at IS NULL "
-        "    AND ("
-        "      (q.staging_row->>'literal' IN ('appeal.opened', 'appeal.routed') "
-        f"       AND {_sql_canon_uuid('''q.staging_row->>'card_id' ''')} = %s) "
-        "      OR (q.staging_row->'payload'->'appeal' IS NOT NULL "
-        f"          AND ({_sql_canon_uuid('''q.staging_row->'payload'->'appeal'->>'report_id' ''')} = ANY(%s) "
-        f"               OR {_sql_canon_uuid('''q.staging_row->'payload'->'appeal'->>'card_id' ''')} = %s))"
-        "    )"
-        ")",
-        (tenant_id, card_id, slice_report_ids, card_id),
-    )
-    qa_row = cur.fetchone()
-    if qa_row is not None and bool(qa_row[0]):
+    if _set_aside_appeal_covers(cur, tenant_id=tenant_id, card_id=card_id):
         raise ValueError(
             f"cannot shred envelope {dek_id!r}: unreconciled quarantined "
-            "appeal covers this slice"
+            "appeal covers this card"
         )
 
     # 5. Active harm-correction obligations: unconfessed `correction.issued`
