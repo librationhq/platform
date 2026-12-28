@@ -821,8 +821,8 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     expect(btn.className).not.toContain('holding')
   }, 20000)
 
-  // A browser menu can take the release of the press, and a hold it left running
-  // would then run to its end. `menu` is what the browser reports with it.
+  // A browser menu can take the release of the press, and the hold would then run
+  // to its end. That ends a lift, never a stop. `menu` is what the browser reports.
   const mouse = { pointerType: 'mouse', button: 0, buttons: 1 }
   const finger = { ...mouse, pointerType: 'touch' }
   const pen = { ...mouse, pointerType: 'pen' }
@@ -835,21 +835,22 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     ['a right-click', { ...mouse, button: 2, buttons: 2 }, null, NOTHING],
     ['a middle-click', { ...mouse, button: 1, buttons: 4 }, null, NOTHING],
     ['a press with Control that opens no menu', { ...mouse, ...control }, null, BOTH],
-    ['a control-click whose menu opens', { ...mouse, ...control }, control, NOTHING],
-    ['a control-click with a pen whose menu opens', { ...pen, ...control }, control, NOTHING],
-    ['a press with Control, then a menu opened by a key', { ...mouse, ...control }, {},
+    ['a control-click whose menu opens', { ...mouse, ...control }, control, ONLY_THE_STOP],
+    ['a control-click with a pen whose menu opens', { ...pen, ...control }, control,
      ONLY_THE_STOP],
+    ['a press with Control, then the menu key', { ...mouse, ...control },
+     { ...control, key: 'ContextMenu' }, ONLY_THE_STOP],
+    ['a press with Control, then Shift and F10', { ...mouse, ...control },
+     { ...control, key: 'F10', shiftKey: true }, ONLY_THE_STOP],
     ['a plain press, then a menu opened by the right button', mouse, { button: 2 },
      ONLY_THE_STOP],
-    ['a press with Control, then a menu opened by the right button', { ...mouse, ...control },
-     { ...control, button: 2 }, ONLY_THE_STOP],
     ['a finger, through its long-press event', finger, {}, BOTH],
     ['a finger with Control, through its long-press event', { ...finger, ...control }, control,
      BOTH],
     ['a pen, through its long-press event', pen, {}, BOTH],
     ['Space', { key: ' ' }, null, BOTH],
     ['Space with Control', { key: ' ', ...control }, null, BOTH],
-    ['Space, then a menu opened by a key', { key: ' ' }, {}, ONLY_THE_STOP],
+    ['Space, then the menu key', { key: ' ' }, { key: 'ContextMenu' }, ONLY_THE_STOP],
   ])('what a 3000ms hold sends when it begins with %s', async (_name, press, menu, sent) => {
     for (const face of ['stop', 'lift'] as const) {
       const { container, calls, unmount } = await withFreeze(
@@ -859,10 +860,12 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
                        { target: { value: 'a burst main in Cadwell Commons' } })
       vi.useFakeTimers()
       try {
+        // A press let go early leaves nothing behind for the next one.
+        fireEvent.pointerDown(btn, { pointerId: 1, isPrimary: true, ...mouse })
+        fireEvent.pointerUp(btn, { pointerId: 1, isPrimary: true, ...mouse, buttons: 0 })
         if ('key' in press) fireEvent.keyDown(btn, press)
         else fireEvent.pointerDown(btn, { pointerId: 1, isPrimary: true, ...press })
-        // A second button of a mouse that is already down is reported as a move.
-        if (menu && 'button' in menu) fireEvent.pointerMove(btn, { ...mouse, ...menu, buttons: 3 })
+        if (menu && 'key' in menu) fireEvent.keyDown(btn, menu)
         if (menu) fireEvent.contextMenu(btn, menu)
         expect([face, btn.classList.contains('holding')]).toEqual([face, sent[face] === 1])
         await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })

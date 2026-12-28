@@ -1114,13 +1114,12 @@ function FreezeSwitch(
     }
   }
 
-  // A browser menu can take her release, and the hold would then run to its end
-  // by itself. A lift ends at any menu; a stop only at a control-click's own,
-  // which comes with Control and before any move. A long press fires
-  // `contextmenu` with the finger or pen still down, so that hold goes on.
-  function start(menuEndsIt = !throwing) {
+  // A browser menu can take her release, and a lift would then run to its end by
+  // itself, so the menu ends it. No menu ends a stop. A finger's or a pen's long
+  // press fires `contextmenu` while it is still down, and that lift goes on.
+  function start(menuTakesRelease = true) {
     if (!ready || timer.current !== null) return
-    endsAtMenu.current = menuEndsIt
+    endsAtMenu.current = !throwing && menuTakesRelease
     setHolding(true)
     timer.current = setTimeout(commit, FREEZE_HOLD_MS)
   }
@@ -1193,14 +1192,12 @@ function FreezeSwitch(
               // focus was.
               onPointerDown={(e) => {
                 if (e.button !== 0) return
-                start(e.pointerType !== 'touch'
-                  && (e.ctrlKey || (!throwing && e.pointerType === 'mouse')))
+                start(e.pointerType === 'mouse' || (e.ctrlKey && e.pointerType !== 'touch'))
               }}
               onPointerUp={stop}
               onPointerLeave={stop}
               onPointerCancel={stop}
-              onPointerMove={() => { if (throwing) endsAtMenu.current = false }}
-              onContextMenu={(e) => { if (endsAtMenu.current && (!throwing || e.ctrlKey)) stop() }}
+              onContextMenu={() => { if (endsAtMenu.current) stop() }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.preventDefault()
                 if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
