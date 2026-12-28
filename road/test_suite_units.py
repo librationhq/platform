@@ -103,7 +103,8 @@ class Tree(unittest.TestCase):
     def dealt(self, n, workers, modules=None):
         weights = suite.read_weights()
         modules = suite.discover(self.tree) if modules is None else modules
-        return [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]
+        lean = set(suite.no_database(self.tree, modules))
+        return [suite.job_groups(modules, weights, k, n, workers, lean) for k in range(1, n + 1)]
 
     def run_job(self, job="1/1", workers=4, receipts=None, fail_early=False, **env):
         with patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()) as said:
@@ -165,6 +166,40 @@ class EveryTestOnce(Tree):
         weights = suite.read_weights()
         self.assertLess(weights["test_long:remaining"], 1.0)
         self.assertEqual(suite.estimates(["test_long:remaining", "test_plain"], weights)["test_long:remaining"], weights["test_long:remaining"])
+
+
+class NoModuleRunsBehindADatabaseItDoesNotUse(Tree):
+    """A module without a database could pass behind one with a database only because that one prepared the interpreter.
+    Here `test_needs` sets a name in the interpreter as its database starts, and `test_plain` passes only with that name."""
+    def setUp(self):
+        super().setUp()
+        self.put(db_util="import sys\n\ndef start_db(): sys.fictional_database = True\n",
+                 test_needs="import unittest\nfrom packages.spine.tests.db_util import start_db\n"
+                            "class Needs(unittest.TestCase):\n    def test_n(self): start_db()\n",
+                 test_plain="import sys, unittest\nclass Plain(unittest.TestCase):\n"
+                            "    def test_a(self): self.assertTrue(hasattr(sys, 'fictional_database'))\n")
+        self.weights(test_needs=100, test_plain=9, test_other=5, test_long=1)
+
+    def test_a_module_that_leans_on_a_database_it_does_not_name_is_red_in_every_shape(self):
+        for workers, fail_early in ((1, False), (1, True), (2, False), (2, True), (4, False)):
+            with self.subTest(workers=workers, fail_early=fail_early):
+                code, said = self.run_job(workers=workers, fail_early=fail_early)
+                self.assertEqual(code, 1, said)
+                self.assertRegex(said, r"(?m)^\[\d\] FAIL: test_a \(packages\.spine\.tests\.test_plain\.Plain")
+        plans = lambda **how: re.findall(r"(?m)^suite: job 1 of 1, process \d of \d: \d+ \w+: (.*)$", self.run_job(**how)[1])  # noqa: E731
+        self.assertEqual(plans(workers=1), ["test_plain test_other test_long test_needs"])
+        self.assertEqual(plans(workers=2), ["test_needs", "test_plain test_other test_long"])
+
+    def test_no_process_of_the_real_suite_holds_both_kinds(self):
+        modules, weights = suite.discover(ROOT), suite.read_weights()
+        lean = set(suite.no_database(ROOT, modules))
+        self.assertTrue(lean); self.assertTrue(set(modules) - lean)
+        for n, workers in ((16, 4), (12, 4), (8, 4), (16, 2), (1, 2)):
+            with self.subTest(jobs=n, workers=workers):
+                groups = [g for k in range(1, n + 1) for g in suite.job_groups(modules, weights, k, n, workers, lean)]
+                self.assertEqual(len(groups), n * workers)
+                for group in groups:
+                    self.assertEqual(len({suite.unit_module(u) in lean for u in group}), 1, group)
 
 
 class ASplitThatNoLongerFitsIsRed(Tree):
@@ -285,7 +320,7 @@ class ASplitThatNoLongerFitsIsRed(Tree):
         for row in ("test_long.Slow.test_one.more", "test_long:rest", "test_long.", "test_long.Slow.helper"):
             self.weights(**{"test_long": 9, row: 5})
             with self.assertRaises(SystemExit, msg=row):
-                suite.job_groups(["test_long"], suite.read_weights(), 1, 1, 4)
+                suite.job_groups(["test_long"], suite.read_weights(), 1, 1, 4, {"test_long"})
 
 
 class WhatIsReported(Tree):
@@ -687,7 +722,7 @@ class Seconds(Tree):
 class TheRealTree(unittest.TestCase):
     def test_every_declared_split_holds_and_the_units_are_the_suites_own_discovery(self):
         weights, modules = suite.read_weights(), suite.discover(ROOT)
-        splits = suite.declared(weights)
+        splits, lean = suite.declared(weights), set(suite.no_database(ROOT, modules))
         self.assertTrue(splits)
         self.assertEqual(sorted(set(splits) - set(modules)), [], "a split of a module the tree no longer has")
         whole = listed(ROOT, sorted(splits))
@@ -699,11 +734,14 @@ class TheRealTree(unittest.TestCase):
         for unit in units:
             self.assertIn(unit, weights, "a unit without seconds")
         self.assertEqual(suite.split_faults(ROOT, weights), [])
-        for n, workers in ((16, 2), (16, 4), (20, 4), (24, 3), (32, 2), (1, 1)):
-            groups = [g for k in range(1, n + 1) for g in suite.job_groups(modules, weights, k, n, workers)]
-            dealt = [u for g in groups for u in g]
-            self.assertEqual(sorted(dealt), sorted(suite.units(modules, weights, n * workers)), (n, workers))
-            self.assertEqual(sorted({suite.unit_module(u) for u in dealt}), modules)
+        for n, workers in ((16, 2), (16, 4), (12, 4), (8, 4), (20, 4), (24, 3), (32, 2), (1, 1)):
+            groups = [g for k in range(1, n + 1) for g in suite.job_groups(modules, weights, k, n, workers, lean)]
+            dealt = collections.defaultdict(list)
+            for unit in (u for g in groups for u in g):
+                dealt[suite.unit_module(unit)].append(unit)
+            self.assertEqual(sorted(dealt), modules)
+            for module, held in dealt.items():  # whole, or each part once and the rest
+                self.assertIn(sorted(held), ([module], sorted(suite.units([module], weights, 10**6))), (n, workers))
             self.assertTrue(all(len({suite.unit_module(u) for u in g}) == len(g) for g in groups))
 
 

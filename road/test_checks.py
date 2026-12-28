@@ -539,11 +539,12 @@ class Suite(Tmp):
         return result.stdout, reports
 
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
-        modules, weights = suite.discover(ROOT), suite.read_weights()
+        modules, weights, lean = suite.discover(ROOT), suite.read_weights(), set(suite.no_database(ROOT))
         for n, workers in ((8, 2), (8, 1), (3, 4)):
-            jobs = [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]
-            dealt = [m for job in jobs for group in job for m in group]  # which test a unit holds: test_suite_units.py
-            self.assertEqual(sorted(dealt), sorted(suite.units(modules, weights, n * workers)), (n, workers))
+            jobs = [suite.job_groups(modules, weights, k, n, workers, lean) for k in range(1, n + 1)]
+            dealt = sorted(m for job in jobs for group in job for m in group)  # which test a unit holds: test_suite_units.py
+            whole = {m for m in modules if m in dealt}  # a split module is dealt whole or in all its units
+            self.assertEqual(dealt, sorted([*whole, *suite.units([m for m in modules if m not in whole], weights, 10**6)]), (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):

@@ -19,6 +19,10 @@ on GitHub's 2-CPU runner). A module the file does not know is dealt after the ot
 (SPINE_TEST_WORKER 1..W): the heaviest groups share a job, since a job lasts as long as its heaviest group.
 W is given, never read from the machine, so every job of a run cuts the same deal.
 
+A module without a database never runs behind one with a database in the same process: it could pass there only because
+its neighbour had prepared the interpreter. So the modules without a database get processes of their own, as many as make
+the longest process of the whole deal shortest. Where one process has to hold both, they run first.
+
 A long module is dealt as several units. The split is data: a row `module.Class` or `module.Class.test_method` of the
 weights declares one part, and `module:remaining` is every other test of the module. The list of modules is settled
 first (`discover`, or a shorter list); only then does `units` cut them, and `deal` keeps the units of one module in
@@ -226,9 +230,32 @@ def deal(names, weights, n):
     return groups
 
 
-def job_groups(modules, weights, k, n, workers):
-    """Job k's groups of units, one per process, of a deal of the settled modules over n jobs."""
-    return deal(units(modules, weights, n * workers), weights, n * workers)[(k - 1) * workers:k * workers]
+def job_groups(modules, weights, k, n, workers, lean):
+    """Job k's groups of units, one per process, of a deal of the settled modules over n jobs. No process holds modules
+    of `lean`, which reach no database, together with others, unless the whole deal is one process."""
+    total = n * workers
+    families = [[m for m in modules if m not in lean], [m for m in modules if m in lean]]
+
+    def apart(few):
+        """The deal with `few` processes for the modules without a database, and the seconds of its longest process."""
+        longest, groups = 0, []
+        for family, count in zip(families, (total - few, few)):
+            names = units(family, weights, count)
+            seconds, dealt = estimates(names, weights), deal(names, weights, count)
+            longest = max(longest, *(sum(seconds[u] for u in g) for g in dealt))
+            groups += dealt
+        return longest, groups
+    if total == 1 or not all(families):
+        groups = deal(units(modules, weights, total), weights, total)
+    else:
+        groups = min(map(apart, range(1, total)), key=lambda found: found[0])[1]
+    groups.sort(key=lambda g: not g)  # the empty ones last, as in a deal of one family
+    return groups[(k - 1) * workers:k * workers]
+
+
+def lean_first(group, lean):
+    """The same order, but the modules of `lean` first: it changes only a process that has to hold both kinds."""
+    return sorted(group, key=lambda u: unit_module(u) not in lean)
 
 
 def job(text):
@@ -596,9 +623,11 @@ def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
     started_at = int(time.time())
     k, n = job(text)
     modules, weights = discover(tree), read_weights()  # the list is settled here, before any unit is made
-    mine, splits = [g for g in job_groups(modules, weights, k, n, workers) if g], declared(weights)
+    lean = set(no_database(tree, modules))
+    mine, splits = [g for g in job_groups(modules, weights, k, n, workers, lean) if g], declared(weights)
     if fail_early:
         mine = [shortest_first(g, weights) for g in mine]
+    mine = [lean_first(g, lean) for g in mine]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
     with ExitStack() as resources:
