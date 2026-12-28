@@ -867,6 +867,7 @@ function FreezeSwitch(
     [drafts, setCurrentRefused],
   )
   const [replacing, setReplacing] = useState(() => Boolean(replacement))
+  const endsAtMenu = useRef(false)
   const reviewNoticeRef = useRef<HTMLParagraphElement | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -1113,8 +1114,13 @@ function FreezeSwitch(
     }
   }
 
-  function start() {
+  // A browser menu can take her release, and the hold would then run to its end
+  // by itself. A lift ends at any menu; a stop only at a control-click's own,
+  // which comes with Control and before any move. A long press fires
+  // `contextmenu` with the finger or pen still down, so that hold goes on.
+  function start(menuEndsIt = !throwing) {
     if (!ready || timer.current !== null) return
+    endsAtMenu.current = menuEndsIt
     setHolding(true)
     timer.current = setTimeout(commit, FREEZE_HOLD_MS)
   }
@@ -1185,12 +1191,16 @@ function FreezeSwitch(
               // law). It matters most here: stopping every send on a campus
               // must not land on a keypress that happens to be where the
               // focus was.
-              // A right-click or a Mac control-click opens the browser's menu,
-              // which can take the release: only a plain press starts the hold.
-              onPointerDown={(e) => { if (e.button === 0 && !e.ctrlKey) start() }}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return
+                start(e.pointerType !== 'touch'
+                  && (e.ctrlKey || (!throwing && e.pointerType === 'mouse')))
+              }}
               onPointerUp={stop}
               onPointerLeave={stop}
               onPointerCancel={stop}
+              onPointerMove={() => { if (throwing) endsAtMenu.current = false }}
+              onContextMenu={(e) => { if (endsAtMenu.current && (!throwing || e.ctrlKey)) stop() }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.preventDefault()
                 if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }

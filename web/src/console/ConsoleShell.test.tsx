@@ -821,28 +821,56 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     expect(btn.className).not.toContain('holding')
   }, 20000)
 
+  // A browser menu can take the release of the press, and a hold it left running
+  // would then run to its end. `menu` is what the browser reports with it.
+  const mouse = { pointerType: 'mouse', button: 0, buttons: 1 }
+  const finger = { ...mouse, pointerType: 'touch' }
+  const pen = { ...mouse, pointerType: 'pen' }
+  const control = { ctrlKey: true }
+  const NOTHING = { stop: 0, lift: 0 }
+  const BOTH = { stop: 1, lift: 1 }
+  const ONLY_THE_STOP = { stop: 1, lift: 0 }
   it.each([
-    ['a right-click', { button: 2, buttons: 2 }, 0],
-    ['a middle-click', { button: 1, buttons: 4 }, 0],
-    ['a control-click, the Mac right-click', { button: 0, buttons: 1, ctrlKey: true }, 0],
-    ['a plain press', { button: 0, buttons: 1 }, 1],
-  ])('only a plain press stops every send: %s held for the full 3000ms',
-     async (_name, press, sent) => {
-    // The browser's own menu can take the release of a right-click or a
-    // control-click; a hold it started would then run to the end by itself.
-    const { container, calls } = await withFreeze()
-    const btn = uncover(container)
-    fireEvent.change(container.querySelector('.reasonin')!,
-                     { target: { value: 'a burst main in Cadwell Commons' } })
-    vi.useFakeTimers()
-    try {
-      fireEvent.pointerDown(btn, { pointerId: 1, pointerType: 'mouse', isPrimary: true, ...press })
-      const started = btn.classList.contains('holding')
-      await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
-      expect(throws(calls)).toHaveLength(sent)
-      expect(started).toBe(sent === 1)
-    } finally {
-      vi.useRealTimers()
+    ['a plain press', mouse, null, BOTH],
+    ['a right-click', { ...mouse, button: 2, buttons: 2 }, null, NOTHING],
+    ['a middle-click', { ...mouse, button: 1, buttons: 4 }, null, NOTHING],
+    ['a press with Control that opens no menu', { ...mouse, ...control }, null, BOTH],
+    ['a control-click whose menu opens', { ...mouse, ...control }, control, NOTHING],
+    ['a control-click with a pen whose menu opens', { ...pen, ...control }, control, NOTHING],
+    ['a press with Control, then a menu opened by a key', { ...mouse, ...control }, {},
+     ONLY_THE_STOP],
+    ['a plain press, then a menu opened by the right button', mouse, { button: 2 },
+     ONLY_THE_STOP],
+    ['a press with Control, then a menu opened by the right button', { ...mouse, ...control },
+     { ...control, button: 2 }, ONLY_THE_STOP],
+    ['a finger, through its long-press event', finger, {}, BOTH],
+    ['a finger with Control, through its long-press event', { ...finger, ...control }, control,
+     BOTH],
+    ['a pen, through its long-press event', pen, {}, BOTH],
+    ['Space', { key: ' ' }, null, BOTH],
+    ['Space with Control', { key: ' ', ...control }, null, BOTH],
+    ['Space, then a menu opened by a key', { key: ' ' }, {}, ONLY_THE_STOP],
+  ])('what a 3000ms hold sends when it begins with %s', async (_name, press, menu, sent) => {
+    for (const face of ['stop', 'lift'] as const) {
+      const { container, calls, unmount } = await withFreeze(
+        face === 'lift' ? { posture: FROZEN_POSTURE, answer: [OPEN_POSTURE, 200] } : {})
+      const btn = uncover(container)
+      fireEvent.change(container.querySelector('.reasonin')!,
+                       { target: { value: 'a burst main in Cadwell Commons' } })
+      vi.useFakeTimers()
+      try {
+        if ('key' in press) fireEvent.keyDown(btn, press)
+        else fireEvent.pointerDown(btn, { pointerId: 1, isPrimary: true, ...press })
+        // A second button of a mouse that is already down is reported as a move.
+        if (menu && 'button' in menu) fireEvent.pointerMove(btn, { ...mouse, ...menu, buttons: 3 })
+        if (menu) fireEvent.contextMenu(btn, menu)
+        expect([face, btn.classList.contains('holding')]).toEqual([face, sent[face] === 1])
+        await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
+        expect([face, throws(calls).length]).toEqual([face, sent[face]])
+      } finally {
+        vi.useRealTimers()
+      }
+      unmount()
     }
   })
 

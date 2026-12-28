@@ -390,7 +390,10 @@ describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
 
   it.each([
     ['a control-click, the Mac right-click', { ctrlKey: true }, 0],
+    ['a right-click', { button: 2, buttons: 2 }, 0],
     ['a plain press', {}, 1],
+    ['a finger', { pointerType: 'touch' }, 1],
+    ['a pen', { pointerType: 'pen' }, 1],
   ])('only a plain press closes the last inch: %s held for the full 900ms',
      async (_name, press, sent) => {
     // The browser's own menu can take the release of a control-click; a hold
