@@ -835,6 +835,9 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     ['the right button, whose menu opens', { ...mouse, button: 2, buttons: 2 }, { button: 2 },
      ONLY_THE_STOP],
     ['the middle button', { ...mouse, button: 1, buttons: 4 }, null, ONLY_THE_STOP],
+    ['the back button', { ...mouse, button: 3, buttons: 8 }, null, ONLY_THE_STOP],
+    ['the forward button', { ...mouse, button: 4, buttons: 16 }, null, ONLY_THE_STOP],
+    ["a pen's eraser", { ...pen, button: 5, buttons: 32 }, null, ONLY_THE_STOP],
     ['a press with Control that opens no menu', { ...mouse, ...control }, null, BOTH],
     ['a control-click whose menu opens', { ...mouse, ...control }, control, ONLY_THE_STOP],
     ['a control-click with a pen whose menu opens', { ...pen, ...control }, control,
@@ -875,6 +878,26 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
         vi.useRealTimers()
       }
       unmount()
+    }
+  })
+
+  it('a stop held after a lift goes on when a menu opens', async () => {
+    // One mounted switch serves both directions, so nothing of the lift may stay.
+    const { container, calls } = await withFreeze(
+      { posture: FROZEN_POSTURE, answer: [OPEN_POSTURE, 200] })
+    vi.useFakeTimers()
+    try {
+      for (const sent of ['/freeze/lift', '/freeze']) {
+        const btn = uncover(container)
+        fireEvent.change(container.querySelector('.reasonin')!,
+                         { target: { value: 'a burst main in Cadwell Commons' } })
+        fireEvent.pointerDown(btn, { pointerId: 1, isPrimary: true, ...mouse })
+        if (sent === '/freeze') fireEvent.contextMenu(btn)
+        await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
+        expect(throws(calls).at(-1)?.url).toMatch(new RegExp(`${sent}$`))
+      }
+    } finally {
+      vi.useRealTimers()
     }
   })
 
