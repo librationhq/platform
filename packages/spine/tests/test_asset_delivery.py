@@ -1,28 +1,30 @@
 """The built scripts and styles under /assets go out compressed; nothing else changes.
 
-A first visit downloaded the whole script uncompressed. The ways the cure can fail, one test each: a header that
-tells a browser to keep a file longer, or not to show the emergency page it holds; half a script sent as a whole one
-while a copy is under way; a corrected file hidden behind the old form; a personal answer compressed (BREACH); a file
-cut off by a leaving visitor and kept for everybody; memory that grows with the spelling of a path or with the number
-of first visitors; a path whose cost grows faster than its length.
+A first visit downloaded the whole script uncompressed. The web build now writes a gzip form beside each script and
+style, and the server chooses. The ways the cure can fail, a test for each: the page needs something it did not need
+before, so that one lost read or one bad form takes the script, and with it the 911 line, from everybody; the host does
+not hear of it; a header that tells a browser to keep a file longer, or not to show the emergency page it holds; half a
+script or an old one sent as the file; a personal answer compressed (BREACH).
 
-No database: the real app, with a fictional build mounted by its own `mount_console`."""
+No database: the real app, with a fictional build mounted by its own `mount_console`. That the web build writes the
+forms as they are here is held by `web/src/GzipForms.test.tsx`."""
 import asyncio
 import contextlib
+import functools
 import gzip
-import hashlib
 import importlib
+import io
 import itertools
 import os
 import pathlib
 import tempfile
 import threading
 import time
-import tracemalloc
 import unittest
 from unittest import mock
 
 from starlette import responses
+from starlette.staticfiles import StaticFiles
 
 from packages.spine.api import asset_delivery
 
@@ -33,28 +35,37 @@ FILES = {
     JS: "".join(f"export const fictional{n} = 'lamp out';\n" for n in range(6000)),
     CSS: ".fictional { color: black }\n" * 400,
     PLAIN: "/* no build hash in this name */ .safety { color: black }\n" * 40,
-    "large.js": "".join(hashlib.sha256(b"%d" % n).hexdigest() for n in range(6000)),  # 200 kB as gzip
 }
+BUILD = (JS, CSS)  # what the build names, and names anew when the content is another
 SHELL = "<!doctype html><title>Fictional shell</title><div id=root></div>"
 GZIP = {"Accept-Encoding": "gzip, deflate, br"}
 BUILT = time.time() - 30 * 86400
+BOUND = 15  # only a failing run waits for it
+
+
+@functools.cache
+def packed(content: bytes) -> bytes:
+    return gzip.compress(content, mtime=0)
 
 
 class AssetDeliveryTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="spine-asset-delivery-")
         self.addCleanup(tmp.cleanup)
-        self.dist = pathlib.Path(tmp.name)
-        (self.dist / "assets").mkdir()
+        self.dist = pathlib.Path(tmp.name).resolve()
+        self.assets = self.dist / "assets"
+        self.assets.mkdir()
         for name, text in FILES.items():
-            (self.dist / "assets" / name).write_text(text, encoding="utf-8")
-            self.date(self.dist / "assets" / name)
+            self.write(name, text)
+            self.write(name + ".gz", text)
         (self.dist / "index.html").write_text(SHELL, encoding="utf-8")
         self.mount(self.dist)
 
-    def date(self, file):
-        """As in an image that was built a month ago."""
-        os.utime(file, (BUILT, BUILT))
+    def write(self, name, text, date=BUILT):
+        """As in an image that was built a month ago: a form has its file's date, to the second."""
+        form, file = name.endswith(".gz"), self.assets / name
+        file.write_bytes(packed(text.encode()) if form else text.encode())
+        os.utime(file, (int(date), int(date)) if form else (date, date))
 
     def mount(self, dist):
         saved = list(api.app.router.routes)
@@ -65,23 +76,15 @@ class AssetDeliveryTest(unittest.TestCase):
         api.app.middleware_stack = None  # a new stack: nothing kept from another test
         self.addCleanup(setattr, api.app, "middleware_stack", None)
 
-    def layer(self):
-        api.app.middleware_stack = layer = api.app.middleware_stack or api.app.build_middleware_stack()
-        while not isinstance(layer, asset_delivery.AssetDelivery):
-            layer = layer.app
-        return layer
-
     def wire(self, path, method="GET", headers=GZIP, to=api.app):
         """The answer as it goes on the wire: status, headers, body bytes (a test client would unpack them)."""
         return asyncio.run(self._wire(path, method, headers, to))
 
-    async def _wire(self, path, method="GET", headers=GZIP, to=api.app, gone=False):
-        self.sent = sent = []
+    async def _wire(self, path, method="GET", headers=GZIP, to=api.app):
+        sent = []
 
         async def receive():
-            if not gone:
-                await asyncio.Event().wait()
-            return {"type": "http.disconnect"}
+            await asyncio.Event().wait()
 
         async def send(message):
             sent.append(message)
@@ -97,13 +100,16 @@ class AssetDeliveryTest(unittest.TestCase):
                 b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body"))
 
     def test_script_and_style_go_out_compressed_when_the_browser_can_read_it(self):
-        for name in (JS, CSS, PLAIN):
+        for name in BUILD:
             with self.subTest(name):
-                raw = FILES[name].encode()
-                status, headers, body = self.wire(f"/assets/{name}")
+                raw, opened = FILES[name].encode(), []
+                with self.before(opening=opened.append):
+                    status, headers, body = self.wire(f"/assets/{name}")
                 self.assertEqual((status, headers.get("content-encoding")), (200, "gzip"))
                 self.assertLess(len(body), len(raw) / 3)
                 self.assertEqual(gzip.decompress(body), raw)
+                self.assertEqual(opened, [f"{name}.gz"])  # what the build made, and nothing else is read
+                self.assertNotIn("accept-ranges", headers)
                 self.assertEqual(int(headers["content-length"]), len(body))
                 self.assertEqual(headers["vary"], "Accept-Encoding")
                 _, plain, whole = self.wire(f"/assets/{name}", headers={})
@@ -127,17 +133,18 @@ class AssetDeliveryTest(unittest.TestCase):
         status, headers, body = self.wire(f"/assets/{JS}", headers={**GZIP, "Range": "bytes=10-29"})
         self.assertEqual((status, body), (206, FILES[JS].encode()[10:30]))
         self.assertNotIn("content-encoding", headers)
-        # a download of the compressed form cannot be continued with bytes of the other form
-        tag = self.wire(f"/assets/{JS}")[1]["etag"]
-        status, _, body = self.wire(f"/assets/{JS}", headers={**GZIP, "Range": "bytes=10-29", "If-Range": tag})
-        self.assertEqual((status, body), (200, FILES[JS].encode()))
+        # a download goes on with bytes of the form it began with, or begins again
+        for began, want in (({}, (206, FILES[JS].encode()[10:30])), (GZIP, (200, FILES[JS].encode()))):
+            tag = self.wire(f"/assets/{JS}", headers=began)[1]["etag"]
+            status, _, body = self.wire(f"/assets/{JS}", headers={**GZIP, "Range": "bytes=10-29", "If-Range": tag})
+            self.assertEqual((status, body), want)
 
     def test_each_form_has_its_own_tag_and_answers_304_only_to_it(self):
-        packed, plain = (self.wire(f"/assets/{PLAIN}", headers=h)[1]["etag"] for h in (GZIP, {}))
+        packed, plain = (self.wire(f"/assets/{CSS}", headers=h)[1]["etag"] for h in (GZIP, {}))
         for headers, tag, want in ((GZIP, packed, 304), (GZIP, f'"x", W/{packed}', 304), (GZIP, "*", 304),
                                    ({}, plain, 304), (GZIP, plain, 200), ({}, packed, 200)):
             with self.subTest(headers=headers, tag=tag):
-                status, got, body = self.wire(f"/assets/{PLAIN}", headers={
+                status, got, body = self.wire(f"/assets/{CSS}", headers={
                     **headers, "If-None-Match": tag, "If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT"})
                 self.assertEqual(status, want)
                 self.assertEqual(got["etag"], packed if headers else plain)
@@ -145,7 +152,7 @@ class AssetDeliveryTest(unittest.TestCase):
                 if want == 304:
                     self.assertEqual(body, b"")
                     self.assertNotIn("content-length", got)
-        dated = self.wire(f"/assets/{PLAIN}", headers={
+        dated = self.wire(f"/assets/{CSS}", headers={
             **GZIP, "If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT"})
         self.assertEqual((dated[0], dated[1]["etag"], dated[2]), (304, packed, b""))
 
@@ -156,161 +163,59 @@ class AssetDeliveryTest(unittest.TestCase):
                 status, head, body = self.wire(f"/assets/{JS}", method="HEAD", headers=headers)
                 self.assertEqual((status, head, body), (200, get, b""))
 
+    def without_the_layer(self):
+        api.app.middleware_stack = layer = api.app.build_middleware_stack()
+        while not isinstance(layer, asset_delivery.AssetDelivery):
+            layer = layer.app
+        return layer.app
+
     def test_nothing_else_differs_from_the_answer_without_this_layer(self):
         """No rule on keeping above all. `no-cache` on the page forbids a browser with no network to show the
         emergency numbers it holds, and a year on a script keeps half a script for a year: both have happened here."""
-        inner, folder = self.layer().app, self.dist / "assets"
-        (folder / "deep").mkdir()
+        bare = self.without_the_layer()
+        (self.assets / "deep").mkdir()
         others = ("deep/x.js", "a b.css", "index-C96DlTg7.js.map", "logo-C96DlTg7.png")
         for name in others:
-            (folder / name).write_text("fictional " * 200)
+            (self.assets / name).write_text("fictional " * 200)
         paths = ("/", "/emergency-help", "/console", *(f"/assets/{name}" for name in (
-            *FILES, *others, f"./{JS}", f"x/../{JS}", "../index.html", "", "none.js", "-" * 200 + ".js")))
+            *FILES, *others, JS + ".gz", f"./{JS}", f"x/../{JS}", "../index.html", "", "none.js", "-" * 98 + ".js")))
         for path, method, more in itertools.product(paths, ("GET", "HEAD", "POST"), (
                 {}, {"Accept-Encoding": ""}, {"Range": "bytes=0-3"}, {"Range": "bytes=99999999-"},
                 {"If-None-Match": "*"}, {"If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT"})):
             headers = {**GZIP, **more}
             with self.subTest(path=path, method=method, headers=headers):
-                (status, ours, body), (want, bare, plain) = (
-                    self.wire(path, method, headers, to=app) for app in (api.app, inner))
+                (status, ours, body), (want, theirs, plain) = (
+                    self.wire(path, method, headers, to=app) for app in (api.app, bare))
                 self.assertEqual(status, want)
                 self.assertNotIn("cache-control", ours)
-                free = {"vary"} if path in {f"/assets/{name}" for name in FILES} else set()
-                if ours.get("content-encoding") or ours.get("etag", "").endswith('-gzip"'):
-                    self.assertTrue(free, "a file that is not to be compressed")
-                    free |= {"content-encoding", "content-length", "etag", "accept-ranges"}
-                else:
+                free = set()
+                if path in {f"/assets/{name}" for name in BUILD}:
+                    free = {"vary"}
+                    if ours.get("content-encoding") == "gzip" or ours.get("etag") != theirs.get("etag"):
+                        free |= {"content-encoding", "content-length", "etag", "accept-ranges"}
+                if "etag" not in free:
                     self.assertEqual(body, plain)
-                self.assertEqual(*({k: v for k, v in h.items() if k not in free} for h in (ours, bare)))
-
-    # The moments of a copy into the folder of a running server that keeps the dates: `cp -p`, `tar -x`, `docker cp`.
-    # Without this layer the answer names the length that was seen, so half a file breaks the connection; the gzip
-    # form names its own length.
-    def whole_and_dated(self):
-        self.whole_not_yet_dated()
-        self.date(self.dist / "assets" / JS)
-
-    def whole_not_yet_dated(self):
-        (self.dist / "assets" / JS).write_text(FILES[JS], encoding="utf-8")
-
-    def half(self):
-        (self.dist / "assets" / JS).write_text(FILES[JS][:70_000], encoding="utf-8")
-
-    def gone(self):
-        (self.dist / "assets" / JS).unlink(missing_ok=True)
-
-    def nothing(self):
-        pass
-
-    @contextlib.contextmanager
-    def at(self, look_to_open=nothing, open_to_read=nothing, read_to_made=nothing):
-        """The file changes at these moments of one request, held by construction and not by the machine's speed."""
-        real_open, real_fstat, real_pack, real_async = open, os.fstat, gzip.compress, responses.anyio.open_file
-        opened = []
-
-        def at_open(*args):
-            look_to_open(self)
-            return real_open(*args)
-
-        def at_fstat(number):
-            seen = real_fstat(number)
-            if not opened:
-                opened.append(number)
-                open_to_read(self)
-            return seen
-
-        def at_pack(*args, **kwargs):
-            read_to_made(self)
-            return real_pack(*args, **kwargs)
-
-        async def without_the_form(*args, **kwargs):
-            look_to_open(self)
-            file = await real_async(*args, **kwargs)
-            open_to_read(self)
-            return file
-
-        with (mock.patch.object(asset_delivery, "open", at_open, create=True),
-              mock.patch.object(asset_delivery.os, "fstat", at_fstat),
-              mock.patch.object(asset_delivery.gzip, "compress", at_pack),
-              mock.patch.object(responses.anyio, "open_file", without_the_form)):
-            yield
-
-    def test_a_file_that_changes_until_its_gzip_form_is_made_goes_out_as_it_always_did(self):
-        case = type(self)
-        for before, moment in ((case.half, {"read_to_made": case.whole_and_dated}),
-                               (case.whole_and_dated, {"open_to_read": case.half})):
-            with self.subTest(before=before.__name__, moment=moment):
-                before(self)
-                with self.at(**moment):
-                    headers = self.wire(f"/assets/{JS}")[1]
-                self.assertNotIn("content-encoding", headers)
-                self.assertFalse(self.layer()._packed)
-
-    def test_the_headers_of_an_answer_are_those_of_the_file_whose_bytes_it_holds(self):
-        """`StaticFiles` saw the whole file, and another one stands there when it is opened."""
-        case = type(self)
-        self.whole_and_dated()
-        with self.at(look_to_open=case.half):
-            _, headers, body = self.wire(f"/assets/{JS}")
-        self.assertEqual(gzip.decompress(body), FILES[JS][:70_000].encode())
-        self.assertEqual((headers, body), self.wire(f"/assets/{JS}")[1:])
-
-    def test_a_browser_that_met_a_copy_has_the_whole_script_after_it(self):
-        """Every order of the moments of a copy in her first visit. Then the copy is done and she comes back: her
-        browser asks with the tag it has, and a 304 says that what it holds is the file. Half a script under the
-        build's date is wrong at once: for a tenth of that age a browser does not even ask."""
-        case, whole, wrong, runs = type(self), FILES[JS].encode(), [], 0
-        moments = (case.nothing, case.half, case.whole_not_yet_dated, case.gone, case.whole_and_dated)
-        for before, *during in itertools.product(moments[1:], moments, moments, moments):
-            before(self)
-            self.layer()._packed.clear()
-            with self.at(*during):
-                first, tag, date = self.visit()
-            self.whole_and_dated()
-            second, _, built = self.visit(first, tag, date)
-            runs += 1
-            if second != whole or date == built and first != whole:
-                wrong.append([moment.__name__ for moment in (before, *during)])
-        self.assertEqual((runs, wrong), (500, []))
-
-    def visit(self, kept=b"", tag=None, date=None):
-        """What her browser holds afterwards, with its tag and its date."""
-        asks = {**GZIP, "If-None-Match": tag} if tag else GZIP
-        try:
-            status, headers, body = self.wire(f"/assets/{JS}", headers=asks)
-        except (OSError, RuntimeError):  # gone between two looks: the server's 500
-            return b"", None, None
-        if status == 304:
-            return kept, tag, date
-        if status != 200 or int(headers["content-length"]) != len(body):  # the connection breaks: she keeps nothing
-            return b"", None, None
-        body = gzip.decompress(body) if "content-encoding" in headers else body
-        return body, headers["etag"], headers["last-modified"]
-
-    def test_a_corrected_file_under_the_same_name_reaches_a_returning_browser(self):
-        tag = self.wire(f"/assets/{PLAIN}")[1]["etag"]
-        new = "/* corrected safety text */" * 50
-        (self.dist / "assets" / PLAIN).write_text(new, encoding="utf-8")
-        status, _, body = self.wire(f"/assets/{PLAIN}", headers={**GZIP, "If-None-Match": tag})
-        self.assertEqual((status, gzip.decompress(body)), (200, new.encode()))
+                self.assertEqual(*({k: v for k, v in h.items() if k not in free} for h in (ours, theirs)))
 
     def test_nothing_outside_the_assets_folder_is_compressed(self):
         for path in ("/", "/openapi.json", "/api/nope", "/healthz"):
             with self.subTest(path):
                 self.assertNotIn("content-encoding", self.wire(path)[1])
         # the doors that hold a person's words or a link's token need a database: here one answer stands for all
-        answer = [{"type": "http.response.start", "status": 200, "headers": [(b"etag", b'"a"')]},
-                  {"type": "http.response.body", "body": b"fictional words " * 100}]
+        answer, asked = [{"type": "http.response.start", "status": 200, "headers": [(b"etag", b'"a"')]},
+                         {"type": "http.response.body", "body": b"fictional words " * 100}], []
 
         async def door(scope, receive, send):
+            asked.append(scope["path"])
             for message in answer:
                 await send(message)
 
-        for path, root in (*((p, "") for p in ("/ask", "/n/index-C96DlTg7.js", "/r/member.css", "/api/assets/a.js",
-                                               "/assetsX/a.js", "/Assets/a.js", "//assets/a.js")),
-                           ("/assets/a.js", "/assets")):  # behind a prefix of that name it is another path
+        for path, root in (*((p, "") for p in ("/ask", f"/n/{JS}", f"/r/{CSS}", f"/api/assets/{JS}", f"/assetsX/{JS}",
+                                               f"/Assets/{JS}", f"//assets/{JS}", "/assets/" + "-" * 110 + ".js")),
+                           (f"/assets/{JS}", "/assets")):  # behind a prefix of that name it is another path
             with self.subTest(path, root=root):
                 sent = []
+                asked.clear()
 
                 async def send(message):
                     sent.append(message)
@@ -318,102 +223,201 @@ class AssetDeliveryTest(unittest.TestCase):
                     {"type": "http", "method": "GET", "path": path, "root_path": root,
                      "headers": [(b"accept-encoding", b"gzip")]},
                     None, send))
-                self.assertEqual(sent, answer)
+                self.assertEqual((sent, asked), (answer, [path]))
 
-    def test_each_file_is_compressed_once_however_its_path_is_written(self):
-        with mock.patch.object(asset_delivery.gzip, "compress", side_effect=gzip.compress) as compress:
-            for _ in range(5):
-                for path in (f"/assets/{JS}", f"/assets/./{JS}", f"/assets//{JS}", f"/assets/x/../{JS}"):
-                    self.assertEqual(self.wire(path)[0], 200)
+    # What the page did not need before: a second file, and whatever chooses it. When that is lost, she gets the file.
 
-            async def together():
-                return await asyncio.gather(*(self._wire(f"/assets/{CSS}") for _ in range(8)))
-            self.assertEqual({r[2] for r in asyncio.run(together())}, {self.wire(f"/assets/{CSS}")[2]})
-        self.assertEqual(compress.call_count, 2)
+    @contextlib.contextmanager
+    def before(self, look=lambda name: None, opening=lambda name: None, reading=lambda name: None):
+        """Each of them is called with the file's name in the worker thread, right before that step of a built file."""
+        real_look, real_open, folder = StaticFiles.lookup_path, io.open, str(self.assets)
 
-    def test_a_first_visitor_who_leaves_does_not_leave_half_a_file_for_the_next(self):
-        asyncio.run(self._wire(f"/assets/{JS}", gone=True))
-        status, _, body = self.wire(f"/assets/{JS}")
-        self.assertEqual((status, gzip.decompress(body)), (200, FILES[JS].encode()))
+        def looks(files, path):
+            look(path)
+            return real_look(files, path)
 
-    def test_a_file_that_cannot_be_read_for_its_gzip_form_is_answered_as_it_always_was(self):
-        """It was there when `StaticFiles` looked, and gone a moment later (a deploy into a live folder)."""
-        with mock.patch.object(asset_delivery, "open", create=True, side_effect=FileNotFoundError):
-            for method, want in (("GET", FILES[JS].encode()), ("HEAD", b"")):
-                status, headers, body = self.wire(f"/assets/{JS}", method)
-                self.assertEqual((status, headers.get("content-encoding"), body), (200, None, want))
-                self.assertEqual(int(headers["content-length"]), len(FILES[JS]))
+        def opens(file, *args, **kwargs):
+            if not str(file).startswith(folder):
+                return real_open(file, *args, **kwargs)
+            name = pathlib.Path(file).name
+            opening(name)
 
-    def test_a_file_replaced_with_the_same_size_and_time_is_new_in_both_forms(self):
-        """`cp -p`, `rsync -t` and a build with fixed times keep the time; a corrected number keeps the size."""
-        file = self.dist / "assets" / PLAIN
-        before = file.stat()
-        self.wire(f"/assets/{PLAIN}")
-        new = FILES[PLAIN].replace("black", "white").encode()
-        file.write_bytes(new)
-        os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
-        self.assertEqual(self.wire(f"/assets/{PLAIN}", headers={})[2], new)
-        self.assertEqual(gzip.decompress(self.wire(f"/assets/{PLAIN}")[2]), new)
+            class Read(io.BufferedReader):
+                def read(self, *args):
+                    reading(name)
+                    return super().read(*args)
+            return Read(io.FileIO(file))
 
-    def test_the_memory_holds_one_form_for_each_file(self):
-        folder = self.dist / "assets"
-        for n in range(4):  # replaced under the same name, as a new file each time
-            (folder / "new").write_text(f".fictional {{ order: {n} }}")
-            os.replace(folder / "new", folder / PLAIN)
-            self.assertIn(b"order: %d" % n, gzip.decompress(self.wire(f"/assets/{PLAIN}")[2]))
-        if (folder / PLAIN.upper()).exists():  # a file system that folds case: every spelling is this file
-            for n in range(1, 16):
-                name = "".join(c.upper() if n >> i & 1 else c for i, c in enumerate(PLAIN[:4])) + PLAIN[4:]
-                self.assertEqual(self.wire(f"/assets/{name}")[1].get("content-encoding"), "gzip")
-        self.assertEqual(len(self.layer()._packed), 1)
+        with mock.patch.object(StaticFiles, "lookup_path", looks), mock.patch("builtins.open", opens):
+            yield
 
-    def test_many_first_visitors_at_once_hold_the_file_in_memory_once(self):
-        """After a start everybody is a first visitor. Forty who each read the whole file held it forty times."""
-        whole, threads = len(FILES["large.js"]), set()
+    def test_she_gets_the_file_when_the_gzip_form_is_missing_or_half_copied_or_cannot_be_read(self):
+        form = self.assets / f"{JS}.gz"
 
-        def pack(*args, **kwargs):
-            threads.add(threading.get_ident())
-            return gzip_compress(*args, **kwargs)
+        def fails(error):
+            def step(name):
+                if name.endswith(".gz"):
+                    raise error
+            return step
 
-        async def together():
-            await self._wire(f"/assets/{CSS}")  # imports and the stack are not counted
-            tracemalloc.start()
+        def gone(name):
+            if name.endswith(".gz"):
+                looked.append(name)
+                if len(looked) == 2:  # it was there a moment ago
+                    form.unlink()
+
+        def half(date):
+            form.write_bytes(form.read_bytes()[:900])
+            os.utime(form, (date, date))
+
+        for what, damage, steps in (
+                ("the build made none", form.unlink, {}),
+                ("a copy of it is under way", lambda: half(time.time()), {}),
+                ("the look fails", None, {"look": fails(OSError(5, "Input/output error"))}),
+                ("gone after the look", None, {"look": gone}),
+                ("may not be opened", None, {"opening": fails(PermissionError(13, "Permission denied"))}),
+                ("the first read fails", None, {"reading": fails(OSError(5, "Input/output error"))}),
+                ("no memory", None, {"opening": fails(MemoryError())})):
+            with self.subTest(what):
+                self.write(form.name, FILES[JS])
+                looked = []
+                if damage:
+                    damage()
+                # and where a server compresses while she waits, it has no memory for that either
+                with self.before(**steps), mock.patch("gzip.compress", side_effect=MemoryError):
+                    status, headers, body = self.wire(f"/assets/{JS}")
+                self.assertEqual((status, headers.get("content-encoding"), body), (200, None, FILES[JS].encode()))
+                self.assertEqual(int(headers["content-length"]), len(body))
+
+    async def while_reads_hang(self, step, lost, visitors, then):
+        """`visitors` ask for the style. The first `lost` of these steps never return, every other one is as always."""
+        api.app.middleware_stack = None  # as after a start: nobody has asked before
+        let_go, hung, one = threading.Event(), [], threading.Lock()
+
+        def hang(name):
+            with one:
+                mine = len(hung) < lost
+                if mine:
+                    hung.append(name)
+            if mine:
+                let_go.wait(4 * BOUND)
+
+        with self.before(**{step: hang}):
+            first = [asyncio.ensure_future(self._wire(f"/assets/{CSS}")) for _ in range(visitors)]
             try:
-                before = tracemalloc.get_traced_memory()[0]
-                answers = await asyncio.gather(
-                    *(self._wire("/assets/large.js", "HEAD") for _ in range(40)))
-                return {a[0] for a in answers}, tracemalloc.get_traced_memory()[1] - before
+                with contextlib.suppress(TimeoutError):
+                    async with asyncio.timeout(BOUND):  # one hangs, or as many as there are threads
+                        while len(hung) < min(lost, visitors, 40):
+                            await asyncio.sleep(0.01)
+                self.assertTrue(hung)
+                return await then(let_go)
             finally:
-                tracemalloc.stop()
+                let_go.set()
+                await asyncio.gather(*first, return_exceptions=True)
 
-        gzip_compress = gzip.compress
-        with mock.patch.object(asset_delivery.gzip, "compress", side_effect=pack):
-            status, peak = asyncio.run(together())
-        self.assertEqual(status, {200})
-        self.assertLess(peak, 6 * whole, "bytes held at the worst moment, for a file of %d" % whole)
-        self.assertNotIn(threading.get_ident(), threads, "compressed on the event loop, while everybody waits")
+    def test_one_read_that_never_returns_costs_one_person_and_not_everybody(self):
+        """A browser paints nothing before the style has come or is refused: no form, and no 911 line."""
+        async def everybody_after_her(let_go):
+            try:
+                async with asyncio.timeout(BOUND):
+                    return [(await self._wire(f"/assets/{name}"))[0] for name in (JS, CSS)]
+            except TimeoutError:
+                return "they wait for ever"
 
-    def test_a_strangers_long_path_costs_what_its_length_costs(self):
-        """`/assets/-----…-----/../<file>` is that file. A pattern that starts again at every `-` and reads the
-        rest each time costs the square of the length, on the one event loop: 15,000 dashes took 0.7 s.
-        CPU of this process and not the clock, the least of three: four times the length may not cost eight."""
-        def cpu(text, count):
-            path, best = "/assets/" + text * (count // len(text)) + "/../" + JS, float("inf")
-            for _ in range(3):
-                began = time.process_time()
-                self.assertEqual(self.wire(path)[0], 200)
-                best = min(best, time.process_time() - began)
-            return best
+        for step in ("look", "opening", "reading"):
+            with self.subTest(step):
+                self.assertEqual(asyncio.run(self.while_reads_hang(step, 1, 1, everybody_after_her)), [200, 200])
 
-        for text in ("-", "-aaaaaaa", "-aaaaaaA.", "a.", ".js"):
-            with self.subTest(text=text):
-                self.assertLess(cpu(text, 16_000), 8 * cpu(text, 4_000) + 0.02)
+    def test_the_host_hears_of_it_when_no_read_returns(self):
+        """Then nobody has the style. The host replaces a process that gives its health check no answer, not one that
+        says "up", so the check may not be answered before a read has returned."""
+        async def health(let_go):
+            asked = asyncio.ensure_future(self._wire("/healthz"))
+            answered, _ = await asyncio.wait([asked], timeout=2)
+            let_go.set()
+            return bool(answered), (await asked)[0]
 
-    def test_a_reader_who_takes_nothing_holds_a_piece_and_not_the_file(self):
-        _, _, body = self.wire("/assets/large.js")
-        self.assertGreater(len(body), 180_000)
-        self.assertEqual(gzip.decompress(body), FILES["large.js"].encode())
-        self.assertLessEqual(max(len(m.get("body", b"")) for m in self.sent), 64 * 1024)
+        for step in ("opening", "reading"):
+            with self.subTest(step):
+                self.assertEqual(asyncio.run(self.while_reads_hang(step, 1000, 45, health)), (False, 200))
+
+    # A file that changes under a running server.
+
+    def test_a_corrected_file_under_the_same_name_is_sent_and_not_its_old_form(self):
+        """Whatever date it has, and also to a browser that comes back with the tag of the old form. Where the name has
+        no hash, a correction may even keep the size and the date (`cp -p`, a build with fixed times)."""
+        for name, date in ((CSS, time.time()), (CSS, BUILT - 86400), (PLAIN, BUILT)):
+            with self.subTest(name, date=date):
+                self.write(name, FILES[name])
+                tag = self.wire(f"/assets/{name}")[1]["etag"]
+                new = FILES[name].replace("black", "white")
+                self.write(name, new, date)
+                for headers in (GZIP, {**GZIP, "If-None-Match": tag}):
+                    status, got, body = self.wire(f"/assets/{name}", headers=headers)
+                    if date == BUILT and len(headers) == 2:  # `StaticFiles` itself knows a file by size and date only
+                        self.assertEqual(status, 304)
+                        continue
+                    body = gzip.decompress(body) if "content-encoding" in got else body
+                    self.assertEqual((status, body), (200, new.encode()))
+
+    def test_a_browser_that_met_a_copy_has_the_whole_script_after_it(self):
+        """A copy that keeps the dates (`cp -p`, `tar -x`, `docker cp`) replaces the script and then its form, in every
+        order with the four moments of her first visit. Then the copy is done and she comes back: her browser asks with
+        the tag it has, and a 304 says that what it holds is the file. Half a script under the build's date is wrong at
+        once: for a tenth of that age a browser does not even ask."""
+        old, new = FILES[JS].replace("lamp out", "old text"), FILES[JS]
+        now, copy, partial = time.time(), [], functools.partial
+
+        def put(file, content, date):
+            file.write_bytes(content)
+            os.utime(file, (date, date))
+
+        for name, whole, date in ((JS, new.encode(), BUILT), (f"{JS}.gz", packed(new.encode()), int(BUILT))):
+            file = self.assets / name
+            copy += [file.unlink, partial(put, file, whole[:len(whole) // 2], now), partial(put, file, whole, now),
+                     partial(os.utime, file, (date, date))]
+        wrong, runs = [], 0
+        for moments in itertools.combinations_with_replacement(range(len(copy) + 1), 4):
+            for name in (JS, f"{JS}.gz"):
+                self.write(name, old, BUILT - 86400)
+            done, steps = 0, list(moments)
+
+            def until(step):
+                nonlocal done
+                for act in copy[done:step]:
+                    act()
+                done = max(done, step)
+
+            real = responses.anyio.open_file
+
+            async def opens(*args, **kwargs):
+                until(steps.pop(0) if steps else done)
+                return await real(*args, **kwargs)
+
+            with (self.before(look=lambda name: until(steps.pop(0) if len(steps) > 1 else done)),
+                  mock.patch.object(responses.anyio, "open_file", opens)):
+                first, tag, date = self.visit()
+            until(len(copy))
+            second, _, built = self.visit(first, tag, date)
+            runs += 1
+            if second != new.encode() or date == built and first != new.encode():
+                wrong.append(moments)
+        self.assertEqual((runs, wrong), (495, []))
+
+    def visit(self, kept=b"", tag=None, date=None):
+        """What her browser holds afterwards, with its tag and its date."""
+        try:
+            status, headers, body = self.wire(
+                f"/assets/{JS}", headers={**GZIP, "If-None-Match": tag} if tag else GZIP)
+        except (OSError, RuntimeError):  # gone between two looks: the server's 500
+            return b"", None, None
+        if status == 304:
+            return kept, tag, date
+        if status != 200 or int(headers["content-length"]) != len(body):  # the connection breaks: she keeps nothing
+            return b"", None, None
+        with contextlib.suppress(EOFError):  # half a form
+            body = gzip.decompress(body) if "content-encoding" in headers else body
+        return body, headers["etag"], headers["last-modified"]
 
     def test_a_missing_build_changes_nothing(self):
         with tempfile.TemporaryDirectory(prefix="spine-no-build-") as empty:
