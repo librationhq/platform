@@ -1191,7 +1191,7 @@ function FreezeSwitch(
               // must not land on a keypress that happens to be where the
               // focus was.
               onPointerDown={(e) => {
-                if (e.button !== 0) return
+                if (e.button !== 0 && !throwing) return
                 start(e.pointerType === 'mouse' || (e.ctrlKey && e.pointerType !== 'touch'))
               }}
               onPointerUp={stop}

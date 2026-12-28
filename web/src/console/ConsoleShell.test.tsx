@@ -827,13 +827,14 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
   const finger = { ...mouse, pointerType: 'touch' }
   const pen = { ...mouse, pointerType: 'pen' }
   const control = { ctrlKey: true }
-  const NOTHING = { stop: 0, lift: 0 }
   const BOTH = { stop: 1, lift: 1 }
   const ONLY_THE_STOP = { stop: 1, lift: 0 }
   it.each([
     ['a plain press', mouse, null, BOTH],
-    ['a right-click', { ...mouse, button: 2, buttons: 2 }, null, NOTHING],
-    ['a middle-click', { ...mouse, button: 1, buttons: 4 }, null, NOTHING],
+    ['the right button', { ...mouse, button: 2, buttons: 2 }, null, ONLY_THE_STOP],
+    ['the right button, whose menu opens', { ...mouse, button: 2, buttons: 2 }, { button: 2 },
+     ONLY_THE_STOP],
+    ['the middle button', { ...mouse, button: 1, buttons: 4 }, null, ONLY_THE_STOP],
     ['a press with Control that opens no menu', { ...mouse, ...control }, null, BOTH],
     ['a control-click whose menu opens', { ...mouse, ...control }, control, ONLY_THE_STOP],
     ['a control-click with a pen whose menu opens', { ...pen, ...control }, control,
