@@ -24,7 +24,7 @@
 # sparse list) still gets them. What keeps an agent from asking is its harness's own refusal of those paths.
 # The list reads names in exact letter case.
 #
-# THE ONE SPARSE LIST. The lines between the two marks are also the list of the three jobs of
+# THE ONE SPARSE LIST. The lines between the two marks are also the list of the four jobs of
 # .github/workflows/checks.yml that run a change's code; road/test_checks.py holds them equal.
 set -eu
 

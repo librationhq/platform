@@ -1,5 +1,5 @@
 # soak-full-ci.yml: dedicated manual full-CI soak workflow, for main or for one branch.
-# Runs the same fast, suite, fixed, and verdict checks as checks.yml on the branch it is dispatched on
+# Runs the same fast, suite, fixed, web, and verdict checks as checks.yml on the branch it is dispatched on
 # via workflow_dispatch without modifying required pull-request checks, so a change to the suite can be
 # measured before it lands. It decides nothing: no job here has a required check's name. A tag is refused.
 # The suite's shape, jobs times processes, is chosen from two short lists when the soak is started. Left alone
@@ -211,21 +211,62 @@ jobs:
           python-version: "3.14"
       - name: Install toolchain
         run: python -m pip install --quiet -r road/requirements.txt
+      # these rows run no Node: packages/spine/tests/test_shipping_runtimes.py asks for the image's in this job
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "26"
+      - name: The oracle's rows that need a database, once
+        run: python3 road/suite.py fixed --tree .
+
+  web:
+    name: web ${{ matrix.part }} of ${{ strategy.job-total }}
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    # each part's receipt, set by that part alone; the result job wants one of every part
+    outputs:
+      part_1: ${{ steps.part.outputs.part_1 }}
+      part_2: ${{ steps.part.outputs.part_2 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          # the founder's walled paths are never checked out where a change's code runs: a test could print them
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: "26"
       - name: Install the console's dependencies
         run: npm ci
         working-directory: web
-      - name: The oracle's rows that need a database, once
-        run: python3 road/suite.py fixed --tree .
+      # Vitest cuts its own list of files, the same in every part of one tree. The receipt names that tree, and only a
+      # part that passed leaves one (road/decide.py `parts_wrong`).
       - name: The console's witnesses
-        run: npx vitest run
+        id: part
+        env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: |
+          npx vitest run --shard="$PART"
+          echo "part_${PART%/*}=$PART $(git rev-parse --short=16 HEAD:web)" >> "$GITHUB_OUTPUT"
         working-directory: web
 
   soak:
     name: soak
-    needs: [fast, suite, fixed]
+    needs: [fast, suite, fixed, web]
     if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -257,12 +298,12 @@ jobs:
           data = json.loads(os.environ["RAW_NEEDS"])
           data["tier"] = {
               "result": "success",
-              "outputs": {"run_fast": "true", "run_suite": "true", "run_fixed": "true",
-                          "fast_parts": "[1, 2, 3, 4, 5, 6]"},
+              "outputs": {"run_fast": "true", "run_suite": "true", "run_fixed": "true", "run_web": "true",
+                          "fast_parts": "[1, 2, 3, 4, 5, 6]", "web_parts": "[1, 2]"},
           }
           env = dict(os.environ, NEEDS=json.dumps(data))
           raise SystemExit(subprocess.call(
-              [sys.executable, "road/decide.py", "verdict", "--jobs", "fast,suite,fixed", "--parts", "fast"],
+              [sys.executable, "road/decide.py", "verdict", "--jobs", "fast,suite,fixed,web", "--parts", "fast,web"],
               env=env,
           ))
           PY

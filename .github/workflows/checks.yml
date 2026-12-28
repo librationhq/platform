@@ -19,7 +19,8 @@
 #   tier    what the change needs, by road/tier.py of this very commit, and so which jobs this run needs
 #   fast    road/check-fast in the parts the tier lists, dealt by measured seconds (road/fast_parts.py): `checks` wants each receipt
 #   suite   the Python suite in sixteen jobs, two processes each, dealt by measured seconds (road/suite.py, tools/suite_weights.tsv)
-#   fixed   beside the sixteen, once: the oracle's rows that need a database, and the console's witnesses
+#   fixed   beside the sixteen, once: the oracle's rows that need a database
+#   web     where `fixed` is needed: the console's witnesses, in the parts the tier job lists; `checks` wants each receipt
 #   checks  passes when every job this run NEEDED passed; a job that was not needed counts as passed
 # Every decision is road/decide.py's, so the same decisions run without GitHub.
 #
@@ -28,7 +29,7 @@
 #
 # It runs for a pull request into main, a merge group, and a push to main, and for nothing else.
 #
-# THE SPARSE LIST of the three jobs that run the change's code is road/clone-for-agents's own, line for line
+# THE SPARSE LIST of the four jobs that run the change's code is road/clone-for-agents's own, line for line
 # (road/test_checks.py holds them equal): the founder's walled paths are never checked out where a test could
 # print them. The toolchain's pins are road/requirements.txt's. Actions are named by commit id.
 
@@ -58,6 +59,9 @@ jobs:
       run_suite: ${{ steps.plan.outputs.run_suite }}
       run_fixed: ${{ steps.plan.outputs.run_fixed }}
       fast_parts: ${{ steps.plan.outputs.fast_parts }}
+      # the console's witnesses go with `fixed`, in two parts
+      run_web: ${{ steps.plan.outputs.run_fixed }}
+      web_parts: "[1, 2]"
     steps:
       # On a pull request this is the merge of the head into the base. Trust is read from main's history, so the
       # history is fetched whole (a shallow one would read as "attack on every change"), without file contents
@@ -236,8 +240,8 @@ jobs:
       # once, before any test. Its name is read from the test helper, not kept here.
       - name: Pull the test database's image
         run: docker pull "$(python3 road/suite.py image --tree .)"
-      # The number of jobs is the matrix's own size, so the two cannot drift apart. Two processes in each job,
-      # one per CPU of the runner; the number is given, not read from the machine, so every job cuts the same deal.
+      # The number of jobs is the matrix's own size, so the two cannot drift apart. Two processes in each job:
+      # the number is given, not read from the machine, so every job cuts the same deal.
       - name: One job of the suite
         env:
           GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
@@ -270,21 +274,63 @@ jobs:
           python-version: "3.14"
       - name: Install toolchain
         run: python -m pip install --quiet -r road/requirements.txt
+      # these rows run no Node: packages/spine/tests/test_shipping_runtimes.py asks for the image's in this job
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "26"
+      - name: The oracle's rows that need a database, once
+        run: python3 road/suite.py fixed --tree .
+
+  web:
+    name: web ${{ matrix.part }} of ${{ strategy.job-total }}
+    needs: tier
+    if: needs.tier.outputs.run_web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.tier.outputs.web_parts) }}
+    # each part's receipt, set by that part alone; the result job wants one of every part
+    outputs:
+      part_1: ${{ steps.part.outputs.part_1 }}
+      part_2: ${{ steps.part.outputs.part_2 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          # the founder's walled paths are never checked out where a change's code runs: a test could print them
+          sparse-checkout: |
+            /*
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: "26"
       - name: Install the console's dependencies
         run: npm ci
         working-directory: web
-      - name: The oracle's rows that need a database, once
-        run: python3 road/suite.py fixed --tree .
+      # Vitest cuts its own list of files, the same in every part of one tree. The receipt names that tree, and only a
+      # part that passed leaves one (road/decide.py `parts_wrong`).
       - name: The console's witnesses
-        run: npx vitest run
+        id: part
+        env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: |
+          npx vitest run --shard="$PART"
+          echo "part_${PART%/*}=$PART $(git rev-parse --short=16 HEAD:web)" >> "$GITHUB_OUTPUT"
         working-directory: web
 
   checks:
     name: checks
-    needs: [tier, fast, suite, fixed]
+    needs: [tier, fast, suite, fixed, web]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -309,4 +355,4 @@ jobs:
       - name: Did every needed job pass?
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: python3 road/decide.py verdict --jobs fast,suite,fixed --parts fast
+        run: python3 road/decide.py verdict --jobs fast,suite,fixed,web --parts fast,web

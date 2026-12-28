@@ -47,7 +47,8 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
       a push to main      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
                           (in QUEUE mode the merge group already ran the suite on the exact candidate;
                           switching ROAD_MODE to NO-QUEUE restores the suite on pull requests and main).
-  `fixed` (the checks run once beside the suite's jobs) goes with the suite.
+  `fixed` (the oracle's rows, run once beside the suite's jobs) goes with the suite. What is said of `fixed` here holds for
+  `web`, the console's witnesses, too: checks.yml gives that job the same flag, and lists its parts itself.
   The fast checks run in as many parts as `how_many_parts` says, listed in the output `fast_parts` for the job's matrix.
   checks.yml never runs the attack or the approval: they are road.yml's.
 When the tier cannot be computed the change carries the full weight: suite, attack, founder and approval.
@@ -125,6 +126,7 @@ FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
 FULL = {"suite": True, "attack": True, "founder": True, "approval": True, "attack_after_merge": False}
 MODES = ("QUEUE", "NO-QUEUE")
 JOBS = ("fast", "suite", "fixed", "attack", "approval")
+WITH_FIXED = ("web",)  # a result job may name it; `plan` does not: its flag in checks.yml is `run_fixed`
 UNBOUND = ("the attack status is not bound to an identity: the separation of maker and reviewer rests on the "
            "orchestrator")
 UNNAMED = ("no reviewer identity is named: the founder names one in road/attack_identity.toml, or allows the "
@@ -1061,8 +1063,8 @@ def cmd_approval(a):
 
 def cmd_verdict(a):
     jobs = [j for j in a.jobs.split(",") if j]
-    if not jobs or set(jobs) - set(JOBS):
-        raise ValueError(f"--jobs names jobs of {JOBS}")
+    if not jobs or set(jobs) - {*JOBS, *WITH_FIXED}:
+        raise ValueError(f"--jobs names jobs of {JOBS + WITH_FIXED}")
     needs = json.loads(os.environ["NEEDS"])
     outputs = needs.get("tier", {}).get("outputs") or {}
     needed = {j: outputs.get("run_" + j) != "false" for j in jobs}  # anything but a plain `false` is needed

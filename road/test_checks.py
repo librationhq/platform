@@ -6967,8 +6967,8 @@ class Workflows(Tmp):
         # more options may follow, but nothing that would hide the exit code
         self.assertRegex(run_of(deal), r'^python3 road/suite\.py run --tree \. --job "\$GROUP"[ \w=./-]*$')
         result = step["Did every needed job pass?"]
-        self.assertRegex(run_of(result), r"^python3 road/decide\.py verdict --jobs fast,suite,fixed(?: --[ \w=./-]*)?$")
-        self.assertEqual(job_key(jobs["checks"], "needs"), "[tier, fast, suite, fixed]")
+        self.assertRegex(run_of(result), r"^python3 road/decide\.py verdict --jobs fast,suite,fixed,web(?: --[ \w=,./-]*)?$")
+        self.assertEqual(job_key(jobs["checks"], "needs"), "[tier, fast, suite, fixed, web]")
         self.assertEqual(job_key(jobs["checks"], "if"), "always()")  # skipped after a red job, it would hold nothing back
         for one in (deal, result):
             self.assertFalse([line for line in one if line.startswith("        if:")], one)  # a skipped step is a green job
@@ -7187,7 +7187,7 @@ class Workflows(Tmp):
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]
-        self.assertEqual(len(checkouts), 7)
+        self.assertEqual(len(checkouts), 8)
         for step in checkouts:
             self.assertEqual([line.strip() for line in step].count("persist-credentials: false"), 1, step[0])
             refs = [line.strip() for line in step if re.match(r" +(ref|repository|token):", line)]
@@ -7262,16 +7262,16 @@ class Workflows(Tmp):
         self.assertEqual(block(tier_step, "sparse-checkout"), ["/road/", "/packages/*/tests/**/*.py", "/web/src/**/*.test.*"] + WALLS_OUT)
         self.assertIn("          sparse-checkout-cone-mode: false", tier_step)
 
-    def test_one_sparse_list_the_scripts_and_the_three_jobs_that_run_the_changes_code(self):
+    def test_one_sparse_list_the_scripts_and_the_four_jobs_that_run_the_changes_code(self):
         listed = the_sparse_list()
         self.assertEqual(listed, ["/*"] + WALLS_OUT)
         all_steps = steps(workflow("checks.yml"))
         checkouts = [step for step in all_steps if any("uses: actions/checkout@" in line for line in step)]
         blocks = [block(step, "sparse-checkout") for step in all_steps]
         whole = [b for b in blocks if b and b[0] == "/*"]
-        self.assertEqual(whole, [listed] * 3)
-        self.assertEqual(sum(1 for b in blocks if b), 7)  # every checkout in checks.yml uses non-cone sparse-checkout
-        self.assertEqual(len(checkouts), 7)
+        self.assertEqual(whole, [listed] * 4)
+        self.assertEqual(sum(1 for b in blocks if b), 8)  # every checkout in checks.yml uses non-cone sparse-checkout
+        self.assertEqual(len(checkouts), 8)
         for step in checkouts:
             # No single-line cone-mode `sparse-checkout: <dir>` anywhere in checks.yml
             for line in step:
@@ -7329,11 +7329,127 @@ class Workflows(Tmp):
                 if jobs:
                     self.assertEqual(jobs["tier"]["outputs"]["fast_parts"], "${{ steps.plan.outputs.fast_parts }}")
                     self.assertEqual((jobs["fast"]["needs"], jobs["fast"]["if"]), ("tier", "needs.tier.outputs.run_fast == 'true'"))
-                    self.assertEqual(jobs["checks"]["needs"], ["tier", "fast", "suite", "fixed"])
-                    self.assertEqual(jobs["checks"]["steps"][-1]["run"], "python3 road/decide.py verdict --jobs fast,suite,fixed --parts fast")
+                    self.assertEqual(jobs["checks"]["needs"], ["tier", "fast", "suite", "fixed", "web"])
+                    self.assertEqual(jobs["checks"]["steps"][-1]["run"], "python3 road/decide.py verdict --jobs fast,suite,fixed,web --parts fast,web")
                 else:
-                    self.assertIn(f'"fast_parts": "{every}"}},', text)
-                    self.assertIn('"verdict", "--jobs", "fast,suite,fixed", "--parts", "fast"]', text)
+                    self.assertIn(f'"fast_parts": "{every}", "web_parts": "[1, 2]"}},', text)
+                    self.assertIn('"verdict", "--jobs", "fast,suite,fixed,web", "--parts", "fast,web"]', text)
+
+    def the_web_run(self, text, needed="true", **ends):
+        """The road from the tier job to the verdict in the workflow `text`, by its own lines: the matrix, each part's script,
+        the receipts and the last step's script are run, with GitHub's part played here. `ends`: how a part ends that does
+        not pass, by its place in the matrix (part_1="failure"). -> (exit code, what the verdict says, the shards vitest ran)."""
+        parsed = load_workflow(text)["jobs"]
+        plan = dict(run_fast="false", run_suite="false", run_fixed=needed)
+        given = {k: plan.get(v[len("${{ steps.plan.outputs."):-len(" }}")], "") if v.startswith("${{") else v
+                 for k, v in parsed.get("tier", {"outputs": {"web_parts": "[1, 2]"}})["outputs"].items()}
+        web, tree, log = parsed["web"], os.path.join(self.dir, "tree"), put(self.dir, "shards")
+        if not os.path.isdir(tree):
+            os.makedirs(tree); git(tree, "init", "-q"); commit(tree, "a console", **{"web/a.test.tsx": "1\n"})
+        put(self.dir, "bin/npx", '#!/bin/sh\necho "$*" >> "$SHARDS"\nexit "$ENDS"\n')
+        put(self.dir, "bin/python3", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+        for tool in ("npx", "python3"):
+            os.chmod(os.path.join(self.dir, "bin", tool), 0o755)
+        env = dict(own_env(), PATH=os.path.join(self.dir, "bin") + os.pathsep + os.environ["PATH"], SHARDS=log)
+        env.pop("GITHUB_STEP_SUMMARY", None)
+        parts = web["strategy"]["matrix"]["part"]
+        if isinstance(parts, str):
+            self.assertEqual(parts, "${{ fromJSON(needs.tier.outputs.web_parts) }}")
+            parts = json.loads(given["web_parts"])
+        step, words, left = web["steps"][-1], [], {}
+        self.assertEqual(step["env"], {"PART": "${{ matrix.part }}/${{ strategy.job-total }}"})
+        flag = re.fullmatch(r"needs\.tier\.outputs\.(\w+) == 'true'", web["if"]) if "tier" in parsed else None
+        self.assertEqual(bool(flag), "tier" in parsed, web["if"])
+        if not flag or given[flag[1]] == "true":
+            for place, part in enumerate(parts, 1):
+                word, out = ends.get(f"part_{place}", "success"), put(self.dir, "out")
+                if word in ("success", "failure"):               # a part that is cut off or never starts runs no line to its end
+                    done = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=os.path.join(tree, step["working-directory"]), capture_output=True, text=True,
+                                          env=dict(env, PART=f"{part}/{len(parts)}", GITHUB_OUTPUT=out, ENDS=str(int(word == "failure"))))
+                    word = "failure" if done.returncode else "success"
+                words.append(word)
+                with open(out, encoding="utf-8") as fh:
+                    wrote = dict(line.rstrip("\n").split("=", 1) for line in fh)
+                for key, value in web["outputs"].items():
+                    if wrote.get(value[len("${{ steps.part.outputs."):-len(" }}")]):
+                        left[key] = wrote[value[len("${{ steps.part.outputs."):-len(" }}")]]
+        result = next((w for w in ("failure", "cancelled", "skipped") if w in words), "success" if words else "skipped")
+        ran = {"tier": {"result": "success", "outputs": given}, "web": {"result": result, "outputs": left}}
+        for job in ("fast", "suite", "fixed"):
+            asked = "tier" not in parsed or given.get("run_" + job) != "false"
+            ran[job] = {"result": "success" if asked else "skipped", "outputs": {}}
+        if "tier" not in parsed:                                 # the soak asks for the fast checks' receipts as well
+            ran["fast"]["outputs"] = {f"part_{k}": f"{k}/{decide.PARTS} {'0' * 16}" for k in range(1, decide.PARTS + 1)}
+        last = parsed["checks" if "tier" in parsed else "soak"]
+        needs = json.dumps({job: ran[job] for job in last["needs"]})
+        done = subprocess.run(["bash", "-e", "-c", last["steps"][-1]["run"]], cwd=ROOT, capture_output=True, text=True,
+                              env=dict(env, NEEDS=needs, RAW_NEEDS=needs))
+        with open(log, encoding="utf-8") as fh:
+            return done.returncode, done.stdout + done.stderr, fh.read().splitlines()
+
+    def test_the_consoles_witnesses_run_in_two_halves_and_no_half_can_fail_or_go_missing_unseen(self):
+        both = ["vitest run --shard=1/2", "vitest run --shard=2/2"]
+        for name in ("checks.yml", "soak-full-ci.yml"):
+            text, asked = workflow(name), name == "checks.yml"
+            run = lambda new=text, **more: self.the_web_run(new, **more)  # noqa: E731
+            with self.subTest(f"{name}: both halves pass"):
+                code, said, shards = run()
+                self.assertEqual((code, shards), (0, both), said)
+                self.assertIn("- web: needed: success", said); self.assertIn("- fixed: needed: success", said)
+            for part in ("part_1", "part_2"):
+                for word in ("failure", "cancelled", "skipped"):
+                    with self.subTest(f"{name}: {part}: {word}"):
+                        code, said, _ = run(**{part: word})
+                        self.assertEqual(code, 1, said); self.assertIn(f"- web: needed: {word}   \\x3c- this fails", said)
+            parts = 'web_parts: "[1, 2]"' if asked else "part: [1, 2]\n"
+            self.assertEqual(text.count(parts), 1)
+            matrix = "part: ${{ fromJSON(needs.tier.outputs.web_parts) }}\n" if asked else parts
+            with self.subTest(f"{name}: a half is not in the matrix"):
+                code, said, shards = run(text.replace(matrix, "part: [1]\n"))
+                self.assertEqual((code, len(shards)), (1, 1), said); self.assertIn("cut in 1 parts where the tier job asked for 2", said)
+            with self.subTest(f"{name}: two halves of one number"):
+                code, said, shards = run(text.replace(matrix, "part: [1, 1]\n"))
+                self.assertEqual((code, shards), (1, both[:1] * 2), said); self.assertIn("no receipt of part 2 of 2", said)
+            if asked:
+                with self.subTest(f"{name}: two halves of one number in the tier's list"):
+                    code, said, _ = run(text.replace(parts, parts.replace("2", "1")))
+                    self.assertEqual(code, 1, said); self.assertIn("no list of its parts, 1 to N", said)
+                with self.subTest(f"{name}: neither job is needed"):
+                    code, said, shards = run(needed="false")
+                    self.assertEqual((code, shards), (0, []), said); self.assertIn("- web: not needed for this change (skipped)", said)
+                with self.subTest(f"{name}: the plan's answer is missing"):
+                    code, said, shards = run(needed="")
+                    self.assertEqual((code, shards), (1, []), said); self.assertIn("- web: needed: skipped   \\x3c- this fails", said)
+            for job in ("fixed", "web"):
+                with self.subTest(f"{name}: nobody waits for {job}"):
+                    whole = "fast, suite, fixed, web]"
+                    self.assertEqual(text.count(whole), 1)
+                    code, said, _ = run(text.replace(whole, whole.replace(f", {job}", "")))
+                    self.assertEqual(code, 1, said); self.assertIn(f"- {job}: needed: None   \\x3c- this fails", said)
+
+    def test_the_console_and_the_oracles_rows_are_one_job_each_in_the_gate_and_in_the_soak(self):
+        """Beyond who starts them, and where the list of the parts stands, the jobs of the two files are the same. The console's
+        job has the suite's own checkout and Node; no step of either is skipped, or red without its job being red."""
+        gate, soak = (load_workflow(workflow(name))["jobs"] for name in ("checks.yml", "soak-full-ci.yml"))
+        for job in ("fixed", "web"):
+            here, there = ({k: v for k, v in jobs[job].items() if k not in ("needs", "if", "strategy")} for jobs in (gate, soak))
+            self.assertEqual(here, there)
+            self.assertEqual(set(here) - {"outputs"}, {"name", "runs-on", "timeout-minutes", "permissions", "steps"})
+            self.assertEqual((gate[job]["needs"], gate[job]["if"]), ("tier", f"needs.tier.outputs.run_{job} == 'true'"))
+            for step in here["steps"]:
+                self.assertLessEqual(set(step), {"uses", "with", "name", "id", "env", "run", "working-directory"})
+        self.assertNotIn("strategy", gate["fixed"])
+        self.assertEqual([[step["run"] for step in gate[job]["steps"] if "run" in step] for job in ("fixed", "web")], [
+            ["python -m pip install --quiet -r road/requirements.txt", "python3 road/suite.py fixed --tree ."],
+            ["npm ci", 'npx vitest run --shard="$PART"\n'
+                       'echo "part_${PART%/*}=$PART $(git rev-parse --short=16 HEAD:web)" >> "$GITHUB_OUTPUT"\n']])
+        self.assertEqual(gate["web"]["strategy"], {**soak["web"]["strategy"], "matrix": {"part": "${{ fromJSON(needs.tier.outputs.web_parts) }}"}})
+        self.assertEqual({**soak["web"]["strategy"], "matrix": gate["suite"]["strategy"]["matrix"]}, gate["suite"]["strategy"])
+        self.assertEqual(soak["web"]["strategy"]["matrix"], {"part": [str(k) for k in json.loads(gate["tier"]["outputs"]["web_parts"])]})
+        self.assertEqual(gate["tier"]["outputs"]["run_web"], gate["tier"]["outputs"]["run_fixed"])
+        own = lambda job, action: [s for s in gate[job]["steps"] if s.get("uses", "").startswith(action + "@")]  # noqa: E731
+        for action in ("actions/checkout", "actions/setup-node"):
+            self.assertEqual((len(own("web", action)), own("web", action)), (1, own("suite", action)))
 
     def test_the_tier_counts_by_the_event_and_the_mode_the_fast_checks_see(self):
         """What the fast checks run turns on two names in their environment, GITHUB_EVENT_NAME (GitHub's own, the same in every
@@ -7361,10 +7477,10 @@ class Workflows(Tmp):
         self.assertNotIn("secrets.", text)
         self.assertNotIn("actions/cache", text)
         found = jobs_of(text)
-        self.assertEqual(list(found), ["fast", "suite", "fixed", "soak"])
+        self.assertEqual(list(found), ["fast", "suite", "fixed", "web", "soak"])
         # read from the parsed file: a job whose id is in quotes counts too, and no name can be one that main requires
         self.assertEqual({job_id: job.get("name") for job_id, job in parsed["jobs"].items()},
-                         {"fast": "fast ${{ matrix.part }} of ${{ strategy.job-total }}", "suite": "suite ${{ matrix.group }} of ${{ strategy.job-total }}", "fixed": "fixed", "soak": "soak"})
+                         {"fast": "fast ${{ matrix.part }} of ${{ strategy.job-total }}", "suite": "suite ${{ matrix.group }} of ${{ strategy.job-total }}", "fixed": "fixed", "web": "web ${{ matrix.part }} of ${{ strategy.job-total }}", "soak": "soak"})
         # every other checkout takes the commit the soak was started on, so a branch's numbers are the branch's
         self.assertEqual([(job_id, step.get("name"), key.lower(), value) for job_id, job in parsed["jobs"].items()
                           for step in job["steps"] for key, value in (step.get("with") or {}).items()
@@ -7375,7 +7491,7 @@ class Workflows(Tmp):
             self.assertEqual(job_block(lines, "permissions"), ["contents: read"], job_id)
             expected_if = f"always() && {guard}" if job_id == "soak" else guard
             self.assertEqual(job_key(lines, "if"), expected_if, job_id)
-        self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed]")
+        self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed, web]")
         used = [line.split("uses:", 1)[1].strip() for line in text.split("\n") if re.match(r"\s*(- )?uses:", line)]
         self.assertTrue(used)
         for use in used:
@@ -7383,7 +7499,7 @@ class Workflows(Tmp):
             self.assertTrue(match, use)
             self.assertEqual(ACTIONS.get(match.group(1)), match.group(2), use)
         checkouts = [step for step in steps(text) if any("uses: actions/checkout@" in line for line in step)]
-        self.assertEqual(len(checkouts), 6)
+        self.assertEqual(len(checkouts), 7)
         for step in checkouts:
             patterns = block(step, "sparse-checkout")
             self.assertTrue(patterns, step[0])
@@ -7421,7 +7537,7 @@ class Workflows(Tmp):
         self.assertEqual({**ran, "env": {"GROUP": ran["env"]["GROUP"]}, "run": at_the_gate["run"]}, at_the_gate)
         whole = load_workflow(workflow("soak-full-ci.yml"))
         self.assertEqual(list(whole), ["name", "on", "permissions", "jobs"])
-        self.assertIn('"verdict", "--jobs", "fast,suite,fixed", "--parts", "fast"]', whole["jobs"]["soak"]["steps"][-1]["run"])
+        self.assertIn('"verdict", "--jobs", "fast,suite,fixed,web", "--parts", "fast,web"]', whole["jobs"]["soak"]["steps"][-1]["run"])
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
