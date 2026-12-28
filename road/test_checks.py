@@ -6977,6 +6977,77 @@ class Workflows(Tmp):
             self.assertEqual(run_of(one).count("--job"), 1)  # of two, the last one counts
         self.assertNotIn("continue-on-error", text)  # GitHub calls such a job a success
 
+    def test_every_job_of_a_divided_job_takes_a_share_of_its_own_and_all_shares_are_taken(self):
+        """The suite, the fast checks and the web tests are each cut into `strategy.job-total` shares. GitHub counts every
+        job of the matrix there, so the list of shares has to be all that makes jobs: 1 to N, each once. Another axis may
+        stand beside it with one value, for that makes no job more. This judges the deal, not how a job ends."""
+        for name in ("checks.yml", "soak-full-ci.yml"):
+            jobs = load_workflow(workflow(name))["jobs"]
+            divided = {job for job, given in jobs.items() if "strategy" in given or "job-total" in json.dumps(given)}
+            self.assertEqual(divided, {"fast", "suite", "web"}, name)
+            for job in sorted(divided):
+                with self.subTest(file=name, job=job):
+                    matrix = jobs[job]["strategy"]["matrix"]
+                    self.assertIsInstance(matrix, dict, "a matrix that an expression makes cannot be counted here")
+                    used = [found for step in jobs[job]["steps"] for value in (step.get("env") or {}).values()
+                            for found in re.findall(r"^\$\{\{ matrix\.(\w+) \}\}/\$\{\{ strategy\.job-total \}\}$", value)]
+                    self.assertEqual(len(used), 1, "one step takes one share, named by the matrix and its size")
+                    self.assertFalse({"include", "exclude"} & set(matrix), "a job beside the list of shares, or one taken from it")
+                    more = {axis: values for axis, values in matrix.items() if axis != used[0] and not (isinstance(values, list) and len(values) == 1)}
+                    self.assertEqual(more, {}, "a second axis makes more jobs than there are shares")
+                    shares = matrix[used[0]]
+                    if isinstance(shares, list):
+                        self.assertEqual(shares, [str(k) for k in range(1, len(shares) + 1)], "the shares are 1 to N, each once")
+                    elif name == "checks.yml":  # the tier job's list, from which `checks` asks for each part's receipt
+                        self.assertEqual(shares, f"${{{{ fromJSON(needs.tier.outputs.{job}_parts) }}}}")
+                    else:                       # one of the soak's lists; their numbers are held where its shape is
+                        self.assertRegex(shares, r"^\$\{\{ fromJSON\('[^']*'\)\[inputs\.jobs\] \}\}$")
+
+    def test_what_a_change_needs_reaches_each_job_as_the_plan_said_it(self):
+        """check-fast leaves its modules to the suite by GitHub's own event. Whether the suite runs is the tier job's word:
+        were it told another event, or its answer changed on the way, no job would run these modules and none would be red."""
+        jobs = load_workflow(workflow("checks.yml"))["jobs"]
+        plan = [step for step in jobs["tier"]["steps"] if "run" in step]
+        self.assertEqual([(step.get("name"), step.get("id"), step.get("env"), " ".join(step["run"].split())) for step in plan],
+                         [("What this change needs", "plan", {"EVENT": "${{ github.event_name }}", "BASE": "${{ github.event_name == 'pull_request' "
+                           "&& 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}"},
+                           'python3 road/decide.py plan --event "$EVENT" --mode "$ROAD_MODE" --base "$BASE" --head HEAD --tree .')])
+        flags = {"run_fast": "run_fast", "run_suite": "run_suite", "run_fixed": "run_fixed", "run_web": "run_fixed"}
+        said = jobs["tier"]["outputs"]
+        self.assertEqual({key: value for key, value in said.items() if key.startswith("run_")},
+                         {key: f"${{{{ steps.plan.outputs.{flag} }}}}" for key, flag in flags.items()})
+        self.assertEqual({job: (given.get("needs"), given.get("if")) for job, given in jobs.items() if job not in ("tier", "checks")},
+                         {job: ("tier", f"needs.tier.outputs.run_{job} == 'true'") for job in ("fast", "suite", "fixed", "web")})
+
+    def test_no_job_or_step_has_a_key_that_could_hide_how_its_command_ended(self):
+        """A step is green when its shell says 0. GitHub's own shell for `run` stops at the first red command; one that is
+        named in the file (`shell`, `defaults`) may not, a step or job with a condition may not run at all, and a shell and
+        its programs obey some variables. So these are the keys that a job and a step may have, and the variables a step may
+        be given. A step before the job's own command could change what that command finds: beside it a job only installs the
+        toolchain, with GitHub's own actions, on GitHub's runner. And the two verdicts are given what GitHub says of the jobs
+        they need, not a text of the file. Who needs more says here why it hides no red."""
+        told = {}
+        installs = {"python -m pip install --quiet -r road/requirements.txt", "npm ci",
+                    'docker pull "$(python3 road/suite.py image --tree .)"'}
+        for name, variables in (("checks.yml", {"BASE", "BASE_SHA", "EVENT", "GROUP", "NEEDS", "PART"}),
+                                ("soak-full-ci.yml", {"BASE_SHA", "GROUP", "PART", "PROCESSES", "RAW_NEEDS", "SOAK_LABEL"})):
+            parsed = load_workflow(workflow(name))
+            self.assertLessEqual(set(parsed), {"name", "on", "env", "permissions", "jobs"}, name)
+            for job, given in parsed["jobs"].items():
+                with self.subTest(file=name, job=job):
+                    self.assertLessEqual(set(given), {"name", "needs", "if", "runs-on", "timeout-minutes", "permissions", "outputs", "strategy", "steps"})
+                    self.assertLessEqual(set(given.get("strategy", {})), {"fail-fast", "max-parallel", "matrix"})
+                    self.assertEqual(given["runs-on"], "ubuntu-latest")
+                    for step in given["steps"]:
+                        self.assertLessEqual(set(step), {"name", "id", "uses", "with", "env", "run", "working-directory", "timeout-minutes"},
+                                             step.get("name", step.get("uses")))
+                        self.assertLessEqual(set(step.get("env") or {}), variables, step.get("name", step.get("uses")))
+                        told.update({(name, key): value for key, value in (step.get("env") or {}).items() if key.endswith("NEEDS")})
+                        self.assertIn(step.get("uses", "actions/checkout@").split("@")[0], {"actions/checkout", "actions/setup-python", "actions/setup-node"})
+                    own = [step.get("name") for step in given["steps"] if "run" in step and " ".join(step["run"].split()) not in installs]
+                    self.assertEqual(len(own), 2 if job == "fast" else 1, own)  # `fast` finds its base first
+        self.assertEqual(told, {("checks.yml", "NEEDS"): "${{ toJSON(needs) }}", ("soak-full-ci.yml", "RAW_NEEDS"): "${{ toJSON(needs) }}"})
+
     def test_runner_guest_admission_and_fixture_provisioning(self):
         callee = workflow("runner-guest-jobs.yml")
         triggers = callee.split("\non:\n", 1)[1].split("\n\n", 1)[0]
@@ -7305,7 +7376,13 @@ class Workflows(Tmp):
         self.assertFalse(any(line.strip().startswith("if:") for line in npm_step), npm_step)
         self.assertEqual(run_of(npm_step), "npm ci")
         run_step = suite_steps["One job of the suite"]
-        self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
+        # the command itself is held by test_checks_asks_for_every_job_that_the_suite_was_dealt_to
+        said = re.findall(r"(?<= )-[^ =]*", run_of(run_step))
+        self.assertEqual(len(said), len(set(said)), said)  # of two, the last one counts
+        # With these every test of the share runs or the job is red. argparse also takes the beginning of a name, and
+        # `--help` ends in 0 without a test: a new option is named here, in full.
+        self.assertLessEqual(set(said), {"--tree", "--job", "--workers", "--receipt-dir", "--fail-early"})
+        self.assertEqual(re.findall(r"--workers[ =]*(\S*)", run_of(run_step)), ["2"])
         self.assertIn("Two processes in each job", "\n".join(suite_lines))
 
     def test_the_fast_job_is_a_matrix_whose_every_part_must_answer(self):
@@ -7446,7 +7523,6 @@ class Workflows(Tmp):
             ["npm ci", 'npx vitest run --shard="$PART"\n'
                        'echo "part_${PART%/*}=$PART $(git rev-parse --short=16 HEAD:web)" >> "$GITHUB_OUTPUT"\n']])
         self.assertEqual(gate["web"]["strategy"], {**soak["web"]["strategy"], "matrix": {"part": "${{ fromJSON(needs.tier.outputs.web_parts) }}"}})
-        self.assertEqual({**soak["web"]["strategy"], "matrix": gate["suite"]["strategy"]["matrix"]}, gate["suite"]["strategy"])
         self.assertEqual(soak["web"]["strategy"]["matrix"], {"part": [str(k) for k in json.loads(gate["tier"]["outputs"]["web_parts"])]})
         self.assertEqual(gate["tier"]["outputs"]["run_web"], gate["tier"]["outputs"]["run_fixed"])
         own = lambda job, action: [s for s in gate[job]["steps"] if s.get("uses", "").startswith(action + "@")]  # noqa: E731
@@ -7527,14 +7603,13 @@ class Workflows(Tmp):
         ran, at_the_gate = ({step.get("name"): step for step in job["steps"]}["One job of the suite"] for job in (parsed, gate))
         self.assertEqual(ran["env"], {"GROUP": "${{ matrix.group }}/${{ strategy.job-total }}", "PROCESSES": "${{ inputs.processes }}"})
         self.assertEqual(ran["run"], 'python3 road/suite.py run --tree . --job "$GROUP" --workers "$PROCESSES"')
-        self.assertEqual((str(len(gate["strategy"]["matrix"]["group"])), at_the_gate["run"]),
-                         (inputs["jobs"]["default"], ran["run"].replace('"$PROCESSES"', inputs["processes"]["default"])))
-        # Beyond the shape the two jobs are one job: a step that is skipped, a second list of jobs or a failure let
-        # through would leave tests out and stay green, in the gate as in the soak.
+        self.assertEqual((str(len(gate["strategy"]["matrix"]["group"])), re.findall(r"--workers[ =]*(\S*)", at_the_gate["run"])),
+                         (inputs["jobs"]["default"], [inputs["processes"]["default"]]))
+        # Beyond the shape the two jobs are one job: a step that is skipped or a failure let through would leave tests out
+        # and stay green, in the gate as in the soak. The gate may end sooner: `fail-fast`, and options behind the command.
         shape = ("name", "if", "needs", "strategy", "steps")
         self.assertEqual({k: v for k, v in parsed.items() if k not in shape}, {k: v for k, v in gate.items() if k not in shape})
-        self.assertEqual({**parsed["strategy"], "matrix": gate["strategy"]["matrix"]}, gate["strategy"])
-        self.assertEqual(list(gate["strategy"]["matrix"]), ["group"])
+        self.assertEqual(parsed["strategy"]["fail-fast"], "false")
         self.assertEqual(parsed["steps"][:-1], gate["steps"][:-1])
         self.assertEqual({**ran, "env": {"GROUP": ran["env"]["GROUP"]}, "run": at_the_gate["run"]}, at_the_gate)
         whole = load_workflow(workflow("soak-full-ci.yml"))
