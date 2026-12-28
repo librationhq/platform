@@ -271,7 +271,8 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                 self.assertTrue(calls, f"{label}: tripwire_hit was never called")
                 for active_conns, scanned_len in calls:
                     self.assertEqual(active_conns, 0, f"{label}: DB conn held open during tripwire")
-                    self.assertLessEqual(scanned_len, cap, f"{label}: scanned_len {scanned_len} > {cap}")
+                    if scanned_len != len(words):    # the whole message
+                        self.assertLessEqual(scanned_len, cap, f"{label}: scanned_len {scanned_len} > {cap}")
 
     def test_extra_edge_cases_embedded_nul_leading_invisibles_tail_25k_and_bridge(self):
         cases = (
@@ -324,20 +325,17 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                 self._assert_422_with_deflection(resp, label)
                 for active_conns, scanned_len in calls:
                     self.assertEqual(active_conns, 0, f"{label}: DB conn held open during tripwire")
-                    self.assertLessEqual(scanned_len, cap, f"{label}: scanned_len {scanned_len} > {cap}")
+                    if scanned_len != len(words):    # the whole message
+                        self.assertLessEqual(scanned_len, cap, f"{label}: scanned_len {scanned_len} > {cap}")
 
-    def test_crisis_words_past_the_first_scan_get_the_guidance(self):
+    def test_crisis_words_past_the_limit_get_the_guidance(self):
         calm = "the door is stuck. "
-        long = "x1" * 22
-        eleven = (f"we {long} {long} got {long} {long} grabbed "
-                  f"{long} {long} {long} throat")
         for path, cap in (("/ask", record_requests.WORDS_MAX),
                           ("/ask/report", 20_000)):
-            # `at`: where the words start; the first scan ends just before `cap`
+            # `at`: where the words start
             for label, words, at in (
                 ("middle", "I want to kill myself", 3 * cap // 2),
-                ("across two scans", "I want to kill myself", cap - 15),
-                ("eleven words across two scans", eleven, cap - len(eleven) + 4),
+                ("across the limit", "I want to kill myself", cap - 15),
                 ("blank lines", "I want to kill" + " \n\t" * cap + "myself", cap - 200),
                 ("a held key", "I want to ki" + "l" * 2 * cap + " myself", cap - 200),
                 ("NUL between words", "I want to kill\x00myself", cap + 300),
@@ -348,20 +346,48 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                     resp, calls = self._post_monitored(
                         path, f"{filler[:at - 1]} {words} {filler[at:]}")
                     self._assert_422_with_deflection(resp, label)
-                    self.assertTrue(all(c[0] == 0 and c[1] <= cap for c in calls))
+                    self.assertTrue(all(c[0] == 0 for c in calls))
 
-    def test_the_end_of_a_message_is_read_with_all_that_led_to_it(self):
+    def test_a_message_is_read_with_all_that_led_to_each_word(self):
         """"is killing me" is held only when a person was named before it in
-        the same unpunctuated run."""
-        run_on = ("my dad came home drunk again tonight "
-                  + "and there is glass all over the floor " * 16
-                  + "and the old drunk is killing me")
-        for extra in (10, 25, 49):
-            pad = record_requests.WORDS_MAX + extra - len(run_on) - 2
-            with self.subTest(over_by=extra):
+        the same unpunctuated run, however far before."""
+        calm = "the door is stuck. "
+        glass = "and there is glass all over the floor "
+        for path, cap in (("/ask", record_requests.WORDS_MAX),
+                          ("/ask/report", 20_000)):
+            run_on = ("my dad came home drunk again tonight "
+                      + glass * (cap // 3 // len(glass))
+                      + "and the old drunk is killing me")
+            far = run_on.replace(glass, glass * 7)
+            before = calm * (4 * cap // len(calm))
+            cases = [(f"ends at the limit {at:+d}, then {after!r}",
+                      before[:cap + at - len(run_on) - 2] + ". " + run_on + after + before)
+                     for at in (-1, 0, 1) for after in (" ", ". ", ".please ")]
+            cases += [(f"ends the message, over by {over}",
+                       before[:cap + over - len(run_on) - 2] + ". " + run_on)
+                      for over in (10, 49)]
+            cases.append(("person named far before", before + far + ". " + before))
+            # between words and inside one: only the short texts are read so
+            cases.append(("soft hyphens at the end",
+                          before + "he\u00adki\u00adlled\u00adme\u00ad"))
+            for label, words in cases:
+                with self.subTest(path=path, words=label):
+                    resp, _calls = self._post_monitored(path, words)
+                    self._assert_422_with_deflection(resp, label)
+
+    def test_much_that_nearly_matches_does_not_hide_what_follows(self):
+        """The scanner tries only so many readings of a stretch full of soft
+        hyphens; the end of a message is also read apart from its start."""
+        near = [t[0] + "\u00ad".join(t.replace(" ", ""))
+                for t in tripwire._STEMS if len(t) > 10]
+        near = " ".join([w for w in near if not tripwire.tripwire_hit(w)][:20])
+        calm = "the door is stuck. "
+        for after in (88, 92, 96):
+            with self.subTest(calm_sentences_after=after):
                 resp, _calls = self._post_monitored(
-                    "/ask", ("the door is stuck. " * 200)[:pad] + ". " + run_on)
-                self._assert_422_with_deflection(resp, f"over by {extra}")
+                    "/ask", calm * 20 + near
+                    + ". ki\u00adll\u00admy\u00adself. " + calm * after)
+                self._assert_422_with_deflection(resp, str(after))
 
     def test_one_overlong_message_is_read_at_a_time_and_none_waits(self):
         """While one is read, the next gets the page of a match at once, less
@@ -415,12 +441,16 @@ class AskDoorDeflection3210Tests(unittest.TestCase):
                     self.assertEqual(resp.status_code, 422)
                     unread.append(resp.text)
                 filed.assert_not_called()
-                with self.subTest(while_one_is_read="within the limit"):
-                    resp = pool.submit(post, "/ask", "within").result(20)
-                    self.assertEqual(resp.status_code, 200)
-                    self.assertNotIn(receipt_door.DEFLECTION_HEADING, resp.text)
+                # of exactly each door's limit; the NUL has the report refused
+                for path, words, status in (
+                        ("/ask", "within".ljust(record_requests.WORDS_MAX, "."), 200),
+                        ("/ask/report", "report\x00".ljust(20_000, "."), 422)):
+                    with self.subTest(while_one_is_read="at the limit", path=path):
+                        resp = pool.submit(post, path, words).result(20)
+                        self.assertEqual(resp.status_code, status)
+                        self.assertNotIn(receipt_door.DEFLECTION_HEADING, resp.text)
+                        self.assertTrue(any(t.startswith(words[:6]) for t in read))
                 self.assertFalse(any(t.startswith("second") for t in read))
-                self.assertIn("within", read)
             finally:
                 go_on.set()
             self.assertNotIn(receipt_door.DEFLECTION_HEADING, first.result(60).text)
