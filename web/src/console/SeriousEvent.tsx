@@ -2120,7 +2120,11 @@ export function SeriousEvent(
     }
   }, [posture])
 
-  useEffect(() => {
+  // In the commit itself: run later, it could take the mark of a Refresh pressed
+  // on this posture for its own, and that press would then lose its focus. A
+  // seat/store switch commit is left to the read effect above, which drops the mark.
+  useLayoutEffect(() => {
+    if (prevSeatHandleRef.current !== seatHandle || prevStoreRef.current !== store) return
     const target = pendingFocusRef.current
     if (target === null) return
     if (target === 'activate' && !activating && activateToggleRef.current) {
