@@ -179,7 +179,8 @@ class Suite(Tmp):
             checked_in = fh.read()
         real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", checked_in)
         self.addCleanup(setattr, suite, "WEIGHTS", real)
-        log = put(self.dir, "job.log", f"2026 suite 3 of 8\t{suite.MARK}\ttest_new\t4.0\t2\n{suite.MARK}\ttest_new\t6.0\t2\n")
+        none = f"{suite.START_MARK}\ttest_new\t0.0\t0.0\n"  # it paid for no database, whether or not the file has the row of a start
+        log = put(self.dir, "job.log", f"2026 suite 3 of 8\t{suite.MARK}\ttest_new\t4.0\t2\n{none}{suite.MARK}\ttest_new\t6.0\t2\n{none}")
         with contextlib.redirect_stdout(io.StringIO()):
             suite.cmd_weights(None, [])
             with open(suite.WEIGHTS, encoding="utf-8") as fh:

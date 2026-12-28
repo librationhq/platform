@@ -169,6 +169,11 @@ _atexit_registered: bool = False
 #: `postgres`'s own description). None until this container's `_freeze` ends.
 _frozen: tuple[str, str, str | None] | None = None
 
+#: Seconds of each container this process built, in order: the first one, then
+#: every rebuild. road/unittest_receipt.py reads it, so that a module's seconds
+#: can be told apart from the start of the database it happened to pay for.
+BUILDS: list[float] = []
+
 
 def _admin():
     import psycopg
@@ -452,7 +457,8 @@ def _build(digest: str, captured) -> None:
     except BaseException:
         _remove_started()
         raise
-    print(f'db_util: cold build in {time.monotonic() - started:.1f} s', flush=True)
+    BUILDS.append(time.monotonic() - started)
+    print(f'db_util: cold build in {BUILDS[-1]:.1f} s', flush=True)
 
 
 def _freeze(digest: str) -> None:

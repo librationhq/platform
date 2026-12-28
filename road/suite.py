@@ -23,6 +23,12 @@ A module without a database never runs behind one with a database in the same pr
 its neighbour had prepared the interpreter. So the modules without a database get processes of their own, as many as make
 the longest process of the whole deal shortest. Where one process has to hold both, they run first.
 
+The first module of a process that needs the database pays for its start, and one after a rebuild for that; which one
+it is changes with the deal and the order. So a process measures these starts (`db_util.BUILDS`), and `run` prints beside
+each ROAD-SECONDS a line ROAD-START: unit, seconds for the process's first start, seconds for later ones. `weights` takes
+both off the unit, and writes the median of the first starts as the row `db_util`: `job_groups` counts it for every process
+that needs a database. A file without that row deals as if a start cost nothing.
+
 A long module is dealt as several units. The split is data: a row `module.Class` or `module.Class.test_method` of the
 weights declares one part, and `module:remaining` is every other test of the module. The list of modules is settled
 first (`discover`, or a shorter list); only then does `units` cut them, and `deal` keeps the units of one module in
@@ -83,6 +89,8 @@ _RAN = re.compile(r"^Ran (\d+) tests? in ")
 REST = ":remaining"            # the unit that holds what no declared part of its module holds
 UNIT = re.compile(r"(test\w*)(?:\.[^\W\d]\w*(?:\.test\w*)?|:remaining)")
 TEST_MARK = "ROAD-TESTS"
+START_MARK = "ROAD-START"
+NO_ROW = 30.0  # seconds from which `run` names a module that the weights do not know
 COMPUTED = "# Computed from its module's seconds, not measured on GitHub yet: "
 STOP_GRACE = 10  # seconds a stopped worker gets to remove its test database
 
@@ -233,16 +241,16 @@ def deal(names, weights, n):
 def job_groups(modules, weights, k, n, workers, lean):
     """Job k's groups of units, one per process, of a deal of the settled modules over n jobs. No process holds modules
     of `lean`, which reach no database, together with others, unless the whole deal is one process."""
-    total = n * workers
+    total, start = n * workers, weights.get(HELPER, 0.0)  # what a process pays before its first module with a database
     families = [[m for m in modules if m not in lean], [m for m in modules if m in lean]]
 
     def apart(few):
         """The deal with `few` processes for the modules without a database, and the seconds of its longest process."""
         longest, groups = 0, []
-        for family, count in zip(families, (total - few, few)):
+        for family, count, first in zip(families, (total - few, few), (start, 0.0)):
             names = units(family, weights, count)
             seconds, dealt = estimates(names, weights), deal(names, weights, count)
-            longest = max(longest, *(sum(seconds[u] for u in g) for g in dealt))
+            longest = max(longest, *(first + sum(seconds[u] for u in g) for g in dealt if g))
             groups += dealt
         return longest, groups
     if total == 1 or not all(families):
@@ -443,7 +451,7 @@ def hash_seed(env):
     return env.get("PYTHONHASHSEED") or (str(int(run) % 2**32) if re.fullmatch("[0-9]+", run) else None)
 
 
-def run_group(tree, modules, worker=1, echo="", receipt_dir=None, splits=None, stop=None, say_red=None):
+def run_group(tree, modules, worker=1, echo="", receipt_dir=None, splits=None, stop=None, say_red=None, starts=None):
     """One process runs the group. -> (exit code, tests run, {unit: [seconds, tests]}, the lines that matter).
     Seconds: each unit's own wall-clock duration (import, module/class fixtures, tests, and teardowns). A unit that
     did not run to its end has none, and the exit code is then never 0, nor with a red unit.
@@ -451,7 +459,8 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None, splits=None, s
     echo: what to print before each human log line, or None to print none.
     receipt_dir: a Path to the job's receipt directory.
     stop: the threading.Event that the processes of a --fail-early job share, set at the first red module.
-    say_red: called once with each unit that has a red test, as soon as that unit has ended."""
+    say_red: called once with each unit that has a red test, as soon as that unit has ended.
+    starts: a dict to fill with {unit: (seconds of the process's first database start, seconds of later ones)}."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
     if seed := hash_seed(env):
         env["PYTHONHASHSEED"] = seed
@@ -554,7 +563,10 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None, splits=None, s
             try:
                 entry = json.loads(raw.decode("utf-8"))
                 if isinstance(entry, dict):
-                    if "red" not in entry:
+                    if "start" in entry:
+                        if starts is not None:
+                            starts[by_name[entry["start"]]] = float(entry["first"]), float(entry["again"])
+                    elif "red" not in entry:
                         _class_seconds(entry, by_name, classes)
                     continue
                 if not (isinstance(entry, list) and len(entry) == 3
@@ -642,7 +654,7 @@ def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
             label = "units" if any(m != unit_module(m) for m in g) else "modules"
             print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)
         started = time.monotonic()
-        stop = threading.Event()
+        stop, starts = threading.Event(), {}
 
         def say_red(unit):  # one write, for another process of the job may print meanwhile
             sys.stdout.write(f"suite: red in job {k} of {n}: {unit}\n")
@@ -651,21 +663,27 @@ def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
             try:
                 done = list(pool.map(
                     lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", receipt_dir=pinned_receipts,
-                                         splits=splits, stop=stop if fail_early else None, say_red=say_red),
+                                         splits=splits, stop=stop if fail_early else None, say_red=say_red, starts=starts),
                     enumerate(mine, 1),
                 ))
             except BaseException:  # an interrupt too: leaving the pool waits for its workers to end
                 stop.set()
                 raise
-    unfinished = []
+    unfinished, unknown = [], []
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
             if m in per:
                 print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
+                if m in starts:
+                    print(f"{START_MARK}\t{m}\t{starts[m][0]:.1f}\t{starts[m][1]:.1f}")
+                    if m not in weights and (own := per[m][0] - sum(starts[m])) >= NO_ROW:
+                        unknown.append(f"suite: no row: {m} {own:.0f}")
             else:
                 unfinished.append(m)
     if unfinished:
         print(f"suite: job {k} of {n} did not finish: {' '.join(unfinished)}")
+    for line in unknown:
+        print(line)
     ran = sum(d[1] for d in done)
     ok = all(d[0] == 0 and d[1] > 0 for d in done)  # a process that ran nothing must not read as a pass
     module_count = sum(map(_modules, mine))
@@ -727,13 +745,25 @@ def cmd_weights(tree, files, split=(), whole=()):
     finish has no line. With --tree a module the tree no longer has leaves the file, with its units.
     Units compare with the file only when the run was cut as the file is: after a split has changed, the logs from
     before say nothing about the module, its rest or a new part, and those of a run that dealt it whole say nothing
-    about its units. A line says so, and the module and its rest keep their seconds."""
-    seen = read_logs(files)
+    about its units. A line says so, and the module and its rest keep their seconds.
+    What a unit paid for a start of the test database is no part of its seconds. Logs from before `run` said it hold it
+    unseen: they count only while neither the file (its row `db_util`) nor another log of the call knows it."""
+    seen, blind, firsts = read_logs(files)
     weights, computed = {}, set()
     if os.path.exists(WEIGHTS):
         weights = read_weights()
         with open(WEIGHTS, encoding="utf-8") as fh:
             computed = {u for line in fh if line.startswith(COMPUTED) for u in line[len(COMPUTED):].split()}
+    if blind and (seen or HELPER in weights):
+        print(f"suite: {sum(map(len, blind.values()))} of the measurements do not say what the start of the database cost: "
+              "they are left out, for a table holds seconds with it or without it, not both")
+    elif blind:
+        print("suite: these logs do not say what the start of the database cost: it stays in the seconds of the unit that paid it")
+        seen = blind
+    if firsts:
+        if HELPER not in weights and (old := {u for u in weights if u not in seen}):
+            print(f"suite: {len(old)} rows are older than the row {HELPER} and may hold a start of the database themselves")
+        weights[HELPER] = round(statistics.median(firsts), 1)
     for name in whole:
         ended = [u for u in weights if u != unit_module(u) and name in (u, unit_module(u))]
         if not ended or name.endswith(REST):
@@ -775,7 +805,7 @@ def cmd_weights(tree, files, split=(), whole=()):
             seen.setdefault(m, []).extend(map(sum, zip(*(seen[u] for u in mine))))
     weights.update({u: round(statistics.fmean(v), 1) for u, v in seen.items()})
     if tree:
-        weights = {u: s for u, s in weights.items() if unit_module(u) in found}
+        weights = {u: s for u, s in weights.items() if unit_module(u) in found or u == HELPER}
         if faults := split_faults(tree, weights):
             raise SystemExit("suite: NOT WRITTEN: " + "\n".join(faults))
     computed = sorted((computed & set(weights)) - set(seen))
@@ -784,27 +814,39 @@ def cmd_weights(tree, files, split=(), whole=()):
                  "# from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.\n")
         if any(u != unit_module(u) for u in weights):
             fh.write("# A row `module.Class[.test_method]` declares a part of a split module, `module:remaining` is its rest.\n")
+        if HELPER in weights:
+            fh.write(f"# The row `{HELPER}` is what the first start of the test database costs a process; no other row holds it.\n")
         for m in sorted({unit_module(u) for u in computed}):
             fh.write(COMPUTED + " ".join(u for u in computed if unit_module(u) == m) + "\n")
         for m in sorted(weights, key=lambda m: (-weights[m], m)):
             fh.write(f"{m}\t{weights[m]:.1f}\n")
     os.replace(WEIGHTS + ".new", WEIGHTS)
-    modules = [m for m in weights if m == unit_module(m)]
+    modules = [m for m in weights if m == unit_module(m) and m != HELPER]
     print(f"suite: {len(modules)} modules, {sum(weights[m] for m in modules):.0f} s in all, {len(splits)} of them split; "
           f"{len(seen)} measured in this call")
     return 0
 
 
 def read_logs(files):
-    """-> {unit: [seconds, ...]} from runs' output."""
-    seen = {}
+    """-> {unit: [seconds, ...]} from runs' output, without what a unit paid for a start of the database; the same for the
+    measurements that do not say what that was; and the seconds of each process's first start."""
+    seen, blind, firsts = {}, {}, []
     for path in files:
         with open(path, encoding="utf-8", errors="replace") as fh:
+            last = None  # the measurement on the line before
             for line in fh:
                 if MARK + "\t" in line:
                     unit, seconds = line[line.index(MARK):].rstrip("\n").split("\t")[1:3]
-                    seen.setdefault(unit, []).append(float(seconds))
-    return seen
+                    last = blind.setdefault(unit, [])
+                    last.append(float(seconds))
+                    continue
+                if START_MARK + "\t" in line and last:
+                    told, first, again = line[line.index(START_MARK):].rstrip("\n").split("\t")[1:4]
+                    if told == unit:
+                        seen.setdefault(unit, []).append(max(last.pop() - float(first) - float(again), 0.0))
+                        firsts += [float(first)] if float(first) else []
+                last = None
+    return seen, {u: v for u, v in blind.items() if v}, firsts
 
 
 def main(argv=None):

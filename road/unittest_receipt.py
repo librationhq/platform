@@ -293,10 +293,33 @@ def _reds(result):
     return len(result.failures) + len(result.errors) + len(result.unexpectedSuccesses)
 
 
+DATABASE = "packages.spine.tests.db_util"  # the helper that starts a process's test database
+
+
+def _builds():
+    """The seconds of each database this process has built so far, as the helper keeps them; None where it keeps none."""
+    helper = sys.modules.get(DATABASE)
+    try:
+        return [] if helper is None else [float(seconds) for seconds in helper.BUILDS]
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _starts(before, after, seconds):
+    """What a target of `seconds` paid for its process's first database, and for later ones; None where nobody can say.
+    It only measures: a target reports its seconds and its tests with or without it."""
+    if before is None or after is None:
+        return None
+    new = after[len(before):] if after[:len(before)] == before else after  # a test may have loaded the helper anew
+    first = new[0] if new and not before else 0.0
+    return (first, sum(new) - first) if all(s >= 0 for s in new) and sum(new) <= seconds + 0.01 else None
+
+
 def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
     """Build a TestSuite subclass that loads, runs, tears down, and times each target independently.
     Only a target that ran to its end gets a time: not one that an exception or `result.stop()` cut short.
     A target with a red test is named as red by the name it was given, which an inherited test's id does not show.
+    What a target paid for the start of the test database is written beside its time (`_starts`).
     stop_at_red: start no further target once one is red, or once the job has said with SIGUSR1 that it is stopped."""
     class GroupSuite(suite_base):
         def __init__(self, names, loader, stream):
@@ -309,7 +332,7 @@ def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
             for name in self._names:
                 if result.shouldStop or (stop_at_red and not result.wasSuccessful()):
                     break
-                started = time.monotonic()
+                started, built = time.monotonic(), _builds()
                 tests_before, red_before = result.testsRun, _reds(result)
                 try:
                     with _seconds_per_test(result, name, self._stream):
@@ -325,8 +348,11 @@ def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
                     result._previousTestClass = None
                     result._moduleSetUpFailed = False
                 if not result.shouldStop:
+                    seconds = time.monotonic() - started
+                    if starts := _starts(built, _builds(), seconds):
+                        self._stream.write(json.dumps({"start": name, "first": starts[0], "again": starts[1]}) + "\n")
                     self._stream.write(
-                        json.dumps([name, time.monotonic() - started, result.testsRun - tests_before]) + "\n"
+                        json.dumps([name, seconds, result.testsRun - tests_before]) + "\n"
                     )
                     self._stream.flush()
             return result

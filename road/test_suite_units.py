@@ -21,7 +21,7 @@ from unittest.mock import patch
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [p for p in (HERE, ROOT) if p not in sys.path]
-import suite  # noqa: E402
+import clocks, suite  # noqa: E402
 import suite_annotations  # noqa: E402
 sys.path.append(os.path.join(ROOT, "evals"))
 import statespec_shards  # noqa: E402
@@ -480,7 +480,7 @@ class ALostUnit(Tree):
                 self.assertEqual([row for row in said.getvalue().splitlines(True) if "red in job" in row], [line], said.getvalue())
                 log = Path(self.dir, "job.log")
                 log.write_text(said.getvalue(), encoding="utf-8")
-                measured = suite.read_logs([str(log)])  # the reader of the logs counts no unit twice for it
+                measured = suite.read_logs([str(log)])[0]  # the reader of the logs counts no unit twice for it
                 self.assertEqual({u: len(s) for u, s in measured.items()},
                                  dict.fromkeys(("test_plain", "test_long.Heir", "test_long:remaining", "test_other"), 1))
                 os.remove(seen)
@@ -699,7 +699,7 @@ class Seconds(Tree):
                 self.weights(**{"test_long": 100, **units})
                 code, said = self.run_job(workers=2, fail_early=fail_early)
                 self.assertEqual(code, 0, said)
-                self.assertEqual(sorted(suite.read_logs([self.log(said)])), sorted(units))
+                self.assertEqual(sorted(suite.read_logs([self.log(said)])[0]), sorted(units))
                 self.assertIn("suite: 3 modules, ", self.refresh(said))
                 self.assertLess(suite.read_weights()["test_long"], 100.0)
                 for unit, kept in (("test_long.Heir", "test_long.Heir 0, test_long:remaining 1"),
@@ -717,6 +717,105 @@ class Seconds(Tree):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             suite.main(["weights", self.log(text)])
         return out.getvalue()
+
+
+class TheStartOfTheDatabase(Tree):
+    """The first module of a process that needs the database pays for its start, and one after a rebuild for that. Neither
+    may stand in the seconds of that module; the deal counts the first for every process that has one. The seconds are
+    exact: the worker's clock moves only where a fixture sleeps."""
+    HELPER = "import time\nBUILDS = []\ndef start_db(seconds): time.sleep(seconds); BUILDS.append(float(seconds))\n"
+    USES = ("import time, unittest\nfrom packages.spine.tests import db_util\nclass Uses(unittest.TestCase):\n"
+            "    @classmethod\n    def setUpClass(cls): db_util.BUILDS or db_util.start_db(25)\n"
+            "    def test_a(self): time.sleep({})\n")
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(clocks.stepped_worker())
+        self.put(db_util=self.HELPER, test_one=self.USES.format(2), test_two=self.USES.format(3),
+                 test_again=self.USES.format("4); db_util.start_db(12"), test_long="import time, unittest\n"
+                 "class Long(unittest.TestCase):\n    def test_l(self): time.sleep(40)\n")
+        self.rows = {"test_again": 30, "test_two": 20, "test_one": 10, "test_plain": 9, "test_other": 5, "test_long": 1}
+        self.own = {"test_one": 2.0, "test_two": 3.0, "test_again": 4.0, "test_long": 40.0, "test_plain": 0.0, "test_other": 0.0}
+
+    def weighed(self, said, **rows):
+        """The table that `weights` makes of this output and these rows, and what it says"""
+        self.weights(**(rows or self.rows))
+        log = Path(self.dir, "job.log")
+        log.write_text(said, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            suite.main(["weights", str(log)])
+        return suite.read_weights(), out.getvalue()
+
+    def said(self, unit, seconds, *starts):
+        return f"{suite.MARK}\t{unit}\t{seconds}\t1\n" + "".join(f"{suite.START_MARK}\t{unit}\t{a}\t{b}\n" for a, b in starts)
+
+    def test_it_is_taken_off_the_unit_that_paid_and_off_no_other_in_any_order(self):
+        for how, first in (({}, "test_again"), ({"fail_early": True}, "test_one"), ({"receipts": os.path.join(self.dir, "receipts")}, "test_again")):
+            with self.subTest(first=first, **how):
+                self.weights(**self.rows)
+                code, said = self.run_job(workers=2, **how)
+                self.assertEqual(code, 0, said)
+                paid = dict(re.findall(rf"(?m)^{suite.START_MARK}\t(\w+)\t(.*)$", said))
+                self.assertEqual(paid, {**dict.fromkeys(self.own, "0.0\t0.0"), "test_again": "0.0\t12.0", first: "25.0\t12.0" if first == "test_again" else "25.0\t0.0"})
+                self.assertEqual(self.weighed(said)[0], {**self.own, "db_util": 25.0})
+                self.assertEqual(dict(re.findall(r"(?m)^ROAD-SECONDS\t(\w+)\t([\d.]+)", said))[first], "41.0" if first == "test_again" else "27.0")
+
+    def test_the_row_is_the_median_of_the_first_starts_and_only_they(self):
+        said = "".join(self.said("test_one", 2 + first, (first, again)) for first, again in ((20.0, 0.0), (30.0, 0.0), (90.0, 0.0), (0.0, 0.0)))
+        table, _ = self.weighed(said + self.said("test_again", 16.0, (0.0, 12.0)))
+        self.assertEqual((table["db_util"], table["test_one"], table["test_again"]), (30.0, 2.0, 4.0))
+        text = Path(suite.WEIGHTS).read_text(encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            suite.main(["weights", "--tree", self.tree])  # the row is no module of the tree, and stays
+        self.assertEqual(Path(suite.WEIGHTS).read_text(encoding="utf-8"), text)
+        self.assertIn("suite: 6 modules, ", out.getvalue())
+        self.assertEqual(statespec_shards.read_weights(Path(suite.WEIGHTS)), suite.read_weights())
+
+    def test_a_log_that_does_not_say_it_is_never_mixed_with_one_that_does(self):
+        old, new = self.said("test_one", 27.0), self.said("test_one", 27.0, (25.0, 0.0))
+        table, said = self.weighed(old)
+        self.assertEqual((table["test_one"], "db_util" in table), (27.0, False))  # as before
+        self.assertIn("suite: these logs do not say what the start of the database cost: it stays in the seconds of the unit that paid it\n", said)
+        for label, logs, rows, own in (("both kinds in one call", old + new + old, self.rows, 2.0), ("the file has the row", old, {**self.rows, "db_util": 24}, 10.0)):
+            with self.subTest(label):
+                table, said = self.weighed(logs, **rows)
+                self.assertEqual(table["test_one"], own)
+                self.assertRegex(said, r"suite: [12] of the measurements do not say what the start of the database cost: they are left out")
+        self.assertIn("suite: 5 rows are older than the row db_util and may hold a start of the database themselves\n", self.weighed(new)[1])
+
+    def test_a_measurement_that_fails_changes_no_result_and_no_seconds(self):
+        for label, keeps in (("no list", "NONE"), ("no numbers", "BUILDS = ['fictional']; NONE"), ("more than the module took", "BUILDS = [500.0]; NONE"),
+                             ("less than nothing", "BUILDS = [-1.0]; NONE"), ("no list at all", "BUILDS = 7; NONE")):
+            with self.subTest(label):
+                self.put(db_util=f"import time\n{keeps} = []\ndef start_db(seconds): time.sleep(seconds); NONE.append(seconds)\n",
+                         test_one=self.USES.replace("db_util.BUILDS or ", "").format(2), test_two=self.USES.replace("db_util.BUILDS or ", "").format(3), test_again=self.USES.replace("db_util.BUILDS or ", "").format(4))
+                self.weights(**self.rows)
+                code, said = self.run_job(workers=2)
+                self.assertEqual(code, 0, said)
+                self.assertEqual(dict(re.findall(r"(?m)^ROAD-SECONDS\t(\w+)\t([\d.]+)", said)),
+                                 {"test_one": "27.0", "test_two": "28.0", "test_again": "29.0", "test_long": "40.0", "test_plain": "0.0", "test_other": "0.0"})
+                self.assertNotIn(f"{suite.START_MARK}\ttest_again", said)  # the first of its process
+
+    def test_the_deal_counts_a_start_for_every_process_that_has_a_database(self):
+        needs, lean = [f"test_d{k}" for k in range(6)], [f"test_l{k}" for k in range(4)]
+        rows = dict.fromkeys(needs + lean, 10.0)
+        def processes(**more):
+            groups = suite.job_groups(needs + lean, {**rows, **more}, 1, 1, 4, set(lean))
+            self.assertEqual(sorted(m for g in groups for m in g), needs + lean)
+            return sorted(len(g) for g in groups if g[0] in lean)
+        self.assertEqual(processes(), [2, 2])            # 30 and 20 s; one process for them would take 40
+        self.assertEqual(processes(db_util=20.0), [4])   # 20 + 20 and 40 s; two for them would leave 20 + 30
+
+    def test_a_long_module_without_a_row_is_named_and_not_one_that_only_paid_for_the_start(self):
+        self.put(test_one=self.USES.format(29))
+        self.weights(test_plain=9)
+        for workers in (1, 2):
+            code, said = self.run_job(workers=workers)
+            self.assertEqual(code, 0)
+            self.assertRegex(said, r"(?m)^ROAD-SECONDS\ttest_(one|two|again)\t(5[24]|4[01]|28)\.0")  # one of them paid
+            self.assertEqual(re.findall(r"(?m)^suite: no row: .*$", said), ["suite: no row: test_long 40"])
+        self.weights(test_plain=9, test_long=1)
+        self.assertNotIn("no row", self.run_job()[1])
 
 
 class TheRealTree(unittest.TestCase):
