@@ -270,7 +270,7 @@ import tempfile
 import time
 import uuid
 from collections import namedtuple
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 from datetime import datetime, timezone
 from functools import partial
 
@@ -2260,6 +2260,10 @@ OWED_DRAFT_REST_S = 60
 #: that ends the worker does so every ten minutes at worst, not at every beat.
 OWED_DRAFT_PROOF_S = 600
 _undisturbed_since = time.monotonic()
+#: How long the late try waits for a lock that somebody takes in the middle of
+#: it: as long as the living audience and the governed handoff do. A request
+#: can stay open on one card for hours, and the pass serves the whole campus.
+OWED_DRAFT_LOCK_WAIT = "250ms"
 
 #: THE QUESTION: which cards did the machine route, and no draft followed? `n`
 #: counts the snapshots since that routing: the tries the record knows. The
@@ -2351,8 +2355,12 @@ def _draft_again(conn, *, tenant_id: str, card_id: str, entities: list,
     Only then is the card assessed again, so nothing is sealed in vain, and the
     draft is for those who are there now, not for those of the first try."""
     with conn.cursor() as cur:
+        # Asked as strictly as the draft will lock the card, and without
+        # waiting: a card that somebody holds ends its try here, before an
+        # assessment is sealed for good. The row is let go at once (autocommit).
         cur.execute("SELECT protect FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s", (tenant_id, card_id))
+                    "AND card_id = %s FOR NO KEY UPDATE NOWAIT",
+                    (tenant_id, card_id))
         seated = cur.fetchone() == ("guiding",)
     if seated:
         distress = _card_intake_distress(conn, tenant_id, card_id)
@@ -2361,6 +2369,27 @@ def _draft_again(conn, *, tenant_id: str, card_id: str, entities: list,
                         harm_correction=False)
     return assess_and_draft(conn, tenant_id=tenant_id, card_id=card_id,
                             entities=entities, urgency=urgency, **how)
+
+
+@contextmanager
+def _short_lock_waits(conn):
+    """In here no statement waits longer than `OWED_DRAFT_LOCK_WAIT` for a
+    lock. Afterwards, also after an error, the connection waits as it did
+    before: the first try and every other step count on that. A connection that
+    cannot be set back is closed, and `run_forever` opens a new one."""
+    def wait(limit):
+        conn.execute("SELECT set_config('lock_timeout', %s, false)", (limit,))
+    [before] = conn.execute("SELECT current_setting('lock_timeout')").fetchone()
+    wait(OWED_DRAFT_LOCK_WAIT)
+    try:
+        yield
+    finally:
+        for _ in range(2):
+            with suppress(psycopg.Error):
+                wait(before)
+                break
+        else:
+            _close_quietly(conn)
 
 
 def _redraft_owed(conn, *, tenant_id: str, now: datetime, se_now=None) -> dict:
@@ -2372,36 +2401,45 @@ def _redraft_owed(conn, *, tenant_id: str, now: datetime, se_now=None) -> dict:
     It rests while a serious-event mode is live, as `_understand` does
     (`_route_ratified` never asks for the mode, so it drafts during one). Each
     card is asked about again when its turn comes, so what a person did while
-    the others were drafted is seen."""
+    the others were drafted is seen.
+
+    Unlike the first try it comes to cards that people already work on, so it
+    waits for nobody: a card that somebody holds is named in `held` and has its
+    turn again in the next pass."""
     global _undisturbed_since
     from packages.spine.notify.serious_event import active_serious_event_mode
     clock = se_now if se_now is not None else (lambda: now)
-    drafted, failures = 0, []
-    for card_id, _ in _owed_drafts(conn, tenant_id=tenant_id):
-        if _stop_requested() or active_serious_event_mode(
-                conn, tenant_id=tenant_id, now=clock(),
-                scope_zone=None) is not None:
-            break
-        try:
-            # The machine routes no shielded card (W6-3, `route_card`), so it
-            # drafts for none that was shielded since its routing.
-            if _card_is_elevated(conn, tenant_id, card_id):
-                continue
-            for _, routing in _owed_drafts(conn, tenant_id=tenant_id,
-                                           card_id=card_id):
-                out = _draft_once(
-                    conn, tenant_id=tenant_id, card_id=card_id, now=now,
-                    draft=_draft_again,
-                    **_lost_draft(conn, tenant_id=tenant_id,
-                                  card_id=card_id, routing=routing))
-                drafted += 1 if out["notice_id"] else 0
-        except Exception as exc:  # noqa: BLE001 — one card, never the campus
-            if _is_fatal_world(conn, exc):
-                _undisturbed_since = time.monotonic()
-                raise
-            failures.append({"card_id": card_id,
-                             "error": f"{type(exc).__name__}: {exc}"})
-    return {"drafted": drafted, "failures": failures}
+    drafted, failures, held = 0, [], []
+    owed = _owed_drafts(conn, tenant_id=tenant_id)
+    with _short_lock_waits(conn) if owed else nullcontext():
+        for card_id, _ in owed:
+            if _stop_requested() or active_serious_event_mode(
+                    conn, tenant_id=tenant_id, now=clock(),
+                    scope_zone=None) is not None:
+                break
+            try:
+                # The machine routes no shielded card (W6-3, `route_card`), so
+                # it drafts for none that was shielded since its routing.
+                if _card_is_elevated(conn, tenant_id, card_id):
+                    continue
+                for _, routing in _owed_drafts(conn, tenant_id=tenant_id,
+                                               card_id=card_id):
+                    out = _draft_once(
+                        conn, tenant_id=tenant_id, card_id=card_id, now=now,
+                        draft=_draft_again,
+                        **_lost_draft(conn, tenant_id=tenant_id,
+                                      card_id=card_id, routing=routing))
+                    drafted += 1 if out["notice_id"] else 0
+            except psycopg.errors.LockNotAvailable:
+                held.append(card_id)
+            except Exception as exc:  # noqa: BLE001 — one card, not the campus
+                if _is_fatal_world(conn, exc):
+                    _undisturbed_since = time.monotonic()
+                    raise
+                failures.append({"card_id": card_id,
+                                 "error": f"{type(exc).__name__}: {exc}"})
+    return {"drafted": drafted, "failures": failures,
+            **({"held": held} if held else {})}
 
 
 # ── organ 9: the work order (§5.3) ───────────────────────────────────────
@@ -3716,8 +3754,9 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # error, a slow card or a card that ends the worker costs this beat nothing
     # else; before the mark, so a beat that dies here is not marked completed.
     # Not a separate `organ()` because the organ list is bound. In the report
-    # only when it drafted or failed. Where neither organ that routes and
-    # drafts is configured, this one does not draft either.
+    # only when it drafted, failed or met a card that somebody holds. Where
+    # neither organ that routes and drafts is configured, this one does not
+    # draft either.
     if (understanding or window_at) and not _stop_requested():
         try:
             owed = _redraft_owed(conn, tenant_id=tenant_id, now=now,

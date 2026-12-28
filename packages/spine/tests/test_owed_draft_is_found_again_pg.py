@@ -23,6 +23,7 @@ import psycopg
 from psycopg.conninfo import make_conninfo
 
 from packages.spine import worker
+from packages.spine.assign import store
 from packages.spine.notify import compose, draft, lifecycle, send
 from packages.spine.notify import serious_event as se
 from packages.spine.notify.templates import NoLawfulTemplate
@@ -49,6 +50,7 @@ class Campus:
     """One campus, a worker's own connection on it, and reads of the record."""
 
     _report = loop.LivingLoop._report
+    _sign_in = loop.LivingLoop._sign_in
     _understanding = loop.LivingLoop._understanding
 
     @classmethod
@@ -893,6 +895,186 @@ class TheQuestion(Campus, unittest.TestCase):
             self.assertNotIn("owed_draft", self._pass())
             self.assertEqual(self._redraft(), {"drafted": 0, "failures": []})
         self.assertEqual(self._drafts(card), [])
+
+    # ── somebody holds the card ────────────────────────────────────────
+    def test_one_open_request_stops_nobody_else(self):
+        """The desk acknowledges a card that lost its draft, before or after
+        its seat, and that request stays open (held by the test, not by time).
+        The started worker goes on: a new report gets its draft, a stop is
+        heard. Afterwards the card gets its own, once."""
+        for seated in (False, True):
+            with self.subTest(seated=seated):
+                self._one_open_request(seated)
+
+    def _one_open_request(self, seated):
+        card = self._report(f"No power, and the desk is on it. {seated}")
+        with mock.patch.object(worker, "_redraft_owed", return_value={}), \
+                self._no_sentence() if seated else \
+                self._drafting(A_PASSING_ERROR):
+            self._pass()
+        self.assertEqual((self._axes(card)[1], self._drafts(card)), (
+            "guiding" if seated else "impact_assessing", []))
+        self._sign_in()
+        assigned = self.client.post(f"/api/console/cards/{card}/assign", json={
+            "assignee_ref": SEAT, "ack_minutes": 60})
+        self.assertEqual(assigned.status_code, 200, assigned.text)
+        path = (f"/api/console/assignments/{assigned.json()['assignment_id']}"
+                "/acknowledge")
+        inside, go_on = threading.Event(), threading.Event()
+        self.addCleanup(go_on.set)
+        stage, beat, answers, beats = store._stage, worker.beat, [], []
+
+        def stays_open(cur, tenant_id, card_id, literal, payload, *a, **how):
+            if literal == "assign.acknowledged":
+                inside.set()
+                go_on.wait(900)
+            return stage(cur, tenant_id, card_id, literal, payload, *a, **how)
+
+        def counted(conn, **how):
+            beats.append(beat(conn, **how))
+            return beats[-1]
+
+        def until(what):
+            """Or until somebody has waited for a lock for 20 seconds."""
+            for _ in range(6000):
+                if what() or self._sql(
+                        "SELECT 1 FROM pg_stat_activity WHERE wait_event_type "
+                        "= 'Lock' AND now() - query_start > interval '20 s'"):
+                    return
+                time.sleep(.1)
+        with mock.patch.object(store, "_stage", stays_open), \
+                mock.patch.object(worker, "beat", counted), \
+                mock.patch.object(worker, "_STOPPING", False):
+            press = threading.Thread(daemon=True, target=lambda: answers.append(
+                self.client.post(path, json={})))
+            run = threading.Thread(daemon=True, target=worker.run_forever, args=(
+                APP_DSN,), kwargs={
+                    "tenant_id": T1, "interval": 0,
+                    "understanding": self._understanding(),
+                    "window_at": lambda _now: "business_hours"})
+            press.start()
+            self.assertTrue(inside.wait(300))
+            run.start()
+            try:
+                until(lambda: len(beats) > 1)
+                self.assertGreater(len(beats), 1, "one open request on one "
+                                   "card stands the worker still")
+                new = self._report(f"There is water in the lift. {seated}")
+                until(lambda: self._drafts(new))
+                self.assertEqual(len(self._drafts(new)), 1)
+                passes = list(beats)    # a stop may cut the next one short
+                worker._STOPPING = True
+                run.join(300)
+                self.assertFalse(run.is_alive(), "it does not hear a stop")
+                for out in passes:
+                    self.assertEqual(out["owed_draft"], {
+                        "drafted": 0, "failures": [], "held": [card]})
+                self.assertEqual(self._staged(card, "impact.assessed"), seated)
+            finally:
+                worker._STOPPING = True
+                go_on.set()
+                press.join(300)
+                run.join(300)
+        self.assertEqual([a.status_code for a in answers], [200])
+        self._passes(2)
+        self.assertEqual((len(self._drafts(card)),
+                          self._staged(card, "impact.assessed")),
+                         (1, 1 + seated))
+
+    @contextlib.contextmanager
+    def _held(self):
+        """Another session that holds the cards it is told to hold, until this
+        ends. A worker that waits for it is refused after ten seconds: these
+        tests turn red, they do not hang."""
+        self.worker.execute("SET statement_timeout = '10s'")
+        with psycopg.connect(db_util.DSN) as other:
+            yield lambda cards, lock: other.execute(
+                "SELECT 1 FROM spine.cards WHERE card_id = ANY(%s::uuid[]) "
+                + lock, (cards,))
+
+    def test_held_cards_are_named_and_stand_in_nobodys_way(self):
+        """As many as one pass takes, held in each way the draft cannot pass."""
+        cards = [self._routed(slot=n % 2 == 1, tries=n % 2)
+                 for n in range(worker.CARDS_PER_BEAT)]
+        free = self._routed()
+        named = set()
+        with self._held() as hold:
+            for n, lock in enumerate(
+                    ("FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE")):
+                hold(cards[n::3], lock)
+            for _ in range(30):     # by chance left out 30 times: 11 ** -30
+                out = self._redraft()
+                named.update(out.get("held", ()))
+                self.assertEqual((len(out.get("held", ())) + out["drafted"],
+                                  out["failures"]), (len(cards), []))
+        self.assertEqual((named, len(self._drafts(free))), (set(cards), 1))
+        self.assertEqual([self._staged(c, "impact.assessed") for c in cards],
+                         [n % 2 for n in range(len(cards))],
+                         "a held card was assessed for nothing")
+        self.assertEqual(self._redraft(), {"drafted": 10, "failures": []})
+        self.assertEqual({len(self._drafts(c)) for c in cards}, {1})
+
+    def test_a_card_somebody_takes_in_the_middle_of_its_try(self):
+        """Right before its assessment is sealed, and right after it."""
+        real = draft.seal_assessment
+        for lock, sealed in (("FOR UPDATE", 0), ("FOR NO KEY UPDATE", 1)):
+            with self.subTest(sealed=sealed), self._held() as hold:
+                card = self._routed()
+
+                def taken(*args, **how):
+                    out = real(*args, **how) if sealed else None
+                    hold([card], lock)
+                    return out if sealed else real(*args, **how)
+                with mock.patch.object(draft, "seal_assessment", taken):
+                    self.assertEqual(self._redraft(), {
+                        "drafted": 0, "failures": [], "held": [card]})
+                self.assertEqual(self._staged(card, "impact.assessed"), sealed)
+            self._redraft()
+            self.assertEqual((len(self._drafts(card)),
+                              self._staged(card, "impact.assessed")),
+                             (1, sealed + 1))
+
+    def _waits(self, conn):
+        return conn.execute("SHOW lock_timeout").fetchone()[0]
+
+    def test_only_the_late_try_gives_up_early(self):
+        """The first try waits as long as the connection does, and so does
+        every step after the late one, also when an error ended the beat."""
+        self.worker.execute("SET lock_timeout = '7s'")
+        card, seen = self._report("No power, and two errors."), []
+        with self._drafting(A_PASSING_ERROR, MemoryError("too many people")):
+            real = worker.assess_and_draft
+
+            def noted(conn, **how):
+                seen.append(self._waits(conn))
+                return real(conn, **how)
+            with mock.patch.object(worker, "assess_and_draft", noted):
+                with self.assertRaises(MemoryError):
+                    self._pass()
+                self.assertEqual(self._waits(self.worker), "7s")
+                with self._lived(9999):
+                    self._pass()
+                self.assertEqual(self._waits(self.worker), "7s")
+        self.assertEqual(seen, ["7s", "250ms", "250ms"])
+        self.assertEqual(len(self._drafts(card)), 1)
+
+    def test_a_connection_that_cannot_be_set_back_is_closed(self):
+        """Else every later step would give up early, and nobody would know."""
+        class Refused(psycopg.Cursor):
+            def execute(self, query, params=None, **how):
+                if refusals and params == ("7s",):
+                    query, params = refusals.pop(), None
+                return super().execute(query, params, **how)
+        for times in (1, 2):
+            with self.subTest(times=times):
+                conn, refusals = self._worker(), ["SELECT 1/0"] * times
+                conn.execute("SET lock_timeout = '7s'")
+                conn.cursor_factory = Refused
+                self._routed()
+                self.assertEqual(self._redraft(conn)["drafted"], 1)
+                self.assertEqual((conn.closed, refusals), (times == 2, []))
+                if times == 1:
+                    self.assertEqual(self._waits(conn), "7s")
 
     # ── what it costs ──────────────────────────────────────────────────
     def test_the_question_does_not_grow_with_the_history(self):
