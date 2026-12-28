@@ -1784,7 +1784,9 @@ export function EmergencyHandoff({
     statusRef.current?.focus()
   }, [focusStatusSeq])
 
-  useEffect(() => {
+  // In the commit itself: run later, it could take the mark of a Refresh pressed
+  // on this answer for its own, and that press would then lose its focus.
+  useLayoutEffect(() => {
     if (errorRefreshFocusPendingRef.current) {
       if (listState.kind === 'ok') {
         errorRefreshFocusPendingRef.current = false

@@ -8,7 +8,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
-import type { ReactNode } from 'react'
+import { Profiler, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from '../router'
@@ -3351,6 +3351,38 @@ describe('EmergencyHandoff — Pre-Attack cures (P1-1 safeId, P1-2 useId, P2-3 s
       await Promise.resolve()
     })
     expect(await screen.findByText(EP_2)).toBeTruthy()
+  })
+
+  it('keeps the focus of a Refresh pressed at the commit that shows a failed read, and hands it to the list heading', async () => {
+    const secondRead = deferred<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('backend down', { status: 500 }))
+      .mockReturnValueOnce(secondRead.promise)
+
+    // The Profiler reports inside the commit, before its passive effects.
+    let pressed = false
+    function pressAtCommit() {
+      const button = screen.queryByRole<HTMLButtonElement>('button', { name: /^refresh$/i })
+      if (pressed || !button || button.disabled) return
+      pressed = true
+      button.focus()
+      button.click()
+    }
+    await act(async () => {
+      render(
+        <Profiler id="handoff" onRender={pressAtCommit}>
+          <EmergencyHandoff seat={SEAT} cardId={null} defaultOpen />
+        </Profiler>,
+      )
+    })
+    expect(pressed).toBe(true)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      secondRead.resolve(jsonResponse({ items: [makeEpisode({ episode_id: EP_1 })], next_cursor: null }))
+    })
+    expect(screen.getByText(EP_1)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Campus handoffs' }))
   })
 
   it('P2-4: operational Campus handoffs Refresh transitioning to 500 hands focus cleanly to the error Refresh button', async () => {
