@@ -696,7 +696,14 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     re-arms on it; it was once-only before, and the first streamed event is
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
+
+    `on_progress.taken`, where the caller hung one on, hears False before
+    the connect and True once the whole request is out. The caller cannot
+    see it: a call that is still connecting and one the provider is
+    thinking about are both silent.
     """
+    taken = getattr(on_progress, "taken", lambda yes: None)
+    taken(False)
     _require_port("port", port)
     _require_bool("tls", tls)
     req_headers = _require_str_headers(headers)
@@ -734,8 +741,14 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         conn.sock.settimeout(max(0.05, hard_timeout_seconds) + 5.0)
         dog = _Watchdog(conn.sock, first_progress_seconds,
                         hard_timeout_seconds, started=started)
+        # A connect can outlast the budget (slow DNS, several addresses).
+        # Nobody waits for the answer then, so the prompt is not sent.
+        due, cause = dog._deadline()
+        if time.monotonic() >= due:
+            raise CallAborted(cause)
         dog.start()
         conn.request("POST", path, body=payload, headers=req_headers)
+        taken(True)
         resp = conn.getresponse()
         if resp.status >= 400:
             # A refusal the provider MADE, distinct from one we made.

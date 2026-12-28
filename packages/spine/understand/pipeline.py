@@ -312,8 +312,26 @@ class _Slot:
     #: wins.
     prompt_chars: int = 0
     out_chars: int = 0
+    #: Did the provider take the request? Only the client that holds the
+    #: socket knows (`client.stream_call` says so through
+    #: `on_progress.taken`). A client that never says stays at True: the
+    #: runner then knows only that a call was cut, and 0117 counts it.
+    taken: bool = True
     exc: BaseException | None = None
     wake: threading.Event | None = None  # shared by this round's collector
+
+    def counts_whole(self) -> bool:
+        """Is this call's whole prompt counted, now that it has no usage
+        report? 0117's list: the provider took the request, and our clocks
+        or a break in the stream ended it (or it answered without a usage
+        report). An error before any progress, or a stream that never began,
+        may be a refusal in any form, and a refused call must not use up the
+        month's limit. `taken` is read first: the thread may still run, and
+        it sets `exc` last."""
+        return self.taken and (
+            self.exc is None or self.progress_at is not None
+            or isinstance(self.exc, CallAborted)
+            or isinstance(self.exc, StreamTruncated) and bool(self.exc.events))
 
 
 def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
@@ -330,7 +348,7 @@ def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
 
 def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
     slot.dispatched.set()
-    # H5: the input we certainly paid for. A `Prompt` is a pair: its len() is 2.
+    # H5: the input, priced if it was taken. A `Prompt` is a pair: its len() is 2.
     slot.prompt_chars = (len(prompt) if isinstance(prompt, str)
                          else sum(map(len, prompt)))
 
@@ -342,6 +360,10 @@ def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
         if slot.wake is not None:
             slot.wake.set()
 
+    def taken(yes: bool) -> None:
+        slot.taken = yes
+
+    on_progress.taken = taken               # the seam keeps its arguments
     try:
         result = call(step, prompt, on_progress)
         # A real provider call returns `CallResult(output, tokens_in,
@@ -1927,7 +1949,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 # vendor billed its input plus whatever crossed the wire.
                 # Sealing NULL priced that traffic at $0.00, so the ceiling
                 # undercounted in exactly the storm hours it exists for. The
-                # estimate: chars/4 for the input we certainly sent, chars/4
+                # estimate: chars/4 for the input the provider took (a call
+                # refused or never connected stays at 1), chars/4
                 # for the ANSWER text that reached us — which is counted ONLY
                 # on a truncation (StreamTruncated carries its frames). TWO
                 # residuals, both under-counts, both named: the server-side
@@ -1954,7 +1977,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 tout = slot.tokens_out if slot else None
                 testim = False
                 if slot is not None and slot.dispatched.is_set() and tin is None:
-                    tin = max(1, slot.prompt_chars // 4)
+                    tin = (max(1, slot.prompt_chars // 4)
+                           if slot.counts_whole() else 1)
                     if tout is None:
                         tout = slot.out_chars // 4
                     testim = True
