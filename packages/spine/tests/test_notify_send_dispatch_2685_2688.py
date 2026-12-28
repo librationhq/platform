@@ -59,6 +59,7 @@ from packages.spine.notify import serious_event as se  # noqa: E402
 from packages.spine.notify.aggregate_cap import AggregateCapDecision  # noqa: E402
 from packages.spine.notify.compose import artifact_hash  # noqa: E402
 from packages.spine.notify.send import run_send  # noqa: E402
+from packages.spine.tests.mint_statement import minted_rows  # noqa: E402
 
 T = "00000000-0000-4000-8000-000000002685"
 CARD = "00000000-0000-4000-8000-000000002681"
@@ -300,38 +301,15 @@ class _SendStore:
             self.rowcount = 1
         elif sql.startswith("INSERT INTO spine.delivery_projections"):
             assert in_tx
-            did = str(uuid.uuid4())
-            if "'endpoint_suppressed'" in sql:
-                _, nid, member, ch, ep, detail, created_at, updated_at = args
+            rows = minted_rows(sql, args)
+            for row in rows:
+                did = str(uuid.uuid4())
                 self.deliveries[did] = {
                     "delivery_id": did,
-                    "notice_id": nid,
-                    "recipient_ref": member,
-                    "channel": ch,
-                    "endpoint": ep,
                     "page_token": f"tok-{did[:8]}",
-                    "state": "endpoint_suppressed",
-                    "deferred_until": None,
-                    "detail": detail,
-                    "created_at": created_at,
-                    "updated_at": updated_at,
+                    **{k: v for k, v in row.items() if k != "tenant_id"},
                 }
-            else:
-                _, nid, member, ch, ep, deferred_until, detail, created_at, updated_at = args
-                self.deliveries[did] = {
-                    "delivery_id": did,
-                    "notice_id": nid,
-                    "recipient_ref": member,
-                    "channel": ch,
-                    "endpoint": ep,
-                    "page_token": f"tok-{did[:8]}",
-                    "state": "queued",
-                    "deferred_until": deferred_until,
-                    "detail": detail,
-                    "created_at": created_at,
-                    "updated_at": updated_at,
-                }
-            self.rowcount = 1
+            self.rowcount = len(rows)
         elif sql.startswith("SELECT a.artifact, a.rendering_hash, n.urgency"):
             self.rows = [
                 (
