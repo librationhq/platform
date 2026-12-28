@@ -2868,10 +2868,10 @@ describe('a hold goes on while it is held, and stops when it is let go or interr
       ({ btn }) => { longPressMenu(btn.querySelector('small')!, false) }],
     ['the page scrolls', 'mouse', 'stops', () => { fireEvent.scroll(document) }],
     ['the window is left, the button without the focus', 'mouse', 'stops', () => { fireEvent.blur(window) }],
-    ['Command goes down', 'Space', 'stops', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Meta', metaKey: true }) }],
-    ['Option goes down', 'Space', 'stops', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Alt', altKey: true }) }],
-    ['Control goes down', 'Space', 'stops', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Control', ctrlKey: true }) }],
-    ['Shift goes down', 'Space', 'stops', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Shift', shiftKey: true }) }],
+    ['Command goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Meta', metaKey: true }) }],
+    ['Option goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Alt', altKey: true }) }],
+    ['Control goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Control', ctrlKey: true }) }],
+    ['Shift goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Shift', shiftKey: true }) }],
   ])('%s: a %s hold %s', async (_what, by, then, interrupt) => {
     const row = await staleRow()
     press[by](row.btn)
@@ -2888,6 +2888,24 @@ describe('a hold goes on while it is held, and stops when it is let go or interr
     await wait(HOLD_MS)
     expect(row.posts).toHaveLength(then === 'goes on' ? 1 : 0)
     expect(row.standing).toEqual([])
+  })
+
+  it.each([
+    ['Alt', '\u00a0', { altKey: true }],
+    ['Control', ' ', { ctrlKey: true }],
+    ['Shift', ' ', { shiftKey: true }],
+  ])('Space let go early with %s down commits nothing and opens nothing', async (modifier, key, down) => {
+    const { posts, btn, standing } = await staleRow()
+    press.Space(btn)
+    await wait(300)
+    fireEvent.keyDown(btn, { key: modifier, ...down })
+    await wait(300)
+    fireEvent.keyUp(btn, { key, code: 'Space', ...down })
+    expect(btn.className).not.toContain('holding')
+    await wait(HOLD_MS)
+    expect(posts).toEqual([])
+    expect(step()).toBeNull()
+    expect(standing).toEqual([])
   })
 
   it('a finger lifted at 700 ms, after its long-press menu, commits nothing and opens nothing', async () => {
@@ -2907,20 +2925,5 @@ describe('a hold goes on while it is held, and stops when it is let go or interr
     await wait(80)
     lift.touch(btn)
     expect(step()).not.toBeNull()
-  })
-
-  it('Command in a Space hold leaves no listener, although the keyup of Space never comes', async () => {
-    const { posts, btn, standing } = await staleRow()
-    press.Space(btn)
-    await wait(200)
-    fireEvent.keyDown(btn, { key: 'Meta', metaKey: true })
-    expect(standing).toEqual([])
-    fireEvent.keyUp(btn, { key: 'Meta' })
-    await wait(HOLD_MS)
-    expect(posts).toEqual([])
-    // The next hold is a whole one.
-    press.Space(btn)
-    await wait(HOLD_MS)
-    expect(posts).toHaveLength(1)
   })
 })

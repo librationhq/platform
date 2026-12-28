@@ -1552,11 +1552,6 @@ export function useHoldToSignCeremony(
       stopHold()
       if (wasPointer) armSuppression(wasTouch)
     }
-    const onWindowKeyDown = (ev: KeyboardEvent) => {
-      // With Command down macOS sends no keyup for Space, and the shortcuts of
-      // input methods and window managers can swallow it with any other modifier.
-      if (holdSourceRef.current === 'key' && hasModifierKey(ev)) stopHold()
-    }
     const onPageHideOrPopState = () => {
       if (!holdActiveRef.current) return
       const wasPointer = holdSourceRef.current === 'pointer'
@@ -1582,7 +1577,6 @@ export function useHoldToSignCeremony(
     // Safari gives a pressed button no focus, so no blur of the button reports
     // that the window was left.
     window.addEventListener('blur', abortHold, false)
-    window.addEventListener('keydown', onWindowKeyDown, true)
     window.addEventListener('pagehide', onPageHideOrPopState, false)
     window.addEventListener('popstate', onPageHideOrPopState, false)
     document.addEventListener('visibilitychange', onVisibilityChange, false)
@@ -1620,7 +1614,6 @@ export function useHoldToSignCeremony(
       window.removeEventListener('scroll', onScrollOrResize, { capture: true })
       window.removeEventListener('resize', onScrollOrResize, false)
       window.removeEventListener('blur', abortHold, false)
-      window.removeEventListener('keydown', onWindowKeyDown, true)
       window.removeEventListener('pagehide', onPageHideOrPopState, false)
       window.removeEventListener('popstate', onPageHideOrPopState, false)
       document.removeEventListener('visibilitychange', onVisibilityChange, false)
@@ -2238,14 +2231,22 @@ export function useHoldToSignCeremony(
       }
     },
     onKeyUp: (ev) => {
-      if (isEnterKey(ev) && hasModifierKey(ev)) ev.preventDefault()
-      if (!isSpaceKey(ev)) return
-      ev.preventDefault()
-      if (holdActiveRef.current && holdSourceRef.current === 'key') {
-        stopHold()
-      } else {
-        // The hold of this press is already over, so its click opens nothing.
-        armSuppression(false)
+      if (hasModifierKey(ev)) {
+        if (isSpaceKey(ev)) {
+          ev.preventDefault()
+          if (holdActiveRef.current && holdSourceRef.current === 'key') {
+            stopHold()
+          }
+        } else if (isEnterKey(ev)) {
+          ev.preventDefault()
+        }
+        return
+      }
+      if (isSpaceKey(ev)) {
+        ev.preventDefault()
+        if (holdActiveRef.current && holdSourceRef.current === 'key') {
+          stopHold()
+        }
       }
     },
     onBlur: () => {
