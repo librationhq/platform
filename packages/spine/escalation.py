@@ -116,6 +116,7 @@ from packages.spine.roles import (
     require_active_non_shield_operator,
 )
 from packages.spine.statespec.model import TERMINALS
+from packages.spine.store.envelope import _ERASED_KEY_OF_REPORT_SQL
 from packages.spine.tenancy import assert_session_tenant
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
@@ -784,29 +785,18 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 # / re-page forever. Require at least one report row so bare
                 # waiting-card witnesses stay clocked, and keep active-overlay or
                 # partially-unshredded cards on the clock.
+                # ONE LOOK AT A CARD'S REPORTS: there are some, and the words of
+                # every one are erased. `bool_and`, not `EXISTS`: the server asks
+                # an aggregate card by card. As `EXISTS` it has read the reports
+                # and the keys of the whole campus for the few cards that wait,
+                # in every pass of the worker.
                 "  AND NOT ("
                 "    c.base = 'received' AND c.overlay = 'none' "
-                "    AND EXISTS ("
-                "      SELECT 1 FROM spine.reports r "
+                "    AND COALESCE(("
+                f"      SELECT bool_and(EXISTS ({_ERASED_KEY_OF_REPORT_SQL})) "
+                "      FROM spine.reports r "
                 "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id"
-                "    ) "
-                "    AND NOT EXISTS ("
-                "      SELECT 1 FROM spine.reports r "
-                "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
-                "        AND NOT EXISTS ("
-                "          SELECT 1 FROM spine.dek_registry d "
-                "          WHERE d.tenant_id = r.tenant_id "
-                "            AND d.card_id = r.card_id "
-                "            AND d.data_class = 'report_content' "
-                "            AND ("
-                "              d.person_ref = COALESCE("
-                "                  NULLIF(r.reporter_ref, ''), 'anonymous')"
-                "              OR (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = 'anonymous'"
-                "                  AND d.person_ref = '')"
-                "            ) "
-                "            AND d.shredded_at IS NOT NULL"
-                "        )"
-                "    )"
+                "    ), false)"
                 "  )",
                 (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
             stuck = cur.fetchall()

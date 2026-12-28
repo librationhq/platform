@@ -616,6 +616,38 @@ _CONTENT_OF_CLASS = {
         "         AND (person_ref IS NULL OR person_ref = '')))"),
 }
 
+#: ARE THE WORDS OF REPORT `r` ERASED? The one place that says it, for a
+#: statement in which `spine.reports` is called `r`:
+#: `f"NOT EXISTS ({_ERASED_KEY_OF_REPORT_SQL})"`. The key names the reporter by
+#: the sentinel rule above, read from the report's side: a nameless report's key
+#: says 'anonymous', or '' if it is an old one.
+#:
+#: Both odd things in it hold the COST. No answer changes without them, so no
+#: test of an answer goes red; `test_report_words_erased_pg.py` does.
+#:
+#: **`OFFSET 0` STAYS. It skips no row.** It forbids PostgreSQL to turn the
+#: question round. Without it the server may collect the keys of the whole
+#: campus first and look for this report among them. It does so on a connection
+#: that has asked ten times, as the worker's has, and on a table nobody has
+#: analyzed. A caller that puts this into an `EXISTS` of its own has to hold
+#: that one too, or ask through an aggregate, as `escalation.py` does.
+#:
+#: **NO `COALESCE` IN THE LIST.** Under row security the server searches an index
+#: only by a condition it knows cannot leak, and it does not know that of
+#: `COALESCE`: it then reads every key and compares afterwards.
+#:
+#: PRIVATE: it only asks; the one public name here that erases is `shred_envelope`.
+_ERASED_KEY_OF_REPORT_SQL = (
+    "SELECT 1 FROM spine.dek_registry d "
+    "WHERE d.tenant_id = r.tenant_id "
+    "  AND d.person_ref = ANY (CASE "
+    "        WHEN r.reporter_ref IS NULL OR r.reporter_ref IN ('', 'anonymous') "
+    "        THEN ARRAY['anonymous', ''] ELSE ARRAY[r.reporter_ref] END) "
+    "  AND d.data_class = 'report_content' "
+    "  AND d.card_id = r.card_id "
+    "  AND d.shredded_at IS NOT NULL "
+    "OFFSET 0")
+
 
 def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
     """Destroy the key material of this person's SLICE, and its content.
