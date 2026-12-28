@@ -319,7 +319,8 @@ class ContainerOwnership(unittest.TestCase):
             return subprocess.CompletedProcess(args, bool(self.fail_start), b"", b"start error")
         if action == "inspect" and args[-1] == self.OWNED and self.current != self.OWNED:
             return subprocess.CompletedProcess(args, 1, b"", b"No such container: fixture")
-        return subprocess.CompletedProcess(args, 0, b"", b"")
+        # `db_util._apply`'s program: a word as each file begins and one when all have run.
+        return subprocess.CompletedProcess(args, 0, b"word\n" * (len(args) - 8) if args[4:5] == ("sh",) else b"", b"")
 
     def test_stock_launch_publishes_loopback_and_uses_the_create_id(self):
         said = io.StringIO()

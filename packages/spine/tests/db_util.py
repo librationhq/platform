@@ -413,8 +413,7 @@ def _apply(container_id: str, files: list[tuple[bytes, str]]) -> None:
              stdin=b"".join([source for source, _ in files]), timeout=600)
     words = len(r.stdout.split())
     # The CLI exits 0 when its connection to the daemon is cut under a running exec.
-    # No word at all still passes: the tests' fake daemons answer like that.
-    if r.returncode != 0 or 0 < words <= len(files):
+    if r.returncode != 0 or words <= len(files):
         said = ["migration files not delivered: ", *[what for _, what in files], "after the last file: "]
         raise RuntimeError(said[words] + (r.stderr.decode() or f"docker exec ended early, exit {r.returncode}"))
 
