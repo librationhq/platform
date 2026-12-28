@@ -4,9 +4,12 @@
 // the case. She moves focus the way pull request 1040's table does it
 // (element.focus(), which fires the same focus events as Tab) and presses a
 // button as Enter does (its click).
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
+import { Profiler } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { at, deferred, response } from './FrontDoor.fixture'
+import { router } from './router'
 
 const A = 'fictional-ramp-receipt'
 const B = 'fictional-sink-receipt'
@@ -18,7 +21,7 @@ const heading = 'If someone may be in danger, call 911 now'
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 // Every POST to the report door waits until the case releases its reply.
-async function openPage(elevate: boolean) {
+async function openPage(elevate: boolean, onCommit?: () => void) {
   const held: ReturnType<typeof deferred>[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
@@ -29,7 +32,13 @@ async function openPage(elevate: boolean) {
     held.push(reply)
     return reply.promise
   })
-  await at('/')
+  if (!onCommit) await at('/')
+  else {
+    router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+    await router.load()
+    render(<Profiler id="page" onRender={onCommit}><RouterProvider router={router} /></Profiler>)
+    await waitFor(() => expect(document.querySelector('main')).not.toBeNull())
+  }
   return held
 }
 const admitted = (receipt: string, extra: Record<string, unknown> = {}) => response({ disposition: 'admitted',
@@ -242,4 +251,32 @@ it('her retry of A’s appeal in A’s notice, pressed by a pointer while her ke
   expect(document.activeElement).toBe(call)
   await act(async () => held[3].resolve(answers.received()))
   expect(document.activeElement).toBe(call)
+})
+
+// She presses her retry the moment its notice is drawn, before the page's own
+// passive effects have placed her on that notice: the retry's notice takes its
+// place, and she must be on it, not on the page's body.
+it('her retry of A’s appeal, pressed at the commit that draws A’s notice, leaves her on the notice of that retry', async () => {
+  let pressed = false
+  const retry = () => [...document.querySelectorAll<HTMLButtonElement>('main .banner button')]
+    .find(el => el.dataset.actionKey === `appeal-retry:${A}`)
+  const held = await openPage(false, () => {
+    const button = retry()
+    if (pressed || !button) return
+    pressed = true
+    button.focus()
+    button.click()
+  })
+  sendReport('The fictional ramp needs repair.')
+  await act(async () => held[0].resolve(admitted(A)))
+  sendReport('The fictional sink needs repair.')
+  await act(async () => held[1].reject(Error('fictional reply lost')))
+  fireEvent.change(screen.getByLabelText(question), { target: { value: 'The fictional ramp is still closed.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+  await act(async () => held[2].reject(Error('fictional reply lost')))
+  expect(pressed).toBe(true)
+  expect(held).toHaveLength(4)
+  expect(document.activeElement).not.toBe(document.body)
+  await act(async () => held[3].reject(Error('fictional reply lost')))
+  expect(document.activeElement).toBe(retry()!.closest('.banner'))
 })
