@@ -8,6 +8,8 @@ The failures this witnesses, named before the door changed:
 - One number for both seats: the backup's page rings the phone that did not answer.
 - A gap between the check and the save: a seat switched off, or given a shield role, in between.
 - Two seats saving at once: one of them with a mistake, or both right and each keeping the other waiting for ever.
+- A save that only waits its turn and already keeps a seat from being switched off, and an emergency handoff from being
+  claimed.
 
 Every save goes through the public route (`PUT /api/console/oncall/roster`), signed in, the route connecting as the
 application's own role; a page goes through the real sweep and `page_delivery.beat` to a fake wire. A race is held
@@ -21,6 +23,7 @@ import sys
 import threading
 import time
 import unittest
+import uuid
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -30,6 +33,7 @@ from packages.spine import page_delivery  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_page_delivery import (  # noqa: E402
     FakeWire, _breach_page, _operator, _session, _tenant)
+from packages.spine.triage import handoff  # noqa: E402
 
 A = db_util.TENANT                                  # synthetic (0001 seed)
 B = "00000000-0000-4000-8000-000000000b5e"          # another fictional campus
@@ -37,6 +41,9 @@ SEAT, PW = "dean-rivera", "meridian-sandbox"
 PRIMARY, BACKUP, LEFT, ELSEWHERE = "rs-primary", "rs-backup", "rs-left", "rs-elsewhere"
 EP, EP_BACKUP, EP_OTHER = "+12015550161", "+12015550162", "+12015550163"
 ROUTE = "/api/console/oncall/roster"
+#: The roster's own lock: a save holds it from before its check until it is over.
+TURN = "SELECT pg_advisory_lock(hashtextextended('spine.oncall_roster|' || %s, 0))"
+OFF = "UPDATE spine.operators SET active = false WHERE tenant_id = %s AND handle = %s"
 #: The longest any wait below may last. A bound on a failure, never a measure.
 BOUND = 60
 
@@ -168,13 +175,16 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
         self.addCleanup(conn.close)
         return conn
 
+    def _waiting(self, holder):
+        """The sessions that wait for a lock `holder` has, or stands in line for before them."""
+        return [pid for (pid,) in self.conn.execute(
+            "SELECT pid FROM pg_stat_activity WHERE %s = ANY(pg_blocking_pids(pid))", (holder,))]
+
     def _waits_for(self, holder, count=1):
         """Until `count` sessions wait for a lock `holder` has. Returns False when `holder` keeps nobody waiting."""
         until = time.monotonic() + BOUND
         while time.monotonic() < until:
-            waiting = self.conn.execute("SELECT count(*) FROM pg_stat_activity WHERE %s = ANY(pg_blocking_pids(pid))",
-                                        (holder,)).fetchone()[0]
-            if waiting >= count:
+            if len(self._waiting(holder)) >= count:
                 return True
             if self.ended.is_set():
                 return False
@@ -229,27 +239,73 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
                 self.assertEqual(self._written(), before)
 
     def _hold_the_roster(self):
-        """The lock a save takes after its check and before its first row, held by another session."""
+        """The lock a save waits for before its check, held by another session."""
         other = self._other()
-        other.execute("SELECT pg_advisory_lock(hashtextextended('spine.oncall_roster|' || %s, 0))", (A,))
+        other.execute(TURN, (A,))
         self.addCleanup(other.execute, "SELECT pg_advisory_unlock_all()")
+        return other
+
+    def _hold_the_first_row(self):
+        """What a save needs after its check, for its first row, held by another session until its ROLLBACK."""
+        other = self._other()
+        other.execute("BEGIN")
+        other.execute("LOCK TABLE spine.oncall_roster IN SHARE MODE")
+        self.addCleanup(other.execute, "ROLLBACK")
         return other
 
     def test_a_seat_that_PASSED_the_check_stays_as_it_was_until_the_roster_is_saved(self):
         """The save stands between its check and its first row; a switch-off that comes then waits for it."""
-        holder = self._hold_the_roster()
+        holder = self._hold_the_first_row()
         save = self._start(lambda: self.client.put(ROUTE, json=_good()))
         self.assertTrue(self._waits_for(holder.info.backend_pid), "fixture: the save is not between check and row")
-        [(saver,)] = self.conn.execute("SELECT pid FROM pg_stat_activity WHERE %s = ANY(pg_blocking_pids(pid))",
-                                       (holder.info.backend_pid,)).fetchall()
-        off = self._start(lambda: self._other().execute(
-            "UPDATE spine.operators SET active = false WHERE tenant_id = %s AND handle = %s", (A, BACKUP)))
+        [saver] = self._waiting(holder.info.backend_pid)
+        off = self._start(lambda: self._other().execute(OFF, (A, BACKUP)))
         waited = self._waits_for(saver)
-        holder.execute("SELECT pg_advisory_unlock_all()")
+        holder.execute("ROLLBACK")
         r = self._result(save)
         self._result(off)
         self.assertTrue(waited, "a seat was switched off between the check and the save")
         self.assertEqual((r.status_code, r.json()["backup"]["seat_ref"]), (200, BACKUP), r.text)
+
+    def test_a_switch_off_waits_for_the_save_UNDER_WAY_and_not_for_the_one_that_WAITS_ITS_TURN(self):
+        """Save 1 stands inside its transaction, its backup is being switched off, save 2 comes after that. When save 1
+        ends, the seat is switched off and an emergency handoff is claimed, while save 2 still waits its turn. Another
+        session has the turn between the two saves, so that nothing here hangs on who is faster."""
+        card = self.conn.execute("INSERT INTO spine.cards (tenant_id, base, overlay) VALUES (%s, 'received', "
+                                 "'contact_attempted') RETURNING card_id", (A,)).fetchone()[0]
+        handoff.sweep(self.conn, tenant_id=A, fake=None, claimant="fictional-round")
+        [(episode,)] = self.conn.execute("SELECT episode_id FROM spine.emergency_handoffs WHERE tenant_id = %s "
+                                         "AND card_id = %s", (A, card)).fetchall()
+        later, row, between = self._signed_in(), self._hold_the_first_row(), self._other()
+        first = self._start(lambda: self.client.put(ROUTE, json=_good()))
+        self.assertTrue(self._waits_for(row.info.backend_pid), "fixture: save 1 is not inside its transaction")
+        [saver] = self._waiting(row.info.backend_pid)
+        turn = self._start(lambda: between.execute(TURN, (A,)))
+        self.assertTrue(self._waits_for(saver), "fixture: the turn after save 1 is not taken")
+        off = self._start(lambda: self._other().execute(OFF, (A, BACKUP)))
+        off_ended = self.ended
+        self.assertTrue(self._waits_for(saver, count=2), "the switch-off did not wait for save 1")
+        second = self._start(lambda: later.put(ROUTE, json=_good()))
+        self.assertTrue(self._waits_for(between.info.backend_pid), "fixture: save 2 does not wait its turn")
+        [waiter] = self._waiting(between.info.backend_pid)
+
+        row.execute("ROLLBACK")
+        saved = self._result(first)
+        self._result(turn)
+        self.ended = off_ended
+        kept = self._waits_for(waiter)      # until the seat is off, or its switch-off waits for save 2
+        claim = self.client.post(f"/api/console/emergency-handoffs/{episode}/claim",
+                                 json={"request_id": str(uuid.uuid4()), "reason": "Fictional claim."})
+        in_line = second[0].is_alive()
+        between.execute("SELECT pg_advisory_unlock_all()")
+        answer = self._result(second)
+        self._result(off)
+        self.assertEqual((kept, claim.status_code), (False, 200),
+                         f"a save that only waits its turn kept the seat from being switched off: {claim.text}")
+        self.assertTrue(in_line, "fixture: save 2 did not wait its turn")
+        self.assertEqual((saved.status_code, saved.json()["backup"]["seat_ref"]), (200, BACKUP), saved.text)
+        self._refused(answer, ("backup", BACKUP))
+        self.assertEqual(self.client.get(ROUTE).json(), saved.json())
 
     def test_TWO_savers_at_once_one_with_a_mistake_leave_the_good_roster(self):
         before = self._written()[0]
@@ -258,7 +314,7 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
         good = self._start(lambda: right.put(ROUTE, json={"primary_ref": BACKUP, "primary_endpoint": EP_OTHER}))
         self.assertTrue(self._waits_for(holder.info.backend_pid), "fixture: the good save is not under way")
         bad = self._start(lambda: wrong.put(ROUTE, json=_good(primary="rs-primray")))
-        self._waits_for(holder.info.backend_pid, count=2)   # on the old door the mistake waits here too, then saves
+        self._waits_for(holder.info.backend_pid, count=2)   # the mistake waits its turn too; the old door then saves it
         holder.execute("SELECT pg_advisory_unlock_all()")
         r = self._result(good)
         self.assertEqual(r.status_code, 200, r.text)
@@ -270,7 +326,7 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
         self.assertIn(BACKUP, contact)
 
     def test_TWO_good_savers_at_once_both_save_whole_one_after_the_other(self):
-        """The same two seats, each way round, so that each save locks what the other needs."""
+        """The same two seats, each way round. A save asks for the next number only when it has its turn."""
         before = self._written()[0]
         holder = self._hold_the_roster()
         started = []

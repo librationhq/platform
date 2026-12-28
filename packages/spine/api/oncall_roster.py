@@ -314,10 +314,10 @@ def _seat_lines(seats) -> str:
 
 def _require_pageable_seats(cur, tenant_id: str, seats) -> None:
     """Refuse (422) every seat no page would be texted to, by paging's own
-    rule, inside the caller's writing transaction. The named operators' rows
-    and the role table are locked first, in the house order (operators, then
-    `operator_roles`): a deactivation or a shield grant is either seen here
-    or waits until the roster is saved."""
+    rule, inside the caller's writing transaction and under the roster's own
+    lock. The named operators' rows and the role table are locked first, in
+    the house order (operators, then `operator_roles`): a deactivation or a
+    shield grant is either seen here or waits until the roster is saved."""
     cur.execute(
         "SELECT o.operator_id FROM spine.operators o "
         "WHERE o.tenant_id = %s AND o.handle = ANY(%s) "
@@ -368,9 +368,12 @@ def put_roster(body: RosterIn,
                 "code": "ROSTER_SAME_NUMBER",
                 "message": ROSTER_SAME_NUMBER.format(
                     seats=_seat_lines(seats))})
-        _require_pageable_seats(cur, tenant_id, seats)
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended("
                     "'spine.oncall_roster|' || %s, 0))", (tenant_id,))
+        # After the roster's lock, never before it: a save that waits its
+        # turn holds no seat, so whoever switches a seat off waits for the
+        # save under way and not for the line behind it.
+        _require_pageable_seats(cur, tenant_id, seats)
         cur.execute("SELECT coalesce(max(r.revision), 0) + 1 "
                     "FROM spine.oncall_roster r WHERE r.tenant_id = %s",
                     (tenant_id,))
