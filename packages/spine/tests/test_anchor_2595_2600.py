@@ -838,6 +838,7 @@ class Anchor2595WorkerRecoveryTests(unittest.TestCase):
             worker,
             _handoff=DEFAULT,
             _expire=DEFAULT,
+            _conclude_half_read=DEFAULT,
             _sweep=DEFAULT,
             _draft_work_orders=DEFAULT,
             sweep_stale=DEFAULT,

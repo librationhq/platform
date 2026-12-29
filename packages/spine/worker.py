@@ -331,7 +331,8 @@ from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
-from packages.spine.understand.pipeline import BUDGETS
+from packages.spine.understand.pipeline import (
+    BUDGETS, HALF_READ, conclude_half_read)
 from packages.spine.understand.prompts import (
     graph_release_in_force, prompts_for as ratified_prompts)
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
@@ -901,11 +902,107 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             # exception type are what a log may carry.
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
+            # Landed already, and its conclusion failed as well? The next
+            # beat asks (#3981).
+            _SEEN.setdefault(tenant_id, []).append(card_id)
     report = {"understood": understood, "recovered": recovered, "drafted": drafted,
               "to_a_human": to_a_human, "failures": failures}
     if suspended_mode_id is not None:
         report["suspended_by_serious_event_mode"] = suspended_mode_id
     return report
+
+
+# ── a reading whose worker ended (#3981) ─────────────────────────────────
+#: How many of the campus's cards one beat looks at again, by id. A knob like
+#: `CARDS_PER_BEAT`: more ends the round sooner, and costs every beat more.
+CARDS_LOOKED_AT = 25
+#: The card id the round over a campus's cards has reached in this process. It
+#: begins anywhere, so a worker that is often restarted does not look at the
+#: same first cards each time.
+_ROUND: dict[str, str] = {}
+#: The cards this process saw half read on a campus's last beat, and those
+#: whose reading failed in it.
+_SEEN: dict[str, list[str]] = {}
+
+
+def _half_read_cards(conn, *, tenant_id: str) -> list[str]:
+    """The half-read cards this beat can see (`pipeline.HALF_READ`).
+
+    TWO LOOKS, AND NEITHER GROWS WITH THE CAMPUS'S RECORD OR WITH ITS QUEUE
+    (while the server has no statistics of `spine.cards`, both may walk it):
+
+    1. **The newest landings that no fold has taken yet**, and `_SEEN`. A
+       worker that ends in a reading ends before the fold of its own beat, so
+       the next beat finds the card here. A card it had to leave (another
+       worker still reads it, a person is at its row, an error) is tried again
+       on the next beat, though its landing is folded by then.
+    2. **The next `CARDS_LOOKED_AT` cards by id**, round and round, for a
+       landing that was folded before this process saw it.
+
+    The cards in triage are not listed: no index knows a card's `base`, and
+    nearly all of them have their conclusion."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT s.card_id FROM ((SELECT card_id FROM spine.event_staging "
+            "WHERE tenant_id = %s AND folded = false "
+            "AND (literal = 'understand.card_landed' OR literal = "
+            "'understand.abstained' AND payload->>'cause' = 'refusal') "
+            "ORDER BY created_at DESC LIMIT %s) "
+            "UNION SELECT unnest(%s::uuid[])) s WHERE (SELECT " + HALF_READ
+            + " FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.card_id = s.card_id)",
+            (tenant_id, CARDS_LOOKED_AT, _SEEN.get(tenant_id, []), tenant_id))
+        seen = [str(card) for card, in cur.fetchall()]
+        cur.execute(
+            "SELECT c.card_id, " + HALF_READ + " FROM (SELECT tenant_id, "
+            "card_id, base FROM spine.cards WHERE tenant_id = %s "
+            "AND card_id > %s ORDER BY card_id LIMIT %s) c ORDER BY c.card_id",
+            (tenant_id, _ROUND.get(tenant_id) or str(uuid.uuid4()),
+             CARDS_LOOKED_AT))
+        looked_at = [(str(card), half) for card, half in cur.fetchall()]
+    _ROUND[tenant_id] = (looked_at[-1][0] if len(looked_at) == CARDS_LOOKED_AT
+                         else str(uuid.UUID(int=0)))
+    _SEEN[tenant_id] = list(dict.fromkeys(
+        [*seen, *(card for card, half in looked_at if half)]))
+    return _SEEN[tenant_id]
+
+
+def _conclude_half_read(conn, *, tenant_id: str, out: dict) -> None:
+    """Write the conclusion of each half-read card (`conclude_half_read`).
+
+    BEFORE this beat's own readings, so a report that ends every worker that
+    reads it does not keep the last one's from being concluded. It asks no
+    model, so nobody who still has to be told waits behind one; and it is no
+    part of the understanding organ, because a campus whose AI is switched off
+    or resting owes these cards the same word. Not an `organ()`, for the
+    serious-event expiry's reason: the organ list is bound."""
+    if _stop_requested():
+        return
+    concluded, first = 0, None
+    try:
+        for card_id in _half_read_cards(conn, tenant_id=tenant_id):
+            if _stop_requested():
+                break
+            try:
+                concluded += conclude_half_read(
+                    conn, tenant_id=tenant_id, card_id=card_id)
+            except Exception as exc:  # noqa: BLE001 — one card, never the rest
+                if _is_fatal_world(conn, exc):
+                    raise
+                first = first or exc
+    except Exception as exc:  # noqa: BLE001 — never the beat
+        fatal = _find_fatal_world_error(exc)
+        if fatal is not None:
+            raise fatal
+        first = first or exc
+    if concluded:
+        out["half_read_concluded"] = concluded
+    if first is not None:
+        out["errors"]["half_read_concluded"] = f"{type(first).__name__}: {first}"
+    if _conn_is_dead(conn):
+        raise psycopg.OperationalError(
+            "the connection closed while a half-read report was concluded")
 
 
 # ── organ 2: the clock a human set ───────────────────────────────────────
@@ -3399,6 +3496,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         if _conn_is_dead(conn):
             raise psycopg.OperationalError(
                 "the connection closed during serious-event expiry")
+    _conclude_half_read(conn, tenant_id=tenant_id, out=out)
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now,

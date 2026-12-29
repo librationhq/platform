@@ -939,6 +939,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
+            _conclude_half_read=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", side_effect=fake_deliver):
             report = worker.beat(
@@ -974,6 +975,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
+            _conclude_half_read=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={"unconfigured": "oncall_roster"}):
             report = worker.beat(
@@ -1313,6 +1315,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
+            _conclude_half_read=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", side_effect=fake_deliver):
             report = worker.beat(
@@ -1345,6 +1348,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
+            _conclude_half_read=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={}):
             quiet_rep = worker.beat(
@@ -1601,6 +1605,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
+            _conclude_half_read=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={}):
             rep = worker.beat(beat_db, tenant_id=T1, window_at=None, now=NOW)
@@ -1723,6 +1728,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
             _mark_beat=DEFAULT,
+            _conclude_half_read=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={}):
             rep = worker.beat(beat_db, tenant_id=T1, window_at=None, now=NOW)

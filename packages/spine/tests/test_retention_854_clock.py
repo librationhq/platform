@@ -325,6 +325,7 @@ class RetentionWorkerWiringContractTest(unittest.TestCase):
                 side_effect=record("serious_event_expiry", [])
             ),
             _mark_beat=MagicMock(return_value=None),
+            _conclude_half_read=MagicMock(return_value=None),
         ), patch("packages.spine.page_delivery.beat", return_value={}):
             out = worker.beat(conn, tenant_id=T1, now=FIXED_T0)
 

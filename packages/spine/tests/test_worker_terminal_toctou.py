@@ -197,7 +197,7 @@ class WorkerTerminalToctouTest(unittest.TestCase):
             ("_retention_clock", {}), ("_expire_serious_event_modes", []),
             ("_page_lane", {"unconfigured": "calendar_window (the page fires after hours)"}),
             ("complete_recalls", 0), ("active_correction_holds", []),
-            ("_stop_requested", False),
+            ("_conclude_half_read", None), ("_stop_requested", False),
         ):
             self.enterContext(patch.object(worker, name, return_value=result))
         self.enterContext(patch.object(page_delivery, "beat", return_value={}))

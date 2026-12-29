@@ -51,12 +51,14 @@ import json
 import threading
 import time
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any, Callable
 
 from psycopg import pq
 from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.statespec.model import Base, Overlay, TERMINALS
-from packages.spine.tenancy import _canonical as _canonical_tenant_id
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id, assert_session_tenant)
 
 from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
@@ -1246,6 +1248,10 @@ def _gated(claims: dict) -> bool:
                 and u1.campus_relevant)
 
 
+class PassRunning(ValueError):
+    """Another pass holds this card's lease."""
+
+
 @contextlib.contextmanager
 def _card_lease(conn, tenant_id: str, card_id: str):
     """§5.3's create LEASE, applied to the understand pass: **one writer
@@ -1353,7 +1359,7 @@ def _card_lease(conn, tenant_id: str, card_id: str):
         cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
                     (key,))
         if not cur.fetchone()[0]:
-            raise ValueError(
+            raise PassRunning(
                 f"an understand pass is already running on card {card_id!r} "
                 "— §5.3's create LEASE is one writer per card, ever; a "
                 "second concurrent pass would seal a second outcome into a "
@@ -1625,6 +1631,81 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str,
         if sealed_distress is True:
             distress = True
     return {"intake_distress": distress}
+
+
+#: Card `c` is HALF READ (#3981): its reading put it in front of staff, at the
+#: card deadline or by a refusal, and left no conclusion, and no person has
+#: closed it. Scalar subqueries and not EXISTS, on purpose: each stays a look
+#: into `event_staging_card_literal` for this one card, and never becomes a
+#: walk over every conclusion of the campus.
+HALF_READ = (
+    "c.base <> ALL (ARRAY["
+    + ", ".join(f"'{b.value}'" for b in sorted(
+        TERMINALS | {Base.RECEIVED, Base.UNDERSTANDING},
+        key=lambda b: b.value))
+    + "]) AND (SELECT 1 FROM spine.event_staging f "
+    "WHERE f.tenant_id = c.tenant_id AND f.card_id = c.card_id "
+    "AND f.literal IN ('understand.pipeline_completed', "
+    "'understand.pipeline_degraded') LIMIT 1) IS NULL "
+    "AND (SELECT 1 FROM spine.event_staging l "
+    "WHERE l.tenant_id = c.tenant_id AND l.card_id = c.card_id "
+    "AND l.literal IN ('understand.card_landed', 'understand.abstained') "
+    "AND (l.literal = 'understand.card_landed' "
+    "OR l.payload->>'cause' = 'refusal') LIMIT 1) IS NOT NULL")
+
+
+def conclude_half_read(conn, *, tenant_id: str, card_id: str) -> bool:
+    """THE CONCLUSION A READING COULD NOT WRITE, BECAUSE ITS WORKER ENDED
+    (#3981). True when it was written.
+
+    It says what `_land_for_a_human` says of a pass that died: the machine did
+    not answer for this card and a person is needed; no step and no `cause` is
+    named. No model is asked, and the card stays where the landing or a person
+    put it.
+
+    **THE LEASE SAYS WHETHER THE READING IS OVER, NEVER A CLOCK.** A pass holds
+    it from before its first step until after its conclusion, however slow the
+    model is, and the server frees it when that pass's connection ends. So the
+    lease is taken first, and only under it is the card asked: what another
+    worker concluded, or a person closed, since the caller looked is seen.
+
+    **AND IT WAITS FOR NOBODY.** A card whose reading still runs, or whose row
+    somebody is writing at this moment, is left for a later look."""
+    try:
+        with (_card_lease(conn, tenant_id, card_id), conn.transaction(),
+              conn.cursor() as cur):
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
+                "AND c.card_id = %s AND " + HALF_READ
+                + " FOR UPDATE OF c SKIP LOCKED", (tenant_id, card_id))
+            if cur.fetchone() is None:
+                return False
+            # What the steps that did answer left on record, for the one fact
+            # a conclusion must not lose: a question drafted for a person who
+            # may be in danger is the responder's, and never goes back.
+            cur.execute(
+                "SELECT a.step, a.output, EXISTS (SELECT 1 FROM "
+                "spine.ai_prose p WHERE p.tenant_id = a.tenant_id "
+                "AND p.run_id = a.run_id "
+                "AND p.prose->>'drafted_question' <> '') "
+                "FROM spine.ai_runs a WHERE a.tenant_id = %s "
+                "AND a.card_id = %s ORDER BY a.created_at",
+                (tenant_id, card_id))
+            claims, asks = {}, False
+            for step, said, drafted in cur.fetchall():
+                claims[step] = SimpleNamespace(**said)
+                asks = drafted if step == "u6" else asks
+            _seal_pipeline(
+                conn, tenant_id, card_id, "understand.pipeline_degraded",
+                [], [], gated=False, route="triage_review", landed=True,
+                clarify_responder_only=asks and _may_be_in_danger(claims),
+                has_drafted_question=asks,
+                # In the place of an exception's type: there was none to catch.
+                build_failed="ReadingNotConcluded")
+            return True
+    except PassRunning:
+        return False
 
 
 def _land_the_card(conn, tenant_id, card_id, deadline_s: float) -> None:

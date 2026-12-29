@@ -37,6 +37,8 @@ class WorkerNoticeClock(unittest.TestCase):
             _expire_serious_event_modes=DEFAULT,
             # 3_Engineering.md §8 (harm-risk paging): the page lane runs any-hour harm-risk checks, the same
             _page_lane=DEFAULT,
+            # issue #3981: the step for a reading whose worker ended, the same
+            _conclude_half_read=DEFAULT,
             # issue #504 slice 1.1: the member's code lane, the same
             _member_code=DEFAULT,
             _arm_approved=DEFAULT, _pending_items=DEFAULT, run_send=DEFAULT,
