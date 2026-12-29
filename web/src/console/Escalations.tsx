@@ -245,7 +245,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
   const pointerHold = useRef<{ point: Point | null; measured: boolean } | null>(null)
   // A touch click can arrive after pointerout and the next animation frame.
   // Keep the identity of this press until a clean tap or its own trailing click.
-  const touchPress = useRef<{ id: number; lift?: { at: number; point: Point } } | null>(null)
+  const touchPress = useRef<{ id: number; lift?: { at: number; point: Point | null } } | null>(null)
   const readyRef = useRef(false)
   const sendingRef = useRef(sending)
   const control = useRef<HTMLButtonElement | null>(null)
@@ -511,7 +511,8 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
       window.addEventListener('pointermove', event => {
         const pointer = pointerHold.current
         if (!pointer || event.pointerId !== press.pointerId) return
-        pointer.point = readPoint(event) ?? pointer.point
+        const point = readPoint(event)
+        if (point !== null) pointer.point = point
         if (!isPointerOnControl(control.current, event)) stop()
       }, passive)
       const check = () => { if (!stillOnControl()) stop() }
@@ -569,15 +570,19 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     sourceCapabilities?: { firesTouchEvents: boolean } | null
   }) {
     const touch = touchPress.current
-    if (!touch || !event.detail || event.button !== 0) return false
-    if (event.pointerType === 'touch' && event.pointerId !== undefined && event.pointerId > 0) {
-      if (event.pointerId !== touch.id) return false
+    if (!touch?.lift || event.button !== 0 || event.buttons !== 0) return false
+    // The primary contact is established by down and up. A click after lift
+    // can report isPrimary=false, so require its own evidence of touch.
+    const fromTouch = event.pointerType === 'touch'
+      || (!event.pointerType && event.sourceCapabilities?.firesTouchEvents === true)
+    if (!fromTouch) return false
+    const id = event.pointerId
+    if (id !== undefined && id !== 0) {
+      if (id < 0 || id !== touch.id) return false
     } else {
-      // Some clicks have touch provenance but no usable pointer ID. Require
-      // both a matching lift here and a nearby click. Time alone proves nothing.
-      if (event.pointerType !== 'touch' && !event.sourceCapabilities?.firesTouchEvents) return false
+      // Without an ID, require a nearby point and a short delay from lift.
       const point = readPoint(event)
-      if (!touch.lift || !point || pointMoved(touch.lift.point, point, RETARGET_FUZZ_PX)) return false
+      if (!touch.lift.point || !point || pointMoved(touch.lift.point, point, RETARGET_FUZZ_PX)) return false
       const elapsed = Date.now() - touch.lift.at
       if (elapsed < 0 || elapsed > DEFAULT_COMPAT_CLICK_MS) return false
     }
@@ -685,13 +690,14 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
           // full 900ms hold commits through the single shared in-flight guard.
           onPointerDown={(ev) => {
             if (ev.button !== 0 || ev.ctrlKey) return
+            if (ev.pointerType === 'touch' && !ev.isPrimary) return
             start(ev.nativeEvent)
           }}
           onPointerUp={(ev) => {
             const touch = touchPress.current
-            if (touch && ev.pointerType === 'touch' && isMatchingPointerEnd(touch.id, ev.nativeEvent)) {
-              const point = readPoint(ev)
-              if (point) touch.lift = { at: Date.now(), point }
+            if (touch && !touch.lift && ev.pointerType === 'touch' && ev.isPrimary &&
+                ev.buttons === 0 && isMatchingPointerEnd(touch.id, ev.nativeEvent)) {
+              touch.lift = { at: Date.now(), point: readPoint(ev) }
             }
             stop()
           }}
@@ -700,12 +706,10 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
           onClickCapture={(ev) => {
             // React captures at the root before the queue's native listener.
             // A click from an already lifted touch belongs to that old press.
-            if (touchPress.current?.lift && consumeTouchClick(ev.nativeEvent)) {
-              interrupted.current.add(ev.nativeEvent)
-            }
+            if (consumeTouchClick(ev.nativeEvent)) interrupted.current.add(ev.nativeEvent)
           }}
           onClick={(ev) => {
-            if (interrupted.current.delete(ev.nativeEvent) || consumeTouchClick(ev.nativeEvent)) return
+            if (interrupted.current.delete(ev.nativeEvent)) return
             if (held.current) { clearHeld(); return }
             openStep()
           }}
