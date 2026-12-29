@@ -2,6 +2,7 @@ import { StrictMode, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import consoleShellCss from './console-shell.css?raw'
 import {
   DEFAULT_ABORTED_HOLD_CLICK_MS,
   DEFAULT_COMPAT_CLICK_MS,
@@ -3870,5 +3871,25 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
     unmount()
     store.dispose()
     expect(tracker.leaked()).toEqual([])
+  })
+})
+
+describe('a held button\'s words cannot be selected', () => {
+  it('by the sheet: the button and all that is in it, and no other button or box', () => {
+    const { container } = render(
+      <div className="console">
+        <style>{consoleShellCss}</style>
+        <button className="fill signhold holding">Hold<small>signs</small><span className="holdring" /></button>
+        <button className="fill freezethrow signhold" disabled>Stop<small>signs</small></button>
+        <button className="fill" id="plain">Other</button>
+        <input className="reasonin" />
+      </div>,
+    )
+    const selectable = (el: Element) => ['user-select', '-webkit-user-select']
+      .map((name) => getComputedStyle(el).getPropertyValue(name))
+    const held = container.querySelectorAll('.signhold, .signhold *')
+    expect(held).toHaveLength(5)
+    held.forEach((el) => expect(selectable(el)).toEqual(['none', 'none']))
+    container.querySelectorAll('#plain, input').forEach((el) => expect(selectable(el)).not.toContain('none'))
   })
 })

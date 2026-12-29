@@ -475,6 +475,9 @@ main.console:focus-visible {
   flex-wrap: wrap;
 }
 .console .signhold { position: relative; }
+/* A finger's long press must not select the words on a held button. */
+.console button.signhold,
+.console button.signhold * { -webkit-user-select: none; user-select: none; }
 
 /* Clearing the reason can disable a still-running hold. Keep its
    armed face and ring together until the hold actually ends. */
