@@ -227,6 +227,20 @@ class _ExportFakeCursor(_FakeCursor):
             self._rows = rows
             return
 
+        if norm.startswith("SELECT 1 FROM spine.events WHERE tenant_id"):
+            self._rows = [(1,) for row in self.conn.db.fake_card_events.get(
+                params[0], []) if str(row[3]) == params[1]][:1]
+            return
+
+        if norm.startswith("SELECT seq FROM ("):
+            self._rows = [(1,)]  # one stretch, all of them
+            return
+        if "FROM spine.events e CROSS JOIN LATERAL" in norm:  # nothing cut away
+            self._rows = [
+                (str(row[3]) if row[3] is not None else None, *row[4:8], 1)
+                for row in self.conn.db.fake_card_events.get(params["tenant"], [])]
+            return
+
         if norm.startswith("SELECT count(*) FROM spine.events WHERE tenant_id"):
             self._rows = [(len(self.conn.db.fake_card_events.get(params[0], [])),)]
             return

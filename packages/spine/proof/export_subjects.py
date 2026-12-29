@@ -1210,6 +1210,116 @@ def estimate_exported_subjects(
     return max(snapshot_subject_sum, len(distinct_subjects), deduped_declared_sum)
 
 
+#: Literals under which `_scan_event_payload` gives keys a meaning of their own
+#: at any depth: their payloads travel whole in `read_events_naming_people`.
+_WHOLE_PAYLOAD_LITERALS: tuple[str, ...] = (
+    "access.door_answered", *sorted(_EVENT_SCOPED_PERSON_REF_KEYS))
+
+#: Literals whose card and notice or snapshot ids decide which counts are one.
+_LINEAGE_LITERALS: tuple[str, ...] = tuple(
+    sorted(_NOTICE_LINEAGE_LITERALS | _NOTICE_COUNT_DEDUP_LITERALS))
+
+#: Every payload key the counting looks at, whatever the literal.
+_COUNTED_KEYS: tuple[str, ...] = tuple(sorted(
+    _SUBJECT_COUNT_KEYS | _PERSON_REF_KEYS | _PERSON_COLLECTION_KEYS
+    | {"subjects"}))
+
+#: The only characters outside ASCII whose `casefold` is ASCII. PostgreSQL's
+#: `lower` does not fold them, so whatever carries one travels.
+_FOLD_TO_ASCII = "[\u00df\u017f\u1e9e\u212a\ufb00-\ufb06]"
+
+#: How many events one statement looks into. PostgreSQL holds on to some
+#: memory for each until the statement ends, so this bounds a session's memory
+#: whatever the campus's age.
+_EVENTS_AT_A_TIME = 5000
+
+#: Where each stretch begins: by counting events, not by their numbers, which
+#: may leave gaps of any width.
+_STRETCHES = """
+SELECT seq FROM (
+    SELECT seq, row_number() OVER (ORDER BY seq) AS nth
+    FROM spine.events WHERE tenant_id = %s) s
+WHERE (nth - 1) %% %s = 0 ORDER BY seq
+"""
+
+#: What the counting needs of a stretch of the record. An event's actor and
+#: its payload are counted apart, so each is a row here; equal rows come once,
+#: with how often.
+#: A top-level key is left out only if the counting passes it by: it is no
+#: counted key, and its value holds none, nor anything nested too deep. When in
+#: doubt it travels, and `estimate_exported_subjects` decides, here as there:
+#: a payload over 4,000 characters, or one that is no object, comes whole.
+#: Grouped as text, because to jsonb 5 and 5.0 are equal and to the count not.
+_EVENTS_NAMING_PEOPLE = """
+SELECT r.card, r.literal, r.actor_type, r.actor_ref, r.kept::jsonb, count(*)
+FROM spine.events e CROSS JOIN LATERAL (
+    SELECT NULL AS card, NULL AS literal, e.actor_type, e.actor_ref,
+           NULL AS kept
+    WHERE e.actor_type <> ALL (%(machines)s::text[])
+    UNION ALL
+    SELECT CASE WHEN e.literal = ANY (%(lineage)s::text[])
+                THEN e.card_id::text END,
+           CASE WHEN e.literal = ANY (%(named)s::text[]) THEN e.literal END,
+           (%(machines)s::text[])[1], NULL, k.kept::text
+    FROM (SELECT CASE
+        WHEN jsonb_typeof(e.payload) <> 'object'
+          OR e.literal = ANY (%(whole)s::text[])
+          OR length(e.payload::text) > 4000 THEN e.payload
+        ELSE (
+            SELECT jsonb_object_agg(p.key, p.value)
+            FROM jsonb_each(e.payload) p
+            WHERE lower(p.key COLLATE "C") = ANY (%(keys)s::text[])
+               OR p.key ~ %(folds)s
+               OR (e.literal = ANY (%(lineage)s::text[]) AND p.key IN
+                   ('notice_id', 'snapshot_id', 'new_snapshot_id'))
+               OR (jsonb_typeof(p.value) IN ('object', 'array') AND (
+                   (p.value::text COLLATE "C") ~* %(inside)s
+                   OR p.value::text ~ %(folds)s
+                   OR p.value @? %(too_deep)s::jsonpath)))
+        END AS kept) k
+    WHERE k.kept IS NOT NULL
+) r
+WHERE e.tenant_id = %(tenant)s AND e.seq BETWEEN %(first)s AND %(last)s
+GROUP BY r.card, r.literal, r.actor_type, r.actor_ref, r.kept
+ORDER BY min(e.seq)
+"""
+
+
+def read_events_naming_people(cur, *, tenant_id: str) -> list[dict[str, Any]]:
+    """The tenant's events cut down to what `estimate_exported_subjects`
+    counts: it answers the same for these as for the whole record, and refuses
+    a malformed payload with the same words, while the record stays in the
+    database. A new rule in the counting needs its rows here: what this leaves
+    out is counted as nothing."""
+    tenant_id = canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    cur.execute(_STRETCHES, (tenant_id, _EVENTS_AT_A_TIME))
+    starts = [seq for (seq,) in cur.fetchall()]
+    asked = {
+        "tenant": tenant_id,
+        "machines": list(_MACHINE_ACTOR_TYPES),
+        "lineage": list(_LINEAGE_LITERALS),
+        "whole": list(_WHOLE_PAYLOAD_LITERALS),
+        "named": [*_LINEAGE_LITERALS, *_WHOLE_PAYLOAD_LITERALS,
+                  *sorted(_ACCESS_SUBJECT_MAP_LITERALS)],
+        "keys": list(_COUNTED_KEYS),
+        "inside": f'"({"|".join(_COUNTED_KEYS)})": ',
+        "folds": _FOLD_TO_ASCII,
+        # the scanner's root is depth 0, a top-level value depth 1
+        "too_deep": f"$.**{{{MAX_DEPTH}}}",
+    }
+    events: list[dict[str, Any]] = []
+    for first, following in zip(starts, [*starts[1:], 2**63]):
+        cur.execute(_EVENTS_NAMING_PEOPLE, {
+            **asked, "first": first, "last": following - 1})
+        for card, literal, actor_type, actor_ref, payload, times in (
+                cur.fetchall()):
+            events += [{"card_id": card, "literal": literal,
+                        "actor_type": actor_type, "actor_ref": actor_ref,
+                        "payload": payload}] * times
+    return events
+
+
 def read_bulk_export_threshold(cur) -> int:
     """Read the live bulk-export subject threshold from `spine.send_policy`
     (`blast_radius_cap`), failing closed with `PermissionError` if missing or

@@ -225,6 +225,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
 import uuid
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
@@ -249,7 +250,7 @@ from packages.spine.api.body_limit import (HANDOFF_MAX_BODY_BYTES,
 from packages.spine.api.operator_commands import (
     REFUSAL_TENANCY_CONTEXT, REFUSAL_UNKNOWN, _is_transient_db_cause,
     execute_with_command_id, read_command_id)
-from packages.spine.api import session as _session_mod
+from packages.spine.api import receipt_door, session as _session_mod
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -2307,6 +2308,26 @@ def console_discharge_audience(
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
+#: An export counts or reads the campus's whole record, so this process does
+#: one at a time.
+_ONE_EXPORT = threading.Lock()
+
+
+@contextmanager
+def _the_one_export():
+    """The place for one export, given back however the export ends. Whoever
+    finds it taken is answered at once and does not wait in a server thread;
+    the card has not been looked at then, so the answer says nothing of it.
+    429 and no 5xx: a taken place is not a fault of the server."""
+    if not _ONE_EXPORT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail=receipt_door.UNAVAILABLE,
+                            headers={"Retry-After": str(SETTLE_SECONDS)})
+    try:
+        yield
+    finally:
+        _ONE_EXPORT.release()
+
+
 @router.get("/cards/{card_id}/export", dependencies=[Depends(_require_non_shield_operator)])
 def console_card_export(
     card_id: uuid.UUID,
@@ -2365,7 +2386,7 @@ def console_card_export(
     is not being asked here.
     """
     tenant_id = _operator_tenant_id(operator)
-    with _open_conn(tenant_id) as conn:
+    with _the_one_export(), _open_conn(tenant_id) as conn:
         with conn.cursor() as cur:
             # `export_card` calls `assert_session_tenant` first. ~~"with
             # the GUC unset RLS empties every read below it and an empty

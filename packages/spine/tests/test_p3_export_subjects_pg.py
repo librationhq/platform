@@ -34,6 +34,7 @@ import json
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -45,9 +46,11 @@ from packages.spine.notify.lifecycle import (  # noqa: E402
     withdraw_from_approved_notice,
 )
 from packages.spine.notify.reassess import reassess_notice  # noqa: E402
+from packages.spine.proof import export_subjects  # noqa: E402
 from packages.spine.proof.export_subjects import (  # noqa: E402
     estimate_exported_subjects,
     read_bulk_export_threshold,
+    read_events_naming_people,
     read_snapshot_notice_links,
     read_snapshot_subject_sum,
 )
@@ -59,6 +62,7 @@ T_RETOUCH = "00000000-0000-4000-8000-00000000b1a1"
 T_WITHDRAW = "00000000-0000-4000-8000-00000000b1a2"
 T_MALFORMED = "00000000-0000-4000-8000-00000000b1a3"
 T_NEG = "00000000-0000-4000-8000-00000000b1a4"
+T_CUT = "00000000-0000-4000-8000-00000000b1a5"
 
 NOW = datetime(2026, 12, 15, 16, 0, 0, tzinfo=timezone.utc)
 
@@ -107,6 +111,14 @@ class ExportSubjectsPGTest(unittest.TestCase):
                 "exp-subj-neg/v1",
                 "space-b1a-neg",
                 "Negative Hall",
+            ),
+            (
+                T_CUT,
+                "exp-subj-cut",
+                "Export Subjects Cut College",
+                "exp-subj-cut/v1",
+                "space-b1a-cut",
+                "Cut Hall",
             ),
         ):
             cls._seed_tenant_campus(tid, slug, display_name, rel_id, space_id, label)
@@ -620,6 +632,91 @@ class ExportSubjectsPGTest(unittest.TestCase):
                 read_snapshot_subject_sum(cur, tenant_id=T_NEG, card_id=card_neg)
             with self.assertRaises(PermissionError):
                 read_snapshot_subject_sum(cur, tenant_id=T_NEG, card_id=None)
+
+    def test_pg_the_databases_cut_counts_as_the_whole_record_does(self):
+        """An export is refused on `read_events_naming_people`, unread. Each
+        record here is one the statement would miscount without one of its
+        rules, so both counts must give the answer written beside it, also
+        when every event is a stretch of its own."""
+        card, other, snap, notice = (
+            f"00000000-0000-4000-9000-{n:012d}" for n in range(4))
+        deep: object = {}
+        for _ in range(100):
+            deep = [deep]
+        job, person = ("system_job", "worker"), ("hu" + "man", "dean-rivera")
+        nobody = ("hu" + "man", "anonymous")
+        moved = "delivery.state_changed"
+        for name, rows, answer in (
+            ("a count far inside", [
+                (moved, job, {"x": [{"y": {"Recipient_Count": 4}}]})], 4),
+            ("keys that only fold to theirs", [
+                (moved, job, {"MEMBER_REF": "a"}),
+                (moved, job, {"a\u017f\u017fignee": "b"}),
+                (moved, job, {"x": {"\ufb01rst_actor_ref": "c"}})], 3),
+            ("a value that looks like a key", [
+                (moved, person, {"x": ['"member_ref": ', "member_ref"]})], 1),
+            ("the same count twice", [
+                (moved, job, {"signed_count": 40})] * 2, 80),
+            ("nobody's name, three times", [(moved, nobody, {})] * 3, 3),
+            ("one audience told by three events, and another card's", [
+                ("impact.assessed", job,
+                 {"snapshot_id": snap, "recipient_count": 6}),
+                ("notice.drafted", job,
+                 {"snapshot_id": snap, "notice_id": notice}),
+                ("notice.dispatched", job,
+                 {"notice_id": notice, "recipient_count": 6}),
+                ("impact.assessed", job,
+                 {"snapshot_id": snap, "recipient_count": 6}, other)], 12),
+            ("keys that name people under one literal only", [
+                ("assign.reassigned", job, {"to": "a", "x": {"from": "b"}}),
+                (moved, job, {"to": "sent", "from": "queued"})], 2),
+            ("a door's own count", [
+                ("access.door_answered", job,
+                 {"scope": "Record_Request", "count": 7})], 7),
+            ("record ids are not people", [
+                ("access.member_view", job,
+                 {"subjects": {"card": ["id-1"], "member": ["a", "b"]}})], 2),
+            ("1 and 1.0, equal to jsonb", [
+                (moved, job, {"subjects": {"a": 1}}),
+                (moved, job, {"subjects": {"a": 1.0}})], 3),
+            ("a payload that is a list", [
+                (moved, job, [{"member_ref": "a"}])], 1),
+            ("the first malformed one is named", [
+                (moved, job, {"member_ref": 5}),
+                (moved, job, {"signed_count": -1})], "malformed member_ref"),
+            ("nested too deep", [(moved, job, {"x": deep})], "nesting depth"),
+            ("a number no reader takes", [
+                (moved, job, '{"x": 1' + "0" * 4400 + "}")], "digits"),
+        ):
+            with self.subTest(name):
+                conn = self._admin_conn(T_CUT)
+                with conn.transaction(force_rollback=True):
+                    for seq, (literal, actor, payload, *at) in enumerate(rows):
+                        conn.execute(
+                            "INSERT INTO spine.events (tenant_id, seq, "
+                            "card_id, literal, actor_type, actor_ref, "
+                            "payload, canonical_bytes, row_hash) VALUES "
+                            "(%s, %s, %s, %s, %s, %s, %s, '', '')",
+                            (T_CUT, seq + 1, *(at or [card]), literal, *actor,
+                             payload if isinstance(payload, str)
+                             else json.dumps(payload)))
+                    conn.execute("SET LOCAL ROLE spine_app")
+                    for read in (
+                        lambda: self._read_events_as_app(conn, T_CUT),
+                        lambda: read_events_naming_people(
+                            conn.cursor(), tenant_id=T_CUT),
+                        patch.object(
+                            export_subjects, "_EVENTS_AT_A_TIME", 1)(
+                            lambda: read_events_naming_people(
+                                conn.cursor(), tenant_id=T_CUT)),
+                    ):
+                        try:
+                            said = estimate_exported_subjects(read())
+                        except (PermissionError, ValueError) as exc:
+                            said = str(exc)
+                            self.assertIn(str(answer), said)
+                        else:
+                            self.assertEqual(said, answer)
 
 
 if __name__ == "__main__":
