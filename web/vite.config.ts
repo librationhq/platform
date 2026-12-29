@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { defineConfig, mergeConfig, type Plugin } from 'vite'
@@ -6,15 +6,20 @@ import react from '@vitejs/plugin-react'
 
 // The server compresses nothing: it sends `<name>.gz` in the place of a script or style to a browser that takes gzip
 // (packages/spine/api/asset_delivery.py). So every build that is written makes them, from the bytes on the disk. The
-// server takes a form only if it has its file's date, to the second; it gets the date and its name when it is whole.
+// server takes a form only if it is smaller than its file and has its file's date, to the second. So both get one whole
+// second (the server rounds up a date just before the next one), the form when it is whole, and then its name.
 const gzipForms: Plugin = {
   name: 'gzip-forms',
   writeBundle({ dir = '.' }, bundle) {
     for (const name of Object.keys(bundle).filter((name) => /\.(js|css)$/.test(name))) {
-      const file = join(dir, name)
-      const date = Math.floor(statSync(file).mtimeMs / 1000)
-      writeFileSync(`${file}.part`, gzipSync(readFileSync(file), { level: 9 }))
-      utimesSync(`${file}.part`, date, date)
+      const file = join(dir, name), raw = readFileSync(file), gz = gzipSync(raw, { level: 9 })
+      if (gz.length >= raw.length) {
+        rmSync(`${file}.gz`, { force: true }) // one of an older build
+        continue
+      }
+      const date = Number(statSync(file, { bigint: true }).mtimeNs / 1_000_000_000n)
+      writeFileSync(`${file}.part`, gz)
+      for (const path of [file, `${file}.part`]) utimesSync(path, date, date)
       renameSync(`${file}.part`, `${file}.gz`)
     }
   },

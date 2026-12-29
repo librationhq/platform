@@ -67,6 +67,15 @@ class AssetDeliveryTest(unittest.TestCase):
         file.write_bytes(packed(text.encode()) if form else text.encode())
         os.utime(file, (int(date), int(date)) if form else (date, date))
 
+    def sized(self, name, size):
+        """The form as a gzip of exactly so many bytes (its header may hold a name). Both have the date of one whole
+        second, as in an image."""
+        form = packed(FILES[name].encode())
+        form = form[:3] + b"\x08" + form[4:10] + b"x" * (size - len(form) - 1) + b"\0" + form[10:]
+        (self.assets / f"{name}.gz").write_bytes(form[:size])
+        for file in (name, name + ".gz"):
+            os.utime(self.assets / file, (int(BUILT), int(BUILT)))
+
     def mount(self, dist):
         saved = list(api.app.router.routes)
         self.addCleanup(api.app.router.routes.__setitem__, slice(None), saved)
@@ -128,6 +137,90 @@ class AssetDeliveryTest(unittest.TestCase):
             with self.subTest(asked):
                 self.assertEqual(self.wire(f"/assets/{JS}", headers={"Accept-Encoding": asked})[1]
                                  .get("content-encoding"), "gzip")
+
+    def test_every_item_about_gzip_says_yes_or_the_file_itself_goes_out(self):
+        """RFC 9110, 12.4.2 and 12.5.3. A no counts wherever it stands, and a weight that is none is no yes."""
+        def sent(*lines):  # names that differ by case are lines of their own
+            return self.wire(f"/assets/{JS}", headers=dict(zip(("Accept-Encoding", "accept-encoding"), lines)))
+
+        for lines in (
+                # the eight of the review
+                ("gzip, gzip;q=0",), ("gzip", "gzip;q=0"), ("gzip;q=0.5, gzip;q=0.000",), ("gzip;q=",),
+                ("gzip;q=   ",), ("gzip;q=inf",), ("gzip;q=1_0",), ("gzip;q=+0.5",),
+                # a no, however it is written and wherever it stands
+                ("gzip;q=0", "gzip"), ("br", "gzip;q=0, gzip"), ("gzip\t;\tq=0",), ("gzip ; q=0",), ("GZIP;Q=0, gzip",),
+                ("gzip;q=0.",), ("gzip;q=0.000",),
+                # no weight, or something else beside it
+                ("gzip;q=0.0001",), ("gzip;q=1.001",), ("gzip;q=1.0000",), ("gzip;q=2",), ("gzip;q=.5",),
+                ("gzip;q=-0",), ("gzip;q=1e0",), ("gzip;q=nan",), ("gzip;q=\u00b2",), ("gzip;q = 1",), ("gzip;q=0 .5",),
+                ("gzip;",), ("gzip;;q=1",), ("gzip;level=9",), ("gzip;q=1;q=0",),
+                ("gzip;level=9;q=0",), ("gzip;q=1;level=9",),
+                ("gzip q=0, gzip",), ('"gzip";q=0, gzip',), ("g zip",),
+                # `*` and `x-gzip`, the old name, are not enough alone, and the no of `x-gzip` counts
+                ("*",), ("*;q=1",), ("*, gzip;q=0",), ("x-gzip",), ("gzip, x-gzip;q=0",)):
+            with self.subTest(lines):
+                _, headers, body = sent(*lines)
+                self.assertEqual((headers.get("content-encoding"), body), (None, FILES[JS].encode()))
+        for lines in (("gzip",), ("br", "gzip"), ("gzip", "br;q=0"), ("GZip;Q=0.5",), ("br\t,\tgzip\t;\tq=0.001\t",),
+                      ("gzip;q=1.",), ("gzip;q=1.000",), ("gzip;q=0.999, gzip",), (", ,gzip,",), ("gzip, *;q=0",),
+                      ("identity;q=0, gzip",), ("br;q=x, gzip",), ("gzip, x-gzip, deflate",), ("x-gzip, gzip",)):
+            with self.subTest(lines):
+                self.assertEqual(sent(*lines)[1].get("content-encoding"), "gzip")
+
+    def test_a_tag_stands_for_one_form_only(self):
+        """RFC 9110, 8.8.3.3. `StaticFiles` makes the tag of date and size. So a form of its file's size had its file's
+        tag: a 304 for what she does not have, and the rest of the file behind the first half of its gzip form."""
+        path, raw = f"/assets/{CSS}", FILES[CSS].encode()
+        for size, form in ((len(raw) - 1, "gzip"), (len(raw), None), (len(raw) + 1, None)):
+            self.sized(CSS, size)
+            for first, then in itertools.product((GZIP, {}), repeat=2):
+                with self.subTest(size - len(raw), first=first, then=then):
+                    (_, had, held), (_, now, whole) = (self.wire(path, headers=h) for h in (first, then))
+                    self.assertEqual(had.get("content-encoding"), form if first else None)
+                    self.assertEqual(gzip.decompress(held) if held != raw else held, raw)
+                    self.assertEqual(had["etag"] == now["etag"], held == whole)
+                    status, _, body = self.wire(path, headers={**then, "If-None-Match": had["etag"]})
+                    self.assertEqual((status, body), (304, b"") if held == whole else (200, whole))
+                    status, got, body = self.wire(path, headers={
+                        **then, "Range": "bytes=10-29", "If-Range": had["etag"]})
+                    self.assertEqual((status, body), (206, raw[10:30]) if held == raw else (200, raw))
+                    self.assertNotIn("content-encoding", got)
+
+    def test_a_date_does_not_say_which_form_she_has_a_part_of(self):
+        """RFC 9110, 13.1.5 and 8.8.2.2: both have the same one. She gets the whole file, whichever she began with."""
+        for first in (GZIP, {}):
+            with self.subTest(first=first):
+                date = self.wire(f"/assets/{JS}", headers=first)[1]["last-modified"]
+                status, headers, body = self.wire(f"/assets/{JS}", headers={
+                    **first, "Range": "bytes=10-29", "If-Range": date})
+                self.assertEqual((status, body), (200, FILES[JS].encode()))
+                self.assertNotIn("content-encoding", headers)
+
+    def test_an_empty_form_is_never_sent(self):
+        raw = FILES[CSS].encode()
+        for size in (0, 19):  # no gzip is shorter than 20 bytes
+            self.sized(CSS, size)
+            for method, want in (("GET", raw), ("HEAD", b"")):
+                with self.subTest(size, method=method):
+                    status, headers, body = self.wire(f"/assets/{CSS}", method)
+                    self.assertEqual((status, headers.get("content-encoding"), body), (200, None, want))
+                    self.assertEqual(int(headers["content-length"]), len(raw))
+
+    def test_a_form_that_changed_after_the_look_is_not_sent(self):
+        """The two looks saw a good one. What goes out is that one, or the file."""
+        raw = FILES[CSS].encode()
+        for size in (0, len(raw)):
+            with self.subTest(size):
+                self.sized(CSS, len(raw) - 1)
+                looked = []
+
+                def changes(name):
+                    looked.append(name)
+                    if looked.count(f"{CSS}.gz") == 2:
+                        self.sized(CSS, size)
+                with self.before(look=changes):
+                    status, headers, body = self.wire(f"/assets/{CSS}")
+                self.assertEqual((status, headers.get("content-encoding"), body), (200, None, raw))
 
     def test_a_part_of_a_file_is_a_part_of_the_file_itself(self):
         status, headers, body = self.wire(f"/assets/{JS}", headers={**GZIP, "Range": "bytes=10-29"})
