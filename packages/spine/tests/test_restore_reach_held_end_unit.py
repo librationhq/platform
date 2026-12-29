@@ -24,6 +24,7 @@ import pathlib
 import re
 import sys
 import unittest
+from contextlib import nullcontext
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -87,6 +88,9 @@ class _FakeConn:
 
     def cursor(self):
         return self.cur
+
+    def transaction(self):
+        return nullcontext()
 
 
 def _agg_row(notice_id, member_ref, *, reached=False, any_closed=False,

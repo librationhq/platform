@@ -23,11 +23,14 @@ import json
 import random
 import unittest
 import uuid
+from datetime import datetime, timezone
 from unittest import mock
 
 import psycopg
 from psycopg.conninfo import make_conninfo
+from psycopg.pq import TransactionStatus
 
+from packages.spine import worker
 from packages.spine.notify import restore_reach
 from packages.spine.notify.restore_reach import (
     derive_unreached, open_restore_reach_tasks, resolve_restore_reach_task)
@@ -72,7 +75,7 @@ class _History:
         return self.refs[name]
 
     def notice(self, people, *, traces=None, snapshot=None,
-               state="notice_resolved", rows=None):
+               state="notice_resolved", rows=None, notice_id=None):
         """`people`: name -> high need. `rows`: (name, channel, state, minutes
         since the provider took it or None, detail); by default everyone's
         email bounced."""
@@ -105,10 +108,10 @@ class _History:
                 (self.tenant, card,
                  json.dumps({"snapshot_id": snapshot or snap})))
             notice = one(
-                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
-                "state, owner_ref, approval_id, expiry) VALUES "
-                "(%s,%s,0,%s,'ops-lead',%s,now()) RETURNING notice_id",
-                (self.tenant, card, state, approval))
+                "INSERT INTO spine.notices (notice_id, tenant_id, card_id, "
+                "audience_idx, state, owner_ref, approval_id, expiry) VALUES "
+                "(%s,%s,%s,0,%s,'ops-lead',%s,now()) RETURNING notice_id",
+                (notice_id or uuid.uuid4(), self.tenant, card, state, approval))
         for row in ([(n, "email", "failed", 90, "dlr:failed") for n in people]
                     if rows is None else rows):
             self.delivery(notice, *row)
@@ -472,6 +475,57 @@ class NotABrokenRecord(_Case):
         self.assertEqual({r["member_ref"]: r["high_need"] for r in out},
                          {"a": False, "b": True, "bad": None})
         self.assertEqual([r["notice_id"] for r in out if r["refused"]], [bad])
+
+    def test_nor_does_the_read_of_one_notice_fail_a_callers_transaction(self):
+        """Whatever sent the sweep back to it: each broken record is refused
+        for its own error and the clean notice after them is answered."""
+        for i, traces in enumerate((
+                [{"reason_refs": ["not-a-uuid"], "high_need": False}],
+                [{"reason_refs": ["not-a-uuid"], "high_need": False}], None)):
+            self.campus.notice(
+                {f"p{i}": True}, traces=traces,
+                notice_id=f"00000000-0000-4000-8000-{self.campus.tenant[:8]}000{i}")
+
+        def cancel(_conn, query):
+            if query == restore_reach._NEED_OF_ALL:
+                raise psycopg.errors.QueryCanceled("canceling statement")
+        torn = "InvalidTextRepresentation"
+        for road, failures, before in (("found by halves", 24, None),
+                                       ("the search has ended", 1, None),
+                                       ("a cancelled statement", 24, cancel)):
+            with self.subTest(road=road), \
+                    mock.patch.object(restore_reach, "_NEED_FAILURES", failures), \
+                    self.assertLogs(LOGGER, "ERROR"):
+                conn = self.hooked(before=before, autocommit=False)
+                out = derive_unreached(conn, tenant_id=self.campus.tenant)
+                self.assertEqual(
+                    [(r["member_ref"], r["high_need"],
+                      torn in (r["refused"] or "")) for r in out],
+                    [("p0", None, True), ("p1", None, True), ("p2", True, False)])
+                self.assertEqual(conn.info.transaction_status,
+                                 TransactionStatus.INTRANS)
+
+    def test_a_read_too_large_for_memory_costs_nobody_else_a_follow_up(self):
+        """The joint read holds a whole campus: raised, its MemoryError would
+        end the worker's sweep at every pass. Notice by notice only the one
+        that is too large by itself is refused."""
+        notices = sorted(self.campus.notice({p: True}) for p in "abc")
+
+        def too_large(_conn, query):
+            if (query == restore_reach._NEED_OF_ALL
+                    or query == restore_reach._NEED_OF_ONE
+                    and self.asked.count(query) == 1):
+                raise MemoryError
+        passes = []
+        for _ in range(2):
+            with self.assertLogs(LOGGER, "WARNING"):
+                out = worker._sweep(
+                    self.hooked(after=too_large), tenant_id=self.campus.tenant,
+                    now=datetime.now(timezone.utc))
+            passes.append((out["opened"], out["standing"], out["refused"]))
+        self.assertEqual(passes, [(2, 0, 1), (0, 2, 1)])
+        self.assertEqual([(t[0], t[3]) for t in self.tasks()],
+                         [(n, True) for n in notices[1:]])
 
 
 class TheSameAnswer(_Case):

@@ -27,12 +27,15 @@ class _Conn:
     """Answers the sweep's statements. `need`: notice -> its signed rows, or
     None for a notice whose signed reference is malformed. `tasks`: the rows
     of the read before the loop, or the error it raises. `cancels`: the joint
-    read of the needs is cancelled."""
+    read of the needs is cancelled. `joint`, `alone`: the error the joint read
+    of the needs, or each read of one notice, raises."""
     autocommit = True
 
-    def __init__(self, need, tasks=(), dies=False, cancels=False):
+    def __init__(self, need, tasks=(), dies=False, cancels=False, joint=None,
+                 alone=None):
         self.need, self.tasks, self.dies = need, tasks, dies
-        self.cancels = cancels
+        self.joint = psycopg.errors.QueryCanceled(SECRET) if cancels else joint
+        self.alone, self.savepoints = alone, 0
         self.closed, self.asked, self.rows = False, [], []
         self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
@@ -46,6 +49,7 @@ class _Conn:
         return False
 
     def transaction(self):
+        self.savepoints += 1
         return nullcontext()
 
     def _need(self, notice):
@@ -73,12 +77,14 @@ class _Conn:
         elif "jsonb_array_elements(s.inclusion_traces)" in sql:
             if isinstance(params["n"], list):
                 self.asked.append(f"need of {len(params['n'])} at once")
-                if self.cancels:
-                    raise psycopg.errors.QueryCanceled(SECRET)
+                if self.joint:
+                    raise self.joint
                 self.rows = [(n, *r) for n in params["n"]
                              for r in self._need(n)]
             else:
                 self.asked.append("need of one")
+                if self.alone:
+                    raise self.alone
                 self.rows = self._need(params["n"])
         elif "bool_or(resolved_at IS NOT NULL)" in sql:
             self.asked.append("tasks of all")
@@ -210,6 +216,36 @@ class OneReadForEveryNotice(unittest.TestCase):
             with self.assertRaises(psycopg.OperationalError):
                 _sweep(conn, errors)
         self.assertEqual((errors, conn.asked), ([], ["need of 1 at once"]))
+
+    def test_a_broken_world_is_not_a_broken_record(self):
+        """Neither read may turn it into a refusal of people: it leaves the
+        sweep, and the worker connects again."""
+        need = {GOOD: [("member-2", True, True)],
+                OLD: [("member-3", False, True)]}
+        for error in (psycopg.InterfaceError(SECRET), OSError(SECRET)):
+            for road in ({"joint": error}, {"cancels": True, "alone": error}):
+                with self.subTest(error=type(error).__name__, road=[*road]):
+                    conn, errors = _Conn(need, **road), []
+                    with self.assertNoLogs(LOGGER, "ERROR"):
+                        with self.assertRaises(type(error)):
+                            _sweep(conn, errors)
+                    self.assertEqual(errors, [])
+                    self.assertNotIn("tasks of all", conn.asked)
+        conn = _Conn(need, joint=MemoryError())
+        conn.closed = True      # as before: a closed connection always leaves
+        with self.assertRaises(MemoryError):
+            _sweep(conn)
+
+    def test_only_a_notice_left_over_is_read_in_a_savepoint_of_its_own(self):
+        need = {GOOD: [("member-2", True, True)],
+                OLD: [("member-3", False, True)]}
+        spent = []
+        for conn, one in ((_Conn(need), None), (_Conn(need, cancels=True), None),
+                          (_Conn(need), GOOD)):
+            with self.assertNoLogs(LOGGER, "ERROR"):
+                rr.derive_unreached(conn, tenant_id=TENANT, notice_id=one)
+            spent.append(conn.savepoints)
+        self.assertEqual(spent, [1, 1 + 2, 0])
 
     def test_a_call_that_names_a_notice_asks_that_notice(self):
         conn = _Conn({GOOD: [("member-2", True, True)]})

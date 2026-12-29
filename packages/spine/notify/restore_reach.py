@@ -208,6 +208,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 
 import psycopg
 from psycopg import Cursor
@@ -283,6 +284,14 @@ def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
         return True
     return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
+
+
+def _ends_the_sweep(conn, exc: BaseException) -> bool:
+    """`_is_fatal_world_error`, but for a MemoryError on a live connection:
+    the need of a whole campus can be too large for one read where each notice
+    by itself is not, and one that is refuses its own people, not a campus."""
+    return conn.closed or (not isinstance(exc, MemoryError)
+                           and _is_fatal_world_error(conn, exc))
 
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
@@ -1451,7 +1460,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     "(non-boolean or missing high_need); no task was opened")
                 continue
             try:
-                high[nid] = _high_need(cur, tenant_id, nid, refs, need[nid])
+                # `_needs_at_once` left this notice over: its own read may not
+                # fail a caller's open transaction for the next one either
+                left_over = notice_id is None and need[nid] is None
+                with conn.transaction() if left_over else nullcontext():
+                    high[nid] = _high_need(cur, tenant_id, nid, refs,
+                                           need[nid])
             except UnclassifiablePerson as exc:
                 if notice_id is not None:
                     raise
@@ -1488,7 +1502,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
             except Exception as exc:
-                if notice_id is not None or conn.closed:
+                if notice_id is not None or _ends_the_sweep(conn, exc):
                     raise
                 # Invalid trace booleans/UUIDs can raise inside SQL before
                 # `_high_need` can construct its typed person refusal. Keep
@@ -1625,8 +1639,8 @@ def _needs_at_once(conn, cur, tenant_id: str,
     statement that fails on its data is asked again in halves, until the
     notice that fails it is alone. Any other failure (a cancelled statement)
     says nothing about a record: every notice of it is asked by itself. Only
-    a closed connection raises. Nothing is refused here. The savepoint keeps
-    an error from failing a caller's open transaction.
+    what `_ends_the_sweep` names raises. Nothing is refused here. The savepoint
+    keeps an error from failing a caller's open transaction.
 
     Every signed person of a notice comes back, not only the unreached: a
     missing `high_need` on ANY of them refuses the notice."""
@@ -1645,7 +1659,7 @@ def _needs_at_once(conn, cur, tenant_id: str,
                     found[str(nid)].append(tuple(row))
             need.update(found)
         except Exception as exc:  # noqa: BLE001 — one record never denies a campus
-            if conn.closed:
+            if _ends_the_sweep(conn, exc):
                 raise
             failed += 1
             if isinstance(exc, psycopg.DataError) and len(part) > 1:
