@@ -12,13 +12,14 @@ Any number of models may have served the session: all are listed, in order of fi
 `Served model:` line names exactly that list, separated by commas. In the JSON output `served_models` is the whole
 list, and `served_model` is null unless exactly one model served.
 
-MODEL must be shown to have answered: to have written a word or called a tool. If the transcript names one model,
-that is enough. If it names several, then settings, records flagged as an API error and records whose `content`
-holds no word and no tool call (a thought is neither) show nothing, and:
-  - if records that hold content name models, MODEL must be one of those;
-  - if none of them does, MODEL must pass both of these, or the one the transcript has: the settings in force at a
-    record that holds content; a record with no `content` field, such as metadata about a response, that names it;
-  - if the transcript has neither, no model counts.
+MODEL must be shown to have answered. If the transcript names one model, that is enough. If it names several, only a
+record that holds an answer shows who answered: written text, or a tool call with a name, in one of the forms listed
+at `TEXT_KINDS` and `CALL_KINDS`. A form that is not listed counts for nothing, so an unknown one can refuse a review
+and never pass one. Then:
+  - if answers name models, MODEL must be one of those;
+  - if none does, MODEL must be the model in force, by the latest settings, at an answer, and no metadata about a
+    response may name a model that was not;
+  - if there is no answer, no model counts.
 
 Exit codes:
     0  served-model attestation verified
@@ -57,6 +58,9 @@ TRUSTED_RECORD_TYPES = frozenset({
 SETTINGS_RECORD_TYPES = ("turn_context", "session_meta")  # what a session or a turn was set to, not an answer
 METADATA_CONTAINERS = ("message", "metadata", "turn_metadata", "harness_metadata")
 MODEL_KEYS = ("served_model", "model")
+TEXT_KINDS = ("text", "output_text")  # the kinds of block that hold written text
+CALL_KINDS = ("tool_use", "tool_call", "function_call", "function")  # the kinds that hold a tool call
+THOUGHT_FIELDS = ("thinking", "reasoning", "reasoning_content")
 
 _MODEL_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}\Z", re.ASCII)
 _SEGMENT_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z", re.ASCII)
@@ -356,23 +360,37 @@ def _extract_models_from_containers(
     return record_models
 
 
-def _is_filled(item: object) -> bool:
-    """A word or a tool call: text that is not blank, or an object with a `text`, `name` or `function` that is not
-    empty. A thought is neither, and nothing else counts."""
+def _is_word(value: object) -> bool:
+    return isinstance(value, str) and bool(_ASCII_LETTER_RE.search(value))
+
+
+def _is_text(item: object) -> bool:
     if isinstance(item, dict):
-        if item.get("type") in ("thinking", "reasoning"):
-            return False
-        return any(v.strip() if isinstance(v, str) else v for k, v in item.items() if k in ("text", "name", "function"))
-    return isinstance(item, str) and bool(item.strip())
+        return item.get("type") in TEXT_KINDS and not item.get("thought") and _is_word(item.get("text"))
+    return _is_word(item)
 
 
-def _holds_content(containers: list[tuple[str, dict[str, object]]]) -> bool | None:
-    """Whether a trusted record holds content; None if it does not and has no `content` field either."""
+def _is_call(item: object, kinds: tuple[str | None, ...] = CALL_KINDS) -> bool:
+    if not isinstance(item, dict) or item.get("type") not in kinds:
+        return False
+    function = item.get("function")
+    return _is_word(item.get("name")) or (isinstance(function, dict) and _is_word(function.get("name")))
+
+
+def _holds_answer(containers: list[tuple[str, dict[str, object]]]) -> bool | None:
+    """Whether a trusted record holds an answer; None if it holds no empty answer and no thought either."""
     parts = [obj for name, obj in containers if name in ("record", "message", "payload")]
-    values = [obj[key] for obj in parts for key in ("content", "tool_calls") if key in obj]
-    if any(_is_filled(item) for value in values for item in (value if isinstance(value, list) else [value])):
+
+    def items(field: str) -> list[object]:
+        values = [obj[field] for obj in parts if field in obj]
+        return [item for value in values for item in (value if isinstance(value, list) else [value])]
+
+    if any(_is_text(item) or _is_call(item) for item in items("content")):
         return True
-    return False if any("content" in obj for obj in parts) else None
+    if any(_is_call(item, (None, *CALL_KINDS)) for item in items("tool_calls")):
+        return True
+    empty = any("content" in obj or "tool_calls" in obj for obj in parts)
+    return False if empty or any(isinstance(obj.get(field), str) for obj in parts for field in THOUGHT_FIELDS) else None
 
 
 def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], int, int]:
@@ -380,15 +398,15 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], i
     total_records)`: the models in order of first appearance, and those of them shown to have answered."""
     observed: dict[str, None] = {}
     in_force: set[str] = set()  # the model of the latest settings that name one
-    by_name: set[str] = set()  # named by a record that holds content
-    by_settings: set[str] = set()  # in force at a record that holds content and names none
-    by_metadata: set[str] = set()  # named by a record with no `content` field
+    by_name: set[str] = set()  # named by a record that holds an answer
+    by_settings: set[str] = set()  # in force at a record that holds an answer and names none
+    by_metadata: set[str] = set()  # named by metadata about a response, or by a record that may be such
 
     def weigh(containers: list[tuple[str, dict[str, object]]], record_models: set[str]) -> None:
-        holds = _holds_content(containers)
+        holds = _holds_answer(containers)
         if holds:
             (by_name if record_models else by_settings).update(record_models or in_force)
-        elif holds is None:
+        elif rec_type == "response_metadata" or (holds is None and rec_type != "PLANNER_RESPONSE"):
             by_metadata.update(record_models)
 
     attested_records = 0
@@ -547,7 +565,7 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], i
         raise AttestationError("empty_transcript", "transcript contains no records", EXIT_IO_ERROR)
     answering = set(observed)
     if len(observed) > 1:
-        answering = by_name or (by_settings & by_metadata if by_settings and by_metadata else by_settings | by_metadata)
+        answering = by_name or (by_settings if by_metadata <= by_settings else set())
     return list(observed), answering, attested_records, total_records
 
 

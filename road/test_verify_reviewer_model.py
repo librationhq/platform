@@ -754,8 +754,8 @@ class TestTranscriptVerification(unittest.TestCase):
         """A session served by two models; the first to appear is the last by name, so a sorted list shows."""
         return _write_lines(self.dir, "several.jsonl", [
             {"type": "turn_context", "payload": {"model": "model-beta-2"}},
-            {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1"}},
-            {"type": "assistant", "message": {"role": "assistant", "model": "model-beta-2"}},
+            self._answer(model="model-alpha-1"),
+            self._answer(model="model-beta-2"),
         ])
 
     def test_every_served_model_is_attested_in_order_of_first_appearance(self):
@@ -808,6 +808,8 @@ class TestTranscriptVerification(unittest.TestCase):
             ("settings_after_the_last_answer", [answer(model=other), turn(asked)], False),
             ("an_error_record_every_answer_names_another", [error, answer(model=other)], False),
             ("an_error_record_under_its_own_settings", [turn(asked), {**error, "message": {}}, turn(other), answer()], False),
+            ("an_error_record_with_words", [{**answer(model=asked), "isApiErrorMessage": True}, answer(model=other)], False),
+            ("an_error_record_with_words_under_its_own_settings", [turn(asked), {**answer(), "isApiErrorMessage": True}, turn(other), answer()], False),
             ("it_answered_too_by_name", [turn(asked), answer(model=asked), answer(model=other), turn(asked)], True),
             ("it_answered_too_by_its_turns_settings", [turn(asked), answer(), turn(other), answer()], True),
             ("only_settings_name_a_model", [session, turn(asked), answer()], True),
@@ -866,40 +868,72 @@ class TestTranscriptVerification(unittest.TestCase):
             ("an_error_record_and_no_answer", [turn(other), error], False),
             ("an_error_record_naming_it_before_an_unnamed_answer", [turn(other), error, answer()], False),
             ("only_settings_name_models_and_it_answered", [session, turn(asked), answer(), usage, turn(other), answer()], True),
-            ("metadata_names_models_and_it_answered", [turn(asked), answer(), about(asked), turn(asked), answer(), about(other)], True),
-            ("no_record_holds_content", [about(asked), about(other)], True),
+            ("metadata_names_each_model_in_force_at_an_answer", [turn(asked), answer(), about(asked), turn(other), answer(), about(other)], True),
+            ("metadata_names_a_model_never_in_force_at_one", [turn(asked), answer(), about(asked), turn(asked), answer(), about(other)], False),
+            ("metadata_alone_shows_no_answer", [about(asked), about(other)], False),
+            ("metadata_beside_an_answer_nobody_names", [answer(), about(asked), about(other)], False),
             ("it_only_called_a_tool", [answer(model=asked, content=tool_call), answer(model=other)], True),
             ("no_other_model_is_named", [turn(asked), error], True),
         ):
             with self.subTest(case=case):
                 self._assert_requested(records, asked, ok)
 
-    def test_an_answer_is_at_least_a_word_or_a_tool_call(self):
-        """A thought is neither, whether its text is kept or not; nor is any other block without a word or a call."""
+    def _assert_block(self, field, block, ok):
+        """Whether a record that names the requested model and holds this one block shows that it answered."""
+        with self.subTest(field=field, block=block):
+            asked = self._answer(**{"model": "model-beta-2", "content": None, field: [block]})
+            self._assert_requested([asked, self._answer(model="model-alpha-1")], "model-beta-2", ok)
+
+    def test_written_text_and_a_named_tool_call_are_answers(self):
+        for kind in ("text", "output_text"):
+            self._assert_block("content", {"type": kind, "text": "Yes", "cache_control": {"type": "ephemeral"}}, True)
+        for kind in ("tool_use", "tool_call", "function_call", "function"):
+            for field in ("content", "tool_calls"):
+                self._assert_block(field, {"type": kind, "id": "c1", "name": "run"}, True)
+                self._assert_block(field, {"type": kind, "id": "c1", "function": {"name": "run", "arguments": "{}"}}, True)
+        self._assert_block("tool_calls", {"name": "run", "args": {}}, True)
+        self._assert_block("content", "Yes", True)
+
+    def test_no_other_kind_of_block_is_an_answer(self):
+        """A thought by any name, an error, the mark of a switch, a kind nobody has heard of: none of them passes."""
+        for kind in ("thinking", "reasoning", "thought", "reasoning_text", "summary_text", "redacted_thinking",
+                     "THINKING", "Text", "fallback", "error", "tool_result", "a_kind_of_next_year", ["text"], None):
+            for field in ("content", "tool_calls"):
+                self._assert_block(field, {"type": kind, "text": "I read"}, False)
+            self._assert_block("content", {"type": kind, "name": "run"}, False)
+        self._assert_block("tool_calls", {"type": "fallback", "name": "run"}, False)
+        self._assert_block("content", {"thought": True, "text": "I read"}, False)
+        self._assert_block("content", {"type": "text", "thought": True, "text": "I read"}, False)
+        self._assert_block("tool_calls", "run", False)
+
+    def test_a_text_or_a_name_without_a_letter_is_no_answer(self):
+        """Blank, invisible, a control character, or no string at all."""
+        for empty in ("", " \n", "\u200b", "\ufeff", "\u200c\u200d\u2060", "\u00ad", "\0", "\x07\x1b", "\u3164", "...",
+                      None, True, 7, [""], {"value": ""}, {"value": "Yes"}):
+            self._assert_block("content", empty, False)
+            self._assert_block("content", {"type": "text", "text": empty}, False)
+            self._assert_block("content", {"type": "tool_use", "id": "t1", "name": empty, "input": {}}, False)
+            self._assert_block("tool_calls", {"type": "function", "id": "c1", "function": {"name": empty, "arguments": "{}"}}, False)
+            self._assert_block("tool_calls", {"name": empty, "args": {}}, False)
+
+    def test_an_empty_answer_shows_nothing_and_metadata_that_disagrees_refuses(self):
+        """Beside an unnamed answer under the requested model's settings, a record that names the other model."""
         asked, other = "model-beta-2", "model-alpha-1"
-        turn, answer = self._turn, self._answer
-        thought = {"type": "thinking", "thinking": "", "signature": "c2lnbmF0dXJl"}
-        switch = {"type": "fallback", "from": {"model": asked}, "to": {"model": other}}
-        call = {"type": "tool_use", "id": "t1", "name": "run", "input": {}}
-        function = {"type": "function", "id": "c1", "function": {"name": "run", "arguments": "{}"}}
-        for case, records, ok in (
-            ("only_a_thought", [answer(model=asked, content=[thought]), answer(model=other)], False),
-            ("only_a_thought_with_its_words", [answer(model=asked, content=[{**thought, "thinking": "I read"}]), answer(model=other)], False),
-            ("only_a_thought_kept_as_text", [answer(model=asked, content=[{"type": "thinking", "text": "I read"}]), answer(model=other)], False),
-            ("only_reasoning_kept_as_text", [answer(model=asked, content=[{"type": "reasoning", "text": "I read"}]), answer(model=other)], False),
-            ("only_a_thought_in_its_own_turn", [turn(asked), answer(content=[thought]), turn(other), answer()], False),
-            ("only_the_mark_of_the_switch", [answer(model=asked, content=[thought, switch]), answer(model=other)], False),
-            ("only_an_empty_text_block_with_an_id", [answer(model=asked, content=[{"type": "text", "text": "", "id": "b1"}]), answer(model=other)], False),
-            ("only_blank_text_in_a_block", [answer(model=asked, content=[{"type": "text", "text": " \n"}]), answer(model=other)], False),
-            ("only_a_thought_beside_the_others_metadata", [answer(model=asked, content=[thought]), {"type": "response_metadata", "turn_metadata": {"model": other}}], False),
-            ("a_thought_and_a_word", [answer(model=asked, content=[thought, {"type": "text", "text": "Yes"}]), answer(model=other)], True),
-            ("a_thought_and_a_tool_call", [answer(model=asked, content=[thought, call]), answer(model=other)], True),
-            ("a_call_in_tool_calls", [answer(model=asked, content=None, tool_calls=[{"name": "run", "args": {}}]), answer(model=other)], True),
-            ("a_function_in_tool_calls", [answer(model=asked, content=None, tool_calls=[function]), answer(model=other)], True),
-            ("only_a_thought_but_no_other_model", [answer(model=asked, content=[thought])], True),
+        planner = {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": other}
+        message = {"role": "assistant", "model": other}
+        for case, record, ok in (
+            ("a_planner_that_only_thought", {**planner, "thinking": "I read"}, True),
+            ("a_planner_with_nothing", planner, True),
+            ("an_answer_that_only_thought", {"type": "assistant", "message": {**message, "reasoning_content": "I read"}}, True),
+            ("no_tool_calls", {"type": "assistant", "message": {**message, "tool_calls": []}}, True),
+            ("a_message_with_no_field", {"type": "assistant", "message": message}, False),
+            ("metadata_with_a_reasoning_setting", {"type": "response_metadata", "model": other, "reasoning": {"effort": "high"}}, False),
+            ("a_response_with_a_reasoning_setting", {"type": "response", "model": other, "reasoning": {"effort": "high"}}, False),
+            ("metadata_with_empty_content", {"type": "response_metadata", "model": other, "content": None}, False),
         ):
             with self.subTest(case=case):
-                self._assert_requested(records, asked, ok)
+                self._assert_requested([self._turn(asked), self._answer(), record], asked, ok)
+                self._assert_requested([self._turn(asked), self._answer(), record], other, False)
 
     def test_verdict_must_name_every_served_model_and_no_other(self):
         for named in ("model-beta-2, model-alpha-1", "model-beta-2,model-alpha-1", "`model-beta-2`, `model-alpha-1`"):
