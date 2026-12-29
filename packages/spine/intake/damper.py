@@ -1414,7 +1414,7 @@ _MAX_OVERDUE_CLAIM_RETRIES = 5
 
 
 class _CandidateProbeRollback(Exception):
-    """Internal control flow to release a lane probe's FOR UPDATE lock."""
+    """Internal control flow to release a probe's FOR UPDATE lock."""
 
 
 def _claim_overdue_row(conn, *, tenant_id: str, source_channel: str,
@@ -1575,9 +1575,25 @@ _WINDOW_COUNTS_WEB_SINGLE_SQL = (
 )
 
 
+def _distress_window_counts(cur, *, tenant_id: str, source_channel: str,
+                            secs: int, cap: int) -> tuple[int, int]:
+    """What has landed, and the emergencies that wait on this channel, from
+    ONE statement: the two are added up, and under `READ COMMITTED` a row
+    that lands between two statements is counted twice or not at all."""
+    landed_sql = "(" + _ADMISSION_COUNT_SQL + ")"
+    params = (tenant_id, source_channel, secs)
+    if source_channel == "member_web":
+        landed_sql += " + (" + _APPEAL_COUNT_SQL + ")"
+        params += (tenant_id, secs)
+    cur.execute(
+        "SELECT " + landed_sql + ", (" + _DISTRESS_WAITING_COUNT_SQL + ")",
+        (*params, tenant_id, source_channel, cap))
+    return cur.fetchone()
+
+
 def _run_window_counts_queries(
     conn, *, tenant_id: str, source_channel: str, secs: int, cap: int,
-    is_conn_mock: bool,
+    is_conn_mock: bool, distress_only: bool,
 ) -> tuple[int, int]:
     with conn.cursor() as cur:
         if not is_conn_mock and _is_mock(cur):
@@ -1586,6 +1602,10 @@ def _run_window_counts_queries(
             )
         assert_session_tenant(cur, tenant_id)
         _require_storable_text(source_channel, field="source_channel")
+        if distress_only:
+            return _distress_window_counts(
+                cur, tenant_id=tenant_id, source_channel=source_channel,
+                secs=secs, cap=cap)
         cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
         landed = cur.fetchone()[0]
         if source_channel == "member_web":
@@ -1600,9 +1620,13 @@ def _run_window_counts_queries(
     return landed, queued
 
 
-def window_counts(conn, *, tenant_id: str,
-                   source_channel: str) -> tuple[int, int]:
+def window_counts(conn, *, tenant_id: str, source_channel: str,
+                  distress_only: bool = False) -> tuple[int, int]:
     """(landed_in_window, queued_backlog_bounded_at_cap).
+
+    `distress_only` (#2060): the second number is the emergencies that wait
+    on this channel, not the campus's backlog, and both numbers come from
+    one statement (`has_room`).
 
     Returned SEPARATELY, and that separation is load-bearing (door
     R2-1): the backlog is pressure for the ADMISSION decision, but it
@@ -1618,6 +1642,8 @@ def window_counts(conn, *, tenant_id: str,
     the same quantity, and the two must not be spoken of as one.
     """
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    if type(distress_only) is not bool:
+        raise ValueError("distress_only must be a bool")
     secs = ADMISSION["window_seconds"]
     cap = ADMISSION["unverified_per_window"]
     state, _autocommit, is_conn_mock = _check_read_conn_health(conn)
@@ -1629,6 +1655,7 @@ def window_counts(conn, *, tenant_id: str,
             secs=secs,
             cap=cap,
             is_conn_mock=is_conn_mock,
+            distress_only=distress_only,
         )
     if state == "idle":
         with conn.transaction():
@@ -1647,6 +1674,7 @@ def window_counts(conn, *, tenant_id: str,
                 secs=secs,
                 cap=cap,
                 is_conn_mock=is_conn_mock,
+                distress_only=distress_only,
             )
     # Live INTRANS: allow advisory-locked internal damper/worker callers,
     # REPEATABLE READ / SERIALIZABLE callers, or advisory-locked READ COMMITTED
@@ -1660,6 +1688,7 @@ def window_counts(conn, *, tenant_id: str,
             secs=secs,
             cap=cap,
             is_conn_mock=is_conn_mock,
+            distress_only=distress_only,
         )
     iso = _verify_intrans_isolation(
         conn, is_conn_mock=is_conn_mock, allow_read_committed=True
@@ -1672,6 +1701,7 @@ def window_counts(conn, *, tenant_id: str,
             secs=secs,
             cap=cap,
             is_conn_mock=is_conn_mock,
+            distress_only=distress_only,
         )
     with conn.cursor() as cur:
         if not is_conn_mock and _is_mock(cur):
@@ -1691,6 +1721,10 @@ def window_counts(conn, *, tenant_id: str,
                 "intake read refused: INTRANS transaction isolation is insufficient "
                 "for snapshot read (expected REPEATABLE READ or SERIALIZABLE)"
             )
+        if distress_only:
+            return _distress_window_counts(
+                cur, tenant_id=tenant_id, source_channel=source_channel,
+                secs=secs, cap=cap)
         if source_channel == "member_web":
             cur.execute(
                 _WINDOW_COUNTS_WEB_SINGLE_SQL,
@@ -1894,25 +1928,23 @@ def has_room(conn, *, tenant_id: str, source_channel: str,
     emergencies that wait on its channel. A waiting report that is none
     keeps no free place from it, whichever channel it waits on. Every other
     lane is held back by the campus's whole backlog, as `window_counts`
-    reads it (#1202 and #1614 are open on that reading). The price is the
-    ordinary report's: a rush of emergency-worded reports takes the free
-    places as it arrives, no longer only at the next drain.
+    reads it (#1202 and #1614 are open on that reading). The price is paid by
+    every waiting report that is no emergency, the low-confidence-language
+    lane's too: a rush of emergency-worded reports takes the free places as
+    it arrives, no longer only at the next drain.
 
     **THE CALLER MUST HOLD the channel's arrival lock**: the answer is worth
-    nothing once another arrival or drain can land beside it.
+    nothing once another arrival or drain can land beside it. Under
+    `REPEATABLE READ` the lock must be older than the snapshot, or what
+    landed in between is not counted.
     """
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
-    cap = ADMISSION["unverified_per_window"]
-    landed, waiting = window_counts(conn, tenant_id=tenant_id,
-                                    source_channel=source_channel)
-    if landed + waiting < cap:
-        return True             # room beside the whole backlog
-    if landed >= cap or priority != "tripwire_lexicon":
-        return False
-    with conn.cursor() as cur:
-        cur.execute(_DISTRESS_WAITING_COUNT_SQL,
-                    (tenant_id, source_channel, cap))
-        return landed + cur.fetchone()[0] < cap
+    if type(priority) is not str or priority not in PRIORITY_ORDER:
+        raise ValueError("unknown priority")
+    landed, waiting = window_counts(
+        conn, tenant_id=tenant_id, source_channel=source_channel,
+        distress_only=priority == "tripwire_lexicon")
+    return landed + waiting < ADMISSION["unverified_per_window"]
 
 
 def _canonical_tenant_id(tenant_id: object) -> str:
@@ -2158,9 +2190,11 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # queued behind them. They stay queued for the standing worker and
         # the next arrival that is no emergency. A verified arrival is
         # never queued, so beside it the drain is the usual one.
+        distress_only = engaged and verification_tier == "unverified"
         with _locked_tx_scope(conn):
             landed, _queued = window_counts(conn, tenant_id=tenant_id,
-                                            source_channel=source_channel)
+                                            source_channel=source_channel,
+                                            distress_only=distress_only)
             # Gated on LANDED only (door R2-1) — the backlog must not block
             # the drain that empties it.
             headroom = cap - landed
@@ -2183,9 +2217,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                     _drain_locked(conn, tenant_id=tenant_id,
                                   source_channel=source_channel,
                                   limit=min(_DRAIN_BATCH, headroom),
-                                  distress_only=(
-                                      engaged
-                                      and verification_tier == "unverified"))
+                                  distress_only=distress_only)
                 # The line says only what the class tells (#510 round three,
                 # measured): SQLSTATE 42501 is a grant the role lacks AND a
                 # row-security policy refusing a write, so it names the code
@@ -2209,8 +2241,10 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                         "standing worker",
                         source_channel, type(mr).__name__, getattr(mr, "sqlstate", None))
 
-            room = has_room(conn, tenant_id=tenant_id,
-                            source_channel=source_channel, priority=priority)
+            # A verified arrival is never queued, so nobody asks for it.
+            room = verification_tier != "unverified" or has_room(
+                conn, tenant_id=tenant_id, source_channel=source_channel,
+                priority=priority)
 
         # §5.0 step 4's FIRST clause: a burst of near-duplicates is
         # COLLAPSED. It cannot mean DISCARDED — the same step says
@@ -2405,8 +2439,8 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                   limit: int, distress_only: bool = False) -> list[dict]:
     """`distress_only` (#2060): stop at the first row in the law's order
-    that is no emergency, and leave it queued. A claim moves ruling 212's
-    turn as any emergency's claim does; finding none leaves it."""
+    that is no emergency, and leave it queued and unlocked. A claim moves
+    ruling 212's turn as any emergency's claim does; finding none leaves it."""
     drained = []
     for _ in range(limit):
         claimed: dict = {}
@@ -2433,7 +2467,11 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         row = cur.fetchone()
                 if (distress_only and row is not None
                         and row[2] != "tripwire_lexicon"):
-                    row = None  # the head is no emergency, so none waits
+                    # No emergency this drain could take waits. The claim
+                    # is rolled back: a released savepoint would hand the
+                    # row's lock to the caller's transaction, and another
+                    # drainer would pass over the row until that ends.
+                    raise _CandidateProbeRollback()
                 if row is None:
                     claimed["empty"] = True
                 else:
@@ -2504,6 +2542,15 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                     drained.append({"priority": priority,
                                     "overflow_id": str(overflow_id),
                                     **out})
+        except _CandidateProbeRollback:
+            # The driver only logs a rollback that fails. The `/ask` page
+            # answers the driver's own error with the outage page and the
+            # emergency words, so a connection that died here is told as that.
+            if _conn_is_dead(conn):
+                raise psycopg.OperationalError(
+                    "the connection was lost while a claim was rolled back"
+                ) from None
+            break
         except Exception as exc:  # the row is poison, not the queue
             # TWO axes, and they narrow in OPPOSITE directions (doors
             # R3-A and R4-A). Over data SHAPES the catch must be WIDE:

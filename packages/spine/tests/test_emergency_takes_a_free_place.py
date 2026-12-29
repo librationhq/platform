@@ -22,8 +22,10 @@ through the doors people use. The window is an hour here and is rolled by
 moving receipts back, so a slow machine cannot roll it under a test.
 Fictional data only (`example.edu`, `555-01xx`).
 """
+import contextlib
 import json
 import pathlib
+import random
 import sys
 import threading
 import time
@@ -32,6 +34,9 @@ import uuid
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.intake import damper, worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -82,6 +87,14 @@ class _Door(overflow._Fixture):
         code, body = self._report(words, f"her.{self.tag}@example.edu")
         self.assertEqual(code, 200, body)
         return body
+
+    def _fresh(self, *, autocommit=True, **attributes):
+        conn = self._app_conn(T)
+        self.addCleanup(conn.close)
+        conn.autocommit = autocommit
+        for name, value in attributes.items():
+            setattr(conn, name, value)
+        return conn
 
     # ── the state a test stands on ──────────────────────────────────────
     def _all_places_free_and_twenty_lamps_wait(self, channel=WEB):
@@ -460,25 +473,32 @@ class AnEmergencyTakesAFreePlace(_Door):
             "'content_text', 'Fictional lamp ' || g) FROM "
             "generate_series(1, 5000) g", T)
         self._own("ANALYZE spine.intake_overflow")
+        asked = []
+
+        class Told(psycopg.Cursor):
+            def execute(cur, query, *args, **kwargs):
+                asked.append((query, *args))
+                return super().execute(query, *args, **kwargs)
+        self.assertTrue(damper.has_room(
+            self._fresh(cursor_factory=Told), tenant_id=T,
+            source_channel=WEB, priority="tripwire_lexicon"))
+        sent = [q for q in asked if "spine.intake_overflow" in q[0]]
+        self.assertEqual(len(sent), 1, "the queue was read more than once")
+        [(query, values)] = sent
+        self.assertIn(damper._DISTRESS_WAITING_COUNT_SQL, query)
         (plan,) = self.app.execute(
-            "EXPLAIN (ANALYZE, FORMAT JSON) "
-            + damper._DISTRESS_WAITING_COUNT_SQL, (T, WEB, CAP)).fetchone()
+            "EXPLAIN (ANALYZE, FORMAT JSON) " + query, values).fetchone()
         nodes, reads = [plan[0]["Plan"]], []
         while nodes:
             node = nodes.pop()
             nodes += node.get("Plans", [])
-            if "Relation Name" in node:
+            if node.get("Relation Name") == "intake_overflow":
                 reads.append((node.get("Index Name"), node["Actual Rows"],
                               node.get("Rows Removed by Filter", 0)))
         self.assertEqual(reads, [
             ("intake_overflow_waiting_claim_by_channel", CAP, 0)])
 
     # ── two connections ─────────────────────────────────────────────────
-    def _fresh(self):
-        conn = self._app_conn(T)
-        self.addCleanup(conn.close)
-        return conn
-
     def _until_it_waits_for_the_lock(self, conn):
         pid = conn.info.backend_pid
         deadline = time.monotonic() + 60
@@ -487,6 +507,313 @@ class AnEmergencyTakesAFreePlace(_Door):
             self.assertLess(time.monotonic(), deadline,
                             "the second arrival never waited for the first")
             time.sleep(0.02)
+
+
+#: every state of a connection in which `has_room` gives an answer
+IDLE_AUTO, IDLE_PLAIN = "idle, autocommit", "idle"
+REPEATABLE = "repeatable read"
+APPEAL, DOOR = "read committed, locked", "read committed, the door's own scope"
+STATES = (IDLE_AUTO, IDLE_PLAIN, REPEATABLE, APPEAL, DOOR)
+
+
+class _Room(_Door):
+    """`has_room` asked directly, in each state; it holds no test."""
+
+    @contextlib.contextmanager
+    def _in_state(self, state, conn, channel=WEB):
+        """`conn` in that state; afterwards it must be idle again."""
+        with contextlib.ExitStack() as stack:
+            if state in (REPEATABLE, APPEAL, DOOR):
+                conn.isolation_level = (
+                    psycopg.IsolationLevel.REPEATABLE_READ
+                    if state == REPEATABLE else None)
+                stack.enter_context(conn.transaction())
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                             (f"{T}:{channel}",))
+            else:
+                conn.autocommit = state == IDLE_AUTO
+                stack.callback(conn.rollback)   # only if the test is red
+            if state == DOOR:
+                stack.enter_context(damper._locked_tx_scope(conn))
+            yield
+            if state in (IDLE_AUTO, IDLE_PLAIN):
+                self._is_idle(conn)
+        self._is_idle(conn)
+
+    def _is_idle(self, conn):
+        self.assertIs(conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def _room(self, conn, lane, *, channel=WEB, tenant=T):
+        return damper.has_room(conn, tenant_id=tenant, source_channel=channel,
+                               priority=lane)
+
+
+class SheLeavesNothingBehind(_Room):
+    """What the door reads and passes over beside her is as it was."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 3}))
+
+    def test_the_report_she_passes_can_be_taken_while_hers_is_still_open(self):
+        """The drain beside her lands the emergency that waited and stops at
+        the oldest lamp. It used to keep that lamp's row lock for as long as
+        her transaction was open, so a drain that does not wait for the
+        channel's lock landed the younger lamp first."""
+        for armed in (False, True):
+            with self.subTest(overdue_turn=armed):
+                self._own("DELETE FROM spine.intake_overflow")
+                name = f"{self.tag} {armed}"
+                waited, hers = _fire(f"{name} waited"), _fire(f"{name} hers")
+                old, young = (f"The fictional {name} {age} lamp is out."
+                              for age in ("old", "young"))
+                self._wait(old, minutes=30)
+                self._wait(young, minutes=20)
+                self._wait(waited, minutes=10)
+                self._roll_the_window()
+                damper._reset_claim_turns()
+                damper._set_overdue_turn(T, WEB, armed)
+                mine, other = self._fresh(), self._fresh()
+                other.execute("SET lock_timeout = '20s'")
+                with mine.transaction(), self.assertNoLogs(damper.__name__):
+                    self.assertEqual(self._submit(hers, conn=mine), "admitted")
+                    # one emergency was claimed, and that moves the turn
+                    self.assertTrue(damper._is_overdue_turn(T, WEB))
+                    self.assertEqual(len(damper.drain_overflow(
+                        other, tenant_id=T, source_channel=WEB, limit=1)), 1)
+                self.assertEqual(self._waiting(), [young])
+                self.assertEqual(sorted(self._landing_order()[-3:]),
+                                 sorted([waited, hers, old]))
+
+    def test_finding_no_emergency_moves_no_turn_and_locks_no_row(self):
+        """Only lamps wait: the turn stays where it stood, and every waiting
+        row can be locked by somebody else before she is done."""
+        for i in range(2):
+            self._wait(f"The fictional {self.tag} lamp {i} is out.")
+        mine, other = self._fresh(), self._fresh()
+        for armed in (False, True):
+            with self.subTest(overdue_turn=armed), mine.transaction():
+                damper._set_overdue_turn(T, WEB, armed)
+                self.assertEqual(self._submit(_fire(f"{self.tag} {armed}"),
+                                              conn=mine), "admitted")
+                self.assertIs(damper._is_overdue_turn(T, WEB), armed)
+                self.assertEqual(len(other.execute(
+                    "SELECT 1 FROM spine.intake_overflow WHERE drained_at IS "
+                    "NULL FOR UPDATE SKIP LOCKED").fetchall()), 2)
+
+    def test_a_connection_that_dies_there_is_told_as_the_drivers_error(self):
+        """GUARD. Her connection ends right after the drain has looked at the
+        lamp. The `/ask` page answers `psycopg.Error` with the outage page
+        and the emergency words, so nothing else may come out."""
+        self._wait(f"The fictional {self.tag} lamp is out.")
+
+        class Ends(psycopg.Cursor):
+            def execute(cur, query, *args, **kwargs):
+                out = super().execute(query, *args, **kwargs)
+                if query == damper._CLAIM_SQL:
+                    self._own("SELECT pg_terminate_backend(%s, 20000)",
+                              cur.connection.info.backend_pid)
+                return out
+        with self.assertRaises(psycopg.OperationalError):
+            self._submit(_fire(self.tag), conn=self._fresh(
+                cursor_factory=Ends))
+        self.assertEqual(self._state(), (0, 1))
+
+    def test_the_question_leaves_an_idle_connection_idle(self):
+        """Two landed, two lamps wait, one place is free. After an answer and
+        after a refusal the connection is idle, and the next read works; a
+        connection without autocommit used to be left inside a transaction,
+        and the next read was refused."""
+        self._lamps(5)
+        self._free(1)
+        self.assertEqual(self._state(), (2, 2))
+        for state in (IDLE_AUTO, IDLE_PLAIN):
+            conn = self._fresh()
+            for lane, room in (("tripwire_lexicon", True),
+                               ("lep_low_confidence", False),
+                               ("normal", False)):
+                with self.subTest(state=state, lane=lane):
+                    with self._in_state(state, conn):
+                        self.assertIs(self._room(conn, lane), room)
+                    self.assertEqual(damper.headroom(
+                        conn, tenant_id=T, source_channel=WEB), 1)
+                for wrong in ({"channel": "member_web\x00"},
+                              {"tenant": overflow.T2}):
+                    with self.subTest(state=state, lane=lane, wrong=wrong), \
+                            self._in_state(state, conn), \
+                            self.assertRaises(ValueError):
+                        self._room(conn, lane, **wrong)
+
+    def test_a_read_that_fails_leaves_an_idle_connection_idle(self):
+        """The database refuses the count of the emergencies that wait. The
+        connection is not left inside a failed transaction."""
+        self._lamps(5)
+        self._free(1)
+
+        class Fails(psycopg.Cursor):
+            def execute(cur, query, *args, **kwargs):
+                if damper._DISTRESS_WAITING_COUNT_SQL in query:
+                    query, args = "SELECT 1 / 0", ()
+                return super().execute(query, *args, **kwargs)
+        for state in (IDLE_AUTO, IDLE_PLAIN):
+            conn = self._fresh(cursor_factory=Fails)
+            with self.subTest(state=state), self._in_state(state, conn), \
+                    self.assertRaises(psycopg.errors.DivisionByZero):
+                self._room(conn, "tripwire_lexicon")
+
+    def test_an_unknown_lane_is_refused_before_anything_is_read(self):
+        """Also while the window is empty, where the lane used not to be
+        looked at."""
+        class Lane(str):
+            pass
+        said = []
+
+        class Told(psycopg.Cursor):
+            def execute(cur, query, *args, **kwargs):
+                said.append(query)
+                return super().execute(query, *args, **kwargs)
+        for state in STATES:
+            conn = self._fresh(cursor_factory=Told)
+            for lane in (None, 1, "", "bogus", "tripwire_lexicon\x00",
+                         b"normal", Lane("tripwire_lexicon")):
+                with self.subTest(state=state, lane=lane), \
+                        self._in_state(state, conn):
+                    said.clear()
+                    with self.assertRaisesRegex(ValueError, "priority"):
+                        self._room(conn, lane)
+                    self.assertEqual(said, [])
+
+    def test_which_rows_are_counted_is_told_by_a_plain_bool(self):
+        """Any other value is refused before anything is read: `"no"` would
+        pass for yes, and the campus's backlog would go uncounted."""
+        for state in (IDLE_AUTO, IDLE_PLAIN):
+            conn = self._fresh(cursor_factory=mock.Mock(
+                side_effect=AssertionError("something was read")))
+            for wrong in (None, 0, 1, "", "no"):
+                with self.subTest(state=state, wrong=wrong), \
+                        self._in_state(state, conn), \
+                        self.assertRaisesRegex(ValueError, "distress_only"):
+                    damper.window_counts(conn, tenant_id=T,
+                                         source_channel=WEB,
+                                         distress_only=wrong)
+
+    def test_nobody_asks_whether_a_verified_arrival_has_room(self):
+        """It is never queued, so the answer would be read and not used."""
+        with mock.patch.object(damper, "has_room") as asked:
+            for words in (_fire(self.tag),
+                          f"The fictional {self.tag} lamp is out."):
+                self.assertEqual(self._submit(words, tier="operator"),
+                                 "admitted")
+        asked.assert_not_called()
+
+
+class HerPlaceIsReadAtOneMoment(_Room):
+
+    def test_an_emergency_that_lands_meanwhile_is_counted_once(self):
+        """Two landed, one emergency waits, the cap is three: no place is
+        free, neither before nor after the waiting one lands. It lands here
+        right after the receipts are counted. Read by two statements it was
+        counted neither among the landed nor among the waiting."""
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 3}))
+        self._lamps(3)
+
+        def lands():
+            with self.owner.transaction():
+                self._own("UPDATE spine.intake_overflow SET drained_at = "
+                          "now() WHERE drained_at IS NULL")
+                self._own(
+                    "UPDATE spine.reports SET received_at = now() WHERE "
+                    "report_id = (SELECT report_id FROM spine.reports ORDER "
+                    "BY received_at LIMIT 1)")
+        due = []
+
+        class Meanwhile(psycopg.Cursor):
+            def execute(cur, query, *args, **kwargs):
+                out = super().execute(query, *args, **kwargs)
+                if "FROM spine.reports" in query and due:
+                    due.pop()()
+                return out
+        for state in STATES:
+            with self.subTest(state=state):
+                self._free(1)
+                self._wait(_fire(f"{self.tag} {state}"))
+                self.assertEqual(self._state(), (2, 1))
+                conn = self._fresh(cursor_factory=Meanwhile)
+                due.append(lands)
+                with self._in_state(state, conn):
+                    room = self._room(conn, "tripwire_lexicon")
+                self.assertEqual((due, self._state()), ([], (3, 0)))
+                self.assertFalse(room, "a place was seen that was never free")
+
+    def test_every_answer_is_the_rule_told_in_words(self):
+        """300 random queues, every lane, every state. An emergency
+        has room while the landed and the emergencies that wait on its
+        channel are fewer than the cap; anyone else, while the landed and
+        the campus's whole backlog are. An appeal counts as landed on the
+        web. The same eighteen rows are dealt anew each time, and every
+        thirty queues one more of the waiting ones has left."""
+        dice = random.Random(2060)
+        lanes = damper.PRIORITY_ORDER
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 99}):
+            self._lamps(8)
+        for i in range(10):
+            self._wait((_fire(f"{self.tag} {i}"),
+                        f"Kapı {self.tag} {i} açılmıyor lütfen yardım edin",
+                        f"The fictional {self.tag} door {i} is stuck.")[i % 3])
+        receipts = [r for (r,) in self._own(
+            "SELECT report_id FROM spine.reports")]
+        queued = self._own(
+            "SELECT overflow_id, priority FROM spine.intake_overflow")
+        self.assertEqual({lane for _r, lane in queued}, set(lanes))
+        dice.shuffle(queued)
+        conn, appeals, seen = self._fresh(), 0, set()
+        for turn in range(300):
+            if turn and not turn % 30:
+                self._own("UPDATE spine.intake_overflow SET drained_at = "
+                          "now() WHERE overflow_id = %s", queued.pop()[0])
+            if turn in (100, 200):
+                self._own("INSERT INTO spine.appeals (tenant_id, opened_by, "
+                          "concerns) VALUES (%s, 'someone@example.edu', "
+                          "'{}')", T)
+                appeals += 1
+            landed = [(r, dice.choice((WEB, WEB, SMS)),
+                       dice.random() < 0.7, dice.random() < 0.8)
+                      for r in receipts]
+            waits = [(r, dice.choice((WEB, WEB, SMS)), dice.random() < 0.2)
+                     for r, _lane in queued]
+            self._own(
+                "UPDATE spine.reports r SET source_channel = d.c, "
+                "received_at = now() - make_interval(secs => CASE WHEN d.n "
+                "THEN 60 ELSE 7200 END), verification_tier = CASE WHEN d.u "
+                "THEN 'unverified' ELSE 'operator' END FROM unnest(%s::uuid[]"
+                ", %s::text[], %s::bool[], %s::bool[]) d(i, c, n, u) WHERE "
+                "r.report_id = d.i", *map(list, zip(*landed)))
+            self._own(
+                "UPDATE spine.intake_overflow o SET payload = jsonb_set("
+                "payload, '{source_channel}', to_jsonb(d.c)), not_before = "
+                "CASE WHEN d.l THEN now() + interval '1 hour' END FROM "
+                "unnest(%s::uuid[], %s::text[], %s::bool[]) d(i, c, l) "
+                "WHERE o.overflow_id = d.i", *map(list, zip(*waits)))
+            channel, state = dice.choice((WEB, SMS)), dice.choice(STATES)
+            cap = dice.randrange(13)
+            count = (sum(c == channel and n and u for _, c, n, u in landed)
+                     + appeals * (channel == WEB))
+            fires = sum(c == channel and lane == "tripwire_lexicon" for
+                        (_, c, _l), (_r, lane) in zip(waits, queued))
+            for lane in lanes:
+                ahead = (fires if lane == "tripwire_lexicon"
+                         else len(queued))
+                rule = count + ahead < cap
+                seen.add((lane, rule))
+                with self.subTest(turn=turn, state=state, lane=lane), \
+                        mock.patch.dict(damper.ADMISSION, {
+                            "unverified_per_window": cap}), \
+                        self._in_state(state, conn, channel):
+                    self.assertIs(self._room(conn, lane, channel=channel),
+                                  rule)
+        self.assertEqual(len(seen), 6, "a lane was never told both answers")
 
 
 class TheHandOffFollows(_Door):
