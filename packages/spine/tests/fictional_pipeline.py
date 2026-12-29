@@ -7,7 +7,8 @@ from packages.spine.understand import pipeline
 from packages.spine.understand.contracts import Abstained, CLAIM_TYPES
 
 
-def pipeline_packet(mode="ordinary"):
+def pipeline_packet(mode="ordinary", *, seal=None, **fields):
+    """`fields` maps a step to claim fields that replace its ordinary answer's; `seal` stands in for `record_step`."""
     common = {"rationale": "The example gallery latch sticks.", "confidence": 0.96}
     answers = {
         "u1": {"campus_relevant": mode != "noncampus", "emergency_like": False,
@@ -22,6 +23,8 @@ def pipeline_packet(mode="ordinary"):
     }
     if mode == "no_match":
         answers["u3"]["no_match"] = True
+    for step, changed in fields.items():
+        answers[step].update(changed)
     called = []
 
     def call(step, prompt, on_progress):
@@ -52,7 +55,7 @@ def pipeline_packet(mode="ordinary"):
             "spend_ceiling_reached": mode == "budget",
         }.items():
             stack.enter_context(patch.object(pipeline, name, return_value=value))
-        stack.enter_context(patch.object(pipeline, "record_step", side_effect=record_step))
+        stack.enter_context(patch.object(pipeline, "record_step", side_effect=seal or record_step))
         stack.enter_context(patch.object(pipeline, "_spawn", side_effect=launch))
         packet = pipeline.run_pipeline(
             SimpleNamespace(transaction=nullcontext), tenant_id="example-campus",
