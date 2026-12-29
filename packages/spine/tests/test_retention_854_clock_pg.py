@@ -1922,6 +1922,221 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertEqual(res_done.get("shredded"), 1)
         self.assertTrue(self._queue_row(t9, rep["card_id"]).content_shredded)
 
+    # ── #2917: a contest the queue could not file is set aside, not answered ──
+
+    def _due_report(self, conn, tenant_id: str, reporter_ref: str, text: str) -> dict:
+        """A report whose 60 seconds are long over at `T0 + 10 minutes`."""
+        return intake_report(
+            conn,
+            tenant_id=tenant_id,
+            source_channel="member_web",
+            reporter_ref=reporter_ref,
+            verification_tier="authenticated_member",
+            content_text=text,
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+
+    def _words(self, conn, tenant_id: str, report_id: str) -> str:
+        return self._q(
+            conn,
+            "SELECT content_text FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s::uuid",
+            tenant_id,
+            report_id,
+        )[0][0]
+
+    def _contest_in_a_flood(self, conn, tenant_id: str, report_id: str) -> None:
+        """Her emergency contest of `report_id`, at its door, past the door's cap: it waits
+        in the queue."""
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            out = appeal.submit_appeal(
+                conn,
+                tenant_id=tenant_id,
+                by=None,
+                words="There is smoke in the stairwell and someone is trapped.",
+                provenance={
+                    "source": "member_web",
+                    "chain": "direct",
+                    "time": (T0 + timedelta(seconds=30)).isoformat(),
+                },
+                receipt=receipt_door.token(tenant_id, report_id),
+            )
+        self.assertEqual(out["disposition"], "queued")
+
+    def _campus_is_fictional(self, tenant_id: str, value: bool) -> None:
+        """A contest is filed on a fictional campus only (`appeal._proved`), so a drain that
+        runs while the flag is off cannot file the ones that already wait."""
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.tenants SET synthetic = %s WHERE tenant_id = %s",
+                (value, tenant_id),
+            )
+
+    def test_pg_2917_a_set_aside_contest_holds_for_as_long_as_its_row_is_open(self):
+        """Door, queue, drain, sweep: while her contest is set aside the sweep reports her
+        report as held (not as a failure), and a report nobody contests is erased on time.
+        Once the row is closed, and nothing else holds her report, its clock runs again. The
+        row is closed here by hand: what a re-admission makes of her contest is not asked."""
+        t = "00000000-0000-4000-8000-000000291701"
+        self._seed_campus(t, "retention-2917-a", "q1-shield")
+        door, worker_conn = self._app_conn(t), self._app_conn(t)
+        retention.establish_retention_policy(
+            door, tenant_id=t, policy_ref="q1-60s", retention_seconds=60,
+            established_by="q1-shield", now=T0,
+        )
+        hers = self._due_report(door, t, "member-q1@example.edu", "The report she contests.")
+        plain = self._due_report(door, t, "member-q2@example.edu", "A report nobody contests.")
+        self._contest_in_a_flood(door, t, hers["report_id"])
+
+        due = T0 + timedelta(minutes=10)
+        self._campus_is_fictional(t, False)
+        try:
+            # The drain moves the contest in one transaction, under the door's lock: a sweep
+            # that runs meanwhile finds the lock taken and touches nothing.
+            with door.transaction():
+                with door.cursor() as cur:
+                    cur.execute(
+                        "SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{t}:member_web",)
+                    )
+                with damper._locked_tx_scope(door):
+                    self.assertEqual(
+                        damper.drain_overflow(
+                            door, tenant_id=t, source_channel="member_web", limit=1
+                        ),
+                        [],
+                    )
+                meanwhile = retention.sweep_retention(worker_conn, tenant_id=t, now=due)
+                self.assertEqual(meanwhile, {"skipped_locked": 2})
+        finally:
+            self._campus_is_fictional(t, True)
+
+        [(qid, source, reason, contested)] = self._q(
+            door,
+            "SELECT quarantine_id::text, staging_row->>'source', reason, "
+            "staging_row->'payload'->'appeal'->>'report_id' "
+            "FROM spine.staging_quarantine WHERE tenant_id = %s AND reconciled_at IS NULL",
+            t,
+        )
+        self.assertEqual(source, damper.INTAKE_SOURCE)
+        self.assertIn("NotYours", reason)
+        self.assertEqual(contested, hers["report_id"])
+        self.assertEqual(
+            self._q(
+                door,
+                "SELECT count(*) FROM spine.intake_overflow "
+                "WHERE tenant_id = %s AND drained_at IS NULL",
+                t,
+            ),
+            [(0,)],
+        )
+
+        kept = retention.sweep_retention(worker_conn, tenant_id=t, now=due)
+        self.assertEqual((kept.get("held"), kept.get("shredded")), (1, 1), kept)
+        [detail] = kept["held_details"]
+        self.assertEqual(detail["report_id"], hers["report_id"])
+        self.assertEqual(detail["reasons"], ["active_appeal"])
+        self.assertEqual(self._words(door, t, hers["report_id"]), "The report she contests.")
+        self.assertEqual(self._words(door, t, plain["report_id"]), "")
+
+        closed = self._q(
+            door,
+            "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+            "reconciled_by = %s, reconciled_reason = %s "
+            "WHERE tenant_id = %s AND quarantine_id = %s RETURNING quarantine_id",
+            "q1-shield",
+            "Closed by hand in this test.",
+            t,
+            qid,
+        )
+        self.assertEqual(len(closed), 1)
+        after = retention.sweep_retention(
+            worker_conn, tenant_id=t, now=due + timedelta(minutes=1)
+        )
+        self.assertEqual((after.get("resumed"), after.get("held")), (1, None), after)
+        self.assertEqual(self._words(door, t, hers["report_id"]), "")
+
+    def test_pg_2917_a_set_aside_contest_holds_the_other_reports_on_its_card(self):
+        """An open contest and a queued one hold every report on the card; so does one set
+        aside. Bob contests; Alice's report, on the same card, is the one that is due."""
+        t = "00000000-0000-4000-8000-000000291702"
+        self._seed_campus(t, "retention-2917-b", "q2-shield")
+        door = self._app_conn(t)
+        retention.establish_retention_policy(
+            door, tenant_id=t, policy_ref="q2-60s", retention_seconds=60,
+            established_by="q2-shield", now=T0,
+        )
+        alice = self._due_report(door, t, "alice-q@example.edu", "Alice's report.")
+        envelope.ensure_envelope(
+            door, tenant_id=t, person_ref="bob-q@example.edu",
+            data_class="report_content", card_id=alice["card_id"],
+        )
+        [(bob,)] = self._q(
+            door,
+            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, reporter_ref, "
+            "verification_tier, content_text, provenance, intake_priority) VALUES "
+            "(%s, %s::uuid, 'member_web', 'bob-q@example.edu', 'authenticated_member', "
+            "'Bob''s report on the same card.', %s, 'normal') RETURNING report_id::text",
+            t,
+            alice["card_id"],
+            json.dumps({"source": "member_web", "chain": "direct", "time": T0.isoformat()}),
+        )
+        self._contest_in_a_flood(door, t, bob)
+        self._campus_is_fictional(t, False)
+        try:
+            damper.drain_overflow(door, tenant_id=t, source_channel="member_web", limit=1)
+        finally:
+            self._campus_is_fictional(t, True)
+
+        out = retention.sweep_retention(door, tenant_id=t, now=T0 + timedelta(minutes=10))
+        self.assertEqual(out.get("shredded", 0), 0, out)
+        self.assertIn(
+            (alice["report_id"], ["active_appeal"]),
+            [(d["report_id"], d["reasons"]) for d in out["held_details"]],
+        )
+        self.assertEqual(self._words(door, t, alice["report_id"]), "Alice's report.")
+
+    def test_pg_2917_the_statement_reads_every_spelling_on_postgres(self):
+        """The one statement both the sweep and the shred ask, as `spine_app`."""
+        t = "00000000-0000-4000-8000-000000291703"
+        self._seed_campus(t, "retention-2917-c", "q3-shield")
+        app = self._app_conn(t)
+        mine = self._due_report(app, t, "member-q3@example.edu", "Contested.")
+        rid, cid = mine["report_id"], mine["card_id"]
+        for label, contest, covers in (
+            ("the door's own row", {"where": None, "when": None, "report_id": rid}, True),
+            ("32 digits, upper case", {"report_id": rid.replace("-", "").upper()}, True),
+            ("braces", {"report_id": "{" + rid + "}"}, True),
+            ("urn and white space", {"report_id": f" urn:uuid: {rid}\t"}, True),
+            ("the card alone", {"card_id": cid}, True),
+            ("inside emergency", {"emergency": {"card_id": cid.upper()}}, True),
+            ("inside any other key", {"note": [{"where": rid}]}, True),
+            ("a report, and a place", {"where": "Loop Hall", "when": None, "report_id": rid}, True),
+            ("text, not an object", f"report:{rid}", True),
+            ("a list", [rid], True),
+            ("a number", 7, False),
+            ("un-anchored", {"where": "Loop Hall", "when": "Monday", "report_id": None}, False),
+            ("ids typed as a place", {"where": f"{rid} {cid}", "when": None, "report_id": None},
+             False),
+            ("ids typed as a time", {"where": None, "when": f"{rid} {cid}", "report_id": None},
+             False),
+            ("names nothing", {"report_id": "not-an-id"}, False),
+            ("another report", {"report_id": "00000000-0000-4000-8000-0000000fffff"}, False),
+        ):
+            with self.subTest(label), app.transaction(force_rollback=True), app.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.staging_quarantine (tenant_id, staging_row, reason) "
+                    "VALUES (%s, %s, 'fixture')",
+                    (t, json.dumps({
+                        "source": damper.INTAKE_SOURCE,
+                        "payload": {"source_channel": "member_web", "appeal": contest},
+                    })),
+                )
+                self.assertIs(
+                    envelope._set_aside_appeal_covers(cur, tenant_id=t, card_id=cid), covers
+                )
+
     def test_pg_f2_ended_harm_correction_with_unreached_people_holds_active_card(self):
         """[P0 F2] Live PG18 witness: ended harm_correction notice with confession_told_first
         holding blocks shredding on non-reopened active card."""
