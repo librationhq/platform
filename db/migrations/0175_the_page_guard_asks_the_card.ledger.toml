@@ -1,0 +1,9 @@
+# CREATE OR REPLACE FUNCTION for spine.eh_staging_guard: 0127's own text but for
+# the card named in the question "was this fact staged before", and the page
+# read by its key. No refusal is removed. Re-witnessed by
+# test_page_guard_asks_the_card_pg.py, which puts every refusal to 0127's own
+# text as well and compares the answers, and by test_governed_handoff*.py.
+# Adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["CREATE OR REPLACE FUNCTION"]
+always_triggers = 0
+enable_rls = 0
