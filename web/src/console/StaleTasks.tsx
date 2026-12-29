@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import {
   createHoldToSignStore,
@@ -839,7 +839,10 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     && (reReadPending || activeMutations > 0 || localExpectedActedRef.current === acted)
   const isFailedForOpen = matchedState.kind === 'failed' && matchedState.openEpoch === openEpoch
 
-  useEffect(() => {
+  // Both of these run in the commit itself, not after it: a press on Refresh or
+  // on the summary can come before React runs passive effects, and an effect of
+  // the answer already on the screen must not use up or miss what that press sets.
+  useLayoutEffect(() => {
     if (matchedActed === null && matchedRefusals.length === 0) {
       presentedBannerRef.current = { actedSeq: null, refusalSeqs: new Map() }
       return
@@ -854,7 +857,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     }
   }, [open, loading, reReadPending, isSettledForActed, matchedActed, matchedRefusals])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = focusTargetRef.current
     if (target === 'none' || loading || reReadPending) return
     if (!isSettledForActed && !isFailedForOpen) return

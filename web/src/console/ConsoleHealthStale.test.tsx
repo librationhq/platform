@@ -2447,6 +2447,84 @@ describe('ConsoleHealth Refresh focus ownership', () => {
   })
 })
 
+describe('StaleTasks acts pressed at the commit that shows an answer, before its passive effects', () => {
+  it('says and focuses the answer to a second Refresh pressed the moment the first answer shows', async () => {
+    const secondAnswer = deferred<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ tasks: [MIXED_TASKS[0]] }))
+      .mockResolvedValueOnce(json({ tasks: [MIXED_TASKS[0]] }))
+      .mockReturnValueOnce(secondAnswer.promise)
+
+    // The Profiler reports inside the commit: the first answer is on the
+    // screen and the button is usable, but no passive effect has run yet.
+    let pressedAgain = false
+    function pressAtCommit() {
+      const button = screen.queryByRole<HTMLButtonElement>('button', { name: 'Refresh' })
+      if (pressedAgain || !button || button.disabled) return
+      if (!screen.queryByText('Stale tasks refreshed.')) return
+      pressedAgain = true
+      button.focus()
+      button.click()
+    }
+    const { container } = render(
+      <Profiler id="stale" onRender={pressAtCommit}>
+        <StaleTasks seat={SEAT} />
+      </Profiler>,
+    )
+    await act(async () => { expandDetails(container) })
+    const refresh = screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' })
+    const status = container.querySelector('details > p[role="status"][tabindex="-1"]') as HTMLElement
+    refresh.focus()
+    await act(async () => { refresh.click() })
+    expect(pressedAgain).toBe(true)
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+    expect(refresh.disabled).toBe(true)
+    expect(status.textContent).toBe('')
+
+    await act(async () => { secondAnswer.resolve(json({ tasks: [MIXED_TASKS[0]] })) })
+    expect(refresh.disabled).toBe(false)
+    expect(status.textContent).toBe('Stale tasks refreshed.')
+    expect(document.activeElement).toBe(status)
+  })
+
+  it('does not show a refusal again after the card is closed the moment that refusal shows', async () => {
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return json({ detail: 'clock already resolved elsewhere' }, 409)
+      gets += 1
+      return json({ tasks: gets === 1 ? [MIXED_TASKS[0]] : [] })
+    })
+
+    let closedOnRefusal = false
+    function closeAtCommit() {
+      if (closedOnRefusal || !screen.queryByText(/No open stale tasks/)) return
+      if (!screen.queryByText('clock already resolved elsewhere')) return
+      closedOnRefusal = true
+      const details = document.querySelector('details') as HTMLDetailsElement
+      details.open = false
+      details.dispatchEvent(new Event('toggle'))
+    }
+    const { container } = render(
+      <Profiler id="stale" onRender={closeAtCommit}>
+        <StaleTasks seat={SEAT} />
+      </Profiler>,
+    )
+    await act(async () => { expandDetails(container) })
+    fireEvent.change(screen.getByRole('textbox', { name: new RegExp(TASK_1) }), {
+      target: { value: 'Answering a clock somebody else has closed.' },
+    })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    const confirm = within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i })
+    await act(async () => { fireEvent.click(confirm) })
+    expect(closedOnRefusal).toBe(true)
+    expect(container.querySelector('button')).toBeNull()
+
+    await act(async () => { expandDetails(container) })
+    expect(screen.getByText(/No open stale tasks/)).toBeTruthy()
+    expect(screen.queryByText('clock already resolved elsewhere')).toBeNull()
+  })
+})
+
 describe('Local Brutal Pre-Attack cures (P1-1..P1-4 & P2-5..P2-7)', () => {
   it('[P1-1] dual StaleTasks mounts emit strictly unique DOM IDs and wired aria/htmlFor refs including confirm/cancel controls', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {

@@ -7,7 +7,7 @@
 // deterministic focus restoration + polite role="status" confirmation).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useLayoutEffect, type ReactNode } from 'react'
+import { Profiler, useLayoutEffect, type ReactNode } from 'react'
 
 import { ConsoleShell } from './ConsoleShell'
 import {
@@ -837,6 +837,37 @@ describe('issue 3096 — SeriousEvent & ThisSeat lifecycle, 403/404/409, timers,
     expect(await screen.findByText('seat-b persisted refusal')).toBeTruthy()
     view4.unmount()
     storeHost.unmount()
+  })
+
+  it('takes focus to the posture heading for a Refresh pressed at the commit that shows the posture, before its passive effects', async () => {
+    const secondRead = deferred<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(INACTIVE_POSTURE))
+      .mockReturnValueOnce(secondRead.promise)
+
+    // The Profiler reports inside the commit, before its passive effects.
+    let pressed = false
+    function pressAtCommit() {
+      const button = screen.queryByRole<HTMLButtonElement>('button', { name: 'Refresh' })
+      if (pressed || !button || button.disabled) return
+      pressed = true
+      button.focus()
+      button.click()
+    }
+    await act(async () => {
+      render(
+        <Profiler id="posture" onRender={pressAtCommit}>
+          <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+        </Profiler>,
+      )
+    })
+    expect(pressed).toBe(true)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText('inactive')).toBeNull()
+
+    await act(async () => { secondRead.resolve(jsonResponse(INACTIVE_POSTURE)) })
+    expect(screen.getByText('inactive')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByText('Serious-event mode').closest('.kv'))
   })
 
   it('surfaces Ruling-140 403 structured detail.message with role="status" on BOTH SeriousEvent GET and ThisSeat GET instead of bare could not read', async () => {

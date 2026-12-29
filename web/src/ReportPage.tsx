@@ -1224,15 +1224,17 @@ export function ReportPage() {
     && (state === 'done' || (state === 'failed' && showPriorReceipt))
   // Her retry's button leaves with its reviewResponseWords.unconfirmed notice while the retry is
   // out; its notice stays, and tells the answer, so it takes her place once.
-  const takeRetry = (target: HTMLElement) => {
-    retried.current = null
+  // A later retry's mark is not this notice's to use up: she may press it
+  // before this notice's own effect has run.
+  const takeRetry = (number: number) => (target: HTMLElement) => {
+    if (retried.current === number) retried.current = null
     return place(target)
   }
   const earlierAppeals = (
     <div aria-live="polite">
       {notices.filter(item => item.attempt.receipt !== shownReceipt).map(item => (
         <AppealOutcomeNotice key={item.attempt.number} item={item}
-                          place={retried.current === item.attempt.number ? takeRetry : undefined}
+                          place={retried.current === item.attempt.number ? takeRetry(item.attempt.number) : undefined}
                           onRetry={() => { appealAgain(item) }} />
       ))}
     </div>
