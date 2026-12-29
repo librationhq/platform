@@ -412,7 +412,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     const box = readBoxRect(button)
     if (!box) return !pointer.measured
     pointer.measured = true
-    const point = at ?? pointer.point
+    const point = at === undefined || at === null ? pointer.point : at
     if (!point || !isPointInRect(point, box)) return false
     // A single move can leave and return. Check its recorded path against
     // the same bounds without measuring the button again for each sample.
@@ -599,7 +599,6 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     // The primary contact is established by down and up. A click after lift
     // can report isPrimary=false. Leave bare assistive activations alone.
     const type = event.pointerType || (event.sourceCapabilities?.firesTouchEvents ? 'touch' : '')
-    if (!type && !event.detail) return false
     const id = event.pointerId
     for (const [kind, press] of presses.current) {
       if (!press.lift || (type ? kind !== type : kind === 'touch')) continue
@@ -609,6 +608,9 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
         // Without an ID, require a nearby point and a short delay from lift.
         const point = readPoint(event)
         if (!press.lift.point || !point || pointMoved(press.lift.point, point, RETARGET_FUZZ_PX)) continue
+        // A legacy mouse click can lack both type and ID. Require a real
+        // location near the mouse or pen lift, never the bare activation default.
+        if (!type && point.x === 0 && point.y === 0) continue
         const elapsed = Date.now() - press.lift.at
         if (elapsed < 0 || elapsed > DEFAULT_COMPAT_CLICK_MS) continue
       }
