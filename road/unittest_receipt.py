@@ -17,7 +17,7 @@ import re
 import signal
 import stat
 import sys
-import time
+from time import monotonic  # by its own name: a test may replace time.monotonic, and what is measured here stays real
 from typing import NamedTuple
 import unittest
 
@@ -260,7 +260,7 @@ def _seconds_per_test(result, unit, stream):
     """Write each outer test's seconds, and the seconds before each class's first test (its set-up, the import, the
     tear-down of the class before). Names only: nothing a test printed is here."""
     start, stop = result.startTest, result.stopTest
-    last, began, current = time.monotonic(), 0.0, None
+    last, began, current = monotonic(), 0.0, None
 
     def write(cls, test, seconds):
         stream.write(json.dumps({"unit": unit, "class": f"{cls.__module__}.{cls.__qualname__}", "test": test,
@@ -269,7 +269,7 @@ def _seconds_per_test(result, unit, stream):
 
     def start_test(test):
         nonlocal began, current
-        began = time.monotonic()
+        began = monotonic()
         if type(test) is not current:
             current = type(test)
             write(current, None, began - last)
@@ -278,7 +278,7 @@ def _seconds_per_test(result, unit, stream):
     def stop_test(test):
         nonlocal last
         stop(test)
-        last = time.monotonic()
+        last = monotonic()
         write(type(test), getattr(test, "_testMethodName", None) or "", last - began)
 
     result.startTest, result.stopTest = start_test, stop_test
@@ -332,7 +332,7 @@ def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
             for name in self._names:
                 if result.shouldStop or (stop_at_red and not result.wasSuccessful()):
                     break
-                started, built = time.monotonic(), _builds()
+                started, built = monotonic(), _builds()
                 tests_before, red_before = result.testsRun, _reds(result)
                 try:
                     with _seconds_per_test(result, name, self._stream):
@@ -348,7 +348,7 @@ def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
                     result._previousTestClass = None
                     result._moduleSetUpFailed = False
                 if not result.shouldStop:
-                    seconds = time.monotonic() - started
+                    seconds = monotonic() - started
                     if starts := _starts(built, _builds(), seconds):
                         self._stream.write(json.dumps({"start": name, "first": starts[0], "again": starts[1]}) + "\n")
                     self._stream.write(

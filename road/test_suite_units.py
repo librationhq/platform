@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from unittest.mock import patch
 
@@ -532,6 +533,35 @@ class Seconds(Tree):
                 self.assertGreaterEqual(before, 0.39); self.assertGreaterEqual(one, 0.19); self.assertLess(two, 0.15)
                 if receipts:
                     self.assertNotIn("FICTIONAL_OUTPUT", said + Path(receipts, "worker-1.jsonl").read_text())
+
+    def test_a_class_that_replaces_the_clock_is_green_and_every_second_is_the_real_one(self):
+        """The class leaves its clock behind, so what is measured after it, in it and around the next module is held as well."""
+        for label, fake in (("a clock that stands at 0", "lambda: 0.0"), ("a mock object", "mock.MagicMock()")):
+            self.put(test_long=f"""
+                import time, unittest
+                from unittest import mock
+                class Slow(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls): time.monotonic = {fake}
+                    def test_one(self): time.sleep(0.2)
+            """, test_plain="import time, unittest\nclass Plain(unittest.TestCase):\n    def test_a(self): time.sleep(0.2)\n")
+            self.weights(test_long=3, test_plain=2, test_other=1)
+            for receipts in (None, os.path.join(self.dir, "receipts " + label)):
+                with self.subTest(label, receipts=bool(receipts)):
+                    began = time.monotonic()
+                    code, said = self.run_job(workers=1, receipts=receipts)
+                    whole = time.monotonic() - began
+                    self.assertEqual(code, 0, said)
+                    self.assertIn(": 3 modules: test_long test_plain test_other\n", said)
+                    self.assertRegex(said, r"(?m)^ROAD-SUITE job=1/1 .* tests=3 .* ok$")
+                    units = {unit: float(s) for unit, s in re.findall(rf"(?m)^{suite.MARK}\t(\S+)\t(\S+)\t1$", said)}
+                    tests = {cls: (float(before), float(own)) for cls, before, own in
+                             re.findall(rf"(?m)^{suite.TEST_MARK}\t\S+\t(\S+)\t(\S+)\ttest_\w+=(\S+)$", said)}
+                    self.assertEqual((set(units), set(tests)), ({"test_long", "test_plain", "test_other"}, {"Slow", "Plain", "Other"}), said)
+                    for seconds in (*units.values(), *(s for pair in tests.values() for s in pair)):
+                        self.assertGreaterEqual(seconds, 0); self.assertLess(seconds, whole + 0.1)
+                    for seconds in (units["test_long"], units["test_plain"], tests["Slow"][1], tests["Plain"][1]):
+                        self.assertGreaterEqual(seconds, 0.19)
 
     def test_a_crash_keeps_the_seconds_of_the_tests_that_ended(self):
         code, said = self.run_job(workers=1, CRASH="test_two")

@@ -892,7 +892,7 @@ class Decide(Tmp):
 
     def test_the_verdict_verb_reads_githubs_needs_and_takes_a_missing_answer_as_needed(self):
         def run(needs, jobs="fast,suite,fixed"):
-            os.environ["NEEDS"] = json.dumps(needs)
+            os.environ["NEEDS"] = json.dumps({j: said for j, said in needs.items() if j in ("tier", *jobs.split(","))})
             self.addCleanup(os.environ.pop, "NEEDS", None)
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 return decide.main(["verdict", "--jobs", jobs])
@@ -909,6 +909,26 @@ class Decide(Tmp):
         os.environ["NEEDS"] = "not json"
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decide.main(["verdict", "--jobs", "fast"]), 2)
+
+    def test_a_result_job_judges_every_job_that_it_waits_for(self):
+        """GitHub gives a job in `needs` the result of each job that its own `needs` line names, and of no other."""
+        for name, job in (("checks.yml", "checks"), ("road.yml", "road")):
+            last = load_workflow(workflow(name))["jobs"][job]
+            args = last["steps"][-1]["run"].removeprefix("python3 road/decide.py ").split()
+            jobs = args[args.index("--jobs") + 1].split(",")
+            self.assertEqual(sorted(last["needs"]), sorted(["tier", *jobs]), f"{name}: `needs` and --jobs name the same jobs")
+            idle = {"tier": {"result": "success", "outputs": {f"run_{j}": "false" for j in jobs}}, **{j: {"result": "skipped", "outputs": {}} for j in jobs}}
+
+            def run(needs):
+                with patch.dict(os.environ, NEEDS=json.dumps(needs)), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()) as said:
+                    return decide.main(args), said.getvalue()
+            self.assertEqual(run(idle), (0, ""), name)
+            for word in ("success", "failure", "cancelled", "skipped"):
+                with self.subTest(file=name, lint=word):
+                    code, said = run({**idle, "lint": {"result": word, "outputs": {}}})
+                    self.assertEqual(code, 2, "a job that this one waits for and does not judge")
+                    self.assertIn("this job waits for lint, and --jobs does not name it", said)
 
     def test_a_job_cut_in_parts_passes_only_with_the_receipt_of_every_part_of_one_deal(self):
         deal, other = "0123456789abcdef", "f" * 16
@@ -7018,6 +7038,23 @@ class Workflows(Tmp):
                          {key: f"${{{{ steps.plan.outputs.{flag} }}}}" for key, flag in flags.items()})
         self.assertEqual({job: (given.get("needs"), given.get("if")) for job, given in jobs.items() if job not in ("tier", "checks")},
                          {job: ("tier", f"needs.tier.outputs.run_{job} == 'true'") for job in ("fast", "suite", "fixed", "web")})
+
+    def test_the_fast_checks_start_from_the_base_the_tier_starts_from(self):
+        """The step of `fast` that finds its base, whole and in its place among the three checkouts, and what is made of its answer."""
+        why = ("the tier and `fast` must compare with the same base, or `fast` leaves modules to a suite that does not run. To change this "
+               "on purpose: give the tier's step `plan` the same BASE, show for a pull request, a merge group and a push that both "
+               "still find one commit, and write the new words here in the same change")
+        jobs = load_workflow(workflow("checks.yml"))["jobs"]
+        plan, fast = next(step for step in jobs["tier"]["steps"] if step.get("id") == "plan"), jobs["fast"]["steps"]
+        self.assertEqual([step for step in fast if step.get("id") == "fast_base"], [{
+            "name": "Resolve the base of the fast checks", "id": "fast_base", "env": {"BASE": plan["env"]["BASE"]},
+            "run": 'if ! git -C history rev-parse --quiet --verify --end-of-options "${BASE}^{commit}" > /dev/null; then\n  BASE=origin/main\nfi\n'
+                   'printf \'sha=\' >> "$GITHUB_OUTPUT"\ngit -C history merge-base "$BASE" HEAD >> "$GITHUB_OUTPUT"\n'}], why)
+        found = "${{ steps.fast_base.outputs.sha }}"
+        self.assertEqual([step.get("id") or (step["with"].get("path"), step["with"].get("ref")) for step in fast
+                          if step.get("id") == "fast_base" or step.get("uses", "").startswith("actions/checkout@")],
+                         [("tree", None), ("history", None), "fast_base", ("base-tests", found)], why)
+        self.assertEqual([step["env"].get("BASE_SHA") for step in fast if step.get("name") == "The fast checks"], [found], why)
 
     def test_no_job_or_step_has_a_key_that_could_hide_how_its_command_ended(self):
         """A step is green when its shell says 0. GitHub's own shell for `run` stops at the first red command; one that is

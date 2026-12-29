@@ -32,7 +32,8 @@ own options (#435).
     decide.py verdict --jobs a,b,c [--parts a]
         a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON). A job named by --parts is cut
         in the parts the tier job listed (its output `<job>_parts`): where the job is needed, that list must be 1 to N
-        and each of the N parts must have left its receipt (road/fast_parts.py) in the job's outputs
+        and each of the N parts must have left its receipt (road/fast_parts.py) in the job's outputs. $NEEDS may hold
+        `tier` and the named jobs only: a job that this one waits for and does not judge is refused
 
 WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flags:
   road.yml, a pull request to main (pull_request_target; no code of the change runs), and with `--for road` a merge
@@ -1066,6 +1067,8 @@ def cmd_verdict(a):
     if not jobs or set(jobs) - {*JOBS, *WITH_FIXED}:
         raise ValueError(f"--jobs names jobs of {JOBS + WITH_FIXED}")
     needs = json.loads(os.environ["NEEDS"])
+    if unjudged := [j for j in needs if j != "tier" and j not in jobs]:
+        raise ValueError(f"this job waits for {', '.join(unjudged)}, and --jobs does not name it: its result would not count")
     outputs = needs.get("tier", {}).get("outputs") or {}
     needed = {j: outputs.get("run_" + j) != "false" for j in jobs}  # anything but a plain `false` is needed
     results = {j: needs.get(j, {}).get("result") for j in jobs}
