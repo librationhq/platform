@@ -1193,7 +1193,10 @@ function FreezeSwitch(
                 if (e.key === 'Enter') e.preventDefault()
                 if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
               }}
-              onKeyUp={(e) => { if (e.key === ' ') stop() }}
+              // Released with Option down, a Mac reports Space as U+00A0.
+              onKeyUp={(e) => {
+                if (e.key === ' ' || e.key === '\u00a0' || e.code === 'Space') stop()
+              }}
               onBlur={stop}
             >
               {/* A43 hold:freeze · A43-RAT 2026-08-15 */}

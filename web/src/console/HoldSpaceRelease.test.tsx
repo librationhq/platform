@@ -1,13 +1,16 @@
 // Letting go of Space ends a hold, also when Option is down and a Mac reports
-// that release as U+00A0. One case for each screen with its own hold button.
+// that release as U+00A0. One case for each screen with its own hold button;
+// CaseRoom's is in CaseRoom.961.test.tsx.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Appeals } from './Appeals'
+import { ConsoleShell, FREEZE_HOLD_MS } from './ConsoleShell'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
 import { HOLD_MS, Holds } from './Holds'
+import { Quarantine } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
 import { SeriousEvent } from './SeriousEvent'
 
@@ -26,7 +29,9 @@ type Screen = {
   name: string
   view: ReactElement
   read: unknown
+  reads?: Record<string, unknown>
   hold: RegExp
+  ms?: number
   arm: () => Promise<unknown>
 }
 
@@ -115,6 +120,37 @@ const SCREENS: Screen[] = [
     hold: /Hold to close the last inch/,
     arm: () => typeReason(),
   },
+  {
+    name: 'Quarantine',
+    view: <Quarantine seat={SEAT} />,
+    read: {
+      quarantined: [{
+        quarantine_id: ID, reason: 'undrainable intake_overflow row: ValueError',
+        quarantined_at: AT, source: 'spine.intake_overflow', readmittable: true,
+        claimed_channel: 'member_sms', claimed_tier: 'unverified', claimed_lane: 'normal',
+      }],
+    },
+    hold: /Hold to put it back/,
+    arm: () => typeReason(),
+  },
+  {
+    name: 'ConsoleShell',
+    view: <ConsoleShell />,
+    read: {},
+    reads: {
+      '/api/console/session/whoami': { ...SEAT, operator_id: ID, tenant_id: CARD, seat: 'dean' },
+      '/api/console/send-posture': {
+        sends_open: true, frozen_for_campus: false,
+        thrown_by: null, reason: null, at: null, campus_episode: null,
+      },
+    },
+    hold: /Hold to stop every send/,
+    ms: FREEZE_HOLD_MS,
+    arm: async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Lift the cover' }))
+      await typeReason(/^Why this campus stops/)
+    },
+  },
 ]
 
 afterEach(() => {
@@ -124,26 +160,28 @@ afterEach(() => {
 })
 
 describe('a Space hold let go with Option down', () => {
-  it.each(SCREENS)('sends nothing on $name, and a full hold still sends', async ({ view, read, hold, arm }) => {
-    const wire = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
-      init?.method === 'POST' ? json({ detail: 'refused' }, 409) : json(read))
+  it.each(SCREENS)('sends nothing on $name, and a full hold still sends', async ({ view, read, reads, hold, ms = HOLD_MS, arm }) => {
+    const wire = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) =>
+      init?.method === 'POST' ? json({ detail: 'refused' }, 409) : json(reads?.[String(url)] ?? read))
     const posts = () => wire.mock.calls.filter(([, init]) => init?.method === 'POST').length
-    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    const wait = (time: number) => act(async () => { await vi.advanceTimersByTimeAsync(time) })
 
     render(<main className="console">{view}</main>)
     await arm()
     const button = await screen.findByText(hold, { selector: '.signhold' })
 
     vi.useFakeTimers()
-    fireEvent.keyDown(button, { key: ' ', code: 'Space' })
-    await wait(400)
-    fireEvent.keyDown(button, { key: 'Alt', code: 'AltLeft', altKey: true })
-    fireEvent.keyUp(button, { key: '\u00a0', code: 'Space', altKey: true })
-    await wait(HOLD_MS)
-    expect(posts()).toBe(0)
+    for (const code of ['Space', '']) {
+      fireEvent.keyDown(button, { key: ' ', code: 'Space' })
+      await wait(400)
+      fireEvent.keyDown(button, { key: 'Alt', code: 'AltLeft', altKey: true })
+      fireEvent.keyUp(button, { key: '\u00a0', code, altKey: true })
+      await wait(ms)
+      expect(posts()).toBe(0)
+    }
 
     fireEvent.keyDown(button, { key: ' ', code: 'Space' })
-    await wait(HOLD_MS)
+    await wait(ms)
     expect(posts()).toBe(1)
   })
 })
