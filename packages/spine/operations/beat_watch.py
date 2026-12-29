@@ -1243,7 +1243,8 @@ def main(argv=None):
         else:
             journal = Journal(config, readonly=True)
             try:
-                print(canonical(journal.export()))
+                # Not `canonical`, whose cap is for one socket message: a history grows. Each row was checked when read.
+                print(json.dumps(journal.export(), sort_keys=True, separators=(',', ':'), allow_nan=False))
             finally:
                 journal.close()
         return 0
