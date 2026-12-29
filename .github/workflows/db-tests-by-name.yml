@@ -55,7 +55,8 @@ jobs:
         working-directory: web
       - name: Pull the test database's image
         run: docker pull "$(python3 road/suite.py image --tree .)"
-      # a name is a module, a class or a method called test...: anything else could load, and exit 0, with no test run
+      # Every name must run a test of its own: `python3 -m unittest` is green when one name of several has none, and
+      # calls whatever a name points at. Only the last line answers 42, so a test that ends the process is not green.
       - name: The named tests
         env:
           TESTS: ${{ inputs.tests }}
@@ -65,4 +66,25 @@ jobs:
           for name in "${names[@]}"; do
             [[ "$name" =~ ^test[A-Za-z0-9_]*(\.[A-Za-z0-9_]+(\.test[A-Za-z0-9_]*)?)?$ ]] || { printf 'not a test name: %q\n' "$name"; exit 2; }
           done
-          python3 -m unittest -v "${names[@]/#/packages.spine.tests.}"
+          code=0
+          python3 -c '
+          import importlib, sys, unittest
+          loader, runner, good = unittest.TestLoader(), unittest.TextTestRunner(verbosity=2), True
+          for name in sys.argv[1:]:
+              module, case, method = (name.split(".") + ["", ""])[:3]
+              found = importlib.import_module("packages.spine.tests." + module)
+              if not case:
+                  tests = loader.loadTestsFromModule(found)
+              else:
+                  found = getattr(found, case, None)
+                  if not (isinstance(found, type) and issubclass(found, unittest.TestCase)):
+                      sys.exit(name + ": no such test class")
+                  tests = unittest.TestSuite(found(t) for t in loader.getTestCaseNames(found) if method in ("", t))
+              print("==", name, file=sys.stderr)
+              result = runner.run(tests)
+              if not result.wasSuccessful() or result.testsRun <= len(result.skipped):
+                  print("== NOT GREEN, or no test ran:", name, file=sys.stderr)
+                  good = False
+          sys.exit(42 if good else 1)
+          ' "${names[@]}" || code=$?
+          [ "$code" = 42 ]
