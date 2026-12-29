@@ -2348,6 +2348,7 @@ def tripwire_hit(content_text: str) -> bool:
             _PATTERN, folded, dropped, has_shy, has_dash, shy_windows=windows
         )
         or next(_threats_from_dropped(dropped), None) is not None
+        or next(_threats_now(folded), None) is not None
         or (has_shy and _threats_with_shy(folded, shy_windows=windows))
     )
 
@@ -2414,6 +2415,7 @@ def spanish_entry_hit(content_text: str) -> bool:
     return (
         _lexicon_match_folded(_SPANISH_PATTERN, folded, dropped, has_shy, has_dash)
         or any(lang == "es" for _c, _a, lang in _threats_from_dropped(dropped))
+        or any(lang == "es" for _c, _a, lang in _threats_now(folded))
         or (has_shy and _threats_with_shy(folded, lang_filter="es"))
     )
 
@@ -2695,7 +2697,10 @@ _THREAT_PARTICIPLE_ENDINGS_ES = ("ado", "ada", "ados", "adas", "ido", "ida",
 #: "I'm shot", "estoy baleada". Nothing may stand between them ("we're ok
 #: nobody got shot"), and "we", "hurt", "hit", "herida" and "be" are left out
 #: on purpose (the note on v1.21 at the head of this file). A head of the last
-#: list says that it is not so.
+#: list says that it is not so. Its first word only ever lets a text go, so it
+#: is compared as written, like a barrier word (#2851): "nowww estoy baleado"
+#: and a screamed "nooo estoy baleado" are held. `_threats_now` alone reads
+#: these five lists.
 _THREAT_NOW_HEADS_EN = ("i m", "im", "i am")
 _THREAT_NOW_FORMS_EN = ("shot", "stabbed")
 _THREAT_NOW_HEADS_ES = ("estoy",)
@@ -2799,9 +2804,6 @@ _THREAT_PUNCT = frozenset(_fold("".join(_THREAT_BARRIER_PUNCT)))
 _THREAT_STOP = {"es": frozenset(_THREAT_BARRIER_WORDS_ES),
                 "en": frozenset(_THREAT_BARRIER_WORDS_EN)}
 _THREAT_ES_PASSIVE = [tuple(h.split(" ")) for h in _THREAT_PASSIVE_HEADS_ES]
-_RULE_NOW_EN, _RULE_NOW_ES, _RULE_NOW_NOT_ES = (
-    tuple(tuple(h.split(" ")) for h in heads) for heads in (
-        _THREAT_NOW_HEADS_EN, _THREAT_NOW_HEADS_ES, _THREAT_NOW_NOT_ES))
 # Fast O(1) prefix/set guards for `_threats_from_dropped`: every threat word is
 # pure ASCII lowercase `[a-z]` (all Spanish act base forms have length >= 2), so
 # non-ASCII or non-matching-prefix tokens skip regex evaluation entirely (#3212).
@@ -2879,7 +2881,9 @@ _THREAT_DOUBLE_BY_SKELETON, _THREAT_DOUBLE_ES_PREFIX_BY_P2 = (
 
 def _build_threat_shy_tables():
     """Derive soft-hyphen segmentation words, act-skeleton prefilters, and
-    sender/passive cue regexes directly from the declared threat lists (#3720)."""
+    sender/passive cue regexes directly from the declared threat lists (#3720).
+    Every list `_threats_from_dropped` reads belongs here. The `_THREAT_NOW_*`
+    lists do not: `_threats_now` reads soft hyphens itself."""
     en_words: set[str] = set()
     en_words.update(_THREAT_EN_FORMS)
     en_words.update(_THREAT_EN_HEADS)
@@ -3262,15 +3266,6 @@ def _threats_from_dropped(dropped: str):
             en_memo[i] = found
         return en_memo[i]
 
-    def right_after(i, heads):
-        """Whether one of `heads` ends right before word i, no punctuation
-        inside it or behind it."""
-        return any(
-            i >= len(head) and not any(barrier[i - len(head) + 1:i + 1])
-            and all(among(i - len(head) + k, (part,))
-                    for k, part in enumerate(head))
-            for head in heads)
-
     # E1's reading: whether a person word stands earlier in word i's clause
     person_before, seen = [], False
     en_stops = _THREAT_STOP["en"]
@@ -3298,11 +3293,6 @@ def _threats_from_dropped(dropped: str):
                 yield ("forwarded_before", act, "es")
             if attached(base, tail, _THREAT_FORWARDED_ES):
                 yield ("forwarded_attached", act, "es")
-            if (act in _THREAT_NOW_ACTS_ES
-                    and base.endswith(_THREAT_PARTICIPLE_ENDINGS_ES)
-                    and right_after(i, _RULE_NOW_ES)
-                    and not right_after(i, _RULE_NOW_NOT_ES)):
-                yield ("passive", act, "es")
         if any(v in _RULE_ES_PASSIVE_FIRST for v in vs):
             for head in _THREAT_ES_PASSIVE:
                 if i + len(head) <= n and all(
@@ -3326,8 +3316,6 @@ def _threats_from_dropped(dropped: str):
                 yield ("sender_after", act, "en")
             if any(among(j, _RULE_FORWARDED_EN) for j in after):
                 yield ("forwarded_after", act, "en")
-            if form in _THREAT_NOW_FORMS_EN and right_after(i, _RULE_NOW_EN):
-                yield ("passive", act, "en")
         if any(v in _RULE_PASSIVE_BE_EN for v in vs) and any(
                 among(j, _RULE_PASSIVE_SUBJECTS_EN)
                 for j in span(i, -1, 3, "en")):
@@ -3339,10 +3327,144 @@ def _threats_from_dropped(dropped: str):
                     break
 
 
+class _NowWords:
+    """Some words with what each stands for, and how far a piece of text may
+    still become one of them: that bounds every walk of `_threats_now`."""
+
+    def __init__(self, words: dict[str, str]) -> None:
+        self.words = words
+        self.skeletons = frozenset(
+            _LEXICON_ANY_RUN.sub(r"\1", w) for w in words)
+        self.beginnings = frozenset(
+            s[:k] for s in self.skeletons for k in range(1, len(s) + 1))
+
+    def read(self, piece: str) -> tuple[str | None, bool]:
+        """What `piece` stands for, and whether a longer piece may be one of
+        the words: `_stretched` reads nothing into a piece but its own
+        letters, less one run at the end."""
+        s = _LEXICON_ANY_RUN.sub(r"\1", piece)
+        if s not in self.beginnings and s[:-1] not in self.skeletons:
+            return None, False
+        return next((self.words[v] for v in _stretched(piece)
+                     if v in self.words), None), True
+
+
+def _build_now_tables():
+    """What `_threats_now` reads, from the five `_THREAT_NOW_*` lists: each
+    head as (language, its words and then the acts, the words that deny it),
+    the first letters of the heads, and the acts' skeletons."""
+    en = {_fold(f): _THREAT_EN_FORMS[_fold(f)] for f in _THREAT_NOW_FORMS_EN}
+    es = {f: act for act in _THREAT_NOW_ACTS_ES for f in _forms_es(act)
+          if f.endswith(_THREAT_PARTICIPLE_ENDINGS_ES)}
+    ends = ("",) + _THREAT_ENCLITICS_ES
+    acts = {"en": _NowWords(en), "es": _NowWords(
+        {f + a + b: act for f, act in es.items() for a in ends for b in ends})}
+    heads = [(lang, head.split(" "))
+             for lang, listed in (("en", _THREAT_NOW_HEADS_EN),
+                                  ("es", _THREAT_NOW_HEADS_ES))
+             for head in listed]
+    of = {w: _NowWords({w: w}) for _lang, head in heads for w in head}
+    denials = [denial.split(" ") for denial in _THREAT_NOW_NOT_ES]
+    return (
+        tuple((lang, tuple(of[w] for w in head) + (acts[lang],),
+               frozenset(d[0] for d in denials if d[1:] == head))
+              for lang, head in heads),
+        frozenset(head[0][0] for _lang, head in heads),
+        tuple(sorted({_LEXICON_ANY_RUN.sub(r"\1", f) for f in [*en, *es]})),
+    )
+
+
+_RULE_NOW, _RULE_NOW_FIRST, _RULE_NOW_ACT_SKELS = _build_now_tables()
+
+
+def _threats_now(folded: str):
+    """v1.21's clause, the sender shot or stabbed now: each ("passive", act,
+    language) of it in already folded text, lazily, with U+00AD and without.
+
+    A soft hyphen is read both ways, as nothing and as a gap, and one reading
+    that gives the clause is enough: "I'm\u00adshot", "es\u00adtoy baleada".
+    A denial counts only when it stands apart: the letters before the head,
+    back to a gap that is more than soft hyphens, are "no" or "ni" and nothing
+    else. A "no" glued to letters before it may be the end of a word
+    ("her\u00adma\u00adno\u00adestoy\u00adbaleado"), so that text is held.
+
+    It has no part in `_threats_with_shy` on purpose. That reading cuts a run
+    into the words of one table, within budgets, and skips a piece whose key
+    it has seen. With "am", "m", "no" and "ni" in the table it lets go of
+    what it holds today ("he\u00adstabbed\u00adNo\u00adah and me" is then
+    read "no ah"); without them "i am" and "i a" have one key, and a cry among
+    many a harmless "i a\u00adshot" is skipped as one of them. Here nothing
+    around a cry can hide it but its own denial, and each walk ends with the
+    letters of one head and one act, so the work grows with the text and no
+    faster. What it remembers lives and dies with the one call."""
+    text = _drop_format_keep_shy(folded)
+    squeezed = _LEXICON_ASCII_ANY_RUN.sub(r"\1", text.replace("\u00ad", ""))
+    if not any(act in squeezed for act in _RULE_NOW_ACT_SKELS):
+        return
+    # `soft[i]`: soft hyphens and nothing else stand before part i;
+    # `barrier[i]`: punctuation does.
+    parts, soft, barrier, last = [], [], [], 0
+    for m in _SHY_WORD_TOKEN.finditer(text):
+        pieces = [p for p in m.group().split("\u00ad") if p]
+        if not pieces:
+            continue
+        pieces = _collapse_shy_parts(pieces)[0]
+        parts += pieces
+        soft += [False] + [True] * (len(pieces) - 1)
+        barrier.append(not _THREAT_PUNCT.isdisjoint(text[last:m.start()]))
+        barrier += [False] * (len(pieces) - 1)
+        last = m.end()
+    n = len(parts)
+    known: dict[tuple, tuple] = {}
+
+    def ends(i, table):
+        """(the part after it, what it stands for) for each word of `table`
+        that begins with part i."""
+        out, piece = [], ""
+        while i < n:
+            piece += parts[i]
+            i += 1
+            look = known.get((table, piece))
+            if look is None:
+                look = known[table, piece] = table.read(piece)
+            if look[0] is not None:
+                out.append((i, look[0]))
+            if not look[1] or i == n or not soft[i]:
+                break
+        return out
+
+    def denied(i, denials):
+        if not denials or i == 0 or barrier[i]:
+            return False
+        word, longest = "", max(map(len, denials))
+        while len(word) <= longest:
+            i -= 1
+            word = parts[i] + word
+            if not soft[i]:
+                return word in denials
+        return False
+
+    for i in range(n):
+        if parts[i][0] not in _RULE_NOW_FIRST:
+            continue
+        for lang, tables, denials in _RULE_NOW:
+            reach = ends(i, tables[0])
+            for table in tables[1:]:
+                if not reach:
+                    break
+                reach = [end for j, _word in reach if j < n and not barrier[j]
+                         for end in ends(j, table)]
+            if reach and not denied(i, denials):
+                yield ("passive", reach[0][1], lang)
+                break
+
+
 def _threats(content_text: str):
     """Each (clause, act, language) of the rule in `content_text`, lazily.
     Every cache it keeps lives and dies with the one call."""
-    yield from _threats_from_dropped(_drop_format(_fold(content_text)))
+    folded = _fold(content_text)
+    yield from _threats_from_dropped(_drop_format(folded))
+    yield from _threats_now(folded)
 
 
 def threat_reasons(content_text: str) -> tuple:
