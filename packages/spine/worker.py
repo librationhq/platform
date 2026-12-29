@@ -323,7 +323,7 @@ from packages.spine.store.anchor import (_validate_ca_pem, checkpoint_card,
                                          verify_token)
 from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import _canonical, assert_session_tenant
 from packages.spine.triage.handoff import sweep
 from packages.spine.triage.operator_commands import (
     expire as expire_operator_commands)
@@ -331,10 +331,10 @@ from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
-from packages.spine.understand.pipeline import (
-    BUDGETS, HALF_READ, conclude_half_read)
+from packages.spine.understand.pipeline import BUDGETS
 from packages.spine.understand.prompts import (
     graph_release_in_force, prompts_for as ratified_prompts)
+from packages.spine.understand.pipeline import HALF_READ, conclude_half_read
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
                                               UnpricedPair, build_call,
                                               price_in_force, route_in_force)
@@ -904,7 +904,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                              "error": f"{type(exc).__name__}: {exc}"})
             # Landed already, and its conclusion failed as well? The next
             # beat asks (#3981).
-            _SEEN.setdefault(tenant_id, []).append(card_id)
+            _remember(tenant_id, [
+                card_id, *_SEEN.get(_canonical(tenant_id), [])])
     report = {"understood": understood, "recovered": recovered, "drafted": drafted,
               "to_a_human": to_a_human, "failures": failures}
     if suspended_mode_id is not None:
@@ -925,6 +926,13 @@ _ROUND: dict[str, str] = {}
 _SEEN: dict[str, list[str]] = {}
 
 
+def _remember(tenant_id: str, cards: list[str]) -> None:
+    """Keep `cards` in `_SEEN`: each once, and the first as many as two looks
+    can find. A card that falls out is found again by the round."""
+    _SEEN[_canonical(tenant_id)] = list(
+        dict.fromkeys(cards))[:2 * CARDS_LOOKED_AT]
+
+
 def _half_read_cards(conn, *, tenant_id: str) -> list[str]:
     """The half-read cards this beat can see (`pipeline.HALF_READ`).
 
@@ -941,7 +949,11 @@ def _half_read_cards(conn, *, tenant_id: str) -> list[str]:
 
     The cards in triage are not listed: no index knows a card's `base`, and
     nearly all of them have their conclusion."""
-    with conn.cursor() as cur:
+    tenant_id = _canonical(tenant_id)
+    # Where a read opens a transaction by itself, it is closed again here.
+    tx = (conn.transaction() if getattr(conn, "autocommit", True) is False
+          else nullcontext())
+    with tx, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT s.card_id FROM ((SELECT card_id FROM spine.event_staging "
@@ -963,9 +975,10 @@ def _half_read_cards(conn, *, tenant_id: str) -> list[str]:
         looked_at = [(str(card), half) for card, half in cur.fetchall()]
     _ROUND[tenant_id] = (looked_at[-1][0] if len(looked_at) == CARDS_LOOKED_AT
                          else str(uuid.UUID(int=0)))
-    _SEEN[tenant_id] = list(dict.fromkeys(
+    found = list(dict.fromkeys(
         [*seen, *(card for card, half in looked_at if half)]))
-    return _SEEN[tenant_id]
+    _remember(tenant_id, found)
+    return found
 
 
 def _conclude_half_read(conn, *, tenant_id: str, out: dict) -> None:

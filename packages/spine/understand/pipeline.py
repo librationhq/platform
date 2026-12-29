@@ -1248,8 +1248,8 @@ def _gated(claims: dict) -> bool:
                 and u1.campus_relevant)
 
 
-class PassRunning(ValueError):
-    """Another pass holds this card's lease."""
+class PassRunning(Exception):
+    """The cause of `_card_lease`'s refusal when another pass holds the lease."""
 
 
 @contextlib.contextmanager
@@ -1344,6 +1344,8 @@ def _card_lease(conn, tenant_id: str, card_id: str):
     # under v1.20 taking it green by deleting it would have been a
     # campaign P0. **Neither leg implies the other**, so both are asserted
     # and each is named in the message it raises.
+    # One spelling: PostgreSQL reads a UUID in capitals as the same card.
+    tenant_id, card_id = map(_canonical_tenant_id, (tenant_id, card_id))
     busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
     if not conn.autocommit or busy:
         raise ValueError(
@@ -1359,11 +1361,11 @@ def _card_lease(conn, tenant_id: str, card_id: str):
         cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
                     (key,))
         if not cur.fetchone()[0]:
-            raise PassRunning(
+            raise ValueError(
                 f"an understand pass is already running on card {card_id!r} "
                 "— §5.3's create LEASE is one writer per card, ever; a "
                 "second concurrent pass would seal a second outcome into a "
-                "store that cannot repair it")
+                "store that cannot repair it") from PassRunning()
     try:
         yield
     finally:
@@ -1683,29 +1685,36 @@ def conclude_half_read(conn, *, tenant_id: str, card_id: str) -> bool:
                 return False
             # What the steps that did answer left on record, for one fact: a
             # question drafted for a person who may be in danger is the
-            # responder's, and never goes back.
+            # responder's, and never goes back. A run only ever adds to either
+            # half, so what an earlier pass left stands. An `output` may have
+            # any form (the database picks the fields), and a U6 answer whose
+            # words were erased or never kept counts as a question.
             cur.execute(
-                "SELECT a.step, a.output, EXISTS (SELECT 1 FROM "
+                "SELECT a.step, a.output->>'emergency_like' = 'true', "
+                "a.output->>'urgency', COALESCE((SELECT "
+                "COALESCE(p.prose->>'drafted_question', '') <> '' FROM "
                 "spine.ai_prose p WHERE p.tenant_id = a.tenant_id "
-                "AND p.run_id = a.run_id "
-                "AND p.prose->>'drafted_question' <> '') "
+                "AND p.run_id = a.run_id AND p.prose ? 'drafted_question'), "
+                "a.output->'_prose_withheld' ? 'drafted_question') "
                 "FROM spine.ai_runs a WHERE a.tenant_id = %s "
-                "AND a.card_id = %s ORDER BY a.created_at",
-                (tenant_id, card_id))
-            claims, asks = {}, False
-            for step, said, drafted in cur.fetchall():
-                claims[step] = SimpleNamespace(**said)
-                asks = drafted if step == "u6" else asks
+                "AND a.card_id = %s", (tenant_id, card_id))
+            asks = danger = False
+            for step, emergency, urgency, drafted in cur.fetchall():
+                asks = asks or bool(drafted)
+                danger = danger or _may_be_in_danger({step: SimpleNamespace(
+                    emergency_like=emergency, urgency=urgency)})
             _seal_pipeline(
                 conn, tenant_id, card_id, "understand.pipeline_degraded",
                 [], [], gated=False, route="triage_review", landed=True,
-                clarify_responder_only=asks and _may_be_in_danger(claims),
+                clarify_responder_only=asks and danger,
                 has_drafted_question=asks,
                 # In the place of an exception's type: there was none to catch.
                 build_failed="ReadingNotConcluded")
             return True
-    except PassRunning:
-        return False
+    except ValueError as refused:
+        if isinstance(refused.__cause__, PassRunning):
+            return False
+        raise
 
 
 def _land_the_card(conn, tenant_id, card_id, deadline_s: float) -> None:

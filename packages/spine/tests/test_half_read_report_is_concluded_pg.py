@@ -12,6 +12,8 @@ model call, with no `except` and no `finally` run. Everything else is asked of
 for a length of time: each story waits for a row or for an event. Fictional
 data only.
 """
+import contextlib
+import itertools
 import json
 import os
 import subprocess
@@ -25,16 +27,20 @@ from unittest import mock
 
 import psycopg
 from psycopg.conninfo import make_conninfo
+from psycopg.pq import TransactionStatus
 
 from packages.spine import worker
 from packages.spine.intake import damper
 from packages.spine.notify import serious_event as se
+from packages.spine.store.envelope import shred_envelope
 from packages.spine.store.fold import fold_staging
 from packages.spine.tests import db_util
 from packages.spine.tests import test_living_loop as loop
+from packages.spine.tenancy import TenancyContextError
 from packages.spine.triage.ratify import dispose_not_campus, ratify
 from packages.spine.understand import pipeline
 from packages.spine.understand.contracts import Abstained
+from packages.spine.understand.runs import record_step
 
 T1, NOW, SEAT = loop.T1, loop.NOW, loop.SEAT
 APP_DSN = make_conninfo(db_util.DSN, options="-c role=spine_app")
@@ -46,6 +52,11 @@ _SLOW = {"card_landing_seconds": 0.5, "first_progress_seconds": 900,
          "hard_timeout_seconds": 900}
 _LANDED = ("EXISTS (SELECT 1 FROM spine.event_staging s WHERE s.card_id = "
            "c.card_id AND s.literal = 'understand.card_landed')")
+_ASKED = (" AND (SELECT count(*) FROM spine.ai_runs a WHERE "
+          "a.card_id = c.card_id AND a.step = 'u6') = ")
+QUESTION = {"drafted_question": "Which door did you try?"}
+#: What the step answers that sees the danger.
+DANGER = {"u1": {"emergency_like": True}, "u4": {"urgency": "urgent"}}
 #: How a worker ends: in the model call of this step, once this is true of the
 #: card it reads, and what the steps before it had answered.
 ENDINGS = {
@@ -53,10 +64,22 @@ ENDINGS = {
     "refused": ("u3", "c.base = 'triage_review' AND NOT " + _LANDED,
                 {"u2": Abstained(cause="refusal")}),
     "in danger, with a question": (
-        "u7", _LANDED + " AND EXISTS (SELECT 1 FROM spine.ai_runs a WHERE "
-        "a.card_id = c.card_id AND a.step = 'u6')",
+        "u7", _LANDED + _ASKED + "1",
+        {"u1": {"emergency_like": True}, "u6": QUESTION}),
+    # two workers, one after the other, over the same report
+    "first: in danger, with a question": (
+        "u7", "c.base = 'understanding'" + _ASKED + "1",
+        {"u1": {"emergency_like": True}, "u6": QUESTION}),
+    "second: in danger, and no answer to the question's step": (
+        "u7", _LANDED + _ASKED + "2",
         {"u1": {"emergency_like": True},
-         "u6": {"drafted_question": "Which door did you try?"}}),
+         "u6": Abstained(cause="transport_error")}),
+    "first: urgent, with a question": (
+        "u7", "c.base = 'understanding'" + _ASKED + "1",
+        {"u4": {"urgency": "critical"}, "u6": QUESTION}),
+    "second: with a question, and no answer about the urgency": (
+        "u7", _LANDED + _ASKED + "2",
+        {"u4": Abstained(cause="hard_timeout"), "u6": QUESTION}),
 }
 
 
@@ -105,8 +128,8 @@ def the_worker_that_ends(how):
                         "WHERE c.card_id = %s", (asked[0],)).fetchone()[0]:
                     time.sleep(.05)
             os._exit(ENDED)
-    slow = {**_SLOW, **({"card_landing_seconds": 900} if how == "refused"
-                        else {})}
+    slow = {**_SLOW, **({} if once.startswith(_LANDED)
+                        else {"card_landing_seconds": 900})}
     with mock.patch.dict(pipeline.BUDGETS, slow):
         worker.beat(worker._connect(APP_DSN, T1), tenant_id=T1, now=NOW,
                     understanding=_mind(answers, asked, call),
@@ -161,14 +184,14 @@ class TheReadingThatNeverEnded(unittest.TestCase):
         self._a_worker_ends(card, how)
         return card
 
-    def _a_worker_ends(self, card, how="landed"):
+    def _a_worker_ends(self, card, how="landed", base="triage_review"):
         ended = subprocess.run(
             [sys.executable, "-c",
              f"import {__name__} as t; t.the_worker_that_ends({how!r})"],
             env={**os.environ}, capture_output=True, text=True, timeout=300)
         self.assertEqual(ended.returncode, ENDED, ended.stderr[-2000:])
         self.assertEqual((self._base(card), self._concluded(card)),
-                         ("triage_review", []))
+                         (base, []))
 
     def _two_left_behind(self, older, newer):
         one = self._left_behind(older)
@@ -458,6 +481,51 @@ class TheReadingThatNeverEnded(unittest.TestCase):
         [(_, said)] = self._concluded(card)
         self.assertIs(said.get("clarify_responder_only"), True, json.dumps(said))
 
+    def test_what_an_earlier_reading_left_is_not_lost(self):
+        """Two workers end over one report, one after the other, each in a beat
+        of its own: the first before the report was in front of staff, the
+        second after. The second got no answer where the first had the question,
+        or the danger. Staff can open that question, so it stays theirs."""
+        for first, second in (
+                ("first: in danger, with a question",
+                 "second: in danger, and no answer to the question's step"),
+                ("first: urgent, with a question",
+                 "second: with a question, and no answer about the urgency")):
+            with self.subTest(second):
+                card = self._report("The door to the stairs does not open.")
+                self._a_worker_ends(card, first, "understanding")
+                self._a_worker_ends(card, second)
+                self.assertEqual(self._sql(
+                    "SELECT c.overlay, r.intake_priority FROM spine.cards c "
+                    "JOIN spine.reports r USING (tenant_id, card_id) "
+                    "WHERE c.card_id = %s", card), [("none", "normal")])
+                self.assertEqual(self._pass()["half_read_concluded"], 1)
+                [(_, said)] = self._concluded(card)
+                self._sign_in()
+                self.assertIn(QUESTION["drafted_question"], self.client.get(
+                    f"/api/console/cards/{card}/evidence").text)
+                self.assertIs(said.get("clarify_responder_only"), True,
+                              json.dumps(said))
+
+    def test_a_reading_that_fails_at_every_beat_is_remembered_once(self):
+        """However its campus is spelled; and beside a full memory it is the
+        one that is kept."""
+        card = self._report("No light in the attic.")
+        full = [str(uuid.uuid4()) for _ in range(5 * worker.CARDS_LOOKED_AT)]
+        with mock.patch.object(worker, "_SEEN", {T1: full}), mock.patch.object(
+                pipeline, "_seal_pipeline",
+                side_effect=psycopg.errors.QueryCanceled("canceling")):
+            for spelling in (T1, T1.replace("-", ""), T1):
+                report = worker._understand(
+                    self.worker, tenant_id=spelling, now=NOW,
+                    understanding=_breaks(_mind()))
+                self.assertEqual([f["card_id"] for f in report["failures"]],
+                                 [card])
+            self.assertEqual(worker._SEEN, {
+                T1: [card, *full][:2 * worker.CARDS_LOOKED_AT]})
+        self._pass(_mind())
+        self.assertEqual(len(self._concluded(card)), 1)
+
     def test_while_people_have_the_loop_and_the_ai_is_off(self):
         card = self._left_behind("No light on the eighth floor.")
         mode = se.activate_serious_event_mode(
@@ -496,6 +564,223 @@ class TheReadingThatNeverEnded(unittest.TestCase):
         self.assertEqual(len(self._concluded(card)), 1)
         for other, in never_read:
             self.assertEqual(self._concluded(other), [], "nobody read it")
+
+
+class WhatIsOnRecord(unittest.TestCase):
+    """The reports here are put on record by hand, with the runs of one reading
+    or two in the form `record_step` gives them. The rule: once any reading left
+    a question for the person who reported, and any reading, or the intake's own
+    sign of distress, says that this person may be in danger, the conclusion
+    says that the question is the responder's."""
+    _sql = TheReadingThatNeverEnded._sql
+    _concluded = TheReadingThatNeverEnded._concluded
+    _worker = TheReadingThatNeverEnded._worker
+    _pass = TheReadingThatNeverEnded._pass
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        self.worker = self._worker()
+        self.enterContext(mock.patch.object(worker, "_SEEN", {}))
+        self.enterContext(mock.patch.object(worker, "_ROUND", {T1: LAST}))
+
+    def _half_read(self, *readings, distress=False, at_once=False,
+                   reporters=("wren@example.edu",)):
+        """`readings`: `{step: the model's answer}` each. `at_once` gives every
+        run of the card the same `created_at`."""
+        card = str(uuid.uuid4())
+        reports = [str(uuid.uuid4()) for _ in reporters]
+        self.conn.execute(
+            "INSERT INTO spine.cards (tenant_id, card_id, base, overlay) VALUES "
+            "(%s, %s, 'triage_review', %s)",
+            (T1, card, "engaged" if distress else "none"))
+        for report, who in zip(reports, reporters):
+            self.conn.execute(
+                "INSERT INTO spine.reports (report_id, tenant_id, card_id, "
+                "source_channel, verification_tier, reporter_ref, content_text, "
+                "provenance, intake_priority) VALUES (%s, %s, %s, 'member_web', "
+                "'unverified', %s, 'the door does not open', '{}', 'normal')",
+                (report, T1, card, who))
+        with self.conn.transaction() if at_once else contextlib.nullcontext():
+            for reading in readings:
+                for step, answer in reading.items():
+                    record_step(
+                        self.conn, tenant_id=T1, card_id=card, step=step,
+                        model_id="stub-model", model_version="v0",
+                        prompt="scripted", response=answer,
+                        input_refs=[f"report:{r}" for r in reports])
+        self.conn.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'understand.card_landed', '{}')",
+            (T1, card))
+        return card
+
+    def _mark(self, card):
+        [(literal, said)] = self._concluded(card)
+        self.assertEqual((literal, said["build_failed"]), (
+            "understand.pipeline_degraded", "ReadingNotConcluded"))
+        self.assertIn(said.get("clarify_responder_only", "absent"),
+                      (True, "absent"))
+        return "clarify_responder_only" in said
+
+    def test_the_mark_is_only_ever_added(self):
+        """Every pair of readings, in both orders, with the runs one after the
+        other or all at the same moment, with the sign of distress or without."""
+        def left(danger=None, asked=None, **answers):
+            say = {step: loop._confident(step) for step in ("u1", "u4", "u6")}
+            for step, more in {**({danger: DANGER[danger]} if danger else {}),
+                               **({"u6": QUESTION} if asked else {})}.items():
+                say[step] = {**say[step], **more}
+            return {**say, **answers}, danger is not None, bool(asked)
+        nothing = Abstained(cause="transport_error")
+        kinds = {
+            "ended before its first answer": ({}, False, False),
+            "no danger, no question": left(),
+            "no danger, a question": left(asked=True),
+            "danger by u1, no question": left("u1"),
+            "danger by u1, a question": left("u1", asked=True),
+            "danger by u4, a question": left("u4", asked=True),
+            "danger by u1, u6 refused": left(
+                "u1", u6=Abstained(cause="refusal")),
+            "no step answered": left(u1=nothing, u4=nothing, u6=nothing),
+        }
+        wrong = []
+        for (one, (first, danger1, asked1)), (two, (then, danger2, asked2)) in (
+                itertools.product(kinds.items(), repeat=2)):
+            for distress, at_once in itertools.product((False, True), repeat=2):
+                card = self._half_read(first, then, distress=distress,
+                                       at_once=at_once)
+                self.assertTrue(pipeline.conclude_half_read(
+                    self.worker, tenant_id=T1, card_id=card))
+                rule = (asked1 or asked2) and (danger1 or danger2 or distress)
+                if self._mark(card) is not rule:
+                    wrong.append((one, two, f"{distress=}", f"{at_once=}", rule))
+        self.assertEqual(wrong, [], f"{len(wrong)} of {4 * len(kinds) ** 2}")
+
+    def test_a_question_whose_words_are_gone_still_counts(self):
+        """The person who reported erased their words, or the report is of two
+        people and the question was never kept: nobody can look any more
+        whether there was one, and the reading itself would have said so."""
+        danger = {"u1": {**loop._confident("u1"), "emergency_like": True},
+                  "u6": {**loop._confident("u6"), **QUESTION}}
+        calm = {**danger, "u1": loop._confident("u1")}
+        for reading, rule in ((danger, True), (calm, False)):
+            erased = self._half_read(reading)
+            [(key,)] = self._sql("SELECT dek_id::text FROM spine.dek_registry "
+                                 "WHERE card_id = %s", erased)
+            shred_envelope(self.conn, tenant_id=T1, dek_id=key)
+            two = self._half_read(reading, reporters=(
+                "wren@example.edu", "tam@example.edu"))
+            self.assertEqual(self._sql(
+                "SELECT card_id::text, prose FROM spine.ai_prose WHERE "
+                "card_id = ANY(%s::uuid[]) AND prose <> '{}'", [erased, two]),
+                [])
+            for card in (erased, two):
+                self.assertTrue(pipeline.conclude_half_read(
+                    self.worker, tenant_id=T1, card_id=card))
+                self.assertIs(self._mark(card), rule)
+
+    def test_an_output_that_nobody_can_read(self):
+        """The database asks no form of `ai_runs.output`, and such a row can
+        never be corrected. Every report has its conclusion in one beat, and a
+        danger that another reading saw still counts."""
+        cards = []
+        for danger in (True, False):
+            for odd in ("null", "[]", '["emergency_like"]', '"critical"', "42",
+                        "true", "{}", '{"emergency_like": null, "urgency": 4}',
+                        '{"urgency": ["critical"], "self": 1}',
+                        '{"_prose_withheld": 7, "urgency": {"critical": 1}}',
+                        "1" + 5000 * "0"):
+                card = self._half_read({
+                    "u1": {**loop._confident("u1"), "emergency_like": danger},
+                    "u6": {**loop._confident("u6"), **QUESTION}})
+                for step in ("u1", "u4", "u6"):
+                    self.conn.execute(
+                        "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                        "model_id, model_version, prompt_hash, input_refs, "
+                        "output) VALUES (%s, %s, %s, 'stub-model', 'v0', "
+                        "'\\x01', '[]', %s)", (T1, card, step, odd))
+                cards.append((card, odd[:40], danger))
+        out = self._pass()
+        self.assertEqual(out["errors"], {})
+        for card, odd, danger in cards:
+            with self.subTest(odd, danger=danger):
+                self.assertIs(self._mark(card), danger)
+
+    def test_one_spelling_of_a_campus_and_a_card(self):
+        """PostgreSQL reads a UUID in capitals or without its hyphens as the
+        same one. So do the lease and what a worker remembers of a campus."""
+        card, other = self._half_read({}), self._worker()
+        spellings = [(T1.replace("-", ""), card), (T1, card.upper()),
+                     (T1.upper(), "{" + card + "}")]
+        for held, asked in [((T1, card), s) for s in spellings] + [
+                (s, (T1, card)) for s in spellings]:
+            with self.subTest(held=held, asked=asked), pipeline._card_lease(
+                    self.worker, *held):
+                self.assertFalse(pipeline.conclude_half_read(
+                    other, tenant_id=asked[0], card_id=asked[1]))
+        self.assertEqual(self._concluded(card), [])
+        for tenant, _ in spellings:
+            self.assertIn(card, worker._half_read_cards(
+                self.worker, tenant_id=tenant))
+        self.assertEqual((list(worker._SEEN), list(worker._ROUND)), ([T1], [T1]))
+
+    def test_no_transaction_stays_open(self):
+        """On a connection that opens one by itself, with half-read cards or
+        without, and when the look refuses. The lease is refused there, and that
+        is an error, not a reading that still runs."""
+        self.worker.autocommit = False
+        for _ in range(2):
+            worker._half_read_cards(self.worker, tenant_id=T1)
+            self.assertEqual(self.worker.info.transaction_status,
+                             TransactionStatus.IDLE)
+            card = self._half_read({})
+        with self.assertRaisesRegex(ValueError, "AUTOCOMMIT"):
+            pipeline.conclude_half_read(self.worker, tenant_id=T1, card_id=card)
+        with self.assertRaises(TenancyContextError):
+            worker._half_read_cards(self.worker, tenant_id=str(uuid.uuid4()))
+        self.assertEqual(self.worker.info.transaction_status,
+                         TransactionStatus.IDLE)
+
+    def test_what_the_memory_drops_the_round_finds(self):
+        """Six reports that cannot be concluded, and a worker that looks at one
+        card a beat. It remembers no more than its two looks can find, no card
+        twice, and still tries every one again and again."""
+        cards = [self._half_read({}) for _ in range(6)]
+        [(all_cards,)] = self._sql("SELECT count(*) FROM spine.cards")
+        tried = []
+
+        def fails(conn, **how):
+            tried.append(how["card_id"])
+            raise psycopg.errors.QueryCanceled("canceling statement")
+        with mock.patch.object(worker, "conclude_half_read", fails), \
+                mock.patch.object(worker, "CARDS_LOOKED_AT", 1):
+            worker._conclude_half_read(self.worker, tenant_id=T1,
+                                       out={"errors": {}})
+            fold_staging(self.conn, tenant_id=T1)
+            for _ in range(2 * (all_cards + 2)):
+                worker._conclude_half_read(self.worker, tenant_id=T1,
+                                           out={"errors": {}})
+                kept = worker._SEEN[T1]
+                self.assertLessEqual(len(kept), 2)
+                self.assertEqual(len(kept), len(set(kept)))
+            self.assertGreaterEqual(min(map(tried.count, cards)), 2)
+            found = worker._half_read_cards(self.worker, tenant_id=T1)
+            before = list(worker._SEEN[T1])
+            found.append("somebody else's")
+            self.assertEqual(worker._SEEN[T1], before)
+        for card in cards:
+            self.assertTrue(pipeline.conclude_half_read(
+                self.worker, tenant_id=T1, card_id=card))
 
 
 class WhatEndsTheStep(unittest.TestCase):
