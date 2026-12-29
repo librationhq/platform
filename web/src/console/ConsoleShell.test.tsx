@@ -821,6 +821,86 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     expect(btn.className).not.toContain('holding')
   }, 20000)
 
+  // A browser menu can take the release of the press, and the hold would then run
+  // to its end. That ends a lift, never a stop. `menu` is what the browser reports.
+  const mouse = { pointerType: 'mouse', button: 0, buttons: 1 }
+  const finger = { ...mouse, pointerType: 'touch' }
+  const pen = { ...mouse, pointerType: 'pen' }
+  const control = { ctrlKey: true }
+  const BOTH = { stop: 1, lift: 1 }
+  const ONLY_THE_STOP = { stop: 1, lift: 0 }
+  it.each([
+    ['a plain press', mouse, null, BOTH],
+    ['the right button', { ...mouse, button: 2, buttons: 2 }, null, ONLY_THE_STOP],
+    ['the right button, whose menu opens', { ...mouse, button: 2, buttons: 2 }, { button: 2 },
+     ONLY_THE_STOP],
+    ['the middle button', { ...mouse, button: 1, buttons: 4 }, null, ONLY_THE_STOP],
+    ['the back button', { ...mouse, button: 3, buttons: 8 }, null, ONLY_THE_STOP],
+    ['the forward button', { ...mouse, button: 4, buttons: 16 }, null, ONLY_THE_STOP],
+    ["a pen's eraser", { ...pen, button: 5, buttons: 32 }, null, ONLY_THE_STOP],
+    ['a press with Control that opens no menu', { ...mouse, ...control }, null, BOTH],
+    ['a control-click whose menu opens', { ...mouse, ...control }, control, ONLY_THE_STOP],
+    ['a control-click with a pen whose menu opens', { ...pen, ...control }, control,
+     ONLY_THE_STOP],
+    ['a press with Control, then the menu key', { ...mouse, ...control },
+     { ...control, key: 'ContextMenu' }, ONLY_THE_STOP],
+    ['a press with Control, then Shift and F10', { ...mouse, ...control },
+     { ...control, key: 'F10', shiftKey: true }, ONLY_THE_STOP],
+    ['a plain press, then a menu opened by the right button', mouse, { button: 2 },
+     ONLY_THE_STOP],
+    ['a finger, through its long-press event', finger, {}, BOTH],
+    ['a finger with Control, through its long-press event', { ...finger, ...control }, control,
+     BOTH],
+    ['a pen, through its long-press event', pen, {}, BOTH],
+    ['Space', { key: ' ' }, null, BOTH],
+    ['Space with Control', { key: ' ', ...control }, null, BOTH],
+    ['Space, then the menu key', { key: ' ' }, { key: 'ContextMenu' }, ONLY_THE_STOP],
+  ])('what a 3000ms hold sends when it begins with %s', async (_name, press, menu, sent) => {
+    for (const face of ['stop', 'lift'] as const) {
+      const { container, calls, unmount } = await withFreeze(
+        face === 'lift' ? { posture: FROZEN_POSTURE, answer: [OPEN_POSTURE, 200] } : {})
+      const btn = uncover(container)
+      fireEvent.change(container.querySelector('.reasonin')!,
+                       { target: { value: 'a burst main in Cadwell Commons' } })
+      vi.useFakeTimers()
+      try {
+        // A press let go early leaves nothing behind for the next one.
+        fireEvent.pointerDown(btn, { pointerId: 1, isPrimary: true, ...mouse })
+        fireEvent.pointerUp(btn, { pointerId: 1, isPrimary: true, ...mouse, buttons: 0 })
+        if ('key' in press) fireEvent.keyDown(btn, press)
+        else fireEvent.pointerDown(btn, { pointerId: 1, isPrimary: true, ...press })
+        if (menu && 'key' in menu) fireEvent.keyDown(btn, menu)
+        if (menu) fireEvent.contextMenu(btn, menu)
+        expect([face, btn.classList.contains('holding')]).toEqual([face, sent[face] === 1])
+        await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
+        expect([face, throws(calls).length]).toEqual([face, sent[face]])
+      } finally {
+        vi.useRealTimers()
+      }
+      unmount()
+    }
+  })
+
+  it('a stop held after a lift goes on when a menu opens', async () => {
+    // One mounted switch serves both directions, so nothing of the lift may stay.
+    const { container, calls } = await withFreeze(
+      { posture: FROZEN_POSTURE, answer: [OPEN_POSTURE, 200] })
+    vi.useFakeTimers()
+    try {
+      for (const sent of ['/freeze/lift', '/freeze']) {
+        const btn = uncover(container)
+        fireEvent.change(container.querySelector('.reasonin')!,
+                         { target: { value: 'a burst main in Cadwell Commons' } })
+        fireEvent.pointerDown(btn, { pointerId: 1, isPrimary: true, ...mouse })
+        if (sent === '/freeze') fireEvent.contextMenu(btn)
+        await act(async () => { await vi.advanceTimersByTimeAsync(FREEZE_HOLD_MS + 200) })
+        expect(throws(calls).at(-1)?.url).toMatch(new RegExp(`${sent}$`))
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('spends the DRAWN 3000ms and marks itself for reduced motion',
      async () => {
     // §7.5's Freeze row: "throw face holds **3000ms**". It is NOT the 900ms

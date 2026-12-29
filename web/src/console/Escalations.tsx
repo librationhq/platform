@@ -567,7 +567,7 @@ function ResolveAct(
           // on the group (never on Confirm) and commits nothing; Confirm or a
           // full 900ms hold commits through the single shared in-flight guard.
           onPointerDown={(ev) => {
-            if (ev.button !== 0) return
+            if (ev.button !== 0 || ev.ctrlKey) return
             start(true)
           }}
           onPointerUp={stop}

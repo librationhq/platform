@@ -867,6 +867,7 @@ function FreezeSwitch(
     [drafts, setCurrentRefused],
   )
   const [replacing, setReplacing] = useState(() => Boolean(replacement))
+  const endsAtMenu = useRef(false)
   const reviewNoticeRef = useRef<HTMLParagraphElement | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -1113,8 +1114,12 @@ function FreezeSwitch(
     }
   }
 
-  function start() {
+  // A browser menu can take her release, and a lift would then run to its end by
+  // itself, so the menu ends it. No menu ends a stop. A finger's or a pen's long
+  // press fires `contextmenu` while it is still down, and that lift goes on.
+  function start(menuTakesRelease = true) {
     if (!ready || timer.current !== null) return
+    endsAtMenu.current = !throwing && menuTakesRelease
     setHolding(true)
     timer.current = setTimeout(commit, FREEZE_HOLD_MS)
   }
@@ -1185,10 +1190,14 @@ function FreezeSwitch(
               // law). It matters most here: stopping every send on a campus
               // must not land on a keypress that happens to be where the
               // focus was.
-              onPointerDown={start}
+              onPointerDown={(e) => {
+                if (e.button !== 0 && !throwing) return
+                start(e.pointerType === 'mouse' || (e.ctrlKey && e.pointerType !== 'touch'))
+              }}
               onPointerUp={stop}
               onPointerLeave={stop}
               onPointerCancel={stop}
+              onContextMenu={() => { if (endsAtMenu.current) stop() }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.preventDefault()
                 if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
