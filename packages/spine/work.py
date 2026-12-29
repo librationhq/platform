@@ -42,6 +42,21 @@ class Outcome:
     first: Exception | None = None
 
 
+def _about_the_world(exc) -> bool:
+    """Whether `exc`, or a cause of it, is one the worker ends its beat on
+    (`worker._FATAL_WORLD_ERRORS`, #3475) and `_NOT_SICK` does not name its
+    code. So an error that a walk keeps is about an item."""
+    seen = []
+    while exc is not None and exc not in seen:
+        if (isinstance(exc, (psycopg.InterfaceError, psycopg.InternalError,
+                             OSError, MemoryError)) and not
+                (getattr(exc, "sqlstate", None) or "").startswith(_NOT_SICK)):
+            return True
+        seen.append(exc)
+        exc = exc.__cause__
+    return False
+
+
 def each(conn, read, do, *, name, stop=None) -> Outcome:
     """`do(item)` for every item of a list, in order: one that fails is noted
     and the next one still has its turn. THE CALLER ENDS WITH `raise_first`,
@@ -53,42 +68,45 @@ def each(conn, read, do, *, name, stop=None) -> Outcome:
     log.
 
     Three things end a walk early:
-      - a connection that is gone, or this machine (`OSError`,
-        `MemoryError`): raised at once;
+      - a connection that is gone, a transaction that has failed, or an error
+        about the world (`_about_the_world`): raised at once;
       - `stop()` answers true: the worker was asked to stop;
       - `_IN_A_ROW` items in a row that the database could not do.
     There is no time budget, on purpose: on a list its items stay on, a
     budget would do the same first ones on every pass."""
     out, todo, well, in_a_row = Outcome(), (), 0, 0
 
-    def note(named, exc) -> int:
+    def note(exc, *item) -> int:
         # gone only on an exact `True`: a stand-in is never gone by accident
         if (getattr(conn, "closed", False) is True
                 or getattr(conn, "broken", False) is True
-                or isinstance(exc, (psycopg.InterfaceError, OSError,
-                                    MemoryError))):
+                or getattr(getattr(conn, "info", None), "transaction_status",
+                           None) in (psycopg.pq.TransactionStatus.INERROR,
+                                     psycopg.pq.TransactionStatus.UNKNOWN)
+                or _about_the_world(exc)):
             raise exc
         if out.first is None:
             out.first = exc
+        named = ascii(name(*item) if item else "the list")[1:-1][:80]
         out.failed.append((named, type(exc).__name__))
-        if (isinstance(exc, (psycopg.OperationalError, psycopg.InternalError))
+        if (isinstance(exc, psycopg.OperationalError)
                 and not (exc.sqlstate or "").startswith(_NOT_SICK)):
             return in_a_row + 1
         return 0
 
     try:
         try:
-            todo = read()
+            todo = tuple(read())
         except Exception as exc:  # noqa: BLE001 — noted, raised later
-            note("the list", exc)
+            note(exc)
         for item in todo:
             if in_a_row == _IN_A_ROW or (stop is not None and stop()):
                 break
             try:
-                out.moved += do(item)
+                out.moved += do(item) or 0
                 well, in_a_row = well + 1, 0
             except Exception as exc:  # noqa: BLE001 — noted, raised later
-                in_a_row = note(name(item), exc)
+                in_a_row = note(exc, item)
     finally:
         out.left = max(0, len(todo) - well - len(out.failed))
         if out.failed or out.left:

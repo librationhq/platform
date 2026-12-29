@@ -3312,14 +3312,15 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                 raise fatal
             report, error = exc.report, str(exc)
         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
-            fatal = _find_fatal_world_error(exc)
+            # what moved before and after an item's error (`work.raise_first`);
+            # one about the world never brings it (`work._about_the_world`)
+            report = getattr(exc, "walked", None)
+            fatal = _find_fatal_world_error(exc) if report is None else None
             if fatal is not None:
                 if fatal is exc:
                     raise
                 raise fatal
             error = f"{type(exc).__name__}: {exc}"
-            # what moved before and after it (`work.raise_first`)
-            report = getattr(exc, "walked", None)
         # AN ORGAN THAT RUNS TWICE IN A BEAT (#502: page delivery) reports
         # once: its second report is merged into its first by its own rule,
         # and a second error is told beside the first, never over it.

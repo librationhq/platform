@@ -14,10 +14,14 @@ HOW IT CAN FAIL, each held here on a real server as `spine_app`:
   E5  a dead connection or a stop is not heard until the list is through.
   E6  a pass in which nothing fails asks the database for more than counted
       here.
+  E7  an error about one card ends the whole beat, or one about the whole
+      database does not.
 
 The refusals are the server's own: a lock another session holds, a card that
 is closed meanwhile, and a trigger on this class's own database that raises
-the SQLSTATE a session asks for. Every record is fictional.
+the SQLSTATE a session asks for. No guard of the product is ever switched
+off here, and the class fails if one ends in another mode than it began in.
+Every record is fictional.
 """
 import json
 import logging
@@ -27,8 +31,12 @@ from unittest import mock
 
 import psycopg
 
-from packages.spine import escalation, worker
+from packages.spine import escalation, work, worker
+from packages.spine.api.session import WitnessedOperator
+from packages.spine.route.apply import commit_action
+from packages.spine.tenancy import TenancyContextError
 from packages.spine.tests import db_util
+from packages.spine.triage import handoff
 
 #: The five clocks of the stale sweep, in the order it asks them, each with
 #: its count in the sweep's report.
@@ -88,10 +96,24 @@ class EachInTheClocks(unittest.TestCase):
         db_util.start_db()
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
             conn.execute(_TRIGGER)
+        db_util.step_clock(0)  # installed now: later it only moves a number
+        cls.guards = cls._guards()
 
     @classmethod
     def tearDownClass(cls):
+        guards = cls._guards()
         db_util.stop_db()
+        changed = guards ^ cls.guards
+        if changed or not guards:
+            raise AssertionError(f"a test changed these guards: {changed}")
+
+    @staticmethod
+    def _guards():
+        """Every trigger of the database with the mode it is in."""
+        with psycopg.connect(db_util.DSN) as conn:
+            return set(conn.execute(
+                "SELECT tgrelid::regclass::text, tgname, tgenabled "
+                "FROM pg_trigger").fetchall())
 
     def setUp(self):
         self.admin = self.enterContext(
@@ -113,10 +135,13 @@ class EachInTheClocks(unittest.TestCase):
             "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
             "synthetic) VALUES (%s, %s, 'Fictional Clock Campus', true)",
             (self.campus, f"clock-{self.campus[:8]}"))
-        self.admin.execute(
+        [seat] = self.admin.execute(
             "INSERT INTO spine.operators (tenant_id, handle, display_name, "
-            "password_hash) VALUES (%s, %s, 'Dean Okonkwo', '$2b$no-sign-in')",
-            (self.campus, SEAT))
+            "password_hash) VALUES (%s, %s, 'Dean Okonkwo', '$2b$no-sign-in') "
+            "RETURNING operator_id::text", (self.campus, SEAT)).fetchone()
+        self.seat = WitnessedOperator(
+            operator_id=seat, handle=SEAT, display_name="Dean Okonkwo",
+            tenant_id=self.campus, campus="Fictional Clock Campus")
         return self._worker(**connect)
 
     def _worker(self, **connect):
@@ -145,7 +170,8 @@ class EachInTheClocks(unittest.TestCase):
         """The list has no order of its own: ask it, with every card refused."""
         self._refuse(self.conn, dict.fromkeys(cards, "23514"))
         self.conn.lists = []
-        self._sweep()
+        self.assertIsInstance(self._sweep()[1],
+                              psycopg.errors.CheckViolation)
         self._refuse(self.conn, {})
         [order] = [rows for rows in self.conn.lists
                    if {str(row[0]) for row in rows} == set(cards)]
@@ -156,22 +182,23 @@ class EachInTheClocks(unittest.TestCase):
         """`n` cards whose time is over on `clock`, and on no other."""
         return [getattr(self, "_" + clock)() for _ in range(n)]
 
-    def _notice_draft(self):
-        card = self._card()
+    def _notice_draft(self, urgency="urgent", minutes=45):
+        card = self._card(minutes=minutes + 5)
         self.admin.execute(
             "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
             "VALUES (%s, %s, 0)", (self.campus, card))
         self.admin.execute(
             "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
             "owner_ref, urgency, created_at) VALUES (%s, %s, 0, 'ops-lead', "
-            "'urgent', now() - interval '45 minutes')", (self.campus, card))
+            "%s, now() - make_interval(mins => %s))",
+            (self.campus, card, urgency, minutes))
         return card
 
     def _card_waiting_triage_review(self):
         return self._card("triage_review", minutes=300)
 
     def _assignment_ack(self):
-        card = self._card()
+        card = self._card(minutes=150)
         self.admin.execute(
             "INSERT INTO spine.assignment_states (tenant_id, card_id, state, "
             "assignee_ref, assigned_by, assigned_at, ack_deadline) VALUES "
@@ -183,33 +210,28 @@ class EachInTheClocks(unittest.TestCase):
         return self._card(minutes=300)
 
     def _handoff_unconfirmed(self):
-        """DIRECT FIXTURE: an episode a named human claimed ten minutes ago,
-        past the guards that only the handoff's own moves may pass."""
-        card, episode = self._card("triage_review", "engaged"), uuid.uuid4()
-        with self.admin.transaction():
-            self.admin.execute("ALTER TABLE spine.emergency_handoffs "
-                               "DISABLE TRIGGER USER")
-            self.admin.execute("ALTER TABLE spine.event_staging "
-                               "DISABLE TRIGGER USER")
-            self.admin.execute(
-                "INSERT INTO spine.emergency_handoffs (tenant_id, episode_id, "
-                "card_id, origin_at, origin_basis, phase, manual_reason, "
-                "owner_operator_id) SELECT %s, %s, %s, now(), "
-                "'discovery_only', 'manual_required', "
-                "'no_compatible_predecessor', operator_id FROM "
-                "spine.operators WHERE tenant_id = %s",
-                (self.campus, episode, card, self.campus))
-            self.admin.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-                "payload, created_at) VALUES (%s, %s, "
-                "'redirect.handoff_progress', %s, "
-                "now() - interval '10 minutes')",
-                (self.campus, card, json.dumps(
-                    {"episode_id": str(episode), "revision": 2,
-                     "operation": "owner_claimed"})))
-            self.admin.execute("ALTER TABLE spine.event_staging "
-                               "ENABLE TRIGGER USER")
+        """An emergency the seat claimed ten minutes ago, by the product's own
+        two moves and past every guard. A claim cannot be dated back, so it is
+        the database's clock that moves."""
+        db_util.step_clock(-600)
+        try:
+            card = self._card("triage_review", "engaged")
+            handoff._discover(self.admin, self.campus, card, {"discovered": 0})
+            [episode] = self.admin.execute(
+                "SELECT episode_id::text FROM spine.emergency_handoffs "
+                "WHERE card_id = %s", (card,)).fetchone()
+            handoff.claim_handoff(
+                self.admin, tenant_id=self.campus, operator=self.seat,
+                episode_id=episode, body={"request_id": str(uuid.uuid4()),
+                                          "reason": "A fictional claim."})
+        finally:
+            db_util.step_clock(600)
         return card
+
+    def _on_call(self):
+        self.admin.execute(
+            "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+            "VALUES (%s, %s)", (self.campus, SEAT))
 
     # ── what a pass did ──────────────────────────────────────────────────
     @staticmethod
@@ -227,6 +249,27 @@ class EachInTheClocks(unittest.TestCase):
                 self.conn, tenant_id=self.campus), None
         except Exception as exc:  # noqa: BLE001 — each test says which
             return None, exc
+
+    def _beat_after_hours(self):
+        """The whole beat. The handoff organ keeps its failures in its own
+        report and not in the beat's errors, so they are asked for here."""
+        out = worker.beat(self.conn, tenant_id=self.campus,
+                          claimant="fictional-clock-worker",
+                          window_at=lambda now: "after_hours")
+        self.assertEqual(out["emergency_handoff"]["failures"], [])
+        return out
+
+    def _paged(self):
+        """The cards the on-call person has a page about, from this sweep."""
+        return [card for (card,) in self.admin.execute(
+            "SELECT card_id::text FROM spine.pages WHERE tenant_id = %s "
+            "AND subject_kind = 'escalation_task'",
+            (self.campus,)).fetchall()]
+
+    def _last_beat(self):
+        return self.admin.execute(
+            "SELECT last_beat_at FROM spine.tenants WHERE tenant_id = %s",
+            (self.campus,)).fetchone()[0]
 
     def _told(self, card):
         """(open tasks, sealed clocks, the card's own flag)."""
@@ -302,17 +345,33 @@ class EachInTheClocks(unittest.TestCase):
         cards = dict.fromkeys(self._overdue(clock), clock)
         closed = self._in_the_walk_s_order(cards)[0]
         self.conn.after = "SELECT c.card_id, c.base, c.created_at"
-        self.conn.then = lambda: self.admin.execute(
-            "UPDATE spine.cards SET base = 'closed_not_campus' "
-            "WHERE card_id = %s", (closed,))
+        self.conn.then = lambda: commit_action(
+            self.admin, self.campus, closed, "early_not_campus",
+            {"_actor": {"type": "human", "ref": SEAT}})
         _, exc = self._sweep()
         self.assertIsInstance(exc, psycopg.errors.CheckViolation)
         self.assertEqual(self._not_told(cards), [closed])
         self.assertEqual(self._sweep()[1], None)  # its clock is over
 
+    def test_a_list_somebody_locks_stops_no_other_clock(self):
+        """Nothing planted: another session holds a table that only the second
+        list needs, as a migration does, and this connection gives up a lock
+        wait after 100 ms."""
+        self.conn = self._new_campus(options="-c lock_timeout=100ms")
+        cards = {self._overdue(clock, 1)[0]: clock for clock in CLOCKS}
+        with psycopg.connect(db_util.DSN) as holder:
+            holder.execute("LOCK TABLE spine.appeals")
+            _, exc = self._sweep()
+        self.assertIsInstance(exc, psycopg.errors.LockNotAvailable)
+        self.assertEqual(self._not_told(cards), list(cards)[1:2])
+        self.assertIsNone(self._sweep()[1])
+        self.assertEqual(self._not_told(cards), [])
+
     def test_a_list_that_cannot_be_read_stops_no_other_clock(self):
         """One card dated before year one: the driver cannot hold it, so the
-        whole list of its clock is refused, on every pass."""
+        whole list of its clock is refused, on every pass. No path of the
+        product writes such a date: it stands for any row the driver cannot
+        hold."""
         late = self._overdue("handoff_unconfirmed")
         self._overdue("card_waiting_triage_review", 1)
         self.admin.execute(
@@ -331,11 +390,7 @@ class EachInTheClocks(unittest.TestCase):
             ).fetchone()[0]
         minutes = {u: policy[f"{u}_minutes"] for u in ("urgent", "routine")}
         self.assertNotEqual(minutes["urgent"], minutes["routine"])
-        cards = {u: self._notice_draft() for u in minutes}
-        for urgency, card in cards.items():
-            self.admin.execute(
-                "UPDATE spine.notices SET urgency = %s, created_at = now() - "
-                "interval '30 days' WHERE card_id = %s", (urgency, card))
+        cards = {u: self._notice_draft(u, minutes[u] + 5) for u in minutes}
         self.assertIsNone(self._sweep()[1])
         self.assertEqual({u: self.admin.execute(
             "SELECT payload->'clock_minutes' FROM spine.event_staging WHERE "
@@ -347,13 +402,18 @@ class EachInTheClocks(unittest.TestCase):
                 for n in (0, 2 ** 128 - 1)]
         for bad, good in (ends, ends[::-1]):
             self._refuse(self.conn, {bad: "23514"})
-            self.assertIsNotNone(self._sweep()[1])
-            self.assertEqual(self._told(good)[2], True)
+            self.assertIsInstance(self._sweep()[1],
+                                  psycopg.errors.CheckViolation)
+            self.assertEqual([self._told(c)[2] for c in (good, bad)],
+                             [True, False])
             self.assertIn(f"{bad} CheckViolation", "\n".join(self.said))
-            self.admin.execute(
-                "UPDATE spine.escalation_tasks SET resolved_at = now(), "
-                "resolved_by = %s, resolution_note = 'fictional' "
-                "WHERE tenant_id = %s", (SEAT, self.campus))
+            [task] = self.admin.execute(
+                "SELECT task_id::text FROM spine.escalation_tasks WHERE "
+                "tenant_id = %s AND resolved_at IS NULL",
+                (self.campus,)).fetchone()
+            escalation.resolve_stale_task(
+                self.admin, tenant_id=self.campus, task_id=task,
+                actor_ref=SEAT, reason="A fictional answer.")
 
     def test_a_beat_names_the_failure_and_finishes(self):
         cards = dict.fromkeys(self._overdue("card_waiting_triage_review"),
@@ -368,9 +428,7 @@ class EachInTheClocks(unittest.TestCase):
         self.assertEqual(self._not_told(cards), [bad])
         # and what did move stands beside the failure
         self.assertEqual(out["stale"]["card_tasks"], 2)
-        self.assertIsNotNone(self.admin.execute(
-            "SELECT last_beat_at FROM spine.tenants WHERE tenant_id = %s",
-            (self.campus,)).fetchone()[0], "the beat did not end")
+        self.assertIsNotNone(self._last_beat(), "the beat did not end")
 
     def test_after_hours_every_other_card_is_paged_on_the_same_beat(self):
         """The whole beat, page lane included, with one card of the first
@@ -378,24 +436,16 @@ class EachInTheClocks(unittest.TestCase):
         for the refused one until it is escalated."""
         cards = {card: clock for clock in CLOCKS
                  for card in self._overdue(clock, 2)}
-        self.admin.execute(
-            "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
-            "VALUES (%s, %s)", (self.campus, SEAT))
-
-        def paged():
-            worker.beat(self.conn, tenant_id=self.campus,
-                        claimant="fictional-clock-worker",
-                        window_at=lambda now: "after_hours")
-            return [card for (card,) in self.admin.execute(
-                "SELECT card_id::text FROM spine.pages WHERE tenant_id = %s "
-                "AND subject_kind = 'escalation_task'",
-                (self.campus,)).fetchall()]
+        self._on_call()
         bad, *others = cards
         self._refuse(self.conn, {bad: "23514"})
         for _ in range(2):
-            self.assertCountEqual(paged(), others)
+            out = self._beat_after_hours()
+            self.assertEqual(list(out["errors"]), ["stale"], out["errors"])
+            self.assertCountEqual(self._paged(), others)
         self._refuse(self.conn, {})
-        self.assertCountEqual(paged(), list(cards))
+        self.assertEqual(self._beat_after_hours()["errors"], {})
+        self.assertCountEqual(self._paged(), list(cards))
 
     # ── E4 · three in a row ──────────────────────────────────────────────
     def test_a_sick_database_ends_the_list_after_three(self):
@@ -424,7 +474,7 @@ class EachInTheClocks(unittest.TestCase):
                     "card_waiting_triage_review")
                 bad = self._in_the_walk_s_order(cards)[:3]
                 self._refuse(self.conn, dict.fromkeys(bad, code))
-                self.assertIsNotNone(self._sweep()[1])
+                self.assertEqual(self._sweep()[1].sqlstate, code)
                 self.assertCountEqual(self._not_told(cards), bad)
 
     def test_three_cards_somebody_holds_hide_nothing(self):
@@ -475,14 +525,135 @@ class EachInTheClocks(unittest.TestCase):
         self.assertEqual(self._sweep()[1], None)
         self.assertEqual(self._not_told(cards), [])
 
+    def test_each_clock_hears_the_stop(self):
+        for clock in CLOCKS:
+            with self.subTest(clock=clock):
+                self.conn, asked = self._new_campus(), []
+                cards = dict.fromkeys(self._overdue(clock, 2), clock)
+                self.conn.after = "INSERT INTO spine.escalation_tasks"
+                self.conn.then = lambda asked=asked: asked.append(True)
+                report = escalation.sweep_stale(
+                    self.conn, tenant_id=self.campus, stop=lambda: any(asked))
+                self.assertEqual(report[CLOCKS[clock]], 1)
+                self.assertEqual(len(self._not_told(cards)), 1)
+                self.assertIsNone(self._sweep()[1])
+                self.assertEqual(self._not_told(cards), [])
+
+    def test_each_list_is_read_when_its_clock_s_turn_comes(self):
+        """What becomes late while the first clock works is told on the same
+        pass: no list is read ahead, or a card handled meanwhile would still
+        be escalated."""
+        self._overdue("notice_draft", 1)
+        later = {}
+        self.conn.after = "INSERT INTO spine.escalation_tasks"
+        self.conn.then = lambda: later.update(
+            (self._overdue(clock, 1)[0], clock) for clock in list(CLOCKS)[1:])
+        self.assertIsNone(self._sweep()[1])
+        self.assertEqual(len(later), 4)
+        self.assertEqual(self._not_told(later), [])
+
     def test_another_campus_s_session_moves_nothing(self):
         cards = dict.fromkeys(self._overdue("notice_draft"), "notice_draft")
         self.conn.execute("SELECT set_config('app.tenant_id', %s, false)",
                           (str(uuid.uuid4()),))
         self.conn.seen = []
-        self.assertIsNotNone(self._sweep()[1])
+        self.assertIsInstance(self._sweep()[1], TenancyContextError)
         self.assertEqual([s for s in self.conn.seen if "UPDATE" in s
                           or "INSERT" in s], [])
+        self.assertEqual(self._not_told(cards), list(cards))
+
+    # ── E7 · about one card, or about the whole database ─────────────────
+    def test_an_error_about_one_card_does_not_end_the_beat(self):
+        """The whole beat after hours, once for every code the walk takes for
+        a card's own (`work._NOT_SICK`), the driver's "internal errors" 2D000
+        and XX among them: the other cards are paged, and the beat reports
+        the failure and ends as it should."""
+        codes = ("2D000", "XX000", "XX001", "XX002", "54001", "27000", "2F002",
+                 "38001", "39000", "55000", "55P03", "40P01", "40001")
+        self.assertEqual([entry for entry in work._NOT_SICK if not any(
+            code.startswith(entry) for code in codes)], [])
+        for code in codes:
+            with self.subTest(code=code):
+                self.conn = self._new_campus()
+                self._on_call()
+                cards = {self._overdue(clock, 1)[0]: clock for clock in CLOCKS}
+                _, bad, *_ = cards
+                self._refuse(self.conn, {bad: code})
+                out = self._beat_after_hours()
+                self.assertEqual(list(out["errors"]), ["stale"])
+                self.assertIn(f"{psycopg.errors.lookup(code).__name__}: "
+                              "a fictional refusal", out["errors"]["stale"])
+                self.assertEqual(out["stale"], {
+                    n: int(c != cards[bad]) for c, n in CLOCKS.items()})
+                self.assertEqual(self._not_told(cards), [bad])
+                self.assertCountEqual(self._paged(), set(cards) - {bad})
+                self.assertLessEqual(
+                    {"appeal_clock", "record_request_clock", "page",
+                     "page_delivery", "member_code"}, set(out))
+                self.assertIsNotNone(self._last_beat())
+
+    def test_a_server_that_turns_read_only_ends_the_beat_at_once(self):
+        """Nothing planted there: after one card merely failed, the server
+        takes no more writes, as one that has become a standby does (#3475)."""
+        [draft] = self._overdue("notice_draft", 1)
+        waiting = dict.fromkeys(self._overdue("card_waiting_triage_review"),
+                                "card_waiting_triage_review")
+        self._refuse(self.conn, {draft: "23514"})
+        self.conn.after = "SELECT c.card_id, c.base, c.created_at"
+        self.conn.then = lambda: self.conn.execute(
+            "SET default_transaction_read_only = on")
+        with self.assertRaises(psycopg.errors.ReadOnlySqlTransaction):
+            self._beat_after_hours()
+        self.assertEqual(self._not_told(waiting), list(waiting))
+        self.assertIsNone(self._last_beat())
+        drafts, cards = self.said  # and the card's own failure is still told
+        self.assertIn(f"{draft} CheckViolation", drafts)
+        self.assertIn("0 failed, 0 went well, 3 left", cards)
+
+    def test_an_error_about_the_world_ends_the_beat_at_once(self):
+        """The driver's "internal error" that names no code or one that is no
+        card's, by itself or as the cause of another error, behind a card
+        that merely failed (#3475)."""
+        for name, error in (("bare", psycopg.InternalError("fictional")),
+                            ("25P02", psycopg.errors.lookup("25P02")()),
+                            ("25006", psycopg.errors.lookup("25006")())):
+            for wrapped in (False, True):
+                with self.subTest(name=name, wrapped=wrapped):
+                    self.conn = self._new_campus()
+                    cards = {self._overdue(c, 1)[0]: c for c in CLOCKS}
+                    first, bad, *_ = cards
+                    self._refuse(self.conn, {first: "23514"})
+                    real = escalation._open
+
+                    def opened(conn, *, card_id, bad=bad, error=error,
+                               wrapped=wrapped, real=real, **kw):
+                        if card_id == bad and wrapped:
+                            raise RuntimeError("about it") from error
+                        if card_id == bad:
+                            raise error
+                        return real(conn, card_id=card_id, **kw)
+                    with mock.patch.object(escalation, "_open", opened):
+                        with self.assertRaises(type(error)) as got:
+                            self._beat_after_hours()
+                    self.assertIs(got.exception, error)
+                    self.assertEqual(self._not_told(cards), list(cards))
+                    self.assertIsNone(self._last_beat())
+
+    def test_a_failed_transaction_of_the_caller_ends_the_pass_at_once(self):
+        """The worker calls with none open. For a caller that has one, a list
+        that cannot be read fails the whole of it: nothing behind it is tried,
+        and what goes up is the list's own error."""
+        self.conn = self._new_campus(options="-c lock_timeout=100ms")
+        cards = {self._overdue(clock, 1)[0]: clock for clock in CLOCKS}
+        with psycopg.connect(db_util.DSN) as holder:
+            holder.execute("LOCK TABLE spine.notices")
+            with self.assertRaises(psycopg.errors.LockNotAvailable) as got:
+                with self.conn.transaction():
+                    self.conn.execute(
+                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                    escalation.sweep_stale(self.conn, tenant_id=self.campus)
+        self.assertEqual(self.said, [])  # no second clock was tried
+        self.assertFalse(hasattr(got.exception, "walked"))
         self.assertEqual(self._not_told(cards), list(cards))
 
     # ── E6 · what a good pass asks for ───────────────────────────────────
