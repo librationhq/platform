@@ -389,7 +389,7 @@ function world(who: typeof SHIELD = SHIELD) {
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.reads.dispatch))
     if (url.endsWith('/oncall/roster')) return Promise.resolve(json({ revision: null, primary: null, backup: null }))
     if (url.endsWith('/pages/manual-required')) return Promise.resolve(json({ pages: [], prompt: 'No manual path needed.' }))
-    if (url.endsWith('/retention')) return Promise.resolve(json(w.reads.retention))
+    if (url.endsWith('/retention?clocks_after=')) return Promise.resolve(json(w.reads.retention))
     if (url.endsWith('/record-requests')) {
       return Promise.resolve(w.who.handle === SHIELD.handle ? json(w.reads.requests)
         : json({ detail: 'this seat holds no shield role' }, 403))

@@ -4,7 +4,8 @@ Legal Holds, and Retention Clock Pauses HTTP router.
 Routes mounted at `/api/console/retention`:
   * `GET  /api/console/retention` — overview of active schedule, policy history,
     pending proposals, W6-3/C3-4-filtered legal holds, and retention clocks +
-    open pauses (with `access.seal` E10.2).
+    open pauses (with `access.seal` E10.2). `?clocks_after=` reads the clocks a
+    page at a time; without it the answer holds every clock, as before.
   * `POST /api/console/retention/policies/proposals` — Step 1 of two-human dual
     control (`approver` | `shield_officer`, campus-wide `zone IS NULL`).
   * `POST /api/console/retention/policies/proposals/{proposal_id}/co-sign` —
@@ -28,6 +29,7 @@ Never exposes a single-human policy establish endpoint. Does NOT apply
 from __future__ import annotations
 
 from datetime import datetime
+import logging
 import os
 import re
 from typing import Annotated, Any, Literal
@@ -51,6 +53,7 @@ from packages.spine.reasons import (
 from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 
 router = APIRouter(prefix="/api/console/retention", tags=["console"])
+_LOG = logging.getLogger(__name__)
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _POLICY_REF_RE = re.compile(r"\A[!-~]{1,128}\Z")
@@ -383,6 +386,17 @@ class RetentionClockResumeOut(BaseModel):
     effective_expires_at: datetime
 
 
+class ClocksPageOut(BaseModel):
+    """What `clocks` is of the whole list. `readable` false: the clocks could not
+    be read, `clocks` is empty for that reason, and the rest of the answer stands."""
+
+    readable: bool
+    total: int | None = None
+    before: int | None = None
+    next_after: str | None = None
+    kept: RetentionClockOut | None = None
+
+
 class RetentionOverviewOut(BaseModel):
     active_policy: PolicyOut | None
     policy_history: list[PolicyOut]
@@ -392,6 +406,8 @@ class RetentionOverviewOut(BaseModel):
     can_manage_policy: bool
     can_manage_holds: bool
     can_manage_person_holds: bool
+    #: Set only when a page was asked for (`response_model_exclude_unset`).
+    clocks_page: ClocksPageOut | None = None
 
 
 # ── Auth & W6-3 session GUC discipline ────────────────────────────────────
@@ -533,6 +549,45 @@ def _proposal_to_out(item: dict[str, Any]) -> ProposalOut:
     )
 
 
+def _clock_to_out(item: dict[str, Any]) -> RetentionClockOut:
+    return RetentionClockOut(
+        clock_id=str(item["clock_id"]),
+        card_id=item.get("card_id"),
+        report_id=item.get("report_id"),
+        subject_ref=str(item["subject_ref"]),
+        data_class=str(item["data_class"]),
+        policy_ref=str(item["policy_ref"]),
+        state=str(item["state"]),
+        expires_at=item["expires_at"],
+        shredded=bool(item.get("shredded", False)),
+        open_pauses=[
+            OpenPauseOut(
+                pause_id=str(p["pause_id"]),
+                cause=str(p["cause"]),
+                paused_by=p.get("paused_by"),
+                paused_at=p["paused_at"],
+                is_worker_pause=bool(p["is_worker_pause"]),
+            )
+            for p in item.get("open_pauses", [])
+        ],
+    )
+
+
+def _read_clocks_page(conn, **asked: Any) -> dict[str, Any] | None:
+    """One page of clocks, or None when they cannot be read: legal holds and
+    proposals must not be lost with them. The read runs in its own savepoint, so
+    a failed one leaves the transaction whole for the access record."""
+    try:
+        return retention.page_retention_clocks(conn, **asked)
+    except (PermissionError, TenancyContextError):
+        raise
+    except Exception as exc:
+        if retention._is_fatal_world_error(conn, exc):
+            raise
+        _LOG.exception("the retention clocks could not be read; the rest of the screen was served")
+        return None
+
+
 def _parse_canonical_uuid_param(raw: str, *, field: str) -> str:
     try:
         return require_canonical_uuid(raw, field=field)
@@ -652,11 +707,13 @@ def _strict_json_body(model_cls: type[BaseModel]):
 # ── Routes (exact 9 routes; zero single-human policy establish route) ────
 
 
-@router.get("", response_model=RetentionOverviewOut)
+@router.get("", response_model=RetentionOverviewOut, response_model_exclude_unset=True)
 def get_retention_overview(
     operator: WitnessedOperator = Depends(_require_retention_hold_seat),
     include_lifted: bool = Query(default=False),
     card_id: str | None = Query(default=None),
+    clocks_after: str | None = Query(default=None),
+    keep_clock: str | None = Query(default=None),
 ) -> RetentionOverviewOut:
     tenant_id, clean_operator = _require_campus_operator(operator)
     clean_card_id = (
@@ -664,6 +721,19 @@ def get_retention_overview(
         if card_id is not None
         else None
     )
+    clean_keep = (
+        _parse_canonical_uuid_param(keep_clock, field="keep_clock")
+        if keep_clock is not None
+        else None
+    )
+    try:
+        # Empty: the first page.
+        after = retention.parse_clock_page_cursor(clocks_after) if clocks_after else None
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail="clocks_after must be the next_after of a page of clocks",
+        ) from None
     with _conn() as conn:
         with conn.transaction():
             with conn.cursor() as cur:
@@ -695,13 +765,19 @@ def get_retention_overview(
                 viewer_operator_id=clean_operator.operator_id,
                 include_lifted=include_lifted,
             )
-            clocks = retention.list_retention_clocks(
-                conn,
-                tenant_id=tenant_id,
-                viewer_ref=clean_operator.handle,
-                viewer_operator_id=clean_operator.operator_id,
-                card_id=clean_card_id,
-            )
+            asked = {
+                "tenant_id": tenant_id,
+                "viewer_ref": clean_operator.handle,
+                "viewer_operator_id": clean_operator.operator_id,
+                "card_id": clean_card_id,
+            }
+            page = None
+            if clocks_after is None:
+                # A client that names no page cannot say that clocks are missing: it gets all.
+                clocks = retention.list_retention_clocks(conn, **asked)
+            else:
+                page = _read_clocks_page(conn, **asked, after=after, keep_clock_id=clean_keep)
+                clocks = page["clocks"] if page is not None else []
             served = RetentionOverviewOut(
                 active_policy=_policy_to_out(active_pol)
                 if active_pol is not None
@@ -718,34 +794,23 @@ def get_retention_overview(
                     )
                     for h in holds
                 ],
-                clocks=[
-                    RetentionClockOut(
-                        clock_id=str(c["clock_id"]),
-                        card_id=c.get("card_id"),
-                        report_id=c.get("report_id"),
-                        subject_ref=str(c["subject_ref"]),
-                        data_class=str(c["data_class"]),
-                        policy_ref=str(c["policy_ref"]),
-                        state=str(c["state"]),
-                        expires_at=c["expires_at"],
-                        shredded=bool(c.get("shredded", False)),
-                        open_pauses=[
-                            OpenPauseOut(
-                                pause_id=str(p["pause_id"]),
-                                cause=str(p["cause"]),
-                                paused_by=p.get("paused_by"),
-                                paused_at=p["paused_at"],
-                                is_worker_pause=bool(p["is_worker_pause"]),
-                            )
-                            for p in c.get("open_pauses", [])
-                        ],
-                    )
-                    for c in clocks
-                ],
+                clocks=[_clock_to_out(c) for c in clocks],
                 can_manage_policy=bool(caps["can_manage_policy"]),
                 can_manage_holds=bool(caps["can_manage_holds"]),
                 can_manage_person_holds=bool(caps["can_manage_person_holds"]),
             )
+            if clocks_after is not None:
+                served.clocks_page = (
+                    ClocksPageOut(readable=False, total=None, before=None, next_after=None, kept=None)
+                    if page is None
+                    else ClocksPageOut(
+                        readable=True,
+                        total=page["total"],
+                        before=page["before"],
+                        next_after=page["next_after"],
+                        kept=_clock_to_out(page["kept"]) if page["kept"] is not None else None,
+                    )
+                )
             with conn.cursor() as cur:
                 access.seal(
                     cur,

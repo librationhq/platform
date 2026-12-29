@@ -279,6 +279,18 @@ export type RetentionClockItem = {
   open_pauses: OpenRetentionPause[]
 }
 
+/** What `clocks` is of the whole list. Not `readable`: the server could read the
+ *  rest of the panel but not the clocks. */
+export type ClocksPage =
+  | { readable: false }
+  | {
+      readable: true
+      total: number
+      before: number
+      next_after: string | null
+      kept: RetentionClockItem | null
+    }
+
 export type RetentionListing = {
   active_policy: RetentionPolicy | null
   policy_history: RetentionPolicy[]
@@ -288,6 +300,22 @@ export type RetentionListing = {
   can_manage_policy: boolean
   can_manage_holds: boolean
   can_manage_person_holds: boolean
+  /** Absent from a server that knows no pages: `clocks` is then the whole list. */
+  clocks_page?: ClocksPage
+}
+
+/** Where the seat stands in the clocks: the page after `after` ('' is the first),
+ *  and the way back. */
+type Turn = { after: string; earlier: string[] }
+const FIRST_PAGE: Turn = { after: '', earlier: [] }
+
+function keptClock(listing: RetentionListing): RetentionClockItem | null {
+  return listing.clocks_page?.readable ? listing.clocks_page.kept : null
+}
+
+function shownClocks(listing: RetentionListing): RetentionClockItem[] {
+  const kept = keptClock(listing)
+  return kept === null ? listing.clocks : [kept, ...listing.clocks]
 }
 
 type ActFn = (
@@ -470,6 +498,31 @@ function validListing(v: unknown): v is RetentionListing {
     }
   }
   return true
+}
+
+/** The counts must add up, or the page is not shown as part of a whole. */
+function isClocksPage(v: unknown, shown: number): v is ClocksPage & { readable: true } {
+  if (!isObject(v) || v.readable !== true) return false
+  if (!isBoundedInt(v.total, 0, Number.MAX_SAFE_INTEGER) || !isBoundedInt(v.before, 0, v.total)) return false
+  const end = v.before + shown
+  return v.next_after === null
+    ? end === v.total
+    : typeof v.next_after === 'string' && v.next_after !== '' && shown > 0 && end < v.total
+}
+
+function withoutClocks(listing: RetentionListing): RetentionListing {
+  return { ...listing, clocks: [], clocks_page: { readable: false } }
+}
+
+/** A page of clocks stands or falls alone: one that cannot be trusted takes no legal
+ *  hold, schedule or proposal off the screen with it. */
+function readListing(v: unknown): RetentionListing | null {
+  if (!isObject(v) || v.clocks_page === undefined) return validListing(v) ? v : null
+  const rest: unknown = { ...v, clocks: [] }
+  if (!validListing(rest)) return null
+  if (!Array.isArray(v.clocks) || !isClocksPage(v.clocks_page, v.clocks.length)) return withoutClocks(rest)
+  const kept = v.clocks_page.kept === null ? [] : [v.clocks_page.kept]
+  return validListing({ ...v, clocks: [...kept, ...v.clocks] }) ? { ...rest, clocks: v.clocks } : withoutClocks(rest)
 }
 
 function formatDuration(seconds: number): string {
@@ -1442,10 +1495,28 @@ function ResumeClockAct({
   )
 }
 
+function ClockPager({ labelledBy, onEarlier, onLater }: {
+  labelledBy: string
+  onEarlier: (() => void) | null
+  onLater: (() => void) | null
+}) {
+  return (
+    <div className="actrow" role="group" aria-labelledby={labelledBy}>
+      <button type="button" className="quiet" aria-disabled={onEarlier === null || undefined} onClick={() => onEarlier?.()}>
+        Earlier clocks
+      </button>
+      <button type="button" className="quiet" aria-disabled={onLater === null || undefined} onClick={() => onLater?.()}>
+        Later clocks
+      </button>
+    </div>
+  )
+}
+
 type ReadSnapshot = {
   seat: string
   epoch: number
   acted: number
+  turn: Turn
   state: RetentionListing | 'hidden' | 'failed'
 }
 
@@ -1479,11 +1550,11 @@ function isActFormMounted(
   if (actKey.startsWith('clock:pause:')) {
     const id = actKey.slice('clock:pause:'.length)
     return listing.can_manage_holds
-      && listing.clocks.some((c) => c.clock_id === id && c.report_id !== null && !c.shredded)
+      && shownClocks(listing).some((c) => c.clock_id === id && c.report_id !== null && !c.shredded)
   }
   if (actKey.startsWith('clock:resume:')) {
     return listing.can_manage_holds
-      && listing.clocks.some(
+      && shownClocks(listing).some(
         (c) => c.report_id !== null
           && !c.shredded
           && c.open_pauses.some((p) => !p.is_worker_pause && `clock:resume:${c.clock_id}:${p.pause_id}` === actKey),
@@ -1521,6 +1592,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const presentedRefusalsRef = useRef<Map<string, number>>(new Map())
   const unmountedRef = useRef(false)
   const consoleRead = useConsoleRead()
+  const [turn, setTurn] = useState<Turn>(FIRST_PAGE)
+  // The clock last acted on. A resume moves it down the list, perhaps off this page.
+  const keepClockRef = useRef<string | null>(null)
+  const clockLineRef = useRef<HTMLParagraphElement | null>(null)
 
   // Synchronous render-phase seat & DraftStore reset: zero 1-frame stale read or cross-seat leak
   let activeSeatEpoch = seatEpoch
@@ -1530,6 +1605,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
     setLastDrafts(drafts)
     setSeatEpoch(activeSeatEpoch)
     if (read !== null) setRead(null)
+    setTurn(FIRST_PAGE)
+    keepClockRef.current = null
     if (!drafts) fallbackStore.clearSilent()
     landAfterSuccessEpochRef.current = null
     landAfterRefusalEpochRef.current = null
@@ -1582,9 +1659,13 @@ export function Retention({ seat }: { seat: Seat | null }) {
     && currentRead !== 'failed'
     && currentRead !== 'hidden'
 
+  // Only the clocks are being read: the rest of the panel stands as it was.
+  const turnPending = healthySettled && read !== null && read.turn !== turn
+
   const panelRefusals = activeRefusals.filter(
     (entry) => !(
       healthySettled
+      && !(turnPending && entry.actKey.startsWith('clock:'))
       && seatHandle !== null
       && isActFormMounted(entry.actKey, currentRead, seatHandle)
     ),
@@ -1649,24 +1730,40 @@ export function Retention({ seat }: { seat: Seat | null }) {
     if (!seatHandle) return
     let live = true
     const fetchEpoch = activeSeatEpoch
-    consoleRead('/api/console/retention')
+    const keep = keepClockRef.current
+    consoleRead(
+      `/api/console/retention?clocks_after=${encodeURIComponent(turn.after)}`
+      + (keep === null ? '' : `&keep_clock=${encodeURIComponent(keep)}`),
+    )
       .then(async (r) => {
         if (r.status === 401 || r.status === 403) {
-          if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, state: 'hidden' })
+          if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, turn, state: 'hidden' })
           return
         }
         if (!r.ok) throw new Error(String(r.status))
-        const body: unknown = await r.json()
-        if (!validListing(body)) throw new Error('incomplete')
-        if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, state: body })
+        const listing = readListing(await r.json())
+        if (listing === null) throw new Error('incomplete')
+        if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, turn, state: listing })
       })
       .catch(() => {
-        if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, state: 'failed' })
+        if (!live) return
+        setRead((was) => {
+          // A page that was only turned loses the clocks, not the holds beside them.
+          const turned = was !== null && was.seat === seatHandle && was.epoch === fetchEpoch
+            && was.acted === acted && typeof was.state === 'object'
+          return {
+            seat: seatHandle,
+            epoch: fetchEpoch,
+            acted,
+            turn,
+            state: turned ? withoutClocks(was.state as RetentionListing) : 'failed',
+          }
+        })
       })
     return () => {
       live = false
     }
-  }, [seatHandle, activeSeatEpoch, acted, consoleRead])
+  }, [seatHandle, activeSeatEpoch, acted, turn, consoleRead])
 
   useEffect(() => {
     if (reReadPending) return
@@ -1717,7 +1814,23 @@ export function Retention({ seat }: { seat: Seat | null }) {
     refusalStoreRef.current.setRefusal(CONFIRMED_KEY, null)
   }, [])
 
+  const turnPage = (to: Turn, fromBelow: boolean) => {
+    keepClockRef.current = null
+    setTurn(to)
+    // The buttons below the list go with it; those above stay, and so does the focus.
+    if (fromBelow) clockLineRef.current?.focus()
+  }
+
   const act: ActFn = async (actKey, url, body, done, answer) => {
+    const actedClock = healthySettled
+      ? shownClocks(currentRead).find(
+          (c) => actKey === `clock:pause:${c.clock_id}` || actKey.startsWith(`clock:resume:${c.clock_id}:`),
+        )
+      : undefined
+    const readAgain = () => {
+      if (actedClock) keepClockRef.current = actedClock.clock_id
+      markActed()
+    }
     const startEpoch = seatEpochRef.current
     const startActed = acted
     const startStore = refusalStoreRef.current
@@ -1756,12 +1869,12 @@ export function Retention({ seat }: { seat: Seat | null }) {
           setFocusRefusalActKey(actKey)
           landAfterRefusalEpochRef.current = startActed + 1
         }
-        markActed()
+        readAgain()
       }
       return false
     }
     // Notify SeatMemoryScope BEFORE checking unmount so remounting re-fetches!
-    markActed()
+    readAgain()
     startStore.setRefusal(CONFIRMED_KEY, done)
     if (unmountedRef.current) return true
     landAfterSuccessEpochRef.current = startActed + 1
@@ -1773,6 +1886,22 @@ export function Retention({ seat }: { seat: Seat | null }) {
   if (!seat || (!confirmed && activeRefusals.length === 0 && (currentRead === null || currentRead === 'hidden'))) {
     return null
   }
+
+  const page = healthySettled ? currentRead.clocks_page : undefined
+  const clocksUnread = turnPending || page?.readable === false
+  const clockLineId = `${panelId}-clock-line`
+  const nextAfter = !turnPending && page?.readable ? page.next_after : null
+  const pager = (fromBelow: boolean) => (turn !== FIRST_PAGE || nextAfter !== null) && (
+    <ClockPager
+      labelledBy={clockLineId}
+      onEarlier={turnPending || turn.earlier.length === 0 ? null : () => turnPage(
+        { after: turn.earlier[turn.earlier.length - 1], earlier: turn.earlier.slice(0, -1) }, fromBelow,
+      )}
+      onLater={nextAfter === null ? null : () => turnPage(
+        { after: nextAfter, earlier: [...turn.earlier, turn.after] }, fromBelow,
+      )}
+    />
+  )
 
   return (
     <section className="holds" aria-label="Retention and legal holds">
@@ -2035,10 +2164,28 @@ export function Retention({ seat }: { seat: Seat | null }) {
 
           <div className="card esccard">
             <p className="escwho">Retention clocks &amp; manual pauses</p>
-            {currentRead.clocks.length === 0 ? (
+            {page && (turnPending || !page.readable || page.total > 0) && (
+              <p
+                className={!turnPending && !page.readable ? 'escrefused' : 'escmeta'}
+                role="status"
+                tabIndex={-1}
+                id={clockLineId}
+                ref={clockLineRef}
+              >
+                {turnPending
+                  ? 'Refreshing retention clocks…'
+                  : !page.readable
+                    ? 'Retention clocks could not be read from the server. Refresh before acting.'
+                    : currentRead.clocks.length === 0
+                      ? `Clocks on this page: 0 of ${page.total}`
+                      : `Clocks ${page.before + 1} to ${page.before + currentRead.clocks.length} of ${page.total}`}
+              </p>
+            )}
+            {pager(false)}
+            {clocksUnread ? null : (page?.readable ? page.total : currentRead.clocks.length) === 0 ? (
               <p className="esccalm">No report retention clocks visible to this seat.</p>
             ) : (
-              currentRead.clocks.map((c) => {
+              shownClocks(currentRead).map((c) => {
                 const nameId = `${panelId}-clock-ref-${c.clock_id}`
                 const metaId = `${panelId}-clock-meta-${c.clock_id}`
                 const pauseKey = `clock:pause:${c.clock_id}`
@@ -2059,6 +2206,9 @@ export function Retention({ seat }: { seat: Seat | null }) {
                       {' · expires '}
                       <span className="mono">{c.expires_at}</span>
                     </p>
+                    {c === keptClock(currentRead) && (
+                      <p className="escmeta">This clock now stands on another page of the list.</p>
+                    )}
                     {c.open_pauses.map((pause) => {
                       const pauseNameId = `${panelId}-pause-ref-${c.clock_id}-${pause.pause_id}`
                       const resumeKey = `clock:resume:${c.clock_id}:${pause.pause_id}`
@@ -2127,6 +2277,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
                 )
               })
             )}
+            {!clocksUnread && pager(true)}
           </div>
         </>
       )}
