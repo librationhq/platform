@@ -3327,6 +3327,9 @@ def _threats_from_dropped(dropped: str):
                     break
 
 
+_ANY_RUN = re.compile(r"(.)\1+")
+
+
 class _NowWords:
     """Some words with what each stands for, and how far a piece of text may
     still become one of them: that bounds every walk of `_threats_now`."""
@@ -3341,8 +3344,8 @@ class _NowWords:
     def read(self, piece: str) -> tuple[str | None, bool]:
         """What `piece` stands for, and whether a longer piece may be one of
         the words: `_stretched` reads nothing into a piece but its own
-        letters, less one run at the end."""
-        s = _LEXICON_ANY_RUN.sub(r"\1", piece)
+        letters, less one run of anything at the end ("shoooot111")."""
+        s = _ANY_RUN.sub(r"\1", piece)
         if s not in self.beginnings and s[:-1] not in self.skeletons:
             return None, False
         return next((self.words[v] for v in _stretched(piece)
@@ -3422,7 +3425,12 @@ def _threats_now(folded: str):
         that begins with part i."""
         out, piece = [], ""
         while i < n:
-            piece += parts[i]
+            # A run that is long enough to be read as stretched grows no more:
+            # `_collapse_shy_parts` has seen to a-z, this to all others. Else
+            # each part of the run would have the whole piece read again.
+            c = parts[i][0]
+            if not (piece.endswith(c * 3) and parts[i] == c * len(parts[i])):
+                piece += parts[i]
             i += 1
             look = known.get((table, piece))
             if look is None:

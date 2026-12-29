@@ -525,20 +525,29 @@ class TheReading(unittest.TestCase):
              if tripwire.tripwire_hit(_soft(w))], [], "too wide")
 
     def test_14_the_work_grows_with_the_text_and_no_faster(self):
-        # The calls `_threats_now` makes, counted and not timed, in a text
-        # and in one four times as long, each made of near-misses.
-        def calls(text):
+        # The calls `_threats_now` makes and the letters it reads into its
+        # words, counted and not timed, in a text and in one four times as
+        # long, each made of near-misses. Calls alone do not show a piece that
+        # is read again whenever it has grown by one letter.
+        read = tripwire._NowWords.read
+
+        def work(text):
             made = [0]
 
             def count(_frame, event, _arg):
                 made[0] += event in ("call", "c_call")
 
+            def reading(table, piece):
+                made[0] += len(piece)
+                return read(table, piece)
+
             before = sys.getprofile()
-            sys.setprofile(count)
-            try:
-                found = tuple(tripwire._threats_now(text))
-            finally:
-                sys.setprofile(before)
+            with mock.patch.object(tripwire._NowWords, "read", reading):
+                sys.setprofile(count)
+                try:
+                    found = tuple(tripwire._threats_now(text))
+                finally:
+                    sys.setprofile(before)
             self.assertEqual(found, (), "FIXTURE: not a near-miss")
             return made[0]
 
@@ -546,10 +555,18 @@ class TheReading(unittest.TestCase):
         for piece in ("i|", "m|", "im|", "i|i|m|", "i|m|s|h|o|", "e|s|t|o|y|",
                       "estoy|b|a|l|e|a|d|", "no|estoy|", "s|h|o|t|", "i m ",
                       "i'm|", "z|", "im|z|zz|", "estoy ", "i|mm|"):
-            short, long = (calls("shot " + (_soft(piece) * size)[:size])
+            short, long = (work("shot " + (_soft(piece) * size)[:size])
                            for size in (400, 1600))
             if long > 4.2 * short:
                 grown[piece] = short, long
+        # One head, and then a run of one letter that no word has.
+        for head in ("i|m|", "im|", "iii|", "e|stoy|", "i a|"):
+            for run in ("\u0430|", "\u03b1\u03b1|", "\u0628|", "\u00f8|",
+                        "\u4e2d|", "\U00010428|", "z|"):
+                short, long = (work(_soft("shot " + head + run * size))
+                               for size in (400, 1600))
+                if long > 4.2 * short:
+                    grown[head + run] = short, long
         self.assertEqual(grown, {})
 
     def test_15_many_harmless_pieces_around_a_cry_do_not_hide_it(self):
@@ -567,6 +584,23 @@ class TheReading(unittest.TestCase):
                     if not tripwire.tripwire_hit(text):
                         hidden.append((many, cry, front, behind))
         self.assertEqual(hidden, [])
+
+    def test_16_a_run_behind_a_stretched_cry_is_no_part_of_the_word(self):
+        # "111" is "!!!" without the shift key. The older words are read so
+        # ("i was shoooot111"), wherever a soft hyphen stands in the run.
+        lost = []
+        for cry, lang in (("i was shoooot", "en"), ("i'm shoooot", "en"),
+                          ("i am stabbbbed", "en"), ("im shottt", "en"),
+                          ("estoy baleaaado", "es"),
+                          ("estoy apuñalaaada", "es")):
+            for run in ("111", "\u0430\u0430\u0430", "\u554a\u554a\u554a"):
+                for behind in (run, _soft("|" + run), _soft("|".join(run)),
+                               _soft("|" + "|".join(run * 3))):
+                    if (not tripwire.tripwire_hit(cry + behind)
+                            or tripwire.spanish_entry_hit(cry + behind)
+                            is not (lang == "es")):
+                        lost.append(cry + behind)
+        self.assertEqual(lost, [])
 
 
 if __name__ == "__main__":
