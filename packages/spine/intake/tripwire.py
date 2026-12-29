@@ -3328,6 +3328,7 @@ def _threats_from_dropped(dropped: str):
 
 
 _ANY_RUN = re.compile(r"(.)\1+")
+_NOW_TOKEN = re.compile(r"[\w\u00ad]+")
 
 
 class _NowWords:
@@ -3407,7 +3408,8 @@ def _threats_now(folded: str):
     # `soft[i]`: soft hyphens and nothing else stand before part i;
     # `barrier[i]`: punctuation does.
     parts, soft, barrier, last = [], [], [], 0
-    for m in _SHY_WORD_TOKEN.finditer(text):
+    # `_SHY_WORD_TOKEN`'s words, but a long one takes no memory per letter.
+    for m in _NOW_TOKEN.finditer(text.replace("_", " ")):
         pieces = [p for p in m.group().split("\u00ad") if p]
         if not pieces:
             continue
@@ -3427,14 +3429,14 @@ def _threats_now(folded: str):
         while i < n:
             # A run that is long enough to be read as stretched grows no more:
             # `_collapse_shy_parts` has seen to a-z, this to all others. Else
-            # each part of the run would have the whole piece read again.
+            # each part of the run would have the whole piece looked up again.
             c = parts[i][0]
             if not (piece.endswith(c * 3) and parts[i] == c * len(parts[i])):
                 piece += parts[i]
+                look = known.get((table, piece))
+                if look is None:
+                    look = known[table, piece] = table.read(piece)
             i += 1
-            look = known.get((table, piece))
-            if look is None:
-                look = known[table, piece] = table.read(piece)
             if look[0] is not None:
                 out.append((i, look[0]))
             if not look[1] or i == n or not soft[i]:

@@ -526,16 +526,19 @@ class TheReading(unittest.TestCase):
 
     def test_14_the_work_grows_with_the_text_and_no_faster(self):
         # The calls `_threats_now` makes and the letters it reads into its
-        # words, counted and not timed, in a text and in one four times as
-        # long, each made of near-misses. Calls alone do not show a piece that
-        # is read again whenever it has grown by one letter.
+        # words or looks up, counted and not timed, in a text and in one four
+        # times as long, each made of near-misses. Calls alone do not show a
+        # long piece that is read, or compared, again at every part of a run.
         read = tripwire._NowWords.read
 
         def work(text):
             made = [0]
 
-            def count(_frame, event, _arg):
+            def count(frame, event, arg):
                 made[0] += event in ("call", "c_call")
+                if (event == "c_call" and arg.__name__ == "get"
+                        and frame.f_code.co_name == "ends"):
+                    made[0] += len(frame.f_locals["piece"])
 
             def reading(table, piece):
                 made[0] += len(piece)
@@ -559,14 +562,17 @@ class TheReading(unittest.TestCase):
                            for size in (400, 1600))
             if long > 4.2 * short:
                 grown[piece] = short, long
-        # One head, and then a run of one letter that no word has.
+        # One head, and then a run of one letter that no word has: in parts
+        # from the start, or first in one piece.
         for head in ("i|m|", "im|", "iii|", "e|stoy|", "i a|"):
             for run in ("\u0430|", "\u03b1\u03b1|", "\u0628|", "\u00f8|",
-                        "\u4e2d|", "\U00010428|", "z|"):
-                short, long = (work(_soft("shot " + head + run * size))
-                               for size in (400, 1600))
-                if long > 4.2 * short:
-                    grown[head + run] = short, long
+                        "\u4e2d|", "\U00010428|", "z|", "1|", "\u0663|"):
+                for first in (0, 1):
+                    short, long = (work(_soft(
+                        "shot " + head + run[0] * size * first + "|"
+                        + run * size)) for size in (400, 1600))
+                    if long > 4.2 * short:
+                        grown[head + run, first] = short, long
         self.assertEqual(grown, {})
 
     def test_15_many_harmless_pieces_around_a_cry_do_not_hide_it(self):
@@ -600,6 +606,10 @@ class TheReading(unittest.TestCase):
                             or tripwire.spanish_entry_hit(cry + behind)
                             is not (lang == "es")):
                         lost.append(cry + behind)
+        # A part that goes on after the run, or behind it, is still read.
+        lost += [cry for cry in map(_soft, (
+            "i'm shooo|ot", "i'm shooo|o|t", "estoy baleaaa|ada",
+            "estoy balll|l|eada")) if not tripwire.tripwire_hit(cry)]
         self.assertEqual(lost, [])
 
 
