@@ -652,7 +652,18 @@ class ExportSubjectsPGTest(unittest.TestCase):
             ("keys that only fold to theirs", [
                 (moved, job, {"MEMBER_REF": "a"}),
                 (moved, job, {"a\u017f\u017fignee": "b"}),
-                (moved, job, {"x": {"\ufb01rst_actor_ref": "c"}})], 3),
+                (moved, job, {"x": {"\ufb01rst_actor_ref": "c"}}),
+                (moved, job, {"a\u00dfignee": "d"}),
+                (moved, job, {"bac\u212aups": ["e"]})], 5),
+            ("a list of people", [
+                (moved, job, {"recipients": ["a", "b"]})], 2),
+            ("one audience, counted anew under a new snapshot", [
+                ("impact.assessed", job,
+                 {"snapshot_id": snap, "recipient_count": 6}),
+                ("impact.reassessed", job,
+                 {"new_snapshot_id": snap, "notice_id": notice}),
+                ("notice.dispatched", job,
+                 {"notice_id": notice, "recipient_count": 6})], 6),
             ("a value that looks like a key", [
                 (moved, person, {"x": ['"member_ref": ', "member_ref"]})], 1),
             ("the same count twice", [

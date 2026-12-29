@@ -40,6 +40,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 import uvicorn  # noqa: E402
 
+from packages.spine.api import console_api  # noqa: E402
 from packages.spine.console.ledger import read_ledger  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
@@ -83,6 +84,8 @@ LEAK_TENANT = "00000000-0000-4000-8000-0000000000d4"
 OPEN_TENANT = "00000000-0000-4000-8000-0000000000d5"
 #: A campus whose record names more people than one export may carry.
 WIDE_TENANT = "00000000-0000-4000-8000-0000000000d6"
+#: The same record, and no checkpoint yet.
+UNSEALED_TENANT = "00000000-0000-4000-8000-0000000000d7"
 WIDE_REFUSAL = (
     "bulk person-data export (160 subjects exceeds threshold 150) requires "
     "two-person dual-control authorization (pass dual_control_request_id)")
@@ -143,6 +146,9 @@ class _WeighedCursor(psycopg.Cursor):
 
 
 class ConsoleLedgerTest(unittest.TestCase):
+    #: The card of each wide campus made so far.
+    wide_cards: dict[str, str] = {}
+
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
@@ -763,67 +769,94 @@ class ConsoleLedgerTest(unittest.TestCase):
                          "is entitled to — the gate closed the export instead "
                          "of guarding it")
 
-    def _wide_campus(self) -> str:
+    def _wide_campus(self, tenant_id=WIDE_TENANT) -> str:
         """One card of a campus whose record names 160 people, its seat
         signed in."""
-        if not hasattr(ConsoleLedgerTest, "wide_card"):
-            ConsoleLedgerTest.wide_card = self._make_wide_campus()
-        os.environ["SPINE_TENANT_ID"] = WIDE_TENANT
+        cards = ConsoleLedgerTest.wide_cards
+        if tenant_id not in cards:
+            cards[tenant_id] = self._make_wide_campus(tenant_id)
+        os.environ["SPINE_TENANT_ID"] = tenant_id
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", TENANT)
         self.addCleanup(self.client.cookies.clear)
         self._sign_in()
-        return self.wide_card
+        return cards[tenant_id]
 
-    def _make_wide_campus(self) -> str:
+    def _make_wide_campus(self, tenant_id) -> str:
         conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(conn.close)
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
-                "synthetic) VALUES (%s,'console-wide','Console Wide College',"
-                "true)", (WIDE_TENANT,))
+                "synthetic) VALUES (%s,%s,'Console Wide College',true)",
+                (tenant_id, f"console-wide-{tenant_id[-2:]}"))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",
-                        (WIDE_TENANT,))
-            _seat(cur, WIDE_TENANT)
+                        (tenant_id,))
+            _seat(cur, tenant_id)
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (WIDE_TENANT,))
+                        "(%s,'triaged') RETURNING card_id", (tenant_id,))
             card = str(cur.fetchone()[0])
             cur.executemany(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES "
                 "(%s,%s,'delivery.endpoint_suppressed',%s)",
-                [(WIDE_TENANT, card, json.dumps(
+                [(tenant_id, card, json.dumps(
                     {"notice_id": "n-wide", "member_ref": f"wide-{n}",
                      "channel": "sms", "why": "opted out " * 200,
                      "_actor": {"type": "system_job", "ref": "notify.send"}}))
                  for n in range(160)])
-        fold_staging(conn, tenant_id=WIDE_TENANT)
-        checkpoint_card(conn, tenant_id=WIDE_TENANT, card_id=card,
-                        sign=local_tsa_signer(self.tsa_dir))
+        fold_staging(conn, tenant_id=tenant_id)
+        if tenant_id == WIDE_TENANT:
+            checkpoint_card(conn, tenant_id=tenant_id, card_id=card,
+                            sign=local_tsa_signer(self.tsa_dir))
         return card
 
     def _export(self, card: str):
         return self.client.get(f"/api/console/cards/{card}/export")
 
     def test_a_REFUSED_export_never_fetches_the_record(self):
-        """The refusal over `blast_radius_cap` and the flat miss are decided
-        in the database: the program is sent what the count needs, not the
-        record, and the refusal still names the exact number."""
+        """Every refusal is decided in the database: the program is sent what
+        the count needs, not the record, and the refusal over
+        `blast_radius_cap` still names the exact number, also when that is
+        the snapshots'."""
+        unsealed = self._wide_campus(UNSEALED_TENANT)
         card = self._wide_campus()
         record = 160 * len("opted out " * 200)
-        for asked, status, words in (
-                (card, 403, WIDE_REFUSAL), (ABSENT_CARD, 404, None)):
+        plain = {"read_snapshot_subject_sum":
+                 proof_export.read_snapshot_subject_sum}
+        for name, tenant_id, asked, change, status, words in (
+                ("too many", WIDE_TENANT, card, plain, 403, WIDE_REFUSAL),
+                ("too many in the snapshots", WIDE_TENANT, card,
+                 {"read_bulk_export_threshold": lambda cur: 160,
+                  "read_snapshot_subject_sum": lambda cur, **_: 170}, 403,
+                 WIDE_REFUSAL.replace("160", "170").replace("150", "160")),
+                ("no such card", WIDE_TENANT, ABSENT_CARD, plain, 404, None),
+                ("no checkpoint", UNSEALED_TENANT, unsealed, plain, 404, None)):
+            os.environ["SPINE_TENANT_ID"] = tenant_id
+            self._sign_in()
             _WeighedCursor.received = 0
-            with patch.object(psycopg, "connect", partial(
-                    psycopg.connect, cursor_factory=_WeighedCursor)):
+            with self.subTest(name), patch.object(psycopg, "connect", partial(
+                    psycopg.connect, cursor_factory=_WeighedCursor)), \
+                    patch.multiple(proof_export, **change):
                 r = self._export(asked)
-            self.assertEqual(r.status_code, status, r.text[:400])
-            if words:
-                self.assertEqual(r.json()["detail"], words)
-            self.assertGreater(_WeighedCursor.received, 0)
-            self.assertLess(
-                _WeighedCursor.received, record / 10,
-                f"a refusal ({status}) fetched the record it refuses")
+                self.assertEqual(r.status_code, status, r.text[:400])
+                if words:
+                    self.assertEqual(r.json()["detail"], words)
+                self.assertGreater(_WeighedCursor.received, 0)
+                self.assertLess(
+                    _WeighedCursor.received, record / 10,
+                    "a refusal fetched the record it refuses")
+
+    def test_the_place_is_asked_AFTER_the_right_and_before_a_connection(self):
+        """Who may not have the file is told so, also while the place is
+        taken; who finds it taken costs the database nothing."""
+        card = self._wide_campus()
+        with console_api._the_one_export(), patch.object(
+                console_api, "_open_conn",
+                side_effect=AssertionError("a connection")):
+            self.assertEqual(self._export(card).status_code, 429)
+        with console_api._the_one_export():
+            self.client.cookies.clear()
+            self.assertEqual(self._export(card).status_code, 401)
 
     def test_a_record_the_early_count_MISSES_is_still_refused(self):
         """What leaves is counted once more, from the record itself."""
