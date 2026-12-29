@@ -8,9 +8,22 @@ Reads a JSONL harness transcript strictly (fail-closed) and extracts served-mode
 structured harness metadata fields on allowlisted assistant/response/session records — never from untrusted
 user, tool, or assistant prose text. Never prints raw transcript or verdict body content.
 
+Any number of models may have served the session: all are listed, in order of first appearance. The verdict's one
+`Served model:` line names exactly that list, separated by commas. In the JSON output `served_models` is the whole
+list, and `served_model` is null unless exactly one model served.
+
+MODEL must be shown to have answered. If the transcript names one model, that is enough. If it names several, only a
+record that holds an answer shows who answered: written text, or a tool call with a name, in one of the forms listed
+at `TEXT_KINDS` and `CALL_KINDS`. A form that is not listed counts for nothing, so an unknown one can refuse a review
+and never pass one. Then:
+  - if answers name models, MODEL must be one of those;
+  - if none does, MODEL must be the model in force, by the latest settings, at an answer, and no metadata about a
+    response may name a model that was not;
+  - if there is no answer, no model counts.
+
 Exit codes:
     0  served-model attestation verified
-    1  attestation or policy verification failed (missing/mixed model, expected/verdict mismatch, verdict error)
+    1  attestation or policy verification failed (missing model, expected/verdict mismatch, verdict error)
     2  usage, I/O, or transcript format/parse error
 
 Standard library only; runs on Python 3.12+."""
@@ -42,8 +55,13 @@ TRUSTED_RECORD_TYPES = frozenset({
     "response_metadata",
     "session_meta",
 })
+SETTINGS_RECORD_TYPES = ("turn_context", "session_meta")  # what a session or a turn was set to, not an answer
 METADATA_CONTAINERS = ("message", "metadata", "turn_metadata", "harness_metadata")
 MODEL_KEYS = ("served_model", "model")
+TEXT_KINDS = ("text", "output_text")  # the kinds of block that hold written text
+CALL_KINDS = ("tool_use", "tool_call", "function_call", "function")  # the kinds that hold a tool call
+THOUGHT_FIELDS = ("thinking", "reasoning", "reasoning_content")
+INVISIBLE_LETTERS = "\u115f\u1160\u3164\uffa0"  # the only four letters that show nothing
 
 _MODEL_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}\Z", re.ASCII)
 _SEGMENT_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z", re.ASCII)
@@ -136,6 +154,11 @@ def is_valid_model_id(value: object) -> bool:
     return bool(_ASCII_LETTER_RE.search(segments[-1]))
 
 
+def _model_list(models: Iterable[str]) -> str:
+    """The models as one line names them. No identifier holds a comma, so two lists never read the same."""
+    return ", ".join(models)
+
+
 def _strip_leading_bom(text: str) -> str:
     return text[1:] if text.startswith("\ufeff") else text
 
@@ -212,7 +235,8 @@ def _read_regular_utf8_file(path: str | os.PathLike[str], max_bytes: int) -> str
 
 
 def parse_verdict_text(text: str) -> tuple[str, str]:
-    """Extract `(verdict, declared_served_model)` strictly from a findings/verdict document."""
+    """Extract `(verdict, declared_served_models)` strictly from a findings/verdict document; the second is the
+    declared list as `_model_list` writes it."""
     lines = _split_lines_strict(_strip_leading_bom(text))
     if not lines:
         raise AttestationError("verdict_missing_header", "verdict file is empty", EXIT_VERIFICATION_FAILED)
@@ -266,16 +290,19 @@ def parse_verdict_text(text: str) -> tuple[str, str]:
             f"verdict declares {len(matches)} served-model lines; expected exactly one",
             EXIT_VERIFICATION_FAILED,
         )
-    raw_value = matches[0].strip(" \t")
-    if len(raw_value) >= 2 and raw_value[0] == "`" and raw_value[-1] == "`":
-        raw_value = raw_value[1:-1]
-    if not is_valid_model_id(raw_value):
-        raise AttestationError(
-            "verdict_invalid_served_model",
-            "verdict `Served model:` value is not a valid model identifier",
-            EXIT_VERIFICATION_FAILED,
-        )
-    return verdict, raw_value
+    declared: list[str] = []
+    for raw_value in matches[0].split(","):
+        raw_value = raw_value.strip(" \t")
+        if len(raw_value) >= 2 and raw_value[0] == "`" and raw_value[-1] == "`":
+            raw_value = raw_value[1:-1]
+        if not is_valid_model_id(raw_value):
+            raise AttestationError(
+                "verdict_invalid_served_model",
+                "verdict `Served model:` value is not a valid model identifier, or several separated by commas",
+                EXIT_VERIFICATION_FAILED,
+            )
+        declared.append(raw_value)
+    return verdict, _model_list(declared)
 
 
 def _is_synthetic_api_error_record(record: dict[str, object]) -> bool:
@@ -334,9 +361,56 @@ def _extract_models_from_containers(
     return record_models
 
 
-def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
-    """Parse JSONL transcript lines strictly and return `(sorted_served_models, attested_records, total_records)`."""
-    observed: set[str] = set()
+def _is_word(value: object) -> bool:
+    """Whether it holds a letter or a digit, of any script, that can be seen."""
+    return isinstance(value, str) and any(c.isalnum() and c not in INVISIBLE_LETTERS for c in value)
+
+
+def _is_text(item: object) -> bool:
+    if isinstance(item, dict):
+        return item.get("type") in TEXT_KINDS and not item.get("thought") and _is_word(item.get("text"))
+    return _is_word(item)
+
+
+def _is_call(item: object, kinds: tuple[str | None, ...] = CALL_KINDS) -> bool:
+    if not isinstance(item, dict) or item.get("type") not in kinds:
+        return False
+    function = item.get("function")
+    return _is_word(item.get("name")) or (isinstance(function, dict) and _is_word(function.get("name")))
+
+
+def _holds_answer(containers: list[tuple[str, dict[str, object]]]) -> bool | None:
+    """Whether a trusted record holds an answer; None if it holds no empty answer and no thought either."""
+    parts = [obj for name, obj in containers if name in ("record", "message", "payload")]
+
+    def items(field: str) -> list[object]:
+        values = [obj[field] for obj in parts if field in obj]
+        return [item for value in values for item in (value if isinstance(value, list) else [value])]
+
+    if any(_is_text(item) or _is_call(item) for item in items("content")):
+        return True
+    if any(_is_call(item, (None, *CALL_KINDS)) for item in items("tool_calls")):
+        return True
+    empty = any("content" in obj or "tool_calls" in obj for obj in parts)
+    return False if empty or any(isinstance(obj.get(field), str) for obj in parts for field in THOUGHT_FIELDS) else None
+
+
+def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], set[str], int, int]:
+    """Parse JSONL transcript lines strictly and return `(served_models, answering_models, attested_records,
+    total_records)`: the models in order of first appearance, and those of them shown to have answered."""
+    observed: dict[str, None] = {}
+    in_force: set[str] = set()  # the model of the latest settings that name one
+    by_name: set[str] = set()  # named by a record that holds an answer
+    by_settings: set[str] = set()  # in force at a record that holds an answer and names none
+    by_metadata: set[str] = set()  # named by metadata about a response, or by a record that may be such
+
+    def weigh(containers: list[tuple[str, dict[str, object]]], record_models: set[str]) -> None:
+        holds = _holds_answer(containers)
+        if holds:
+            (by_name if record_models else by_settings).update(record_models or in_force)
+        elif rec_type == "response_metadata" or (holds is None and rec_type != "PLANNER_RESPONSE"):
+            by_metadata.update(record_models)
+
     attested_records = 0
     total_records = 0
 
@@ -372,6 +446,7 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
 
         has_type = "type" in record
         rec_type = record.get("type")
+        is_answer = rec_type not in SETTINGS_RECORD_TYPES and not record.get("isApiErrorMessage")
 
         if has_type and rec_type == "PLANNER_RESPONSE":
             untrusted_planner = (
@@ -388,8 +463,10 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                 continue
             record_models = _extract_models_from_containers([("record", record)], lineno=lineno, rec_type=rec_type)
             if len(record_models) == 1:
-                observed.update(record_models)
+                observed.update(dict.fromkeys(record_models))
                 attested_records += 1
+            if is_answer:
+                weigh([("record", record)], record_models)
             continue
 
         if has_type and rec_type == "response_item":
@@ -400,8 +477,10 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
                 continue
             record_models = _extract_models_from_containers([("payload", payload)], lineno=lineno, rec_type=rec_type)
             if len(record_models) == 1:
-                observed.update(record_models)
+                observed.update(dict.fromkeys(record_models))
                 attested_records += 1
+            if is_answer:
+                weigh([("payload", payload)], record_models)
             continue
 
         if has_type:
@@ -477,12 +556,19 @@ def parse_transcript_lines(lines: Iterable[str]) -> tuple[list[str], int, int]:
             rec_type=rec_type if isinstance(rec_type, str) else None,
         )
         if len(record_models) == 1:
-            observed.update(record_models)
+            observed.update(dict.fromkeys(record_models))
             attested_records += 1
+        if is_answer:
+            weigh(containers, record_models)
+        elif rec_type in SETTINGS_RECORD_TYPES:
+            in_force = record_models or in_force
 
     if total_records == 0:
         raise AttestationError("empty_transcript", "transcript contains no records", EXIT_IO_ERROR)
-    return sorted(observed), attested_records, total_records
+    answering = set(observed)
+    if len(observed) > 1:
+        answering = by_name or (by_settings if by_metadata <= by_settings else set())
+    return list(observed), answering, attested_records, total_records
 
 
 def _failure_result(
@@ -550,7 +636,7 @@ def verify_transcript(
 
     try:
         raw_transcript = _read_regular_utf8_file(transcript_path, max_transcript_bytes)
-        served_models, attested_records, total_records = parse_transcript_lines(
+        served_models, answering_models, attested_records, total_records = parse_transcript_lines(
             _split_lines_strict(raw_transcript)
         )
     except AttestationError as exc:
@@ -570,17 +656,8 @@ def verify_transcript(
             expected_model=expected_model,
         )
 
-    if len(served_models) > 1:
-        return _failure_result(
-            error_code="mixed_served_models",
-            reason=f"multiple served models observed in session: {', '.join(served_models)}",
-            served_models=served_models,
-            attested_records=attested_records,
-            total_records=total_records,
-            expected_model=expected_model,
-        )
-
-    sole_model = served_models[0]
+    sole_model = served_models[0] if len(served_models) == 1 else None
+    attested = _model_list(served_models)
 
     verdict: str | None = None
     verdict_model: str | None = None
@@ -599,10 +676,10 @@ def verify_transcript(
                 total_records=total_records,
                 expected_model=expected_model,
             )
-        if verdict_model != sole_model:
+        if verdict_model != attested:
             return _failure_result(
                 error_code="verdict_model_mismatch",
-                reason=f"verdict declares {verdict_model} but transcript attests {sole_model}",
+                reason=f"verdict declares {verdict_model} but transcript attests {attested}",
                 served_model=sole_model,
                 served_models=served_models,
                 attested_records=attested_records,
@@ -612,10 +689,11 @@ def verify_transcript(
                 expected_model=expected_model,
             )
 
-    if expected_model is not None and sole_model != expected_model:
+    if expected_model is not None and expected_model not in answering_models:
+        shown = _model_list(model for model in served_models if model in answering_models) or "none"
         return _failure_result(
             error_code="expected_model_mismatch",
-            reason=f"expected {expected_model} but transcript attests {sole_model}",
+            reason=f"expected {expected_model} but the models shown to have answered are: {shown}",
             served_model=sole_model,
             served_models=served_models,
             attested_records=attested_records,
@@ -635,7 +713,7 @@ def verify_transcript(
         verdict_model=verdict_model,
         expected_model=expected_model,
         error_code=None,
-        reason=f"verified served_model={sole_model} attested_records={attested_records}",
+        reason=f"verified served_model={attested} attested_records={attested_records}",
     )
 
 
@@ -658,7 +736,7 @@ def _exit_code_for(result: VerificationResult) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--transcript", required=True, help="path to JSONL harness transcript")
-    parser.add_argument("--expected-model", default=None, help="expected served model requested by the brief")
+    parser.add_argument("--expected-model", default=None, help="model the brief requested; must have answered")
     parser.add_argument("--verdict-file", default=None, help="path to reviewer findings/verdict file")
     parser.add_argument(
         "--max-bytes",
