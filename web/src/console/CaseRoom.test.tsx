@@ -103,6 +103,7 @@ async function withNotices(body: unknown, status = 200) {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('§7.2 — loading materializes, it never spins', () => {
@@ -167,6 +168,41 @@ describe('§5.6 — the triad, and the named human (DON\'T 11)', () => {
       expect(container.querySelector('.casenote')).toBeTruthy())
     expect(container.textContent).not.toContain('None')
     expect(container.textContent).toContain('none recorded')
+  })
+
+  it.each([
+    // the repeated hour, and the same clock time a day later
+    ['America/New_York', '2026-11-01T05:30:00.000Z', '2026-11-01 01:30 -04:00'],
+    ['America/New_York', '2026-11-01T06:30:00.000Z', '2026-11-01 01:30 -05:00'],
+    ['America/New_York', '2026-11-02T06:30:00.000Z', '2026-11-02 01:30 -05:00'],
+    // half-hour zones, each on another day than UTC
+    ['Asia/Kolkata', '2026-08-19T20:14:41.000Z', '2026-08-20 01:44 +05:30'],
+    ['America/St_Johns', '2026-08-19T02:14:41.000Z', '2026-08-18 23:44 -02:30'],
+    ['UTC', '2026-08-19T20:14:41.000Z', '2026-08-19 20:14 +00:00'],
+  ])('names the local day, time and offset of a moment · %s %s',
+     async (zone, at, said) => {
+    vi.stubEnv('TZ', zone)
+    const sent = approved()
+    sent.approval!.approved_at = at
+    sent.expiry = at
+    sent.confession = {
+      correction_event_id: CE, corrected_literal: 'correction.issued',
+      corrected_at: at,
+    }
+    const { container } = await withNotices(
+      notices([sent, { ...draft(), notice_id: CE, expiry: at }]))
+    await waitFor(() =>
+      expect(container.querySelector('.terms')).toBeTruthy())
+    const row = (label: string) =>
+      [...container.querySelectorAll('.casenote .kv')].find(
+        (r) => r.querySelector('.k')!.textContent === label,
+      )!.querySelector('.v')!.textContent
+    expect.soft(row('Approved')).toBe(said)
+    expect.soft(row('Expiry')).toBe(said)
+    expect.soft(container.querySelector('.confession')!.textContent)
+      .toContain(`sealed ${said}.`)
+    expect.soft(container.querySelector('.terms')!.textContent!
+      .split('valid until ')[1]).toBe(said)
   })
 })
 
