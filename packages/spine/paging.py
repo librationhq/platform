@@ -395,20 +395,29 @@ def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
       3. names `seat_expr` (matched by canonical handle OR `operator_id` UUID
          via `_canonical_operator_ref_sql`) in `spine.cards.implicated_refs`
          (W6-3 / 0038, issue #2230).
-    Re-checks `shield_level = 'elevated'` so ordinary cards are never affected."""
+    Re-checks `shield_level = 'elevated'` so ordinary cards are never affected.
+
+    THE CARDS BY THEIR KEY, AND THEIR REPORTS BY THEIRS, at any size of the campus
+    and before its tables' first ANALYZE. `ARRAY(...)` finds the ids first, once
+    for each row that asks. `OFFSET 0` changes no answer; it keeps PostgreSQL from
+    turning either EXISTS into a join. As `IN (...)` in a join, a card that is
+    itself a question (`PAGE_CARD`) was compared with every card of the campus,
+    and each of those with every report."""
     from packages.spine.roles import SHIELD_SEATS
 
     canon_seat_expr = _canonical_operator_ref_sql(seat_expr)
     canon_ref_expr = _canonical_operator_ref_sql("ref_imp.raw_ref")
     canon_o_i_handle = _canonical_operator_ref_sql("o_i.handle")
+    if not card_ids_sql.startswith("SELECT "):
+        card_ids_sql = f"SELECT ({card_ids_sql})::pg_catalog.uuid"
     return (
         "EXISTS (SELECT 1 FROM spine.cards c_imp "
         "WHERE c_imp.tenant_id = %(t)s "
-        f"AND c_imp.card_id IN ({card_ids_sql}) "
+        f"AND c_imp.card_id = ANY (ARRAY({card_ids_sql})) "
         "AND EXISTS (SELECT 1 FROM spine.reports e_imp "
         "  WHERE e_imp.tenant_id = %(t)s "
         "    AND e_imp.card_id = c_imp.card_id "
-        "    AND e_imp.shield_level = 'elevated') "
+        "    AND e_imp.shield_level = 'elevated' OFFSET 0) "
         "AND EXISTS (SELECT 1 "
         f"  FROM LATERAL (SELECT {canon_seat_expr} AS canon_seat) cs_imp "
         "  WHERE cs_imp.canon_seat IS NULL "
@@ -438,7 +447,8 @@ def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
         "        OR (o_imp.canon_handle IS NOT NULL "
         "            AND cr_imp.canon_ref = o_imp.canon_handle) "
         "        OR (o_imp.operator_id IS NOT NULL "
-        "            AND cr_imp.canon_ref = o_imp.operator_id::pg_catalog.text))))"
+        "            AND cr_imp.canon_ref = o_imp.operator_id::pg_catalog.text))) "
+        "OFFSET 0)"
     )
 
 

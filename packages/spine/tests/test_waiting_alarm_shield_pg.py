@@ -7,12 +7,17 @@ is never texted about the page, does not see it and cannot answer it, in either 
 
 Live PostgreSQL 18 under `spine_app`. Whoever holds the card is a second connection with an open transaction. Notices
 are drafted and approved by the product's own acts. Fictional data only.
+
+Two more promises stand here because that page made them hard to keep: no pass opens the telephone line for a page
+whose try the database then refuses, whatever the page is about and however that ended (`TheEnd`); and whoever asks
+for a page's card reads that card, not the campus, before the tables' first ANALYZE too (`TheCost`).
 """
 from __future__ import annotations
 
 import contextlib
 import itertools
 import pathlib
+import re
 import sys
 import unittest
 import uuid
@@ -21,8 +26,9 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg.adapt import PyFormat, Transformer  # noqa: E402
 
-from packages.spine import page_delivery, paging, waiting_alarm  # noqa: E402
+from packages.spine import page_delivery, paging, waiting_alarm, worker  # noqa: E402
 from packages.spine.console.dispatch_read import open_dispatch  # noqa: E402
 from packages.spine.notify import lifecycle  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -348,6 +354,255 @@ class TheLock(_Shield):
         self.assertEqual({self._act(t, PRIMARY, page) for page in pages}, {200})
 
 
+class _Lines(Wire):
+    """The page that each line was opened for. A notice's own text leaves on it too, and is counted by itself."""
+
+    def __init__(self, **how):
+        super().__init__(**how)
+        self.asked, self.notices = [], 0
+
+    def open_send(self, *, endpoint, body, client_ref):
+        if "(ref " not in body:
+            self.notices += 1
+            return held._Open(Wire(), endpoint, body, client_ref)
+        self.asked.append(held._page_of(body))
+        return super().open_send(endpoint=endpoint, body=body, client_ref=client_ref)
+
+
+class TheEnd(_Shield):
+    """What a list chooses, the statement that writes the try's row takes: both ask the same about the page. Where they
+    differ, every pass opens the telephone line, for ever, and nobody is texted."""
+
+    _O = held.OtherPagesThatCouldNotLeave
+    _page_about, _of, _close, _resolve = _O._page_about, _O._of, _O._close, _O._resolve
+    _answer_the_appeal, _confirm = _O._answer_the_appeal, held.EmergencyPagesThatCouldNotLeave._confirm
+    PASSES = 4
+
+    def setUp(self):
+        self._conns = {}
+
+    def _app_conn(self, t):
+        """One connection for each campus: these tests make hundreds of passes."""
+        if t not in self._conns:
+            self._conns[t] = super()._app_conn(t)
+        return self._conns[t]
+
+    # ── what a page can be about, and how that ends ──
+    def _emergency(self, t):
+        card, conn = self._seed_card(t, shield_level="default"), self._app_conn(t)
+        episode = conn.execute("INSERT INTO spine.emergency_handoffs (tenant_id, card_id) VALUES (%s, %s) "
+                               "RETURNING episode_id::text", (t, card)).fetchone()[0]
+        [minutes] = self.owner.execute("SELECT (value->>'minutes')::int FROM spine.send_policy "
+                                       "WHERE policy_key = 'oncall_page_ack' ORDER BY version DESC LIMIT 1").fetchone()
+        self.assertEqual(paging._page(conn, tenant_id=t, subject_kind="emergency_handoff", subject_id=episode,
+                                      card_id=card, contact_ref=PRIMARY, channel="seam", ack_minutes=minutes,
+                                      extra={}), 1)
+        return self._newest(t)
+
+    def _newest(self, t):
+        return self.owner.execute("SELECT page_id::text FROM spine.pages WHERE tenant_id = %s "
+                                  "ORDER BY sent_at DESC LIMIT 1", (t,)).fetchone()[0]
+
+    def _alarm(self, t, named):
+        notice, card = self._approved(t=t)
+        with (mock.patch.object(waiting_alarm, "PAGES_AT_ONCE", 99),
+              contextlib.nullcontext() if named else self._somebody_holds(t, card)):
+            self.assertEqual(waiting_alarm.notice_not_sent(self._app_conn(t), tenant_id=t), {"paged": 1})
+        page = self._newest(t)
+        self.assertEqual(self._of(page, "card_id"), card if named else None)
+        return page
+
+    def _record(self, t):
+        """The first page is about a chain that stands, the next about an event from a day ahead: one clock each."""
+        episode = self.owner.execute(
+            "INSERT INTO spine.harm_risk_episodes (tenant_id, signal_class, signal_kind, dedup_key, opened_at, "
+            "last_observed_at) SELECT %(t)s, 'notify', 'notify_dead_letter_surge', CASE WHEN EXISTS (SELECT 1 FROM "
+            "spine.harm_risk_episodes WHERE tenant_id = %(t)s AND dedup_key = 'waiting:record') THEN 'waiting:ahead' "
+            "ELSE 'waiting:record' END, now(), now() RETURNING episode_id::text", {"t": t}).fetchone()[0]
+        return self._seed_page_row(t, card_id=None, contact_ref=PRIMARY, subject_kind="harm_risk_notify",
+                                   subject_id=episode)
+
+    def _counted(self, t):
+        page = self._page_about(t, "record_request_unanswered", overdue=False)
+        with self._unguarded("pages"):
+            self.owner.execute("UPDATE spine.pages SET item_count = 1 WHERE page_id = %s", (page,))
+        return page
+
+    def _answered(self, t, page):
+        """The one request that the page carries waits no more."""
+        self.owner.execute("INSERT INTO spine.record_request_page_items (tenant_id, page_id, subject_id) "
+                           "VALUES (%s, %s, %s)", (t, page, str(uuid.uuid4())))
+
+    def _withdrawn(self, t, page):
+        """The notice waits no more, and nobody has looked again: the clock still runs."""
+        [notice] = self.owner.execute("SELECT split_part(dedup_key, ':', 3) FROM spine.harm_risk_episodes "
+                                      "WHERE episode_id::text = %s", (self._of(page, "subject_id"),)).fetchone()
+        lifecycle.withdraw_from_approved_notice(self._app_conn(t), tenant_id=t, notice_id=notice,
+                                                actor_ref=alarm.SEAT, reason="the power is back on")
+
+    def _clock_closed(self, t, page):
+        self._set("harm_risk_episodes", "resolved_at", 0, "episode_id", self._of(page, "subject_id"))
+
+    #: What the page is about: (how it is made, how it can end). BY HAND: every kind there is.
+    def _matters(self):
+        def other(kind):
+            return lambda t: self._page_about(t, kind, overdue=False)
+        alarm_ends = (self._withdrawn, self._clock_closed)
+        return {
+            "emergency_handoff": (self._emergency, (self._confirm, self._close)),
+            "escalation_task": (other("escalation_task"), (self._resolve, self._close)),
+            "restore_reach_high_need": (other("restore_reach_high_need"), (self._resolve,)),
+            held.APPEAL_KIND: (other(held.APPEAL_KIND), (self._answer_the_appeal,)),
+            "record_request_unanswered": (self._counted, (self._answered,)),
+            "the alarm, without its card": (lambda t: self._alarm(t, False), alarm_ends),
+            "the alarm, with its card": (lambda t: self._alarm(t, True), alarm_ends),
+            "the alarm about the record": (self._record, (self._clock_closed,)),
+            # Their end is not seen.
+            **{kind: (other(kind), ()) for kind in (
+                "fold_quarantine", "record_request_flood", "stopped_beat", "observer_silent", "harm_risk_model",
+                "harm_risk_notify")}}
+
+    #: The matters whose standing is seen, so that a page nobody could be texted about in time is texted late, too.
+    LATE_TOO = ("emergency_handoff", "escalation_task", "restore_reach_high_need", held.APPEAL_KIND,
+                "the alarm, without its card")
+
+    def _campus_of_everything(self, backup):
+        """(campus, {(matter, how it is to end): (page, that act)}), all unanswered and none texted."""
+        t, _notice, _card = self._waiting(backup)
+        waiting_alarm.notice_not_sent(self._app_conn(t), tenant_id=t)      # the fixture's own notice, out of the way
+        pages = {}
+        for matter, (make, ends) in self._matters().items():
+            for over in (None, *ends):
+                pages[matter, over and over.__name__] = (make(t), over)
+        self.assertEqual({row[0] for row in self.owner.execute(
+            "SELECT DISTINCT subject_kind FROM spine.pages WHERE tenant_id = %s", (t,)).fetchall()},
+            {"emergency_handoff", *self._O.KINDS}, "a kind is missing")
+        return t, pages
+
+    def _overdue(self, pages):
+        """An hour old, its time run out: in the row, and in the event that 0127 compares an emergency's row with."""
+        with self._unguarded("pages", "event_staging"):
+            self.owner.execute("UPDATE spine.pages SET sent_at = now() - interval '1 hour', "
+                               "ack_deadline = now() - interval '5 minutes' WHERE page_id = ANY(%s::uuid[])", (pages,))
+            self.owner.execute("UPDATE spine.event_staging SET payload = payload || jsonb_build_object('ack_deadline', "
+                               "now() - interval '5 minutes') WHERE literal = 'page.sent' "
+                               "AND payload->>'page_id' = ANY(%s)", (pages,))
+
+    def _listed(self, t, pages):
+        """A freeze outlasts the pages' time: each is bound to the backup or on the manual list, and nobody was texted
+        since. The beat does not look at the alarm's clocks: the record stands for nobody here, only its page does."""
+        self._freeze(t, True)
+        with mock.patch.object(worker, "_waiting_too_long"):
+            self.assertEqual(self._worker_beat(t, _Lines()), [])
+        self.assertEqual(self.owner.execute(
+            "SELECT count(*) FROM spine.page_deliveries WHERE page_id = ANY(%s::uuid[])",
+            (pages,)).fetchone()[0], len(pages))
+        self._freeze(t, False)
+
+    def _texts(self, t, wire):
+        """One pass, with room for every late page."""
+        with mock.patch.object(page_delivery, "LATE_TEXTS", 99):
+            self._pass(t, wire)
+
+    def _rows(self, page):
+        return self.owner.execute("SELECT count(*) FROM spine.page_delivery_attempts WHERE page_id = %s",
+                                  (page,)).fetchone()[0]
+
+    def _bound(self, page):
+        return self.owner.execute("SELECT count(roster_revision) FROM spine.page_deliveries WHERE page_id = %s",
+                                  (page,)).fetchone()[0]
+
+    def test_1_no_line_is_opened_for_a_try_that_is_then_refused(self):
+        """Every kind of page, standing and in every way its matter can end, with and without a bound backup, before
+        its first text and after one that got no answer. RED if a list says yes where the row's statement says no."""
+        for backup, before in itertools.product((None, BACKUP), ("no text", "a late text", "a text in time",
+                                                                 "a text in time, by a clock set back")):
+            t, pages = self._campus_of_everything(backup)
+            every = [page for page, _over in pages.values()]
+            if before.startswith("a text in time"):
+                self._texts(t, _Lines(lost=True))
+            if before != "a text in time":
+                self._overdue(every)
+                self._listed(t, every)
+            if before == "a late text":
+                self._texts(t, _Lines(lost=True))
+            if before.endswith("set back"):
+                for page in every:
+                    self._set("page_delivery_attempts", "created_at", 0, "page_id", page)
+            for page, over in pages.values():
+                if over is not None:
+                    over(t, page)
+            had, wire = {page: self._rows(page) for page in every}, _Lines()
+            for _ in range(self.PASSES):
+                self._texts(t, wire)
+            for (matter, end), (page, over) in pages.items():
+                with self.subTest(matter, end=end, backup=backup, before=before):
+                    lines, rows = wire.asked.count(page), self._rows(page) - had[page]
+                    self.assertEqual((lines, wire.pages().count(page)), (rows, rows), "lines and texts, for its rows")
+                    # One more; the person on call's second and the backup's first, if one was bound since.
+                    most = 1 + (before.endswith("set back") and self._bound(page))
+                    self.assertLessEqual(rows, most)
+                    late = before != "a text in time"
+                    if over is not None and (late or matter in ("the alarm, without its card",
+                                                                "record_request_unanswered")):
+                        self.assertEqual((lines, rows), (0, 0), "it is over")
+                    if over is None and matter in self.LATE_TOO and before != "no text":
+                        self.assertEqual((had[page], rows), (1, most), "its second text")
+                    if over is None and before == "no text":
+                        self.assertEqual(rows, int(backup is not None or matter in self.LATE_TOO), "its first text")
+
+    def test_2_a_page_whose_notice_is_over_opens_no_line(self):
+        """RED before the cure. The lock outlasted the page's time; its text got no answer, or none was sent yet; then
+        the notice was withdrawn. With no backup, with one, and with one whom the lock's own report names."""
+        for backup, named, tried in ((None, [], True), (BACKUP, [BACKUP], True), (BACKUP, [], True),
+                                     (BACKUP, [], False), (BACKUP, [BACKUP], False), (None, [], False)):
+            with self.subTest(backup=backup, named=named, tried=tried):
+                t, _notice, card = self._waiting(backup)
+                with self._somebody_holds(t, card, raising=named or None):
+                    page, _contact = self._page(t)
+                    self._time_is_up(t, page)
+                    self.assertEqual([self._report(t, Wire()) for _ in range(2)][-1]["failed"], {"CardHeld": 1})
+                if tried:
+                    self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+                had, wire = self._tries(t, page), Wire()
+                self.assertEqual([try_[1:3] for try_ in had], [(1, "unknown")] if tried else [])
+                self._withdrawn(t, page)
+                waiting_alarm.notice_not_sent(self._app_conn(t), tenant_id=t)
+                self.assertEqual([self._pass(t, wire) for _ in range(4)], [[]] * 4)
+                self.assertEqual((wire.opened, self._tries(t, page)), ([], had))
+                self.assertEqual(self._by_hand(t, DESK), [] if backup and not named else [page])
+
+    def test_3_the_notice_leaves_a_moment_before_the_text_about_it(self):
+        """The lock ends, the beat sends the notice, and the same beat's last pass comes to the page: its clock still
+        runs, for nobody has looked again. RED if only the clock is asked."""
+        for backup, long in itertools.product((None, BACKUP), (False, True)):
+            with self.subTest(backup=backup, outlasts_the_pages_time=long):
+                t, _notice, card = self._waiting(backup)
+                with self._somebody_holds(t, card):
+                    page, _contact = self._page(t)
+                    if long:
+                        self._time_is_up(t, page)
+                        self.assertEqual([self._report(t, Wire()) for _ in range(2)][-1]["failed"], {"CardHeld": 1})
+                wire = _Lines()
+                worker._ENDED.add(t)      # as after any beat: the alarm's pages wait for the last pass
+                for _ in range(3):
+                    out = worker.beat(self._app_conn(t), tenant_id=t, adapter=wire, window_at=c4e.BUSINESS_HOURS,
+                                      claimant="fictional-shield")
+                    self.assertNotIn("page_delivery", out["errors"], out)
+                self.assertEqual((wire.notices, wire.asked, self._tries(t, page)), (1, [], []))
+
+    def test_4_the_notice_ends_while_the_line_is_being_opened(self):
+        """RED if only the lists ask, and not the statement that writes the row, under the card's lock."""
+        for tried in (False, True):
+            with self.subTest(tried=tried):
+                t, _notice, _card, page = self._written_under_a_lock()
+                if tried:
+                    self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+                had, wire = self._tries(t, page), Wire(during=lambda: self._withdrawn(t, page))
+                self.assertEqual([self._pass(t, wire) for _ in range(3)], [[]] * 3)
+                self.assertEqual((len(wire.opened), self._tries(t, page)), (1, had))
+
+
 class TheCost(_Shield):
     OURS = ("notices", "harm_risk_episodes")
     ALL = (*OURS, "cards", "reports")
@@ -391,6 +646,147 @@ class TheCost(_Shield):
         print(f"\nrows read, 1,000 and 4,000 finished notices: {before} {after}", flush=True)
         self.assertEqual(before, after)
         self.assertTrue(all(0 < n <= 90 for n in after.values()), after)
+
+    #: What leads from a page to its card, to that card's reports and to the end of what the page is about: each is
+    #: read by its key, whatever the campus's age.
+    KEYED = ("cards", "reports", "notices", "harm_risk_episodes", "delivery_projections", "approvals",
+             "escalation_tasks", "restore_reach_tasks", "appeals")
+    #: The lists start from these; a list may read one of them whole, as before, but not once for each page.
+    LISTED = ("pages", "page_deliveries", "page_delivery_attempts")
+
+    def test_the_card_is_found_by_its_keys_before_the_first_analyze_too(self):
+        """Every statement that asks for a page's card, or whether a late page stands, on 1,000 and on 3,000 finished
+        cases, with the tables never analyzed and analyzed, planned for its values and once for all values. RED before
+        the cure: PostgreSQL joined the question with the campus, and every card with every report where it had no
+        statistics."""
+        t, _notice, card, page = self._written_under_a_lock()
+        self.t = t
+        _draft, old = self._drafted("urgent", t=t)
+        self._shield(self.owner, t, card, [DESK])
+        named_card = self._seed_card(t, implicated_refs=[DESK], shield_level="elevated")
+        named = self._seed_page_row(t, card_id=named_card, contact_ref=PRIMARY, subject_kind="escalation_task",
+                                    subject_id=self._seed_escalation_task(t, named_card))
+        conn = self._app_conn(t)
+        # A try with no answer, a page past its time, and one listed before its text: every list has its page.
+        self.assertCountEqual(self._pass(t, Wire(lost=True)), [page, named])
+        late = self._seed_page_row(t, card_id=named_card, contact_ref=PRIMARY, subject_kind="escalation_task",
+                                   subject_id=self._seed_escalation_task(t, self._seed_card(t)), manual_required=True)
+        self._time_is_up(t, page)
+        self._seed_page_row(t, card_id=named_card, contact_ref=PRIMARY, subject_kind="escalation_task", overdue=True)
+        acts = {
+            "whom a new page names": lambda: paging._non_appeal_page_recipient(
+                conn.cursor(), tenant_id=t, card_id=named_card, fallback=PRIMARY),
+            "the seal": lambda: paging.sweep_stale_pages(conn, tenant_id=t),
+            "a pass": lambda: page_delivery._deliver_due(conn, tenant_id=t, wire=Wire(), wire_name="fake_held"),
+            "the escalation": lambda: page_delivery.escalate_due(conn, tenant_id=t),
+            "the list": lambda: open_dispatch(conn, tenant_id=t, reader_seat=PRIMARY),
+            "the manual list": lambda: self._by_hand(t, DESK)}
+        for word, one in (("without its card", page), ("with its card", named)):
+            acts |= {
+                f"addressed, {word}": lambda one=one: paging.page_addressed_to(
+                    conn, tenant_id=t, page_id=one, seat=PRIMARY),
+                f"implicated, {word}": lambda one=one: paging.page_implicates_seat(
+                    conn, tenant_id=t, page_id=one, seat=DESK),
+                f"the answer, {word}": lambda one=one: paging.acknowledge_page(
+                    conn, tenant_id=t, page_id=one, actor_ref=PRIMARY)}
+        acts["the manual record"] = lambda: page_delivery.record_manual_fallback(
+            conn, tenant_id=t, page_id=late, actor_ref=PRIMARY, outcome="attempted")
+        for table in (*self.KEYED, *self.LISTED):
+            self.owner.execute(f"ALTER TABLE spine.{table} SET (autovacuum_enabled = false)")
+        most = {}
+        for finished, more in ((1000, 1000), (3000, 2000)):
+            self._cases(more)
+            self._history(more, old)
+            self._tried()
+            for analyzed in (False, True):
+                self._know(analyzed)
+                for generic, (name, act) in itertools.product((False, True), acts.items()):
+                    for query, read in self._each(conn, lambda: self._undone(conn, act), generic):
+                        case = f"{name}, finished={finished}, analyzed={analyzed}, generic={generic}: {query[:300]}"
+                        keyed = sum(read.get(table, 0) for table in self.KEYED)
+                        self.assertLessEqual(keyed, 60, f"{case}: {read}")
+                        for table in self.LISTED:
+                            self.assertLessEqual(read.get(table, 0), 3 * (finished + 60), f"{case}: {read}")
+                        if name not in ("a pass", "the escalation", "the list", "the manual list", "the seal"):
+                            self.assertLessEqual(sum(read.values()), 90, f"{case}: {read}")
+                        most[name] = max(most.get(name, 0), keyed)
+        print(f"\nthe most rows that one statement read beyond the lists' own tables: {most}", flush=True)
+        self.assertEqual({name for name, n in most.items() if n == 0}, set(), "an act asked nothing")
+
+    def _tried(self):
+        """Each finished page was on the manual list and has a try with no answer."""
+        with self._unguarded("page_deliveries", "page_delivery_attempts"):
+            self.owner.execute(
+                "INSERT INTO spine.page_deliveries (tenant_id, page_id, sealed_cascade, phase, escalated_at, "
+                "  manual_required_at) SELECT tenant_id, page_id, 'none_configured', 'manual_required', ack_deadline, "
+                "  ack_deadline FROM spine.pages WHERE tenant_id = %s AND acked_at IS NOT NULL ON CONFLICT DO NOTHING",
+                (self.t,))
+            self.owner.execute(
+                "INSERT INTO spine.page_delivery_attempts (tenant_id, attempt_id, page_id, slot, try_no, "
+                "  roster_revision, client_ref, wire, state, created_at, observed_at) "
+                "SELECT p.tenant_id, a, p.page_id, 'primary', 1, (SELECT max(revision) FROM spine.oncall_roster "
+                "  WHERE tenant_id = p.tenant_id), a, 'fake_held', 'unknown', p.sent_at, p.sent_at "
+                "FROM (SELECT *, gen_random_uuid() AS a FROM spine.pages) p WHERE p.tenant_id = %s "
+                "  AND p.acked_at IS NOT NULL ON CONFLICT DO NOTHING", (self.t,))
+
+    def _know(self, analyzed):
+        """What PostgreSQL knows of the tables: all, or what it knows of a table that was never analyzed."""
+        for table in (*self.KEYED, *self.LISTED):
+            if analyzed:
+                self.owner.execute(f"VACUUM ANALYZE spine.{table}")
+            else:
+                self.owner.execute("DELETE FROM pg_statistic WHERE starelid = %s::regclass", (f"spine.{table}",))
+                self.owner.execute("SELECT pg_clear_relation_stats('spine', %s)", (table,))
+
+    def _each(self, conn, act, generic):
+        """[(statement, {table: the rows it read})] of all that `act` asks of the campus. Not counted: the lock on the
+        reports of a card that the page names, whose words are older than this alarm."""
+        real, seen = psycopg.Cursor.execute, []
+
+        def nodes(node):
+            yield node
+            for one in node.get("Plans", ()):
+                yield from nodes(one)
+
+        def explained(cur, query, params):
+            how = "EXPLAIN (ANALYZE, FORMAT JSON) "
+            if not generic:
+                real(cur, how + query, params)
+                return cur.fetchone()[0][0]["Plan"]
+            names = re.findall(r"(?<!%)%(?:\((\w+)\))?s", query)
+            order = list(dict.fromkeys(names)) if names and names[0] else range(len(names))
+            values, places = [params[one] for one in order], itertools.count(1)
+            text = re.sub(r"(?<!%)%(?:\((\w+)\))?s", lambda m: "$" + str(
+                order.index(m[1]) + 1 if m[1] else next(places)), query).replace("%%", "%")
+            known = Transformer(cur.connection)
+            known.dump_sequence(values, [PyFormat.AUTO] * len(values))
+            kinds = [real(cur, "SELECT format_type(%s, NULL)", (oid,)).fetchone()[0] if oid else "unknown"
+                     for oid in known.types or ()]
+            real(cur, "SET LOCAL plan_cache_mode = 'force_generic_plan'")
+            real(cur, "PREPARE one" + (f" ({', '.join(kinds)})" if kinds else "") + " AS " + text)
+            real(cur, psycopg.sql.SQL(how + "EXECUTE one") + (psycopg.sql.SQL("({})").format(
+                psycopg.sql.SQL(", ").join(map(psycopg.sql.Literal, values))) if values else psycopg.sql.SQL("")))
+            plan = cur.fetchone()[0][0]["Plan"]
+            real(cur, "DEALLOCATE one")
+            return plan
+
+        def execute(cur, query, params=None, **kw):
+            if (isinstance(query, str) and "spine." in query and "current_tenant" not in query
+                    and query.startswith(("SELECT", "INSERT", "UPDATE", "WITH", "\n"))
+                    and not (query.startswith("SELECT 1 FROM spine.reports") and "FOR SHARE" in query)):
+                with cur.connection.transaction(force_rollback=True):
+                    read = {}
+                    for node in nodes(explained(cur.connection.cursor(), query, params)):
+                        if "Relation Name" in node and node["Actual Loops"]:
+                            read[node["Relation Name"]] = read.get(node["Relation Name"], 0) + round(
+                                node["Actual Loops"] * (node["Actual Rows"] + node.get("Rows Removed by Filter", 0)
+                                                        + node.get("Rows Removed by Index Recheck", 0)))
+                    seen.append((" ".join(query.split()), read))
+            return real(cur, query, params, **kw)
+
+        with mock.patch.object(psycopg.Cursor, "execute", execute):
+            act()
+        return seen
 
     def _cases(self, n):
         """`n` ordinary cards, each with its report."""

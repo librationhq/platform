@@ -64,10 +64,11 @@ RECORD, AHEAD = WAITING + "record", WAITING + "ahead"
 #: Everyone who asks whether a page's card implicates a seat (W6-3) asks this, so
 #: a shield raised after such a page was written counts as on any other page. No
 #: product act changes a clock's key or a notice's card, or deletes either row, so
-#: the answer is one and the same for good. Two rows by their keys; a key that names no notice, or is
-#: not ours, has no card. A SELECT in a cast, so that `IN (PAGE_CARD)` is one
-#: value found first: under row-level security a COALESCE there reaches no index,
-#: and as `IN (SELECT ...)` the planner reads every report of the campus.
+#: the answer is one and the same for good. Two rows by their keys; a key that
+#: names no notice, or is not ours, has no card. A SELECT, so that it is one
+#: value: under row-level security a COALESCE compared with a key reaches no
+#: index. That it is found first, and never compared with the campus's cards, is
+#: the work of `paging._cards_implicate_seat_sql`.
 PAGE_CARD = (
     "(SELECT COALESCE(p.card_id, "
     "CASE WHEN p.subject_kind = 'harm_risk_notify' THEN ("
@@ -79,11 +80,49 @@ PAGE_CARD = (
     "WHERE pc_e.tenant_id = p.tenant_id AND pc_e.episode_id = p.subject_id "
     f"AND starts_with(pc_e.dedup_key, '{NOTICE}'))) END))::pg_catalog.uuid")
 
-#: Page `p` is one of those, and its clock still runs: somebody still waits.
-UNNAMED_AND_WAITING = (
-    "(p.card_id IS NULL AND EXISTS (SELECT 1 FROM spine.harm_risk_episodes uw "
+#: One group for each person of notice `n` who has not started (above).
+_NOT_STARTED = (
+    "GROUP BY d.recipient_ref "
+    "HAVING bool_or(d.state = 'queued') AND bool_and(d.state = 'failed' "
+    "  OR d.attempt_count = 0 "
+    "  AND d.state IN ('queued', 'endpoint_suppressed'))")
+
+#: Page `p`, about the notice of one of these clocks: does that notice still
+#: wait? FALSE once the clock is closed, and already when nobody waits any more,
+#: by the question the next look closes it with: the notice may have left a
+#: moment ago, in this very beat. NULL for a page about anything else, and for a
+#: key that names no notice (`PAGE_CARD`). One question inside the other, never a
+#: join, so that each row is found by its key.
+_NOTICE_WAITS = (
+    "(SELECT ("
+    "  SELECT uw.resolved_at IS NULL AND n.approval_id::text "
+    "      IS NOT DISTINCT FROM split_part(uw.dedup_key, ':', 4) "
+    "    AND n.state IN ('approved', 'dispatching', 'notice_active') "
+    "    AND (n.state = 'approved' OR EXISTS ("
+    "      SELECT 1 FROM spine.delivery_projections d "
+    "      WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+    + _NOT_STARTED + ")) "
+    "  FROM spine.notices n WHERE n.tenant_id = p.tenant_id "
+    "    AND n.notice_id = (SELECT CASE WHEN pg_input_is_valid("
+    "      split_part(uw.dedup_key, ':', 3), 'uuid') "
+    "      THEN split_part(uw.dedup_key, ':', 3)::pg_catalog.uuid END)) "
+    "FROM spine.harm_risk_episodes uw "
     "WHERE uw.tenant_id = p.tenant_id AND uw.episode_id = p.subject_id "
-    f"AND uw.resolved_at IS NULL AND starts_with(uw.dedup_key, '{NOTICE}')))")
+    f"  AND starts_with(uw.dedup_key, '{NOTICE}'))")
+
+#: Page `p`, if `_ring` wrote it without its card: does its notice still wait?
+#: TRUE or FALSE for each of those, NULL for every other page.
+UNNAMED_WAITS = (
+    "(CASE WHEN p.subject_kind = 'harm_risk_notify' AND p.card_id IS NULL THEN "
+    + _NOTICE_WAITS + " END)")
+
+#: Page `p`, of the kind `harm_risk_notify`: FALSE if it is about one of these
+#: clocks, a notice's or the record's, and that is over. Else NULL.
+OVER = (
+    "COALESCE(NULLIF(" + _NOTICE_WAITS + ", TRUE), "
+    "(SELECT FALSE FROM spine.harm_risk_episodes ov "
+    "WHERE ov.tenant_id = p.tenant_id AND ov.episode_id = p.subject_id "
+    f"  AND ov.resolved_at IS NOT NULL AND ov.dedup_key IN ('{RECORD}', '{AHEAD}')))")
 
 
 class CardHeld(Exception):
@@ -219,10 +258,7 @@ _NOTICES = (
     "      AND " + _old("COALESCE(d.deferred_until, d.created_at)", "%(m)s")
     + ") AS late FROM spine.delivery_projections d "
     "  WHERE d.tenant_id = %(t)s AND d.notice_id = n.notice_id "
-    "  GROUP BY d.recipient_ref "
-    "  HAVING bool_or(d.state = 'queued') AND bool_and(d.state = 'failed' "
-    "    OR d.attempt_count = 0 "
-    "    AND d.state IN ('queued', 'endpoint_suppressed'))) p) w "
+    + _NOT_STARTED + ") p) w "
     "  ON n.state <> 'approved' "
     "ORDER BY n.urgency IS NOT DISTINCT FROM 'critical' DESC, "
     "  c.opened_at, c.episode_id")

@@ -92,9 +92,10 @@ does that page of `waiting_alarm` when its bound backup may not be told
 (`_NOBODY_BOUND_SQL`). Its phase and the manual path stay as they are. A late
 page is tried only while what it is about still stands (`_stands_sql`); where
 that cannot be seen and no backup is bound, it stays listed and is not texted,
-as before. With no backup bound a late page is texted in the late round
-(below). What a late page raises is raised at the end of the pass, so it stops
-no other page.
+as before. A page `waiting_alarm` wrote without its card is asked before every
+text whether its notice still waits, late or not (`_OWED_SQL`). With no backup
+bound a late page is texted in the late round (below). What a late page raises
+is raised at the end of the pass, so it stops no other page.
 
 THE LATE ROUND comes after all other tries, in the last of a beat's two passes:
 a text that hangs ends the beat's page tries, so in its natural place one of
@@ -1856,12 +1857,14 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
 
 
 #: A LATE page `p`: it got its escalation row before anything was sent about it.
+#: `OFFSET 0`: asked by the page's key, never by one reading of either table
+#: (`paging._cards_implicate_seat_sql` says why).
 _LATE_SQL = (
     "EXISTS (SELECT 1 FROM spine.page_deliveries l "
     "  WHERE l.tenant_id = %(t)s AND l.page_id = p.page_id "
     "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts l0 "
     "    WHERE l0.tenant_id = %(t)s AND l0.page_id = p.page_id "
-    "      AND l0.created_at < l.escalated_at))")
+    "      AND l0.created_at < l.escalated_at OFFSET 0) OFFSET 0)")
 
 
 def _stands_sql(unseen: str = "FALSE") -> str:
@@ -1873,10 +1876,15 @@ def _stands_sql(unseen: str = "FALSE") -> str:
     every other kind (harm risk, the freeze's own page among them, a stopped
     beat, a silent observer, a quarantine, record requests) the end is not
     seen here, and the answer is `unseen`: no text with no backup bound, one
-    ("TRUE") to a bound backup, both as before. But a page `waiting_alarm` wrote
-    without its card stands while its clock runs: a card that is held longer than
-    the page's ack clock delays its first text (`_attempt_open`), and must not
-    cost it."""
+    ("TRUE") to a bound backup, both as before. Of a page of `waiting_alarm` the
+    end is seen: FALSE once its clock is closed or nobody waits for its notice
+    any more. One it wrote without its card stands until then: a card that is
+    held longer than the page's ack clock delays its first text
+    (`_attempt_open`), and must not cost it.
+
+    What is over is FALSE, never NULL. A NULL counts as `unseen`: a list would
+    choose the page in every pass, and the statement that writes its row refuse
+    it."""
     def ends(what, table, key, subject="p.subject_id"):
         # One row by its key for each page, never the whole table: these
         # tables grow with the campus's age.
@@ -1894,9 +1902,21 @@ def _stands_sql(unseen: str = "FALSE") -> str:
         + ends("ls.resolved_at IS NOT NULL", "restore_reach_tasks", "task_id")
         + "WHEN %(appeal_kind)s THEN "
         + ends(sealed_appeal_answer_sql("ls"), "appeals", "appeal_id")
-        + "WHEN 'harm_risk_notify' THEN CASE WHEN "
-        + waiting_alarm.UNNAMED_AND_WAITING + " THEN TRUE END "
+        + "WHEN 'harm_risk_notify' THEN COALESCE("
+        + waiting_alarm.UNNAMED_WAITS + ", " + waiting_alarm.OVER + ") "
         + "END, " + unseen + ")")
+
+
+#: May page `p` be tried at all, in any slot, for the first or the second time?
+#: Asked by the lists of second tries, of backups and of first tries, and again,
+#: under the page's lock, by the statement that writes the try's row: what a
+#: list chooses and that statement refuses costs an open wire in every pass, for
+#: ever. A page `waiting_alarm` wrote without its card: while its notice waits,
+#: late or not, for the card held its text back, and what held the card may have
+#: ended the notice. Every other page: always when it is not late, as before,
+#: else while it stands.
+_OWED_SQL = ("COALESCE(" + waiting_alarm.UNNAMED_WAITS + ", NOT " + _LATE_SQL
+             + " OR " + _stands_sql("TRUE") + ")")
 
 
 #: Late page `p` with its escalation row `d`: is no backup bound to it? For a
@@ -2057,7 +2077,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id) "
             "    OR EXISTS (SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id "
-            "    AND d.phase = 'backup') OR " + _LATE_SQL + ")) "
+            "    AND d.phase = 'backup') "
+            "    OR (" + _LATE_SQL + " AND " + _stands_sql() + "))) "
             "    OR (a.slot = 'backup' AND (EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id "
@@ -2072,7 +2093,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts b "
             "    WHERE b.tenant_id = %(t)s AND b.page_id = a.page_id "
             "      AND b.slot = a.slot AND b.try_no = 2) "
-            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql("TRUE") + ")",
+            "  AND " + _OWED_SQL,
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         resends = cur.fetchall()
@@ -2080,9 +2101,10 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         if resends:
             cur.execute(
                 "SELECT p.page_id FROM spine.pages p "
-                "JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id "
-                "  AND d.page_id = p.page_id AND d.roster_revision IS NULL "
                 "WHERE p.tenant_id = %(t)s AND p.page_id = ANY(%(pages)s) "
+                "  AND EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "    WHERE d.tenant_id = %(t)s AND d.page_id = p.page_id "
+                "      AND d.roster_revision IS NULL OFFSET 0) "
                 "  AND " + _LATE_SQL,
                 {"t": tenant_id, "pages": [row[0] for row in resends]})
             behind = {row[0] for row in cur.fetchall()}
@@ -2142,7 +2164,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = d.page_id "
             "      AND a.slot = 'backup' AND a.try_no = 1) "
-            "  AND (NOT " + _LATE_SQL + " OR " + _stands_sql("TRUE") + ") "
+            "  AND " + _OWED_SQL + " "
             "ORDER BY d.escalated_at, d.page_id",
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
@@ -2248,14 +2270,17 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             + ") END, "
             + backup_elig_sql + ", d.page_id IS NOT NULL "
             "FROM spine.pages p "
-            "LEFT JOIN spine.page_deliveries d ON d.tenant_id = %(t)s "
-            "  AND d.page_id = p.page_id "
+            "LEFT JOIN LATERAL (SELECT l.page_id, l.roster_revision, "
+            "    l.backup_slot FROM spine.page_deliveries l "
+            "  WHERE l.tenant_id = %(t)s AND l.page_id = p.page_id OFFSET 0) d "
+            "  ON TRUE "
             "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL "
             "  AND (d.page_id IS NULL OR (NOT %(frozen)s "
             "    AND " + _stands_sql() + " AND " + _NOBODY_BOUND_SQL + ")) "
+            "  AND " + _OWED_SQL + " "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id "
-            "      AND a.try_no = 1) "
+            "      AND a.try_no = 1 OFFSET 0) "
             "ORDER BY p.sent_at, p.page_id",
             due_params)
         due = cur.fetchall()
@@ -2569,11 +2594,10 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                         + _non_appeal_seat_eligible_sql("r.seat_ref",
                                                         card_id_expr=waiting_alarm.PAGE_CARD)
                         + ") END)) "
-                        # A late page: only while it stands, and its first try
-                        # only when nothing was sent and no backup is bound
-                        # who may be told.
-                        "  AND (NOT " + _LATE_SQL
-                        + " OR " + _stands_sql("TRUE") + ") "
+                        # Only while it is owed; a late page's first try only
+                        # when nothing was sent and no backup is bound who may
+                        # be told.
+                        "  AND " + _OWED_SQL + " "
                         "  AND ((%(slot)s = 'primary' AND (NOT EXISTS ("
                         "    SELECT 1 FROM spine.page_deliveries d WHERE "
                         "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
