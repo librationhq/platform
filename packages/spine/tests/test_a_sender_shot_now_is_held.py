@@ -389,6 +389,15 @@ class TheReading(unittest.TestCase):
              **{w: (("passive", "balear", "es"),) for w in (
                  "estoy|z|zz baleado", "estoy baleadome duele",
                  "estoy|baleado|me duele")}})
+        # an underscore is a blank here too
+        self.assertEqual(
+            {w: self._judged(_soft(w)) for w in (
+                "im_shot", "i'm_shot", "help_im shot", "im|_|shot",
+                "estoy_baleado", "ayuda_estoy_|baleada")},
+            {"im_shot": (True, False), "i'm_shot": (True, False),
+             "help_im shot": (True, False), "im|_|shot": (True, False),
+             "estoy_baleado": (True, True),
+             "ayuda_estoy_|baleada": (True, True)})
 
     def test_7_english_words_around_it_do_not_cost_a_cry_its_spanish(self):
         self.assertEqual(
