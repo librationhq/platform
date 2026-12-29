@@ -12,8 +12,9 @@ Any number of models may have served the session: all are listed, in order of fi
 `Served model:` line names exactly that list, separated by commas. In the JSON output `served_models` is the whole
 list, and `served_model` is null unless exactly one model served.
 
-MODEL must be shown to have answered. If the transcript names one model, that is enough. If it names several, then
-settings, records flagged as an API error and records whose `content` is empty show nothing, and:
+MODEL must be shown to have answered: to have written a word or called a tool. If the transcript names one model,
+that is enough. If it names several, then settings, records flagged as an API error and records whose `content`
+holds no word and no tool call (a thought is neither) show nothing, and:
   - if records that hold content name models, MODEL must be one of those;
   - if none of them does, MODEL must pass both of these, or the one the transcript has: the settings in force at a
     record that holds content; a record with no `content` field, such as metadata about a response, that names it;
@@ -356,9 +357,12 @@ def _extract_models_from_containers(
 
 
 def _is_filled(item: object) -> bool:
-    """Text that is not blank, or an object with a value besides its `type` that is not empty. It looks no deeper."""
+    """A word or a tool call: text that is not blank, or an object with a `text`, `name` or `function` that is not
+    empty. A thought is neither, and nothing else counts."""
     if isinstance(item, dict):
-        return any(v.strip() if isinstance(v, str) else v for k, v in item.items() if k != "type")
+        if item.get("type") in ("thinking", "reasoning"):
+            return False
+        return any(v.strip() if isinstance(v, str) else v for k, v in item.items() if k in ("text", "name", "function"))
     return isinstance(item, str) and bool(item.strip())
 
 

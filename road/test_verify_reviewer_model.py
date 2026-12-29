@@ -874,6 +874,33 @@ class TestTranscriptVerification(unittest.TestCase):
             with self.subTest(case=case):
                 self._assert_requested(records, asked, ok)
 
+    def test_an_answer_is_at_least_a_word_or_a_tool_call(self):
+        """A thought is neither, whether its text is kept or not; nor is any other block without a word or a call."""
+        asked, other = "model-beta-2", "model-alpha-1"
+        turn, answer = self._turn, self._answer
+        thought = {"type": "thinking", "thinking": "", "signature": "c2lnbmF0dXJl"}
+        switch = {"type": "fallback", "from": {"model": asked}, "to": {"model": other}}
+        call = {"type": "tool_use", "id": "t1", "name": "run", "input": {}}
+        function = {"type": "function", "id": "c1", "function": {"name": "run", "arguments": "{}"}}
+        for case, records, ok in (
+            ("only_a_thought", [answer(model=asked, content=[thought]), answer(model=other)], False),
+            ("only_a_thought_with_its_words", [answer(model=asked, content=[{**thought, "thinking": "I read"}]), answer(model=other)], False),
+            ("only_a_thought_kept_as_text", [answer(model=asked, content=[{"type": "thinking", "text": "I read"}]), answer(model=other)], False),
+            ("only_reasoning_kept_as_text", [answer(model=asked, content=[{"type": "reasoning", "text": "I read"}]), answer(model=other)], False),
+            ("only_a_thought_in_its_own_turn", [turn(asked), answer(content=[thought]), turn(other), answer()], False),
+            ("only_the_mark_of_the_switch", [answer(model=asked, content=[thought, switch]), answer(model=other)], False),
+            ("only_an_empty_text_block_with_an_id", [answer(model=asked, content=[{"type": "text", "text": "", "id": "b1"}]), answer(model=other)], False),
+            ("only_blank_text_in_a_block", [answer(model=asked, content=[{"type": "text", "text": " \n"}]), answer(model=other)], False),
+            ("only_a_thought_beside_the_others_metadata", [answer(model=asked, content=[thought]), {"type": "response_metadata", "turn_metadata": {"model": other}}], False),
+            ("a_thought_and_a_word", [answer(model=asked, content=[thought, {"type": "text", "text": "Yes"}]), answer(model=other)], True),
+            ("a_thought_and_a_tool_call", [answer(model=asked, content=[thought, call]), answer(model=other)], True),
+            ("a_call_in_tool_calls", [answer(model=asked, content=None, tool_calls=[{"name": "run", "args": {}}]), answer(model=other)], True),
+            ("a_function_in_tool_calls", [answer(model=asked, content=None, tool_calls=[function]), answer(model=other)], True),
+            ("only_a_thought_but_no_other_model", [answer(model=asked, content=[thought])], True),
+        ):
+            with self.subTest(case=case):
+                self._assert_requested(records, asked, ok)
+
     def test_verdict_must_name_every_served_model_and_no_other(self):
         for named in ("model-beta-2, model-alpha-1", "model-beta-2,model-alpha-1", "`model-beta-2`, `model-alpha-1`"):
             with self.subTest(named=named):
