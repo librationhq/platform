@@ -210,7 +210,7 @@ class _FakeCursor:
                     and card["implicated_refs"]):
                 self._rows = [(list(card["implicated_refs"]),)]
             else:
-                self._rows = []
+                self._rows = [] if card is None else [(None,)]
             return
         if "FROM spine.operator_roles" in norm:
             self.description = [_FakeCol("exists")]
@@ -228,7 +228,8 @@ class _FakeCursor:
         if "FROM spine.events" in norm:
             self._stub.events_queries += 1
             tid = str(params["t"])
-            rows = [r for r in self._stub.events if str(r["tenant_id"]) == tid]
+            rows = [r for r in self._stub.events if str(r["tenant_id"]) == tid
+                    and not norm.endswith("seq IS NULL")]
             if "statement_timestamp() AS observed_at" in norm:
                 cols = [
                     "observed_at", "event_id", "tenant_id", "seq", "card_id",

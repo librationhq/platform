@@ -447,7 +447,8 @@ class _LedgerFakeCursor:
                 "canonical_bytes", "prev_hash", "row_hash", "recorded_at",
             ]
             self.description = [SimpleNamespace(name=c) for c in cols]
-            self._rows = [tuple(r[c] for c in cols) for r in self._conn.events]
+            self._rows = [tuple(r[c] for c in cols) for r in self._conn.events
+                          if not norm.endswith("seq IS NULL")]
             return
         raise AssertionError(f"Unexpected SQL in ledger stub: {norm}")
 

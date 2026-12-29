@@ -168,11 +168,11 @@ class _LedgerFakeCursor:
             self.description = [_FakeCol("current_tenant")]
             self._rows = [(self._conn.session_tenant,)]
             return
-        if self._conn.force_empty_cte and "WITH " in norm and "FROM spine.events" in norm:
+        if self._conn.force_empty_cte and norm.startswith("WITH ") and "FROM spine.events" in norm:
             self.description = [_FakeCol("row_kind")]
             self._rows = []
             return
-        if "WITH " in norm and "FROM spine.events" in norm:
+        if norm.startswith("WITH ") and "FROM spine.events" in norm:
             self._conn.table_statements += 1
             self._conn.cte_statements += 1
             tid = str(params["t"])
@@ -286,7 +286,7 @@ class _LedgerFakeCursor:
             if card is not None and card["elevated"] and card["implicated_refs"]:
                 self._rows = [(list(card["implicated_refs"]),)]
             else:
-                self._rows = []
+                self._rows = [] if card is None else [(None,)]
             return
         if "FROM spine.operators" in norm:
             self._conn.table_statements += 1
@@ -301,7 +301,8 @@ class _LedgerFakeCursor:
         if "FROM spine.events" in norm:
             self._conn.table_statements += 1
             tid = str(params["t"])
-            rows = [r for r in self._conn.events if str(r["tenant_id"]) == tid]
+            rows = [r for r in self._conn.events if str(r["tenant_id"]) == tid
+                    and not norm.endswith("seq IS NULL")]
             if "statement_timestamp() AS observed_at" in norm:
                 cols = [
                     "observed_at", "event_id", "tenant_id", "seq", "card_id",
