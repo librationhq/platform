@@ -1252,10 +1252,6 @@ class PassRunning(ValueError):
     """Another pass holds this card's lease."""
 
 
-class AlreadyConcluded(Exception):
-    """The reading this caller came for has its conclusion already."""
-
-
 @contextlib.contextmanager
 def _card_lease(conn, tenant_id: str, card_id: str):
     """§5.3's create LEASE, applied to the understand pass: **one writer
@@ -1487,14 +1483,9 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  taxonomy_release: str,
                  health: ProviderHealth | None = None,
                  provider: str | None = None,
-                 graph_release: str | None = _READ_THE_GRAPH_RELEASE,
-                 unless_concluded: bool = False) -> dict:
+                 graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
     """Run §5.1's three rounds under the card's LEASE. Returns what was
     gathered, as claims.
-
-    `unless_concluded` is for a caller that works through a list (#3981):
-    `AlreadyConcluded` is raised, and nothing is read or written, when
-    another worker concluded the card since. Off, a re-run is a re-run.
 
     `model_for` is REQUIRED and every step's prompt must exist. Both had
     silent defaults, which wrote `("fake-model","v0")` and
@@ -1521,8 +1512,6 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     A U6 draft is observed only if the answer supplied the field.
     """
     with _card_lease(conn, tenant_id, card_id):
-        if unless_concluded and _is_concluded(conn, tenant_id, card_id):
-            raise AlreadyConcluded(card_id)
         pass_state: dict[str, Any] = {
             "intake_distress": False,
             "landed": False,
@@ -1556,27 +1545,6 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
             claim._evaluated_fields = EvaluatedFields(fields)
             result["claims"][step] = claim
     return result
-
-
-def _is_concluded(conn, tenant_id: str, card_id: str) -> bool:
-    """Whether the reading of a card that waited a moment ago is over. Asked
-    under the lease, so no other pass can conclude it before the answer is used.
-
-    IT NEEDS A CONCLUSION TO SAY YES, so a doubt never costs a report its
-    reading. In front of staff and without one, the card is read. So is a card
-    that was put back to waiting after an older conclusion; in `understanding`
-    only a completed pass counts, the strand `_recover_sealed_strand` takes."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT 1 FROM spine.cards c JOIN spine.event_staging f "
-            "ON f.tenant_id = c.tenant_id AND f.card_id = c.card_id "
-            "AND f.literal IN ('understand.pipeline_completed', "
-            "'understand.pipeline_degraded') "
-            "WHERE c.tenant_id = %s AND c.card_id = %s "
-            "AND c.base <> 'received' AND (c.base <> 'understanding' "
-            "OR f.literal = 'understand.pipeline_completed') LIMIT 1",
-            (tenant_id, card_id))
-        return cur.fetchone() is not None
 
 
 def _land_for_a_human(conn, tenant_id, card_id, why: str,

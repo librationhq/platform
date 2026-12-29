@@ -26,7 +26,7 @@ from unittest import mock
 import psycopg
 from psycopg.conninfo import make_conninfo
 
-from packages.spine import walk, worker
+from packages.spine import worker
 from packages.spine.intake import damper
 from packages.spine.notify import serious_event as se
 from packages.spine.store.fold import fold_staging
@@ -152,7 +152,8 @@ class TheReadingThatNeverEnded(unittest.TestCase):
     def _concluded(self, card):
         return self._sql(
             "SELECT literal, payload FROM spine.event_staging WHERE "
-            "card_id = %s AND literal = ANY(%s)", card, CONCLUSIONS)
+            "card_id = %s AND literal = ANY(%s) ORDER BY created_at",
+            card, CONCLUSIONS)
 
     def _left_behind(self, text, how="landed"):
         """A report that a worker put in front of staff before it ended."""
@@ -366,13 +367,12 @@ class TheReadingThatNeverEnded(unittest.TestCase):
         self.assertTrue(pipeline.conclude_half_read(
             self.worker, tenant_id=T1, card_id=older))
 
-    def _on_an_old_list(self, room, meanwhile):
-        """Two workers. This one has three reports on its list and is slow with
-        the first; `meanwhile` is what the other does with the second. Whether
-        this one read the second too, and what is said of it."""
-        first = self._report(f"No light in room {room}.")
+    def _on_an_old_list(self, room, meanwhile, answers=None):
+        """Two workers. This one has two reports on its list and is slow with
+        the first; `meanwhile` is what the other does with the second. Then
+        this one reads the second as well."""
+        self._report(f"No light in room {room}.")
         card, asked, did = self._report(f"No light behind room {room}."), [], []
-        third = self._report(f"No light above room {room}.")
 
         def slow(step):
             if step == "u2" and not did:
@@ -380,15 +380,50 @@ class TheReadingThatNeverEnded(unittest.TestCase):
                 meanwhile(card)
                 did.append("done")
         with mock.patch.dict(pipeline.BUDGETS, _SLOW):
-            out = self._pass(_mind(asked=asked, call=slow))
+            out = self._pass(_mind(answers, asked, slow))
         self.assertEqual((did, out["errors"]), (["begun", "done"], {}))
-        self.assertEqual([len(self._concluded(c)) for c in (first, third)],
-                         [1, 1])
-        return (card in asked, self._concluded(card),
-                self._queue()[card]["assist_state"])
+        self.assertIn(card, asked, "it passed the report by")
+        return card
 
-    def test_a_concluded_report_is_not_read_again_from_an_old_list(self):
-        """It would get a second conclusion that contradicts the first."""
+    def _answers(self, card):
+        """The steps whose answer staff can open."""
+        self._sign_in()
+        r = self.client.get(f"/api/console/cards/{card}/evidence")
+        self.assertEqual(r.status_code, 200, r.text)
+        return [row["step"] for row in r.json()
+                if row["claim"] and "cause" not in row["claim"]]
+
+    def test_a_reading_without_an_answer_does_not_cost_the_next_one(self):
+        """One call fails, and the other worker's reading ends as it should,
+        with nothing answered. This worker has the report on its list and reads
+        it: a danger that only the model hears must not be missed."""
+        def one_failed_call(step):
+            if step == "u1":
+                raise ConnectionError("the wire broke once")
+
+        def reads_in_vain(card):
+            self._pass(_mind(call=one_failed_call), conn=self._worker())
+            [(said, how)] = self._concluded(card)
+            self.assertEqual(
+                (said, how["cause"], how["steps_degraded"],
+                 how.get("build_failed"), self._answers(card)),
+                ("understand.pipeline_degraded", ["transport_error"], ["u1"],
+                 None, []))
+        with self.subTest("the answers stand on record"):
+            card = self._on_an_old_list(1, reads_in_vain)
+            self.assertEqual(self._answers(card),
+                             ["u1", "u2", "u3", "u4", "u6", "u7", "u8"])
+        with self.subTest("a refusal is the danger floor"):
+            card = self._on_an_old_list(
+                2, reads_in_vain, {"u2": Abstained(cause="refusal")})
+            row = self._queue()[card]
+            self.assertEqual((row["intake_rank"], row["overlay"]), (1, "engaged"))
+
+    def test_what_two_conclusions_say_and_show(self):
+        """The price of that: "the machine did not finish", and then the
+        finished reading. The record keeps both, in that order. The list goes on
+        showing the first, with the line above it, and no later beat changes
+        that; the answers of the finished reading can be opened."""
         def it_ends_and_is_started_again(card):
             self._a_worker_ends(card)
             self._pass(conn=self._worker())
@@ -396,56 +431,23 @@ class TheReadingThatNeverEnded(unittest.TestCase):
         def an_error_ends_its_reading(card):
             self._pass(_breaks(_mind()), conn=self._worker())
         for room, meanwhile, why in (
-                (1, it_ends_and_is_started_again, "ReadingNotConcluded"),
-                (2, an_error_ends_its_reading, "AssertionError")):
+                (3, it_ends_and_is_started_again, "ReadingNotConcluded"),
+                (4, an_error_ends_its_reading, "AssertionError")):
             with self.subTest(meanwhile.__name__):
-                read, concluded, screen = self._on_an_old_list(room, meanwhile)
-                self.assertEqual(
-                    [(said, how.get("build_failed")) for said, how in concluded],
-                    [("understand.pipeline_degraded", why)])
-                self.assertEqual((read, screen), (False, "raw_degraded"))
-
-    def test_a_report_without_a_conclusion_is_read_from_an_old_list(self):
-        """In front of staff, and its worker ended: this one still reads it."""
-        read, concluded, screen = self._on_an_old_list(3, self._a_worker_ends)
-        self.assertEqual([said for said, _ in concluded],
-                         ["understand.pipeline_completed"])
-        self.assertEqual((read, screen), (True, "understood"))
-
-    def test_nothing_comes_between_the_question_and_the_reading(self):
-        """The other worker reads the report to its end in the last moment
-        before this one has the lease, and ends before the card moves on."""
-        card, asked = self._report("No light in the lift."), []
-        lease, other = pipeline._card_lease, self._worker()
-
-        def at_the_last_moment(conn, tenant_id, card_id):
-            if (conn, card_id) == (self.worker, card):
-                with mock.patch.object(walk, "_advance_to_triaged",
-                                       side_effect=RuntimeError("it ended")):
-                    worker._understand(other, tenant_id=T1, now=NOW,
-                                       understanding=_mind())
-            return lease(conn, tenant_id, card_id)
-        with mock.patch.object(pipeline, "_card_lease", at_the_last_moment):
-            out = self._pass(_mind(asked=asked))
-        self.assertEqual((asked, out["understanding"]["failures"]), ([], []))
-        self.assertEqual(self._base(card), "understanding")
-        self._pass(_mind())
-        self.assertEqual((self._base(card), [s for s, _ in self._concluded(card)]),
-                         ("triaged", ["understand.pipeline_completed"]))
-
-    def test_a_report_put_back_to_waiting_is_read(self):
-        """By hand, after a reading that failed: its old conclusion does not
-        keep it from being read."""
-        for waits in ("received", "understanding"):
-            with self.subTest(waits):
-                card = self._report(f"No light in the hall, {waits}.")
-                self._pass(_breaks(_mind()))
-                self.conn.execute("UPDATE spine.cards SET base = %s "
-                                  "WHERE card_id = %s", (waits, card))
+                card = self._on_an_old_list(room, meanwhile)
                 self._pass(_mind())
                 self.assertEqual(
-                    sorted(said for said, _ in self._concluded(card)),
-                    CONCLUSIONS)
+                    [(said, how.get("build_failed"))
+                     for said, how in self._concluded(card)],
+                    [("understand.pipeline_degraded", why),
+                     ("understand.pipeline_completed", None)])
+                self.assertEqual(
+                    (self._base(card), self._queue()[card]["assist_state"]),
+                    ("triage_review", "raw_degraded"))
+                self.assertEqual(
+                    self.client.get("/api/console/queue").json()["assist_banner"],
+                    "AI assist degraded — raw triage")
+                self.assertIn("u2", self._answers(card))
 
     def test_the_question_stays_the_responders(self):
         """The dead reading had drafted a question for a person who may be in

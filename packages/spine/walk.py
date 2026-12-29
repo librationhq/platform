@@ -23,8 +23,7 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
                          taxonomy_release: str, calendar_window: str, now,
                          health, provider: str | None = None,
                          graph_release=_READ_THE_GRAPH_RELEASE,
-                         claim_steps_for_grading: Collection[str] = (),
-                         unless_concluded: bool = False) -> dict:
+                         claim_steps_for_grading: Collection[str] = ()) -> dict:
     """Understand a `received` card, then route it IF the machine is
     confident. Returns `{route, ...}`.
 
@@ -56,7 +55,6 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
 
     On a confident return before landing, `claim_steps_for_grading` selects
     which sealed claim objects to include for in-process grading.
-    `unless_concluded` is `run_pipeline`'s.
 
     **THE FOUR ROUTE INPUTS ARE MEASURED, NOT INVENTED** (fix_plan 1b):
     `issue_class` = U2's leaf · `entities` = U3's TOP-RANKED resolved
@@ -72,7 +70,7 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         conn, tenant_id=tenant_id, card_id=card_id, call=call,
         prompts=prompts, input_refs=input_refs, model_for=model_for,
         taxonomy_release=taxonomy_release, health=health, provider=provider,
-        graph_release=graph_release, unless_concluded=unless_concluded)
+        graph_release=graph_release)
     claims, route = result["claims"], result["route"]
     landed = bool(result.get("landed"))
     intake_distress = result.get("intake_distress") is True

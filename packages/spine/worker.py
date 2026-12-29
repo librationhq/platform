@@ -332,7 +332,7 @@ from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import (
-    BUDGETS, HALF_READ, AlreadyConcluded, conclude_half_read)
+    BUDGETS, HALF_READ, conclude_half_read)
 from packages.spine.understand.prompts import (
     graph_release_in_force, prompts_for as ratified_prompts)
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
@@ -618,10 +618,10 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             # beat returns) a card on 'understanding' at fetch time IS a
             # prior beat's leaving. MULTI-worker residue, credited
             # honestly: `_card_lease`'s advisory lock already refuses a
-            # truly-concurrent second pass loudly, and the
+            # truly-concurrent second pass loudly; what remains is the
             # sequential-interleave duplicate (B picks, A finishes, B
-            # re-runs) is asked for under that lease (`unless_concluded`,
-            # #3981). A deterministic re-failing card burns real
+            # re-runs through `_MAY_START`'s tolerance) — owed WITH that
+            # deployment. A deterministic re-failing card burns real
             # calls each beat, BOUNDED by two standing walls (the spend
             # ceiling abstains the pass; an opening breaker degrades it
             # to a human) and TIMED by the waiting clock.
@@ -844,7 +844,7 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 graph_release=graph_release,
                 calendar_window=understanding.window_at(now), now=now,
                 health=understanding.health,
-                provider=understanding.provider, unless_concluded=True)
+                provider=understanding.provider)
             understood += 1
             if walked["route"] != "continue":
                 # The pipeline parked the card for a named human (§5.9
@@ -894,8 +894,6 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             # determination — sealed, and deliberately not a notice to
             # nobody. It is not a failure and is not counted as a draft.
             drafted += 1 if out["notice_id"] else 0
-        except AlreadyConcluded:  # by another worker, since the list was taken
-            continue
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
             if _is_fatal_world(conn, exc):
                 raise
