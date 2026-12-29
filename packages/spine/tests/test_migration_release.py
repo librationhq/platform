@@ -143,13 +143,12 @@ class _MigrationReleaseFixture(unittest.TestCase):
                            input=source).stdout.strip()
 
     @classmethod
-    def setUpClass(cls):
+    def tools(cls):
+        """What the real infra/migrate.sh needs on PATH: this interpreter and the psql proxy."""
         cls.docker = shutil.which('docker')
         cls.bash = shutil.which('bash')
         if not cls.docker or not cls.bash:
             raise RuntimeError('Docker and Bash are required for release tests')
-        cls.owner = uuid.uuid4().hex
-        cls.command(cls.docker, 'image', 'inspect', IMAGE)
         cls.temp = tempfile.TemporaryDirectory(prefix='spine-release-test-')
         cls.addClassCleanup(cls.temp.cleanup)
         cls.scratch = Path(cls.temp.name)
@@ -164,6 +163,12 @@ class _MigrationReleaseFixture(unittest.TestCase):
                          'runpy.run_path(' + repr(str(Path(__file__).resolve())) +
                          ', run_name="__main__")\n')
         proxy.chmod(0o755)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tools()
+        cls.owner = uuid.uuid4().hex
+        cls.command(cls.docker, 'image', 'inspect', IMAGE)
         cls.addClassCleanup(remove_container)
         # Reap orphaned psql command descendants outside the postmaster: as
         # PID 1, PostgreSQL treats their nonzero exits as server crashes.
@@ -212,7 +217,7 @@ class _MigrationReleaseFixture(unittest.TestCase):
                     proc.communicate(timeout=10)
 
     def start(self, fault='', version='0002', *, gate=True, owner_dsn=True, database=None,
-              bundle=None, named=None, migrations_dir=None):
+              bundle=None, named=None, migrations_dir=None, options=''):
         label = 'attempt_' + uuid.uuid4().hex
         trace = self.scratch / label
         env = {k: v for k, v in os.environ.items()
@@ -220,7 +225,7 @@ class _MigrationReleaseFixture(unittest.TestCase):
         env.update(PATH=str(self.bin) + os.pathsep + os.environ.get('PATH', os.defpath),
                    RUN_GATED_MIGRATE='I-AM-THE-GATED-RELEASE-STEP' if gate else '',
                    SPINE_MIGRATE_DATABASE_URL=(
-                       f'postgresql://postgres@/{database or self.db}?application_name={label}'
+                       f'postgresql://postgres@/{database or self.db}?application_name={label}{options}'
                        if owner_dsn else ''),
                    SPINE_DATABASE_URL='postgresql://postgres@/' + self.db,
                    RELEASE_TEST_LABEL=label, RELEASE_TEST_TRACE=str(trace),

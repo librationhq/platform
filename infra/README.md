@@ -303,3 +303,32 @@ restore at commit; current database name is observed. This finite comparison
 is not full upgraded equivalence, restore evidence or a production act. The
 release remains gated and has no Python wall-clock timeout; existing fixture
 120s and apply-harness60s child bounds are separate contracts.
+
+## 2026-12-29 — A release waits briefly (DRAFT wording)
+
+A migration that changes a table waits for the transactions that are open on
+it, and whoever comes later waits behind the migration. So the runner's session
+waits at most 3 seconds for any one lock (a migration that changes several
+tables asks for several), and the server ends it when it is silent for 10
+seconds inside a migration. Work has no limit: an index is built to its end, and
+whoever writes that table waits meanwhile.
+
+A release that stops with `lock timeout` changed nothing by the migration that
+waited, and the same command may be run again. The runner does not try again by
+itself: each try can hold people up for those seconds once more, so a person
+decides when. If it stops twice, look which session has been open longest:
+
+    SELECT pid, application_name, state, xact_start FROM pg_stat_activity
+    WHERE xact_start IS NOT NULL ORDER BY xact_start;
+
+Another limit is named in the address (`?options=-c%20lock_timeout%3D5s`) and
+stands. Nothing else reaches the session: a migration file that sets one is
+refused, and `PGOPTIONS` around the runner is dropped.
+
+**An undo by hand** (`DROP INDEX`, a function put back) asks for the table too:
+begin that session with `SET lock_timeout = '3s';` and run it as one
+transaction.
+
+**After a dump is read back in**, run `vacuumdb --analyze-only` on that database
+before its campus's worker starts: unless it was asked to, a dump leaves out the
+statistics the server plans with.
