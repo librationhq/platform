@@ -924,11 +924,12 @@ class Decide(Tmp):
                         contextlib.redirect_stderr(io.StringIO()) as said:
                     return decide.main(args), said.getvalue()
             self.assertEqual(run(idle), (0, ""), name)
-            for word in ("success", "failure", "cancelled", "skipped"):
-                with self.subTest(file=name, lint=word):
-                    code, said = run({**idle, "lint": {"result": word, "outputs": {}}})
-                    self.assertEqual(code, 2, "a job that this one waits for and does not judge")
-                    self.assertIn("this job waits for lint, and --jobs does not name it", said)
+            for other in ("lint", *sorted({*decide.JOBS, *decide.WITH_FIXED} - set(jobs))):  # a name nobody knows, and each known one
+                for word in ("success", "failure", "cancelled", "skipped"):
+                    with self.subTest(file=name, job=other, result=word):
+                        code, said = run({**idle, other: {"result": word, "outputs": {}}})
+                        self.assertEqual(code, 2, "a job that this one waits for and does not judge")
+                        self.assertIn(f"this job waits for {other}, and --jobs does not name it", said)
 
     def test_a_job_cut_in_parts_passes_only_with_the_receipt_of_every_part_of_one_deal(self):
         deal, other = "0123456789abcdef", "f" * 16
