@@ -106,7 +106,8 @@ class FakeDaemon:
                 return subprocess.CompletedProcess(args, 1, b"", b"Error: No such object")
             return subprocess.CompletedProcess(
                 args, 0, f"/{c['name']} {str(c['running']).lower()}\n".encode(), b"")
-        return subprocess.CompletedProcess(args, 0, b"", b"")  # exec: ready, migrations apply
+        # `db_util._apply`'s program: a word as each file begins and one when all have run.
+        return subprocess.CompletedProcess(args, 0, b"word\n" * (len(args) - 8) if args[4:5] == ("sh",) else b"", b"")
 
 
 class InterruptBeforeTheReceipt(unittest.TestCase):
