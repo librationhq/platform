@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 import sys
 import time
@@ -254,8 +255,10 @@ def command(path, unittest_args, *, active_fd=None, timing_fd=None):
     return [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve()), str(path), *opts, *unittest_args]
 
 
-def timed_group_suite(suite_base=unittest.TestSuite):
-    """Build a TestSuite subclass that loads, runs, tears down, and times each target independently."""
+def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
+    """Build a TestSuite subclass that loads, runs, tears down, and times each target independently.
+    Only a target that ran to its end gets a time: not one that an exception or `result.stop()` cut short.
+    stop_at_red: start no further target once one is red, or once the job has said with SIGUSR1 that it is stopped."""
     class GroupSuite(suite_base):
         def __init__(self, names, loader, stream):
             super().__init__()
@@ -265,7 +268,7 @@ def timed_group_suite(suite_base=unittest.TestSuite):
 
         def run(self, result, debug=False):
             for name in self._names:
-                if result.shouldStop:
+                if result.shouldStop or (stop_at_red and not result.wasSuccessful()):
                     break
                 started = time.monotonic()
                 tests_before = result.testsRun
@@ -276,13 +279,35 @@ def timed_group_suite(suite_base=unittest.TestSuite):
                     result._testRunEntered = False
                     result._previousTestClass = None
                     result._moduleSetUpFailed = False
+                if not result.shouldStop:
                     self._stream.write(
                         json.dumps([name, time.monotonic() - started, result.testsRun - tests_before]) + "\n"
                     )
                     self._stream.flush()
             return result
 
-    return GroupSuite
+    class StopAtRed(GroupSuite):
+        def run(self, result, debug=False):
+            stopped = []
+
+            def stop(number, _frame):
+                stopped.append(number)
+                result.stop()
+                result.printErrors()  # the runner prints none after an interrupt, and the test may be slow to end
+                os.killpg(0, signal.SIGINT)  # this process and its children
+
+            # SIGINT keeps Python's own handler, as without stop_at_red: a test may interrupt itself and pass.
+            signal.signal(signal.SIGINT, signal.default_int_handler)  # a job started in the background ignores it
+            signal.signal(signal.SIGUSR1, stop)
+            try:
+                super().run(result, debug)
+            finally:  # the tracebacks and the database's removal are left: no stop may cut them
+                signal.signal(signal.SIGUSR1, signal.SIG_IGN)
+            if stopped:  # a test swallowed the interrupt: its module was cut short all the same
+                raise KeyboardInterrupt
+            return result
+
+    return StopAtRed if stop_at_red else GroupSuite
 
 
 def _write(stream, event, **fields):
