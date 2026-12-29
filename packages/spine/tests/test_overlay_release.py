@@ -549,15 +549,17 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         that tripped the wire fails as a fixture and never as the witness.
         Then one beat, no seam.
 
-        Surface read: `spine.emergency_handoffs` for the campus — the set of
-        card ids taken.
+        Surface read: the arm's own list before the beat, then
+        `spine.emergency_handoffs` for the campus — the set of card ids taken.
 
         σ (one hunk of the arm each): σ1 drops `NOT EXISTS(… source_channel
         <>'member_sms')` → (b) taken; σ2 drops `EXISTS(… source_channel=
         'member_sms')` → (c) taken; σ4 drops `AND c.overlay='engaged'` →
-        (d) taken. First assertion expected to fail before the build: the
+        (d) listed (never taken: `_discover` reads the hold again, #1845).
+        First assertion expected to fail before the build: the
         WITNESS assertion on the taken set, `set() != {a}`.
         """
+        from packages.spine.triage import handoff
         gh.handoff_isolated_store_fixture(self)
         danger, a = self._text("+12015550149", "There is smoke in the fictional gym " + _label())
         self.assertIs(danger["emergency_redirect"], True, "FIXTURE (a): no danger word read")
@@ -569,6 +571,9 @@ class SmsDistressCardIsSeenByTheHumanOnCall(unittest.TestCase):
         self.assertIs(ordinary["emergency_redirect"], False, "FIXTURE (d): read as danger")
         self.assertEqual(self._overlay_of(d), "none",
                          "FIXTURE (d): the ordinary text tripped the wire")
+        # A card listed and never taken stays on the list, and twenty of them fill it.
+        self.assertEqual(handoff._nominate(self.conn, db_util.TENANT, handoff._SMS_ONLY_ENGAGED,
+                                           (db_util.TENANT, 20)), [(a,)])
         gh.cutc_beat(self, None, "fictional-sms-w2")
         # (2026-10-11, J6 round 2, door 4993's A2: since ruling 246 pass 1c
         # leaves `b_mixed` untaken only while its card is younger than the
@@ -1729,6 +1734,9 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         self.assertIs(out["emergency_redirect"], False, "FIXTURE: read as danger")
         self.assertEqual(self._overlay_of(card), "none")
         self._beat()
+        from packages.spine.triage import handoff
+        self.assertEqual(handoff._nominate(self.conn, db_util.TENANT, handoff._APPEAL_ENGAGED,
+                                           (db_util.TENANT, 20)), [])
         self.assertIsNone(gh.cutc_episode(self, card))
         self.assertEqual(self._pages(card), [])
         gh.handoff_login(self)

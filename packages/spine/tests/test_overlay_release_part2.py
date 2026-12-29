@@ -584,6 +584,11 @@ class NeverRenderedWebCardIsOwnedAndEnds(unittest.TestCase):
         self.assertIn("'none'", refused.json()["detail"])
         self.assertNotIn(" UTC", refused.json()["detail"])
         self.assertEqual(self._staged(card, "redirect.contact_attempted"), 0)
+        from packages.spine.triage import handoff
+        from packages.spine.triage.release import UNRENDERED_MINUTES
+        self._age(card, UNRENDERED_MINUTES + 1)
+        self.assertEqual(handoff._nominate(self.conn, db_util.TENANT, handoff._UNRENDERED_ENGAGED,
+                                           (db_util.TENANT, UNRENDERED_MINUTES, 20)), [])
 
     def _holds(self, card):
         holds = self.client.get(f"/api/console/cards/{card}/holds")
