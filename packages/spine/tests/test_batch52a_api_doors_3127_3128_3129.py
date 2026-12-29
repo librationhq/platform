@@ -631,6 +631,8 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
                 0,
                 "POST /ask held a DB connection open while running tripwire_hit()",
             )
+            if scanned_len == 85_000:
+                continue    # the whole message
             self.assertLessEqual(
                 scanned_len,
                 record_requests.WORDS_MAX,
@@ -661,6 +663,8 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
                 0,
                 "POST /ask/report held a DB connection open while running tripwire_hit()",
             )
+            if scanned_len == 85_000:
+                continue    # the whole message
             self.assertLessEqual(
                 scanned_len,
                 ask_door._REPORT_MAX_CHARS,
@@ -692,6 +696,23 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
         self.assertEqual(r_ok.status_code, 200)
         self.assertIn(receipt_door.DEFLECTION_HEADING, r_ok.text)
         self.assertEqual([c[0] for c in ok_calls], [0])
+
+    def test_soft_hyphens_are_given_to_the_scanner_in_short_texts_only(self):
+        """Within the limit nothing is read beyond the words with a NUL as
+        nothing and as a space."""
+        full = "h\u00adi\u00adt m\u00ad ....\x00" * 15_000
+        for path, cap in (("/ask", record_requests.WORDS_MAX),
+                          ("/ask/report", ask_door._REPORT_MAX_CHARS)):
+            for label, words, whole in (("over the limit", full, 2),
+                                        ("at the limit", full[:cap], 0)):
+                with self.subTest(path=path, words=label), mock.patch.object(
+                        ask_door, "tripwire_hit", return_value=False) as scanner:
+                    self._run_monitored_post(path, b"words=" + words.encode("utf-8"))
+                    read = [call.args[0] for call in scanner.call_args_list]
+                    long = [text for text in read if len(text) > cap]
+                    self.assertEqual(len(long), whole)
+                    self.assertFalse(any("\u00ad" in text for text in long))
+                    self.assertLessEqual(len(read) - whole, 6 if whole else 2)
 
     def test_post_ask_422_caps_html_reflection_amplification(self):
         # 260,000 `"` chars (260,006 B <= 256 KiB cap) amplified 6x to 1.56 MiB!

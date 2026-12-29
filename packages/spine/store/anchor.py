@@ -748,12 +748,14 @@ def _code_contains(outer: CodeType, target: CodeType) -> bool:
 
 def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
     stack: list[type] = [AbstractSet, Mapping, MappingView]
-    seen: set[type] = set()
+    # By identity: the walk meets classes this product never wrote, and a
+    # metaclass may refuse its class a hash or call it equal to another.
+    seen: dict[int, type] = {}  # holds each class, so that its id stays its own
     while stack:
         cls = stack.pop()
-        if cls in seen:
+        if id(cls) in seen:
             continue
-        seen.add(cls)
+        seen[id(cls)] = cls
         for attr in cls.__dict__.values():
             fn = getattr(attr, "__func__", attr)
             fn_code = getattr(fn, "__code__", None)
@@ -764,7 +766,7 @@ def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
             reg = abc._get_dump(cls)[0]
             for ref in reg:
                 vsub = ref()
-                if isinstance(vsub, type) and vsub not in seen:
+                if isinstance(vsub, type) and id(vsub) not in seen:
                     stack.append(vsub)
     return False
 

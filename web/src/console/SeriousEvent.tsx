@@ -3,6 +3,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 
+import { isSpaceKey } from './holdToSign'
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
@@ -751,7 +752,7 @@ function HoldToSign(
           }
         }}
         onKeyUp={(ev) => {
-          if (ev.key === ' ' && phaseRef.current === 'holding') cancelWithDrain(false)
+          if (isSpaceKey(ev) && phaseRef.current === 'holding') cancelWithDrain(false)
         }}
         onBlur={cancelHold}
       >

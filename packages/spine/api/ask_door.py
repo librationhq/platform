@@ -53,6 +53,7 @@ import ipaddress
 import logging
 import os
 import re
+import threading
 import unicodedata
 from contextlib import contextmanager
 from unittest.mock import Base as _MockBase
@@ -320,10 +321,15 @@ def _heading() -> str:
             f"<p><small>{receipt_door.NOT_SEATED}</small></p>")
 
 
-def _guidance() -> tuple[str, ...]:
-    """The §5.8 deflection, the receipt door's own words (DRAFT there)."""
+def _guidance(hit: bool | None) -> tuple[str, ...]:
+    """The §5.8 deflection, the receipt door's own words (DRAFT there). `None`
+    is words nobody read: the first sentence says what her words suggest, so
+    it is left out."""
+    if hit is False:
+        return ()
+    says = receipt_door.DEFLECTION_SAYS[0 if hit else 1:]
     return (f"<h1>{html.escape(receipt_door.DEFLECTION_HEADING)}</h1>",
-            *(receipt_door._drafted(s) for s in receipt_door.DEFLECTION_SAYS))
+            *(receipt_door._drafted(s) for s in says))
 
 
 def _control(words: str) -> str:
@@ -799,6 +805,31 @@ def _tripwire_bounded(words: str, *, max_chars: int) -> bool:
     return any(tripwire_hit(win) for win in _bounded_windows(trimmed, max_chars))
 
 
+#: Held while one message over its limit is read. Reading 256 KiB can take
+#: seconds, and the worker threads are shared with every other door.
+_reading_overlong = threading.Lock()
+
+
+def _read_for_danger(words: str, *, max_chars: int) -> bool | None:
+    """Whether her words trip the wire, or `None` when nobody read them.
+
+    Words over `max_chars` are also read whole, one message at a time. While
+    one is being read, the next is not read and still gets the guidance:
+    waiting would hold the threads, and a false alarm costs less than a miss.
+    A NUL and a soft hyphen are read whole as nothing and as a space, never as
+    themselves: the windows already give them to the rules as they are."""
+    if len(words) <= max_chars:
+        return _tripwire_bounded(words, max_chars=max_chars)
+    if not _reading_overlong.acquire(blocking=False):
+        return None
+    try:
+        whole = {re.sub("[\x00\u00ad]", joint, words) for joint in ("", " ")}
+        return (_tripwire_bounded(words, max_chars=max_chars)
+                or any(tripwire_hit(text) for text in whole))
+    finally:
+        _reading_overlong.release()
+
+
 def _require_fictional(tenant_id: str) -> HTMLResponse | None:
     """Verify `record_requests.fictional(conn, tenant_id) is True` on a
     short-lived connection BEFORE any CPU-bound tripwire scan runs (#3212),
@@ -840,10 +871,10 @@ def _file(words: str, base: str, *, fictional_checked: bool = False) -> HTMLResp
     # Run the CPU/NFKD tripwire AFTER proving synthetic=true and OUTSIDE any DB
     # connection so non-fictional campuses fail fast (404) and pool slots are
     # never held during scanning (#3129, #3210, #3212).
-    hit = _tripwire_bounded(words, max_chars=record_requests.WORDS_MAX)
+    hit = _read_for_danger(words, max_chars=record_requests.WORDS_MAX)
     # THE GUIDANCE FIRST on a proven fictional campus, before any write: a
     # write that fails never costs her the §5.8 deflection.
-    guidance: tuple[str, ...] = _guidance() if hit else ()
+    guidance: tuple[str, ...] = _guidance(hit)
     if not valid:
         return _composed(guidance, _p(_why(words)), _d("N-6"),
                          _form(_keepable(words)), status=422)
@@ -1161,9 +1192,9 @@ def _report(words: str, *, fictional_checked: bool = False) -> HTMLResponse:
     hit = (
         tripwire_hit(body.content_text)
         if body is not None
-        else _tripwire_bounded(words, max_chars=_report_max_chars(door))
+        else _read_for_danger(words, max_chars=_report_max_chars(door))
     )
-    guidance: tuple[str, ...] = _guidance() if hit else ()
+    guidance: tuple[str, ...] = _guidance(hit)
     if body is None:
         # nothing filed, and no form here: a form on this page would
         # post to the report door under the question's label (E4)

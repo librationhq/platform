@@ -228,3 +228,61 @@ it.each(['east', 'west'])('a click alone on %s interrupts the other hold and sti
   await advance(1)
   expect(calls).toEqual([close(task, side === 'east' ? east : west, 1800)])
 })
+
+// Model the events delivered to the button under implicit capture. The
+// harness has no layout or physical touch device to produce that stream.
+it.each([
+  { movement: 'inside', endX: 244, keep: true },
+  { movement: 'outside', endX: 404, keep: false },
+])('touch moves $movement Close under capture while the other row keeps focus',
+  async ({ endX, keep }) => {
+    const { a, b, calls } = await panel()
+    const box = new DOMRect(120, 150, 200, 60)
+    vi.spyOn(a.button, 'getBoundingClientRect').mockReturnValue(box)
+    act(() => { b.button.focus() })
+    expect(document.activeElement === b.button).toBe(true)
+
+    const contact = {
+      bubbles: true, pointerType: 'touch', pointerId: 7, isPrimary: true,
+      buttons: 1, clientX: 220, clientY: 180,
+    }
+    fireEvent(a.button, new PointerEvent('pointerdown', {
+      ...contact, button: 0, cancelable: true,
+    }))
+    await advance(300)
+    const holding = () => a.button.classList.contains('holding')
+    expect(holding()).toBe(true)
+    expect(calls.length).toBe(0)
+
+    // A captured move is delivered to A even after the finger slips past
+    // its edge. No pointerleave, cancellation or release precedes the timer.
+    fireEvent(a.button, new PointerEvent('gotpointercapture', { ...contact, button: -1 }))
+    const move = new PointerEvent('pointermove', {
+      ...contact, button: -1, cancelable: true, clientX: endX,
+    })
+    fireEvent(a.button, move)
+    expect(move.target === a.button).toBe(true)
+    expect([move.pointerId, move.buttons, move.clientX, move.clientY]).toEqual([7, 1, endX, 180])
+    expect(move.clientX < box.right).toBe(keep)
+    const heldAfterMove = holding()
+    await advance(599)
+    expect(calls.length).toBe(0)
+    await advance(1)
+    const atDeadline = calls.length
+    await advance(100)
+
+    // Inspect the attempt even on a refused close. Show only the time and
+    // classification in failures. No release click is needed for a send.
+    const sent = calls.map(({ at, url, init }) => ({
+      at, east: url === queue + '/' + first.task_id + '/resolve'
+        && init?.method === 'POST' && init.body === JSON.stringify({ reason: east }),
+    }))
+    expect({ heldAfterMove, atDeadline, sent }).toEqual({
+      heldAfterMove: keep, atDeadline: keep ? 1 : 0,
+      sent: keep ? [{ at: 900, east: true }] : [],
+    })
+    expect(document.activeElement === b.button).toBe(true)
+    expect(b.field.value === west).toBe(true)
+    expect(b.button.classList.contains('holding')).toBe(false)
+  },
+)

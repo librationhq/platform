@@ -63,6 +63,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -87,6 +88,7 @@ WO_1 = "00000000-0000-4000-8000-0000000d5401"
 ASSIGN_1 = "00000000-0000-4000-8000-0000000a5401"
 DEK_1 = "00000000-0000-4000-8000-0000000e5401"
 REPORT_1 = "00000000-0000-4000-8000-0000000f5401"
+REPORT_2 = "00000000-0000-4000-8000-0000000f5402"
 NOW = datetime(2026, 12, 15, 22, 0, 0, tzinfo=timezone.utc)
 DEADLINE = NOW + timedelta(minutes=30)
 PERSON_A = "member-b54b-a@example.edu"
@@ -446,9 +448,12 @@ class _EnvHoldFakeCursor:
             self._rows = [(exists,)]
             return
         if "from spine.staging_quarantine" in low and "appeal" in low:
-            tid = params[0]
-            card_id = params[1]
-            rids = set(params[2]) if len(params) > 2 else set()
+            card_id, tid = params[:2]
+            named = [card_id] + [
+                r["report_id"]
+                for r in self._conn.reports
+                if r["tenant_id"] == tid and r["card_id"] == card_id
+            ]
             exists = False
             for q in self._conn.staging_quarantine:
                 if q["tenant_id"] != tid or q.get("reconciled_at") is not None:
@@ -456,10 +461,9 @@ class _EnvHoldFakeCursor:
                 sr = q.get("staging_row") or {}
                 if sr.get("literal") in ("appeal.opened", "appeal.routed") and _canon_uuid_maybe(sr.get("card_id")) == card_id:
                     exists = True
-                ap = (sr.get("payload") or {}).get("appeal")
-                if isinstance(ap, dict):
-                    if _canon_uuid_maybe(ap.get("report_id")) in rids or _canon_uuid_maybe(ap.get("card_id")) == card_id:
-                        exists = True
+                digits = re.sub("[^0-9a-f]", "", json.dumps((sr.get("payload") or {}).get("appeal")).lower())
+                if any(i.replace("-", "") in digits for i in named):
+                    exists = True
             self._rows = [(exists,)]
             return
         if "correction.issued" in low and "spine.restore_reach_tasks" in low:
@@ -658,6 +662,24 @@ class Issue3266EnvelopeMandatoryHoldsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             envelope.shred_envelope(c5, tenant_id=T_SESSION, dek_id=DEK_1)
         self.assertNotEqual(c5.reports[0]["content_text"], "")
+
+        # 5. The set-aside contest of another person's report on the same card
+        c6 = self._seed()
+        c6.reports.append({
+            "report_id": REPORT_2,
+            "tenant_id": T_SESSION,
+            "card_id": CARD_1,
+            "reporter_ref": "member-b54b-b@example.edu",
+            "content_text": "Another fictional report on the same card.",
+        })
+        c6.staging_quarantine.append({
+            "tenant_id": T_SESSION,
+            "reconciled_at": None,
+            "staging_row": {"source": "intake_overflow", "payload": {"appeal": {"report_id": REPORT_2}}},
+        })
+        with self.assertRaises(ValueError):
+            envelope.shred_envelope(c6, tenant_id=T_SESSION, dek_id=DEK_1)
+        self.assertNotEqual(c6.reports[0]["content_text"], "")
 
     def test_3266_blocks_unconfessed_correction_inflight_harm_notice_and_open_restore_reach(self):
         # 1. Staged unconfessed correction.issued

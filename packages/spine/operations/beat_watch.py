@@ -573,7 +573,8 @@ class Journal:
     def events(self):
         try:
             rows = []
-            for n, k, d in self.conn.execute('SELECT sequence,kind,data FROM events ORDER BY sequence'):
+            # Read all, then parse: an open SELECT locks out the running observer, which waits a second and ends.
+            for n, k, d in list(self.conn.execute('SELECT sequence,kind,data FROM events ORDER BY sequence')):
                 if type(n) is not int or type(k) is not str:
                     raise Refusal('required_state_unavailable', 3)
                 rows.append(dict(sequence=n, kind=k, data=loads_strict_json(d)))
@@ -1242,7 +1243,8 @@ def main(argv=None):
         else:
             journal = Journal(config, readonly=True)
             try:
-                print(canonical(journal.export()))
+                # Not `canonical`, whose cap is for one socket message: a history grows. Each row was checked when read.
+                print(json.dumps(journal.export(), sort_keys=True, separators=(',', ':'), allow_nan=False))
             finally:
                 journal.close()
         return 0

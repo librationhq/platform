@@ -18,6 +18,9 @@ Kill table (pure stdlib + live OpenSSL, zero-DB):
   - Continues to accept ordered sequences and iterators (`list`, `tuple`,
     `deque`, generator, `list_iterator`, `list_reverseiterator`,
     `tuple_iterator`, `map`) and produce the exact RFC-6962 tenant root.
+  - Knows each loaded set and mapping class by identity: a class that cannot
+    be hashed or compared, left loaded by other code, breaks no ordered root,
+    and a set that claims to equal another class does not escape the walk.
 - #3153 (`packages/spine/store/anchor.py::_validate_ca_pem`):
   - A valid single-line PEM CA bundle whose raw size is `<= _MAX_CA_PEM_BYTES`
     (1,048,576 B) but whose 64-column OpenSSL-canonicalized PEM exceeds
@@ -36,9 +39,11 @@ Kill table (pure stdlib + live OpenSSL, zero-DB):
 """
 from __future__ import annotations
 
+from abc import ABCMeta
 from collections import ChainMap, Counter, OrderedDict, UserDict, defaultdict, deque
 from collections.abc import MappingView, Set as AbstractSet, ValuesView
 from datetime import datetime, timezone
+import gc
 import hashlib
 import os
 import pathlib
@@ -302,6 +307,57 @@ class Anchor3152TenantRootUnorderedViewsAndIteratorsTests(unittest.TestCase):
         for label, good in ordered_inputs:
             with self.subTest(case=label):
                 self.assertEqual(tenant_root(good), expected)
+
+
+class Anchor3152WalkKnowsClassesByIdentityTests(unittest.TestCase):
+    """The walk over every loaded set and mapping class meets classes this
+    product never wrote. Their metaclasses may break or bend `hash` and `==`."""
+
+    def setUp(self):
+        # The classes made here stay reachable through `dict.__subclasses__()`
+        # until they are collected: leave none to the next test.
+        self.addCleanup(gc.collect)
+
+    def test_a_class_left_by_other_code_breaks_no_ordered_root(self):
+        def refuse(*_args):
+            raise TypeError("a metaclass this product never wrote")
+
+        hs = _sample_hashes(3)
+        expected = tenant_root(hs)
+        broken = {}
+        for label, lies in (
+            ("eq_without_hash", {"__eq__": lambda cls, other: NotImplemented}),
+            ("hash_raises", {"__hash__": refuse}),
+            ("eq_raises_on_a_shared_hash", {"__eq__": refuse, "__hash__": lambda cls: type.__hash__(dict)}),
+        ):
+            left = type("_Meta", (type,), lies)("_Left", (dict,), {})
+            # Kept as words: an exception would hold the class, and it would
+            # break the cases after its own.
+            try:
+                if tenant_root(h for h in hs) != expected:
+                    broken[label] = "another root"
+            except Exception as exc:
+                broken[label] = f"{type(exc).__name__}: {exc}"
+            del left
+            gc.collect(0)  # it is young: no need to read the whole process
+        self.assertFalse(broken, broken)
+
+    def test_a_set_that_equals_a_class_already_met_does_not_escape(self):
+        def __iter__(this):
+            for item in list(this._items):  # a list: only the walk can tell that the order is a set's
+                yield item
+
+        meta = type("_Meta", (ABCMeta,), {
+            "__eq__": lambda cls, other: True,
+            "__hash__": lambda cls: type.__hash__(MappingView)})  # the class the walk meets first
+        hidden = meta("_Hidden", (AbstractSet,), {
+            "__init__": lambda this, items: setattr(this, "_items", set(items)),
+            "__iter__": __iter__,
+            "__len__": lambda this: len(this._items),
+            "__contains__": lambda this, item: item in this._items})
+        with self.assertRaises(ValueError) as ctx:
+            tenant_root(iter(hidden(_sample_hashes(2))))
+        self.assertIn("row_hashes must be an ordered iterable", str(ctx.exception))
 
 
 class Anchor3153ValidateCaPemCanonicalSizeTests(unittest.TestCase):

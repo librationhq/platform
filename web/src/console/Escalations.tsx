@@ -1,5 +1,9 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
+import {
+  DEFAULT_COMPAT_CLICK_MS, isEnterKey, isMatchingPointerEnd, isPointInRect, isPointerOnControl,
+  isSpaceKey, type Point, pointMoved, type PointerLike, readBoxRect, readPoint, RETARGET_FUZZ_PX,
+} from './holdToSign'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 import {
@@ -238,7 +242,10 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
   const stepGenRef = useRef(0)
   const held = useRef(false)
   const heldReleaseCleanup = useRef<(() => void) | null>(null)
-  const pointerHold = useRef(false)
+  const pointerHold = useRef<{ point: Point | null; measured: boolean } | null>(null)
+  // A touch click can arrive after pointerout and the next animation frame.
+  // Keep the identity of this press until a clean tap or its own trailing click.
+  const touchPress = useRef<{ id: number; lift?: { at: number; point: Point } } | null>(null)
   const readyRef = useRef(false)
   const sendingRef = useRef(sending)
   const control = useRef<HTMLButtonElement | null>(null)
@@ -258,7 +265,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     pendingListeners.current = null
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
-    pointerHold.current = false
+    pointerHold.current = null
     setHolding(false)
   }, [])
   const clearHeldWatcher = useCallback(() => {
@@ -340,6 +347,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
   useEffect(() => () => {
     stop()
     clearHeld()
+    touchPress.current = null
   }, [stop, clearHeld, e.task_id])
   useEffect(() => {
     if (lastReason.current !== reason) {
@@ -358,6 +366,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
       inFlightRef.current = false
       stop()
       clearHeld()
+      touchPress.current = null
       if (confirmingRef.current) closeStep(false)
       else returnFocus.current = false
     }
@@ -387,18 +396,31 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     control.current?.focus()
   }, [ready, confirming])
 
+  // The control can move even when the pointer is stationary. Once it has
+  // real bounds, losing those bounds also breaks the hold.
+  function stillOnControl() {
+    const pointer = pointerHold.current
+    if (!pointer) return true
+    const box = readBoxRect(control.current)
+    if (!box) return !pointer.measured && control.current !== null
+    pointer.measured = true
+    return isPointInRect(pointer.point, box)
+  }
+
   async function commit() {
-    const wasPointer = pointerHold.current
+    const wasPointer = pointerHold.current !== null
+    const continuous = stillOnControl()
     stop()
     if (
-      !readyRef.current
+      !continuous
+      || !readyRef.current
       || inFlightRef.current
       || sendingRef.current
       || confirmingRef.current
     ) {
       return
     }
-    if (wasPointer) armHeldWatcher()
+    if (wasPointer && !touchPress.current) armHeldWatcher()
     const flightId = ++flightIdRef.current
     inFlightRef.current = true
     try {
@@ -459,7 +481,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     }
   }
 
-  function watchHold() {
+  function watchHold(press: PointerEvent | KeyboardEvent) {
     const listeners = new window.AbortController()
     pendingListeners.current = listeners
     const capture = { capture: true, signal: listeners.signal }
@@ -470,16 +492,45 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
       stop()
     }
     window.addEventListener('pointerdown', interrupt, capture)
+    if ('pointerId' in press) {
+      if (press.pointerType === 'touch') {
+        // These listeners run before stop on an ordinary release. Interruptions
+        // and commit already detached them, so a later lift cannot become a tap.
+        const id = press.pointerId
+        function allowTap(event: PointerEvent | TouchEvent) {
+          if ('pointerId' in event) {
+            if (event.pointerType !== 'touch' || !isMatchingPointerEnd(id, event)) return
+          } else if (event.touches?.length !== 0 || event.changedTouches?.length !== 1) return
+          if (isPointerOnControl(control.current, event)) touchPress.current = null
+        }
+        window.addEventListener('pointerup', allowTap, capture)
+        window.addEventListener('touchend', allowTap, capture)
+      }
+      // Implicit capture can keep targeting Close after the contact leaves it.
+      const passive = { ...capture, passive: true }
+      window.addEventListener('pointermove', event => {
+        const pointer = pointerHold.current
+        if (!pointer || event.pointerId !== press.pointerId) return
+        pointer.point = readPoint(event) ?? pointer.point
+        if (!isPointerOnControl(control.current, event)) stop()
+      }, passive)
+      const check = () => { if (!stillOnControl()) stop() }
+      for (const type of ['scroll', 'resize']) {
+        window.addEventListener(type, check, passive)
+        window.visualViewport?.addEventListener(type, check, passive)
+      }
+    }
     // A different row can receive a click without a key or pointer down.
     // Stop the pending hold but let the clicked button handle its own action.
     control.current?.closest('.escalations')?.addEventListener('click', event => {
+      if (interrupted.current.has(event)) return
       if (event.target instanceof Element && event.target.closest('.escact button')) stop()
     }, capture)
     window.addEventListener('keydown', event => {
       if (event.key === 'Escape') stop()
       // Leave Space in a reason field and ordinary key repeat alone.
       if (!event.repeat && event.target instanceof HTMLButtonElement &&
-          (event.key === ' ' || event.key === 'Enter')) interrupt(event)
+          (isSpaceKey(event) || isEnterKey(event))) interrupt(event)
     }, capture)
     for (const type of ['pointerup', 'pointercancel', 'touchend', 'touchcancel',
       'contextmenu', 'pagehide', 'popstate', 'hashchange']) {
@@ -490,7 +541,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     window.addEventListener('blur', stop, { signal: listeners.signal })
   }
 
-  function start(fromPointer: boolean, event: Event) {
+  function start(event: PointerEvent | KeyboardEvent) {
     if (
       interrupted.current.has(event)
       || !readyRef.current
@@ -502,10 +553,36 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     }
     if (confirmingRef.current) closeStep(false)
     clearHeld()
-    pointerHold.current = fromPointer
-    watchHold()
+    pointerHold.current = event.type === 'pointerdown'
+      ? { point: 'pointerId' in event ? readPoint(event) : null, measured: !!readBoxRect(control.current) }
+      : null
+    if (pointerHold.current) {
+      touchPress.current = 'pointerType' in event && event.pointerType === 'touch'
+        ? { id: event.pointerId } : null
+    }
+    watchHold(event)
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  function consumeTouchClick(event: MouseEvent & PointerLike & {
+    sourceCapabilities?: { firesTouchEvents: boolean } | null
+  }) {
+    const touch = touchPress.current
+    if (!touch || !event.detail || event.button !== 0) return false
+    if (event.pointerType === 'touch' && event.pointerId !== undefined && event.pointerId > 0) {
+      if (event.pointerId !== touch.id) return false
+    } else {
+      // Some clicks have touch provenance but no usable pointer ID. Require
+      // both a matching lift here and a nearby click. Time alone proves nothing.
+      if (event.pointerType !== 'touch' && !event.sourceCapabilities?.firesTouchEvents) return false
+      const point = readPoint(event)
+      if (!touch.lift || !point || pointMoved(touch.lift.point, point, RETARGET_FUZZ_PX)) return false
+      const elapsed = Date.now() - touch.lift.at
+      if (elapsed < 0 || elapsed > DEFAULT_COMPAT_CLICK_MS) return false
+    }
+    touchPress.current = null
+    return true
   }
 
   function openStep() {
@@ -607,13 +684,28 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
           // on the group (never on Confirm) and commits nothing; Confirm or a
           // full 900ms hold commits through the single shared in-flight guard.
           onPointerDown={(ev) => {
-            if (ev.button !== 0) return
-            start(true, ev.nativeEvent)
+            if (ev.button !== 0 || ev.ctrlKey) return
+            start(ev.nativeEvent)
           }}
-          onPointerUp={stop}
+          onPointerUp={(ev) => {
+            const touch = touchPress.current
+            if (touch && ev.pointerType === 'touch' && isMatchingPointerEnd(touch.id, ev.nativeEvent)) {
+              const point = readPoint(ev)
+              if (point) touch.lift = { at: Date.now(), point }
+            }
+            stop()
+          }}
           onPointerLeave={cancelHold}
           onPointerCancel={cancelHold}
-          onClick={() => {
+          onClickCapture={(ev) => {
+            // React captures at the root before the queue's native listener.
+            // A click from an already lifted touch belongs to that old press.
+            if (touchPress.current?.lift && consumeTouchClick(ev.nativeEvent)) {
+              interrupted.current.add(ev.nativeEvent)
+            }
+          }}
+          onClick={(ev) => {
+            if (interrupted.current.delete(ev.nativeEvent) || consumeTouchClick(ev.nativeEvent)) return
             if (held.current) { clearHeld(); return }
             openStep()
           }}
@@ -626,10 +718,10 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
             }
             if (ev.key === ' ' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
               ev.preventDefault()
-              if (!ev.repeat) start(false, ev.nativeEvent)
+              if (!ev.repeat) start(ev.nativeEvent)
             }
           }}
-          onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+          onKeyUp={(ev) => { if (isSpaceKey(ev)) stop() }}
           onBlur={() => {
             if (inFlightRef.current || sendingRef.current) stop()
             else cancelHold()
