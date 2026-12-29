@@ -1098,13 +1098,22 @@ def _suppression_opens_task(*, survives: bool, high_need: bool, live: bool,
 #:   * the campus. One the statistics do not know yet is taken for a single
 #:     row, and the plan is made for that. Handed in from `asked`, its value is
 #:     not seen.
-#: The notice, always absent here, stays in the question all the same: it keeps
-#: the guess behind a kept plan low, and that plan reads far fewer pages (750
-#: instead of 9,135 on a campus of 2,000 people whom everything reached).
+#: The notice, always absent here, stays in the question all the same, and is
+#: not seen either: it keeps the guess low, and the plan for a low guess reads
+#: far fewer pages (750 instead of 9,135 on a campus of 2,000 people whom
+#: everything reached), whether it was made anew or kept. The price: a small
+#: campus beside a much larger one gets the plan that suits its neighbour.
+#: AND WHO HAS THE NOTICE IS NOT SENT. The server judges every person as
+#: before, and only then leaves out whom the loop below drops unread. `IS NOT
+#: TRUE`: what cannot be read is not reach. One person at the bar still comes:
+#: her with a suppression word nobody ruled. Her dispatch can end, and her
+#: carrier's "failed" land, before the next statement looks (#921); that word
+#: then refuses her notice (`suppression_by_person`).
 #: Each read of the seals is a string of its own, so that the tenancy test
 #: judges each.
 _SWEEP_OPENS = (
-    "WITH asked (tenant_id) AS MATERIALIZED (SELECT %(t)s::uuid), "
+    "WITH asked (tenant_id, notice_id) AS MATERIALIZED ("
+    "  SELECT %(t)s::uuid, %(n)s::uuid), "
     "resent (cards, deliveries) AS MATERIALIZED ("
     "  SELECT array_agg(z.card_id), array_agg(z.delivery) FROM ("
     + "    SELECT s.card_id, s.payload->>'delivery_id' "
@@ -1120,7 +1129,11 @@ _SWEEP_OPENS = (
 _SWEEP_CLOSES = (
     ") AS w (notice_id, recipient_ref, reached, any_closed, all_closed, "
     "  any_dead, any_unknown, suppressions, unknown, live, no_phone, "
-    "  withdrawn_unsent) ORDER BY w.notice_id, w.recipient_ref")
+    "  withdrawn_unsent) "
+    "WHERE w.reached IS NOT TRUE OR EXISTS ("
+    "  SELECT 1 FROM unnest(w.suppressions) AS s (word) "
+    "  WHERE NOT (s.word = ANY(%(ruled)s) OR s.word LIKE ANY(%(ending)s))) "
+    "ORDER BY w.notice_id, w.recipient_ref")
 _WAS_RESENT = (
     "((cn.card_id, d.delivery_id::text) IN (SELECT * FROM unnest("
     "(SELECT cards FROM resent), (SELECT deliveries FROM resent))))")
@@ -1186,7 +1199,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         timeouts = _policy(cur)
-        campus = "asked.tenant_id" if notice_id is None else "%(t)s"
+        campus, named = (("asked.tenant_id", "asked.notice_id")
+                         if notice_id is None else ("%(t)s", "%(n)s::uuid"))
         question = (
             "SELECT d.notice_id, d.recipient_ref, "
             # the bar, asked of the PERSON — on an expired dispatch, the
@@ -1222,7 +1236,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
             "  AND cn.notice_id = d.notice_id "
             f"WHERE d.tenant_id = {campus} "
-            "  AND (%(n)s::uuid IS NULL OR d.notice_id = %(n)s::uuid) "
+            f"  AND ({named} IS NULL OR d.notice_id = {named}) "
             "GROUP BY d.notice_id, d.recipient_ref "
             "ORDER BY d.notice_id, d.recipient_ref")
         if notice_id is None:
@@ -1238,6 +1252,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
              "cancel_mark": _SIBLING_CANCEL_MARK,
              "cancel_suffix": f"% — {_SIBLING_CANCEL_MARK}",
              "survives": list(_OBLIGATION_SURVIVES),
+             "ruled": [*_OBLIGATION_SURVIVES, *_OBLIGATION_ENDED],
              "overrides": sorted(OVERRIDES_QUIET),
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
@@ -1481,7 +1496,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         # a call that names one notice asks that notice, as it always has
         ask = sorted(set(owed) - set(refused) - terminal_high_need_unreadable)
         need = (dict.fromkeys(ask) if notice_id is not None else
-                _needs_at_once(conn, cur, tenant_id, ask))
+                _needs_at_once(conn, cur, tenant_id, ask, owed))
         for nid, refs in sorted(owed.items()):
             if nid in refused:
                 continue
@@ -1666,7 +1681,17 @@ _NEED = (
     "GROUP BY s.notice_id, m.member_ref")
 _NEED_OF_ONE = _NEED.format(asked="= %(n)s::uuid", lead="")
 _NEED_OF_ALL = _NEED.format(asked="= ANY(%(n)s::uuid[])",
-                            lead="s.notice_id, ")
+                            lead="s.notice_id, ") + (
+    # back come only the people asked about (`on` and `who`, pair by pair) and
+    # everybody whose flag cannot be read: one of those refuses the notice,
+    # also when she was reached. The inner SELECTs keep the length of the two
+    # lists from the planner: where it knows a list is long, it compares every
+    # signed person with every pair instead of looking her up
+    # (`test_a_long_list_of_the_missed_is_looked_up`).
+    " HAVING NOT bool_and("
+    "coalesce(jsonb_typeof(t->'high_need') = 'boolean', false)) "
+    "OR (s.notice_id, m.member_ref) IN (SELECT * FROM unnest("
+    "(SELECT %(on)s::uuid[]), (SELECT %(who)s::text[])))")
 
 
 #: How many failed statements `_needs_at_once` spends on finding the broken
@@ -1676,7 +1701,8 @@ _NEED_FAILURES = 24
 
 
 def _needs_at_once(conn, cur, tenant_id: str,
-                   notice_ids: list[str]) -> dict[str, list[tuple] | None]:
+                   notice_ids: list[str],
+                   owed: dict[str, set[str]]) -> dict[str, list[tuple] | None]:
     """`_high_need`'s rows for every notice of a sweep, in ONE statement.
 
     A notice whose value is None is asked BY ITSELF, the only place a broken
@@ -1688,8 +1714,11 @@ def _needs_at_once(conn, cur, tenant_id: str,
     what `_ends_the_sweep` names raises. Nothing is refused here. The savepoint
     keeps an error from failing a caller's open transaction.
 
-    Every signed person of a notice comes back, not only the unreached: a
-    missing `high_need` on ANY of them refuses the notice."""
+    Two kinds of people come back: whoever `owed` names on the notice, and
+    everybody signed whose `high_need` cannot be read, because a missing one
+    on ANY of them refuses the notice. The rest were reached and are not sent.
+    Somebody owed who does not come back is not ordinary: `_high_need` refuses
+    her notice."""
     need: dict[str, list[tuple] | None] = {}
     parts, failed = [notice_ids] if notice_ids else [], 0
     while parts:
@@ -1700,7 +1729,11 @@ def _needs_at_once(conn, cur, tenant_id: str,
         found: dict[str, list[tuple]] = {nid: [] for nid in part}
         try:
             with conn.transaction():
-                cur.execute(_NEED_OF_ALL, {"t": tenant_id, "n": part})
+                pairs = [(nid, ref) for nid in part for ref in sorted(owed[nid])]
+                cur.execute(_NEED_OF_ALL, {
+                    "t": tenant_id, "n": part,
+                    "on": [nid for nid, _ in pairs],
+                    "who": [ref for _, ref in pairs]})
                 for nid, *row in cur.fetchall():
                     found[str(nid)].append(tuple(row))
             need.update(found)
