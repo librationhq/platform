@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
@@ -199,6 +199,13 @@ export type Seat = { handle: string; display_name: string }
  *  deliberation is a claim about a real person. */
 export const HOLD_MS = 900
 
+type RowProps = {
+  e: Escalation
+  seat: Seat | null
+  onResolved: () => void
+  interrupted: RefObject<WeakSet<Event>>
+}
+
 /** **THE RESOLVE ACT — a named human closes the last inch** (founder ruling
  *  R4a, 2026-08-12). The `SignPanel` ceremony, on a queue row.
  *
@@ -215,10 +222,7 @@ export const HOLD_MS = 900
  *  a human's claim to have reached them — because a closed row that read as
  *  a confirmed reach is the presumed-vs-confirmed falsehood (§5.6a, DON'T 4)
  *  on the surface that exists to stop a person being lost. */
-function ResolveAct(
-  { e, seat, onResolved }:
-  { e: Escalation; seat: Seat | null; onResolved: () => void },
-) {
+function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
   const [reason, setReason] = useDraft(`close:${e.task_id}`)
   const answer = useAct(setReason)
   const route = `/api/console/escalations/${e.task_id}/resolve`
@@ -248,7 +252,10 @@ function ResolveAct(
   readyRef.current = ready
   sendingRef.current = sending
 
+  const pendingListeners = useRef<AbortController | null>(null)
   const stop = useCallback(() => {
+    pendingListeners.current?.abort()
+    pendingListeners.current = null
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
     pointerHold.current = false
@@ -333,7 +340,7 @@ function ResolveAct(
   useEffect(() => () => {
     stop()
     clearHeld()
-  }, [stop, clearHeld])
+  }, [stop, clearHeld, e.task_id])
   useEffect(() => {
     if (lastReason.current !== reason) {
       lastReason.current = reason
@@ -452,9 +459,41 @@ function ResolveAct(
     }
   }
 
-  function start(fromPointer: boolean) {
+  function watchHold() {
+    const listeners = new window.AbortController()
+    pendingListeners.current = listeners
+    const capture = { capture: true, signal: listeners.signal }
+    // Capture runs before the next button's handler. The same press must
+    // not both cancel this row and start another row's timer.
+    function interrupt(event: Event) {
+      interrupted.current.add(event)
+      stop()
+    }
+    window.addEventListener('pointerdown', interrupt, capture)
+    // A different row can receive a click without a key or pointer down.
+    // Stop the pending hold but let the clicked button handle its own action.
+    control.current?.closest('.escalations')?.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('.escact button')) stop()
+    }, capture)
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape') stop()
+      // Leave Space in a reason field and ordinary key repeat alone.
+      if (!event.repeat && event.target instanceof HTMLButtonElement &&
+          (event.key === ' ' || event.key === 'Enter')) interrupt(event)
+    }, capture)
+    for (const type of ['pointerup', 'pointercancel', 'touchend', 'touchcancel',
+      'contextmenu', 'pagehide', 'popstate', 'hashchange']) {
+      window.addEventListener(type, stop, capture)
+    }
+    document.addEventListener('visibilitychange', stop, capture)
+    // Capturing blur would also hear focus moving from the reason into Close.
+    window.addEventListener('blur', stop, { signal: listeners.signal })
+  }
+
+  function start(fromPointer: boolean, event: Event) {
     if (
-      !readyRef.current
+      interrupted.current.has(event)
+      || !readyRef.current
       || inFlightRef.current
       || sendingRef.current
       || timer.current !== null
@@ -464,6 +503,7 @@ function ResolveAct(
     if (confirmingRef.current) closeStep(false)
     clearHeld()
     pointerHold.current = fromPointer
+    watchHold()
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
@@ -568,7 +608,7 @@ function ResolveAct(
           // full 900ms hold commits through the single shared in-flight guard.
           onPointerDown={(ev) => {
             if (ev.button !== 0) return
-            start(true)
+            start(true, ev.nativeEvent)
           }}
           onPointerUp={stop}
           onPointerLeave={cancelHold}
@@ -586,7 +626,7 @@ function ResolveAct(
             }
             if (ev.key === ' ' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
               ev.preventDefault()
-              if (!ev.repeat) start(false)
+              if (!ev.repeat) start(false, ev.nativeEvent)
             }
           }}
           onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
@@ -760,10 +800,8 @@ function HolderLine({ e, seat }: { e: Escalation; seat: Seat | null }) {
  *  earns the amber attention register (§2.3/§7.3: attention, never alarm — a
  *  person the machine did not reach is the gravest ATTENTION, but nothing
  *  broke, so it is amber and never red, DON'T 2/7). */
-function EscRow(
-  { e, seat, onResolved }:
-  { e: Escalation; seat: Seat | null; onResolved: () => void },
-) {
+function EscRow(props: RowProps) {
+  const { e, seat } = props
   const loud = e.high_need
   return (
     <div className={`esc${loud ? ' high' : ''}`}>
@@ -825,12 +863,14 @@ function EscRow(
       {/* THE ACT SITS BELOW THE EVIDENCE — the case-room's own order: the
           human closes what they are looking at, and the who/why/context are
           directly above the button that ends it. */}
-      <ResolveAct e={e} seat={seat} onResolved={onResolved} />
+      <ResolveAct {...props} />
     </div>
   )
 }
 
 export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
+  // Share only the interrupted event within this queue, never a row or a timer.
+  const interrupted = useRef(new WeakSet<Event>())
   const read = useConsoleRead()
   const [data, setData] = useState<OpenEscalations | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
@@ -947,7 +987,7 @@ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
           </div>
           {data.escalations.map((e) => (
             <EscRow key={`${e.notice_id}-${e.member_ref}`} e={e}
-                    seat={seat} onResolved={onResolved} />
+                    seat={seat} onResolved={onResolved} interrupted={interrupted} />
           ))}
         </div>
       )}
