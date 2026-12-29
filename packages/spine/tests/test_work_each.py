@@ -1,5 +1,5 @@
 """`each` WALKS A LIST so that one failing item does not stop the others
-(`packages/spine/work.py`). The two clocks that use it are held on a real
+(`packages/spine/work.py`). The stale sweep, which uses it, is held on a real
 server by `test_each_in_the_clocks.py`.
 
 HOW IT CAN FAIL, each held here without a database:
@@ -49,7 +49,8 @@ class Each(unittest.TestCase):
             if item in errors:
                 raise errors[item]
             return 1
-        return each(conn or _Untouched(), range(n), do, name=str, **kw), tried
+        return each(conn or _Untouched(), lambda: range(n), do, name=str,
+                    **kw), tried
 
     # ── W1 ───────────────────────────────────────────────────────────────
     def test_every_item_has_one_turn_and_the_first_error_is_the_last_word(
@@ -89,10 +90,11 @@ class Each(unittest.TestCase):
         def items():
             raise _error("22008")
         with self.assertLogs("packages.spine.work", "WARNING"):
-            out = each(_Untouched(), items, self.fail)
+            out = each(_Untouched(), items, self.fail, name=str)
         with self.assertRaises(psycopg.errors.DatetimeFieldOverflow):
             raise_first({}, out)
-        self.assertEqual(each(_Untouched(), lambda: [1, 2], int).moved, 3)
+        self.assertEqual(
+            each(_Untouched(), lambda: [1, 2], int, name=str).moved, 3)
 
     # ── W2 ───────────────────────────────────────────────────────────────
     def test_only_a_sick_database_ends_a_walk_and_only_three_times_in_a_row(
@@ -137,9 +139,10 @@ class Each(unittest.TestCase):
                     if item == 3:
                         vars(conn).update(gone)
                         raise exc
+                    return 1
                 with self.assertLogs("packages.spine.work", "WARNING") as log:
                     with self.assertRaises(type(exc)) as got:
-                        each(conn, range(8), do, name=str)
+                        each(conn, lambda: range(8), do, name=str)
                 self.assertIs(got.exception, exc)
                 self.assertEqual(tried, [0, 1, 2, 3])
                 self.assertIn("1 ValueError", log.output[0])  # still told
@@ -195,7 +198,7 @@ class Each(unittest.TestCase):
             alive.add(exc)
             raise exc
         with self.assertLogs("packages.spine.work", "WARNING") as log:
-            out = each(_Untouched(), range(10_000), do, name=str)
+            out = each(_Untouched(), lambda: range(10_000), do, name=str)
         gc.collect()
         self.assertEqual([len(out.failed), len(alive)], [10_000, 1])
         [line] = log.output
@@ -203,14 +206,6 @@ class Each(unittest.TestCase):
         self.assertLess(len(line), 1_000)
         self.assertNotIn("her own words", line)
         self.assertNotIn("\n", line)
-
-    def test_without_a_name_the_log_only_counts(self):
-        def do(item):
-            raise ValueError(item)
-        with self.assertLogs("packages.spine.work", "WARNING") as log:
-            each(_Untouched(), ["a-fictional-id"], do)
-        self.assertIn("1 failed", log.output[0])
-        self.assertNotIn("a-fictional-id", log.output[0])
 
 
 if __name__ == "__main__":

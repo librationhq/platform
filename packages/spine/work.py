@@ -42,15 +42,15 @@ class Outcome:
     first: Exception | None = None
 
 
-def each(conn, items, do, *, name=None, stop=None) -> Outcome:
+def each(conn, read, do, *, name, stop=None) -> Outcome:
     """`do(item)` for every item of a list, in order: one that fails is noted
     and the next one still has its turn. THE CALLER ENDS WITH `raise_first`,
     so the step fails as it did before, only later.
 
-    `items` is the list or the function that reads it: a list that cannot be
-    read is a failure of this walk, and the caller's next walk still runs.
-    `do` opens its own transaction and returns how much it moved. `name`
-    names an item for the log; without it a failure is only counted there.
+    `read` returns the list: one that cannot be read is a failure of this
+    walk, and the caller's next walk still runs. `do` opens its own
+    transaction and returns how much it moved. `name` names an item for the
+    log.
 
     Three things end a walk early:
       - a connection that is gone, or this machine (`OSError`,
@@ -78,17 +78,17 @@ def each(conn, items, do, *, name=None, stop=None) -> Outcome:
 
     try:
         try:
-            todo = items() if callable(items) else items
+            todo = read()
         except Exception as exc:  # noqa: BLE001 — noted, raised later
             note("the list", exc)
         for item in todo:
             if in_a_row == _IN_A_ROW or (stop is not None and stop()):
                 break
             try:
-                out.moved += do(item) or 0
+                out.moved += do(item)
                 well, in_a_row = well + 1, 0
             except Exception as exc:  # noqa: BLE001 — noted, raised later
-                in_a_row = note(name and name(item), exc)
+                in_a_row = note(name(item), exc)
     finally:
         out.left = max(0, len(todo) - well - len(out.failed))
         if out.failed or out.left:
@@ -96,7 +96,7 @@ def each(conn, items, do, *, name=None, stop=None) -> Outcome:
                 "%s: %d failed, %d went well, %d left: %s",
                 getattr(do, "__qualname__", "each"), len(out.failed), well,
                 out.left,
-                ", ".join(f"{named} {kind}" if named else kind
+                ", ".join(f"{named} {kind}"
                           for named, kind in out.failed[:_NAMED]))
     return out
 

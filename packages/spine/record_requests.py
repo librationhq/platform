@@ -109,7 +109,6 @@ from packages.spine import roles
 from packages.spine.intake.damper import content_key
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
-from packages.spine.work import each, raise_first
 
 try:
     _PgTransactionStatus = psycopg.pq.TransactionStatus
@@ -816,48 +815,27 @@ def _clock_row(cur) -> tuple[int, int]:
     return int(minutes), version
 
 
-#: Her words' time is up. Two numbers: RETENTION_DAYS, MAX_AGE_DAYS.
-_WORDS_ARE_DUE = (
-    "r.seal_salt IS NOT NULL AND ((r.final_at IS NOT NULL "
-    "  AND r.final_at + make_interval(days => %s) <= clock_timestamp()) "
-    "  OR r.created_at + make_interval(days => %s) <= clock_timestamp())")
-
-
-def sweep(conn, *, tenant_id: str, stop=None) -> dict:
+def sweep(conn, *, tenant_id: str) -> dict:
     """One pass: every request nobody has answered at all whose clock ran out,
     grouped or not, marked by a flood or not, is marked escalated, and
     re-routed to the backup only when an active seat holds the backup's role
     (one transaction each, re-read under its row lock so an answer that
     committed first wins); then her words, and the salt with them, are
     removed wherever their time is up. On the DATABASE's clock.
-    A request that cannot be escalated, or a clock with no number, stops
-    neither the other requests nor the removal (`work.each`): the first error
-    is raised after it. `stop` is the worker's stop flag, heard between two
-    requests; what is left stays due.
-    A row somebody else holds, as an answer being written does, is waited for
-    in neither: it is passed by, and the next pass takes it up.
-    Returns only the counts that moved, and those passed by that way (`held`
-    due requests, `words_held` past their time), so an idle beat logs
-    nothing."""
-    held = words_held = scrubbed = 0
+    Returns only the counts that moved, so an idle beat logs nothing."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-
-    def due():
-        with conn.cursor() as cur:
-            minutes, version = _clock_row(cur)
-            cur.execute(
-                "SELECT request_id FROM spine.record_requests "
-                "WHERE tenant_id = %s "
-                "AND final_class IS NULL AND interim_class IS NULL "
-                "AND escalated_at IS NULL "
-                "AND created_at <= now() - make_interval(mins => %s::integer) "
-                "ORDER BY created_at, request_id", (tenant_id, minutes))
-            return [(r, minutes, version) for (r,) in cur.fetchall()]
-
-    def escalate(row):
-        nonlocal held
-        request_id, minutes, version = row
+        minutes, version = _clock_row(cur)
+        cur.execute(
+            "SELECT request_id FROM spine.record_requests "
+            "WHERE tenant_id = %s "
+            "AND final_class IS NULL AND interim_class IS NULL "
+            "AND escalated_at IS NULL "
+            "AND created_at <= now() - make_interval(mins => %s::integer) "
+            "ORDER BY created_at, request_id", (tenant_id, minutes))
+        due = [r for (r,) in cur.fetchall()]
+    escalated = 0
+    for request_id in due:
         with conn.transaction(), conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _assert_read_committed(
@@ -869,59 +847,24 @@ def sweep(conn, *, tenant_id: str, stop=None) -> dict:
                 "clock_minutes = %s::numeric, clock_version = %s, "
                 "routed_to = CASE WHEN %s THEN 'shield_backup' "
                 "ELSE routed_to END WHERE tenant_id = %s "
-                "AND request_id = (SELECT r.request_id "
-                "  FROM spine.record_requests r WHERE r.tenant_id = %s "
-                "  AND r.request_id = %s FOR NO KEY UPDATE SKIP LOCKED) "
-                "AND final_class IS NULL "
+                "AND request_id = %s AND final_class IS NULL "
                 "AND interim_class IS NULL AND escalated_at IS NULL "
                 "RETURNING 1", (minutes, version, backup, tenant_id,
-                                tenant_id, request_id))
-            if cur.fetchone() is not None:
-                return 1
-            cur.execute(
-                "SELECT 1 FROM spine.record_requests WHERE tenant_id = %s "
-                "AND request_id = %s AND final_class IS NULL "
-                "AND interim_class IS NULL AND escalated_at IS NULL",
-                (tenant_id, request_id))
-            held += cur.fetchone() is not None
-            return 0
-
-    def remove_words(tenant_id):
-        nonlocal scrubbed, words_held
-        with conn.transaction(), conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "UPDATE spine.record_requests SET words = NULL, "
-                "words_key = NULL, "
-                "seal_salt = NULL, words_scrubbed_at = clock_timestamp() "
-                "WHERE tenant_id = %s AND request_id IN (SELECT r.request_id "
-                "  FROM spine.record_requests r WHERE r.tenant_id = %s "
-                "  AND " + _WORDS_ARE_DUE +
-                "  FOR NO KEY UPDATE SKIP LOCKED)",
-                (tenant_id, tenant_id, RETENTION_DAYS, MAX_AGE_DAYS))
-            removed = cur.rowcount
-        scrubbed = removed
-        # what is still there: looked at anew, so that what another worker
-        # has just removed is not called held, and after the removal is
-        # committed and counted, so that a look that fails undoes and hides
-        # nothing
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT 1 FROM spine.record_requests r WHERE r.tenant_id = %s "
-                "AND " + _WORDS_ARE_DUE,
-                (tenant_id, RETENTION_DAYS, MAX_AGE_DAYS))
-            words_held = len(cur.fetchall())
-
-    # no `name`: a request's id in the log would outlive its salt
-    escalated = each(conn, due, escalate, stop=stop)
-    # and no `stop`: it is one step, and their time is up
-    removal = each(conn, [tenant_id], remove_words)
-    return raise_first(
-        {k: v for k, v in (("escalated", escalated.moved),
-                           ("scrubbed", scrubbed),
-                           ("held", held),
-                           ("words_held", words_held)) if v},
-        escalated, removal)
+                                request_id))
+            escalated += cur.fetchone() is not None
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "UPDATE spine.record_requests SET words = NULL, words_key = NULL, "
+            "seal_salt = NULL, words_scrubbed_at = clock_timestamp() "
+            "WHERE tenant_id = %s "
+            "AND seal_salt IS NOT NULL AND ((final_at IS NOT NULL "
+            "  AND final_at + make_interval(days => %s) <= clock_timestamp()) "
+            "  OR created_at + make_interval(days => %s) <= clock_timestamp())",
+            (tenant_id, RETENTION_DAYS, MAX_AGE_DAYS))
+        scrubbed = cur.rowcount
+    return {k: v for k, v in (("escalated", escalated),
+                              ("scrubbed", scrubbed)) if v}
 
 
 def live_counted_page_counts(

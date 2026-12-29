@@ -2495,8 +2495,7 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
     `record_requests.sweep`, a module-level seam like its siblings so the
     beat's in-memory witnesses stub it by name."""
     from packages.spine import record_requests  # ponytail: local; the import block is a hot file
-    return record_requests.sweep(conn, tenant_id=tenant_id,
-                                 stop=_stop_requested)
+    return record_requests.sweep(conn, tenant_id=tenant_id)
 
 
 def _retention_clock(conn, *, tenant_id: str, now: datetime) -> dict:
