@@ -95,6 +95,8 @@ _PROFILE_SUBTEST_IDS = {
     (*_READ_DOC_BYTES, "timeout on Network.getResponseBody rethrows on attempt 1 without 5x amplification"): "subproc_response_body_timeout_no_retry",
     (*_READ_DOC_BYTES, "terminal non-missing-resource CDP error on Network.getResponseBody rethrows on attempt 1"): "subproc_response_body_terminal_error",
     (*_READ_DOC_BYTES, "transient missing-resource error retries and succeeds on later attempt"): "subproc_response_body_transient_retry",
+    ("a killed browser whose pipe closes two seconds late has closed",): "late_pipe_closed",
+    ("a killed browser whose pipe does not close is an error, keeps its profile and ends the long wait for later ones",): "late_pipe_never_closes",
 }
 
 _PROFILE_FAILURE_CATEGORIES = frozenset({
@@ -218,7 +220,7 @@ _CHROMIUM_PATH_PATTERN = (
 )
 _CHROMIUM_FRAME_PARENS = re.compile(rf"(?:^|\s)\({_CHROMIUM_PATH_PATTERN}\)\s*$")
 _CHROMIUM_FRAME_BARE = re.compile(rf"(?:^|\s){_CHROMIUM_PATH_PATTERN}\s*$")
-_CHROMIUM_REMOVE_PROFILE_LINE = 561
+_CHROMIUM_REMOVE_PROFILE_LINE = 566
 _CHROMIUM_REMOVE_PROFILE_FRAME = re.compile(
     rf"(?:^|\s)removeProfile\s+\({_CHROMIUM_PATH_PATTERN}\)\s*$"
 )
@@ -848,7 +850,7 @@ def _synthetic_profile_tap(leaf_title, *, failure_type="testCodeFailure", code="
 
 class ProfileFailureDiagnosticClassification(unittest.TestCase):
     def test_allowlist_uses_unique_safe_ascii_identifiers(self):
-        self.assertEqual(len(_PROFILE_SUBTEST_IDS), 56)
+        self.assertEqual(len(_PROFILE_SUBTEST_IDS), 58)
         self.assertEqual(len(set(_PROFILE_SUBTEST_IDS.values())), len(_PROFILE_SUBTEST_IDS))
         known_case_ids = set(_PROFILE_SUBTEST_IDS.values())
         for case_id in known_case_ids:

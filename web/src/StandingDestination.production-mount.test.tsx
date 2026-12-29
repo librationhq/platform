@@ -300,17 +300,21 @@ beforeAll(async () => {
   app = await bundle()
 }, 60000)
 
+// The first browser of this file may take 60 s to start on a busy runner; every later one has the driver's 30 s.
+const FIRST_START_MS = 60000
 for (const start of starts) {
   const { route, reply } = start
   for (const width of [320, 640, 1280]) for (const dark of [false, true]) {
+    const first = start === starts[0] && width === 320 && !dark
     it(`${route} · ${reply} · ${width}px · ${dark ? 'dark' : 'light'} · startup does not replace a phone with another action`, async () => {
-      const result: unknown = await runChromium(command, page(app, start, width, dark), width, dark)
+      const result: unknown = await runChromium(command, page(app, start, width, dark), width, dark, first ? { startTimeoutMs: FIRST_START_MS } : {})
       if (!result || typeof result !== 'object') throw new Error('No standing destination audit')
       if ('error' in result) throw new Error(String(result.error))
       if (!('complete' in result) || !('remapped' in result)) throw new Error('Incomplete audit')
       const expected = reply === 'no read' ? 'mounted help' : reply === 'immediate' ? 'immediate intake' : 'settled intake'
       expect(result.complete).toBe(expected)
       expect(result.remapped).toEqual([])
-    }, 60000)
+    // A browser that never starts and does not die ends in the driver's words: 60 + 1 + 1 + 25 s, a later one 30 + 1 + 1 + 25.
+    }, first ? 120000 : 60000)
   }
 }

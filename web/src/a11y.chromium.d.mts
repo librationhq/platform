@@ -11,5 +11,5 @@ export function runChromium(
   html: string,
   width: number,
   dark?: boolean,
-  options?: { commandTimeoutMs?: number },
+  options?: { commandTimeoutMs?: number; startTimeoutMs?: number },
 ): Promise<BrowserAudit | { error: string }>

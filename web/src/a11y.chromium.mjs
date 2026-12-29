@@ -526,9 +526,13 @@ function chromiumPipe(child, onEvent, commandTimeoutMs = DEFAULT_COMMAND_DEADLIN
   })
 }
 
+// How long a killed browser may take to be cleared away. Nothing more can be sent then, so this only ends a hang; what it
+// lets pass is a browser that needs 1 to 25 s for it. Once a browser has used it up in vain, the later ones get 1 s.
+let clearAwayMs = 25000
+
 async function closeChromium(child, closed, send) {
   const running = () => child.pid && child.exitCode === null && child.signalCode === null
-  const waitForClose = () => Promise.race([closed, delay(1000, false, { ref: false })])
+  const waitForClose = (ms = 1000) => Promise.race([closed, delay(ms, false, { ref: false })])
   // Chromium can close its DevTools pipe before replying to Browser.close.
   // Wait for the process and its inherited stdio, then escalate across its process group if necessary.
   if (running()) void send('Browser.close').catch(() => {})
@@ -539,10 +543,11 @@ async function closeChromium(child, closed, send) {
     }
     if (child.pid) killProcessGroup(child, signal)
   }
-  if (await waitForClose()) {
+  if (await waitForClose(clearAwayMs)) {
     killProcessGroup(child, 'SIGKILL')
     return
   }
+  clearAwayMs = 1000
   killProcessGroup(child, 'SIGKILL')
   for (const stream of child.stdio) stream?.destroy()
   child.unref()
@@ -565,7 +570,7 @@ async function removeProfile(directory) {
   }
 }
 
-async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS } = {}) {
+async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND_DEADLINE_MS, startTimeoutMs } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'libration-wcag-'))
   let shutdown
   let detachSignals
@@ -616,7 +621,7 @@ async function withChromium(command, audit, { commandTimeoutMs = DEFAULT_COMMAND
     const send = chromiumPipe(child, onEvent, commandTimeoutMs)
     shutdown = () => closeChromium(child, closed, send)
     let targetId
-    const listed = await send('Target.getTargets')
+    const listed = await send('Target.getTargets', undefined, undefined, startTimeoutMs) // its first answer: it has started
     if (listed.targetInfos !== undefined && !Array.isArray(listed.targetInfos)) {
       throw new BrowserDiagnostic('Chromium returned an unreadable DevTools message.')
     }
@@ -780,7 +785,7 @@ async function pollPage(
   throw new BrowserDiagnostic(timeoutMessage)
 }
 
-export async function runChromium(command, html, width, dark = false, { commandTimeoutMs } = {}) {
+export async function runChromium(command, html, width, dark = false, { commandTimeoutMs, startTimeoutMs } = {}) {
   const effectiveTimeoutMs = commandTimeoutMs === undefined
     ? parsePositiveMs(process.env, commandDeadlineVariable, DEFAULT_COMMAND_DEADLINE_MS)
     : (Number.isSafeInteger(commandTimeoutMs) && commandTimeoutMs > 0 && commandTimeoutMs <= MAX_TIMEOUT_MS
@@ -800,7 +805,7 @@ export async function runChromium(command, html, width, dark = false, { commandT
       throw new BrowserDiagnostic('Chromium returned an unreadable audit result.')
     }
     return JSON.parse(decodeURIComponent(output))
-  }, { commandTimeoutMs: effectiveTimeoutMs.limitMs })
+  }, { commandTimeoutMs: effectiveTimeoutMs.limitMs, startTimeoutMs })
 }
 
 function serverFindings(rows, reportRules) {

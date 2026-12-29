@@ -6,7 +6,7 @@ against something that stalls, refuses, answers late, answers twice and dies,
 across a real process boundary and a real loopback socket.
 
 **THE LEDGER IS THE RECEIVING SIDE'S TRUTH.** Every request the fake reads is
-written to its own SQLite file (WAL, `synchronous=FULL`) and committed BEFORE it
+written to its own SQLite file (WAL, `synchronous=OFF`) and committed BEFORE it
 decides; its decision is committed BEFORE it answers. A test reads the ledger
 after the fake has died, so "received and accepted, then died" and "never
 received" can be told apart. The ledger keeps whether the credential matched,
@@ -113,7 +113,9 @@ class Ledger:
         self._db = sqlite3.connect(path, check_same_thread=False,
                                    isolation_level=None)
         self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
+        # OFF: a commit outlives the killed process without a forced write, and more the fake does not need. Forced
+        # writes put the speed of the disk into every answer.
+        self._db.execute("PRAGMA synchronous=OFF")
         self._db.executescript(SCHEMA)
 
     def _now(self):
