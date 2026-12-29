@@ -2317,6 +2317,40 @@ def _owed_drafts(conn, *, tenant_id: str, card_id: str | None = None) -> list:
         return cur.fetchall()
 
 
+#: What the record said of a card's claims, and how many acts of a person the
+#: card had by then, and how many of them were folded. Emptied at a thousand.
+_claims_told: dict = {}
+
+
+def _claims_again(conn, *, tenant_id: str, card_id: str) -> dict:
+    """What `_ratified_claims` answers, in the words a draft needs, asked once
+    for each state of the card. No index finds a sealed event by its card, so
+    that question walks the whole record, and the late try comes back to a card
+    at every pass while somebody holds it or no sentence fits it.
+
+    The answer changes only when an act is added to this card or folded: a
+    staged row is kept as it was written, and folded once (0131). The staged
+    copy has an index by card, so the acts are counted there at every pass, and
+    the record is asked again when the count has moved. The class itself always
+    comes from the record."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*), count(*) FILTER (WHERE folded) "
+                    "FROM spine.event_staging WHERE tenant_id = %s "
+                    "AND card_id = %s AND literal = ANY(%s)",
+                    (tenant_id, card_id, [*RATIFICATION_LITERALS, _REENTRY]))
+        acts = cur.fetchone()
+    told = _claims_told.get((tenant_id, card_id))
+    if told is None or told[0] != acts:
+        said = _ratified_claims(
+            conn, tenant_id=tenant_id, card_id=card_id) or {}
+        if len(_claims_told) >= 1000:
+            _claims_told.clear()
+        told = _claims_told[tenant_id, card_id] = acts, {
+            word: said.get(word) for word in (
+                "entities", "urgency", "safety_adjacent")}
+    return told[1]
+
+
 def _lost_draft(conn, *, tenant_id: str, card_id: str, routing: dict) -> dict:
     """What the first try drafted from, read back from the record: the owner
     and the places the routing sealed; the class from the ratification when a
@@ -2326,7 +2360,7 @@ def _lost_draft(conn, *, tenant_id: str, card_id: str, routing: dict) -> dict:
     the approver sees the unclassified sentence, and such a notice is never
     held for quiet hours (0075)."""
     if routing.get("issue_class_run") is None:
-        said = _ratified_claims(conn, tenant_id=tenant_id, card_id=card_id)
+        said = _claims_again(conn, tenant_id=tenant_id, card_id=card_id)
     else:
         with conn.cursor() as cur:
             cur.execute("SELECT output FROM spine.ai_runs WHERE tenant_id = %s "
