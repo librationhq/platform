@@ -1,4 +1,4 @@
-"""Finite fictional receiver fixture, independently durable and independently read.
+"""Finite fictional receiver fixture, independently kept and independently read.
 
 No observer evaluator imported. Same ID and exact payload reuse one receipt;
 receipt is returned only after the receiver's own SQLite commit completes.
@@ -84,7 +84,9 @@ def serve(args):
         )
     try:
         conn = sqlite3.connect(args.state, isolation_level=None)
-        conn.execute('PRAGMA synchronous=FULL')
+        # OFF: a commit outlives the killed receiver without a forced write, and more no test needs. Forced writes put
+        # the speed of the disk into every answer, and the observer waits 0.4 s for it.
+        conn.execute('PRAGMA synchronous=OFF')
         conn.execute('CREATE TABLE messages(message_id TEXT PRIMARY KEY,payload TEXT,receipt TEXT)')
         conn.execute('CREATE TABLE requests(sequence INTEGER PRIMARY KEY,message_id TEXT,payload TEXT)')
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

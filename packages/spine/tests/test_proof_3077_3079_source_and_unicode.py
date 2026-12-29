@@ -60,7 +60,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -81,6 +80,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     tenant_root,
 )
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.tests.stall_clock import marks, seconds_since  # noqa: E402
 from verifier import verify_libration_export as standalone  # noqa: E402
 
 VERIFIER_CLI = str(ROOT / "verifier" / "verify_libration_export.py")
@@ -783,10 +783,10 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
                 ("standalone.canonical", standalone.canonical),
             ):
                 with self.subTest(helper=name, shape=label):
-                    t0 = time.monotonic()
+                    t0 = marks()
                     with self.assertRaises(ValueError):
                         fn(obj)
-                    self.assertLess(time.monotonic() - t0, 0.5)
+                    self.assertLess(seconds_since(t0), 0.5)
 
     def test_cyclic_tuple_list_and_self_cycle_in_verify_export_fail_unusable(self):
         cyc_lst: list = []
@@ -809,11 +809,11 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
             bundle = _build_v2_bundle(self.sign, base_events)
             bundle["events"][0]["payload"] = bad_payload
             with self.subTest(shape=label):
-                t0 = time.monotonic()
+                t0 = marks()
                 self.assertTrue(in_tree_too_deep(bundle))
                 self.assertTrue(standalone.too_deep(bundle))
                 res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
-                self.assertLess(time.monotonic() - t0, 0.5)
+                self.assertLess(seconds_since(t0), 0.5)
                 self.assertFalse(res.ok)
                 self.assertEqual(res.failed_layer, "unusable")
 
@@ -838,7 +838,7 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
             deep_arm = [deep_arm]
         mixed_depth_dag = {"shallow": [shared_sub], "deep": deep_arm}
 
-        t0 = time.monotonic()
+        t0 = marks()
         self.assertFalse(in_tree_too_deep(clean_dag))
         self.assertFalse(standalone.too_deep(clean_dag))
         self.assertIsNone(in_tree_find_string_defect(clean_dag))
@@ -847,7 +847,7 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
         self.assertIsNotNone(standalone.find_string_defect(bad_dag))
         self.assertTrue(in_tree_too_deep(mixed_depth_dag))
         self.assertTrue(standalone.too_deep(mixed_depth_dag))
-        elapsed = time.monotonic() - t0
+        elapsed = seconds_since(t0)
         self.assertLess(elapsed, 0.1, f"DAG traversal took {elapsed:.3f}s")
 
         # Also exercise verify_export on an export containing the bad depth-30 DAG.
@@ -859,9 +859,9 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
         }])
         bundle = _build_v2_bundle(self.sign, base_events)
         bundle["events"][0]["payload"] = bad_dag
-        t1 = time.monotonic()
+        t1 = marks()
         res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
-        self.assertLess(time.monotonic() - t1, 0.1)
+        self.assertLess(seconds_since(t1), 0.1)
         self.assertFalse(res.ok)
         self.assertEqual(res.failed_layer, "unusable")
 

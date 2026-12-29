@@ -16,12 +16,12 @@ from __future__ import annotations
 
 import pathlib
 import sys
-import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import pii  # noqa: E402
+from packages.spine.tests.stall_clock import marks, seconds_since  # noqa: E402
 
 
 def _asm(*parts: str) -> str:
@@ -450,9 +450,9 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
         # O(N) scaling check on adversarial repeated-group chain ending in hex.
         chunk = _asm("-", "123", "-", "456", "-", "7890")
         chain = (_asm("212-", "555-", "0142") + chunk * 1600 + "a").encode("ascii")
-        t0 = time.perf_counter()
+        t0 = marks()
         hits = pii.PHONE.findall(chain)
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        elapsed_ms = seconds_since(t0) * 1000.0
         self.assertGreater(len(hits), 0)
         self.assertLess(elapsed_ms, 50.0, f"PHONE scan took {elapsed_ms:.1f}ms (expected < 50ms)")
         self.assertEqual(pii.non_fictional_pii(chain.decode("ascii")), ["phone"])

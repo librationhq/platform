@@ -15,8 +15,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import resource
-import time
 import unittest
 from unittest import mock
 
@@ -28,6 +26,7 @@ from packages.spine.route.apply import (
     commit_action,
 )
 from packages.spine.statespec.model import Base, CardState
+from packages.spine.tests.stall_clock import marks, seconds_since
 from verifier import verify_libration_export as cli_verifier
 
 
@@ -39,28 +38,6 @@ HUMAN_ACTOR = {"type": "human", "ref": "dean-rivera"}
 # Generous CI-safe wall-clock ceiling (in seconds) proving O(budget) rejection
 # rather than exponential expansion (k=28 has 536,870,911 expanded nodes).
 _DAG_REJECT_MAX_SECONDS = 0.5
-
-
-def _marks():
-    """The wall clock, this thread's CPU seconds, and how often it gave the CPU up by itself (None where the system does not say)."""
-    thread = getattr(resource, "RUSAGE_THREAD", None)
-    return (time.perf_counter(), time.thread_time(),
-            None if thread is None else resource.getrusage(thread).ru_nvcsw)
-
-
-def _waits_are_counted():
-    """Whether this system's count can be trusted: a short sleep has to move it. Where it stands still, every wait would pass."""
-    before = _marks()[2]
-    time.sleep(0.001)
-    return before is not None and _marks()[2] > before
-
-
-def _seconds_since(start):
-    """Seconds on the wall since `start`, with one exception: where the thread never gave the CPU up by itself, the machine
-    took the rest, and its CPU seconds are the answer. A wait that sleeps or blocks gives the CPU up and counts in full. A
-    loop that only asks again and again does not: with a CPU to itself its seconds are CPU seconds, on a shared one it can pass."""
-    wall, cpu, gave_up = (None if b is None else b - a for a, b in zip(start, _marks()))
-    return cpu if gave_up == 0 and _waits_are_counted() else wall
 
 
 class _FakeCursor:
@@ -348,10 +325,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         for kind in ("list", "dict", "tuple", "mixed"):
             payload = _binary_dag(18, kind)
             with self.subTest(k=18, kind=kind):
-                t0 = _marks()
+                t0 = marks()
                 with self.assertRaises(ValueError):
                     _prepare_staged_payload("route.resolved", payload)
-                elapsed = _seconds_since(t0)
+                elapsed = seconds_since(t0)
                 self.assertLess(
                     elapsed,
                     _DAG_REJECT_MAX_SECONDS,
@@ -363,10 +340,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         for kind in ("list", "dict", "tuple", "mixed"):
             payload = _binary_dag(28, kind)
             with self.subTest(k=28, kind=kind):
-                t0 = _marks()
+                t0 = marks()
                 with self.assertRaises(ValueError):
                     _prepare_staged_payload("route.resolved", payload)
-                elapsed = _seconds_since(t0)
+                elapsed = seconds_since(t0)
                 self.assertLess(
                     elapsed,
                     _DAG_REJECT_MAX_SECONDS,
@@ -381,10 +358,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         lvl4 = [lvl3] * 100
         payload = {"dag": lvl4, "_actor": dict(ACTOR)}
 
-        t0 = _marks()
+        t0 = marks()
         with self.assertRaises(ValueError):
             _prepare_staged_payload("route.resolved", payload)
-        elapsed = _seconds_since(t0)
+        elapsed = seconds_since(t0)
         self.assertLess(elapsed, _DAG_REJECT_MAX_SECONDS)
         self._assert_commit_rejected_before_write(payload)
 
@@ -414,10 +391,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         big = "a" * 200_000
         payload = {"items": [big] * 200, "_actor": dict(ACTOR)}
 
-        t0 = _marks()
+        t0 = marks()
         with self.assertRaises(ValueError):
             _prepare_staged_payload("route.resolved", payload)
-        elapsed = _seconds_since(t0)
+        elapsed = seconds_since(t0)
         self.assertLess(elapsed, _DAG_REJECT_MAX_SECONDS)
         self._assert_commit_rejected_before_write(payload)
 
@@ -460,10 +437,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         # Under 4300 digits individually, but repeated to exceed byte budget.
         big_int = 10**4000
         amplified_ints = {"nums": [big_int] * 300, "_actor": dict(ACTOR)}
-        t0 = _marks()
+        t0 = marks()
         with self.assertRaises(ValueError):
             _prepare_staged_payload("route.resolved", amplified_ints)
-        self.assertLess(_seconds_since(t0), _DAG_REJECT_MAX_SECONDS)
+        self.assertLess(seconds_since(t0), _DAG_REJECT_MAX_SECONDS)
         self._assert_commit_rejected_before_write(amplified_ints)
 
     def test_small_lawful_shared_dag_and_sibling_invariants_preserved(self):

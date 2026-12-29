@@ -93,7 +93,6 @@ from pathlib import Path
 import pickle
 import sqlite3
 import tempfile
-import time
 from types import MappingProxyType, SimpleNamespace
 import unittest
 from unittest import mock
@@ -102,6 +101,7 @@ import psycopg
 from psycopg.pq import TransactionStatus
 
 from packages.spine.api.session import WitnessedOperator
+from packages.spine.tests.stall_clock import marks, seconds_since
 from packages.spine.triage import handoff, handoff_fake
 
 
@@ -1194,10 +1194,10 @@ class Issue3548StrictEqualDepthHexAndPreCallEntryTest(unittest.TestCase):
             left_dict = {"a": left_dict, "b": left_dict, "c": left_dict, "d": left_dict}
             right_dict = {"a": right_dict, "b": right_dict, "c": right_dict, "d": right_dict}
 
-        t0 = time.monotonic()
+        t0 = marks()
         self.assertTrue(handoff._json_strict_equal(left_list, right_list))
         self.assertTrue(handoff._json_strict_equal(left_dict, right_dict))
-        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        elapsed_ms = seconds_since(t0) * 1000.0
         self.assertLess(elapsed_ms, 50.0, f"Diamond DAG took {elapsed_ms:.2f}ms (expected <50ms)")
 
         # Depth > 16 must still return False (exact depth <= 16 bound preserved)

@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import pathlib
 import sys
-import time
 import types
 import unittest
 import uuid
@@ -37,6 +36,7 @@ from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.notify import aggregate_cap as agg  # noqa: E402
 from packages.spine.tests import test_tenancy_guard  # noqa: E402
+from packages.spine.tests.stall_clock import marks, seconds_since  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000005401"
 T2 = "00000000-0000-4000-8000-000000005402"
@@ -991,9 +991,9 @@ class AttackerRound1HardeningRegressionTest(unittest.TestCase):
         for _ in range(30):
             node = [node, node]
         dag_payload = {"cap": 150, "dag": node}
-        t0 = time.perf_counter()
+        t0 = marks()
         self.assertEqual(agg.parse_cap_policy(dag_payload), (150, agg.DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS))
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        elapsed_ms = seconds_since(t0) * 1000.0
         self.assertLess(elapsed_ms, 50.0, f"shared DAG took {elapsed_ms:.1f}ms (expected <50ms)")
 
         # Non-finite floats (NaN / +Inf / -Inf) must be rejected everywhere.
