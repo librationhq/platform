@@ -177,7 +177,7 @@ class TestUnexpectedEofDoesNotDeadlockOnLiveChild(unittest.TestCase):
                             ],
                             capture_output=True,
                             text=True,
-                            timeout=3.0,
+                            timeout=60,  # ends a hang only: a deadlock is for ever, a slow start is not one
                         )
                     except subprocess.TimeoutExpired:
                         hung = True

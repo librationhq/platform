@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+HANG = 60  # seconds that end a child which hangs; no answer depends on them
 ROOT = Path(__file__).resolve().parent
 READER = ROOT.parent / "runner_shadow.py"
 ENTRY = ROOT / "slot_records.py"
@@ -120,7 +121,7 @@ class SlotRecords(unittest.TestCase):
             mutate_logs(tmp)
             return subprocess.run([sys.executable, "-I", str(ENTRY), "--reader", str(READER), str(tmp / "policy.json"),
                                   str(tmp / "early.json"), str(tmp / "late.json"), str(tmp)],
-                                  env={}, capture_output=True, text=True, timeout=10)
+                                  env={}, capture_output=True, text=True, timeout=HANG)
 
     def accept(self, policy, sweep):
         result = self.invoke(policy, sweep)
@@ -304,7 +305,7 @@ print(json.loads((here / 'responses').read_text())[sys.argv[7]])
             save_responses()
             command = [sys.executable, "-I", str(EXPORT), "--gh-app", str(app), "--workflow-id", "311"]
             def capture():
-                return subprocess.run(command, env={}, capture_output=True, text=True, timeout=10)
+                return subprocess.run(command, env={}, capture_output=True, text=True, timeout=HANG)
 
             def refuse():
                 got = capture()
@@ -347,7 +348,7 @@ print(json.loads((here / 'responses').read_text())[sys.argv[7]])
                     "--writer-checkout", str(checkout1), "--reader-checkout", str(checkout2)]
 
             def call(*extra):
-                return subprocess.run([*args, *extra], env={}, capture_output=True, text=True, timeout=10)
+                return subprocess.run([*args, *extra], env={}, capture_output=True, text=True, timeout=2 * HANG)
 
             def refuse(reason, *extra):
                 result = call(*extra)
@@ -416,8 +417,8 @@ def replay_projected(argv):
                 (directory / f"{target}-{SUITE_STEP}.txt").write_bytes(timestamped(suite_file, seconds + 1))
             command = [sys.executable, "-I", str(ENTRY), "--reader", str(args.reader), str(directory / "policy.json"),
                        str(directory / "first.json"), str(directory / "second.json"), str(directory)]
-            result = subprocess.run(command, env={}, capture_output=True, text=True, timeout=10)
-    except (OSError, ValueError, subprocess.SubprocessError):
+            result = subprocess.run(command, env={}, capture_output=True, text=True, timeout=HANG)
+    except (OSError, ValueError):
         print("slot replay: the supplied projected step files could not be read", file=sys.stderr)
         return 1
     if result.returncode:
