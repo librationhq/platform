@@ -85,14 +85,16 @@ at escalation. WINDOW-BLIND: the hour was decided when the page row was written
 A LATE PAGE (#935, #2271) got its escalation row before anything was sent
 about it: a freeze, a wire that could not be opened, or somebody holding the
 card of a page that `waiting_alarm` wrote without it (`CardHeld`: no text while
-the card is held) outlasted its ack clock. A bound backup still gets it, as before; with none bound it now gets
-its one first try too, by the rule of every first try, at the first pass that
-can send after the one that wrote its row. Its phase and the manual path stay
-as they are. A late page is tried only while what it is about still stands
-(`_stands_sql`); where that cannot be seen and no backup is bound, it stays
-listed and is not texted, as before. With no backup bound a late page is
-texted in the late round (below). What a late page raises is raised at the end
-of the pass, so it stops no other page.
+the card is held) outlasted its ack clock. A bound backup still gets it, as
+before; with none bound it now gets its one first try too, by the rule of every
+first try, at the first pass that can send after the one that wrote its row. So
+does that page of `waiting_alarm` when its bound backup may not be told
+(`_NOBODY_BOUND_SQL`). Its phase and the manual path stay as they are. A late
+page is tried only while what it is about still stands (`_stands_sql`); where
+that cannot be seen and no backup is bound, it stays listed and is not texted,
+as before. With no backup bound a late page is texted in the late round
+(below). What a late page raises is raised at the end of the pass, so it stops
+no other page.
 
 THE LATE ROUND comes after all other tries, in the last of a beat's two passes:
 a text that hangs ends the beat's page tries, so in its natural place one of
@@ -1897,6 +1899,21 @@ def _stands_sql(unseen: str = "FALSE") -> str:
         + "END, " + unseen + ")")
 
 
+#: Late page `p` with its escalation row `d`: is no backup bound to it? For a
+#: page that `waiting_alarm` wrote without its card (no other of its kind stands,
+#: `_stands_sql`) also when the one bound may not be told: a card held longer than
+#: the page's ack clock has it bound before anybody was texted, and the very
+#: transaction that held the card may name that backup.
+_NOBODY_BOUND_SQL = (
+    "(d.roster_revision IS NULL OR (p.subject_kind = 'harm_risk_notify' "
+    "  AND NOT EXISTS (SELECT 1 FROM spine.oncall_roster nb "
+    "    WHERE nb.tenant_id = %(t)s AND nb.revision = d.roster_revision "
+    "    AND nb.slot = d.backup_slot AND "
+    + _non_appeal_seat_eligible_sql("nb.seat_ref",
+                                    card_id_expr=waiting_alarm.PAGE_CARD)
+    + ")))")
+
+
 #: The places in THE LATE ROUND, in its order.
 _EMERGENCY, _HELD, _ALARM = range(3)
 
@@ -2235,7 +2252,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND d.page_id = p.page_id "
             "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL "
             "  AND (d.page_id IS NULL OR (NOT %(frozen)s "
-            "    AND d.roster_revision IS NULL AND " + _stands_sql() + ")) "
+            "    AND " + _stands_sql() + " AND " + _NOBODY_BOUND_SQL + ")) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id "
             "      AND a.try_no = 1) "
@@ -2553,7 +2570,8 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                                                         card_id_expr=waiting_alarm.PAGE_CARD)
                         + ") END)) "
                         # A late page: only while it stands, and its first try
-                        # only when nothing was sent and no backup is bound.
+                        # only when nothing was sent and no backup is bound
+                        # who may be told.
                         "  AND (NOT " + _LATE_SQL
                         + " OR " + _stands_sql("TRUE") + ") "
                         "  AND ((%(slot)s = 'primary' AND (NOT EXISTS ("
@@ -2593,7 +2611,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                         "      AND EXISTS (SELECT 1 FROM spine.page_deliveries d "
                         "        WHERE d.tenant_id = p.tenant_id "
                         "        AND d.page_id = p.page_id "
-                        "        AND d.roster_revision IS NULL))))) "
+                        "        AND " + _NOBODY_BOUND_SQL + "))))) "
                         "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
                         "RETURNING attempt_id",
                         {"t": tenant_id, "attempt_id": attempt_id, "slot": slot,

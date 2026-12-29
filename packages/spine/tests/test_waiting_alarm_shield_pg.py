@@ -277,6 +277,56 @@ class TheLock(_Shield):
             self.assertEqual((out["escalated"], out["failed"], wire.pages()), (1, {"CardHeld": 1}, []))
         self.assertEqual((self._pass(t, wire), wire.numbers()), ([page], [EP_BACKUP]))
 
+    def test_2b_a_backup_bound_under_the_lock_whom_its_report_names(self):
+        """RED before the cure: the page's time runs out under the lock and the backup is bound; then the lock's
+        transaction commits a report that names the backup. The person on call may be told and was never texted, and
+        nobody's telephone ever rings. The same must not text anybody once the notice waits no more, nor whom the
+        report names too."""
+        for named, lost, ended, texted in (([BACKUP], False, False, [EP_PRIMARY]),
+                                           ([BACKUP], True, False, [EP_PRIMARY] * 2),
+                                           ([BACKUP], False, True, []),
+                                           ([PRIMARY, BACKUP], False, False, [])):
+            with self.subTest(named=named, first_text_lost=lost, notice_ended=ended):
+                t, notice, card = self._waiting()
+                wire = Wire(lost=lost)
+                with self._somebody_holds(t, card, raising=named):
+                    page, _contact = self._page(t)
+                    self._time_is_up(t, page)
+                    out = self._report(t, wire)
+                    self.assertEqual((out["escalated"], out["failed"], wire.opened), (1, {"CardHeld": 1}, []))
+                if ended:
+                    lifecycle.withdraw_from_approved_notice(
+                        self._app_conn(t), tenant_id=t, notice_id=notice, actor_ref=alarm.SEAT,
+                        reason="the power is back on")
+                    waiting_alarm.notice_not_sent(self._app_conn(t), tenant_id=t)
+                for _ in range(4):
+                    self._pass(t, wire)
+                self.assertEqual(wire.numbers(), texted)
+                for who in named:
+                    self._kept_from(t, who, page)
+                self.assertEqual(self._by_hand(t, DESK), [page])
+                if PRIMARY not in named:
+                    self.assertEqual(self._act(t, PRIMARY, page), 200)
+
+    def test_2c_a_bound_backup_who_may_be_told_is_texted_alone(self):
+        """One worker has asked for bound backups; another binds one; the first goes on to the first texts. RED if any
+        bound backup lets the person on call be texted: two telephones ring for one late page."""
+        t, _notice, _card, page = self._written_under_a_lock()
+        wire, roster, once = Wire(), page_delivery._roster, [1]
+
+        def another_binds_one(*asked):
+            if once:
+                once.pop()
+                self._time_is_up(t, page)
+                self.assertEqual(page_delivery.escalate_due(self._app_conn(t), tenant_id=t)["escalated"], 1)
+            return roster(*asked)
+
+        with mock.patch.object(page_delivery, "_roster", another_binds_one):
+            page_delivery.deliver_due(self._app_conn(t), tenant_id=t, wire=wire)
+        self.assertEqual((once, wire.numbers()), ([], []))
+        self.assertEqual([self._pass(t, wire) for _ in range(3)], [[page], [], []])
+        self.assertEqual(wire.numbers(), [EP_BACKUP])
+
     def test_3_a_page_whose_card_nobody_holds_is_answered_as_ever(self):
         t, _notice, _card, page = self._written_under_a_lock()
         self.assertEqual(self._pass(t, Wire()), [page])

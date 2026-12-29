@@ -35,8 +35,6 @@ Ages are the database's clock against its own stamps. A stamp further ahead than
 the limit is a broken clock, not a fresh event, and counts as old."""
 from __future__ import annotations
 
-import json
-
 import psycopg
 
 from packages.spine.tenancy import assert_session_tenant
@@ -443,14 +441,20 @@ _RECORD_AGAIN = (
     "RETURNING episode_id::text, "
     "  suppression_reason IS NULL OR observation_count >= %(looks)s")
 
-#: One row for each clock that did not run, and whether it may ring.
+#: One row for each clock that did not run, and whether it may ring. The three
+#: answers are asked again here, in the statement that opens it: since they were
+#: read, another worker may have rung for that stop, seen its end and closed the
+#: clock. So it opens for what stands now, and from where the chain is now.
 _RECORD_OPEN = (
     "INSERT INTO spine.harm_risk_episodes (tenant_id, signal_class, "
     "signal_kind, dedup_key, opened_at, last_observed_at, metrics, "
     "suppression_reason) "
-    "SELECT %(t)s, 'notify', %(kind)s, k, now(), now(), %(at)s::jsonb, "
+    "SELECT %(t)s, 'notify', %(kind)s, k, now(), now(), "
+    "  jsonb_build_object('head', r.head), "
     "  CASE WHEN k = ANY(%(moved)s) THEN 'chain_moved' END "
     "FROM unnest(%(new)s::text[]) k "
+    "CROSS JOIN (" + _RECORD + ") r (stands, ahead, head) "
+    "WHERE CASE k WHEN %(record)s THEN r.stands ELSE r.ahead END "
     "ON CONFLICT (tenant_id, signal_kind, dedup_key) WHERE resolved_at IS NULL "
     "DO NOTHING RETURNING episode_id::text, suppression_reason IS NULL")
 
@@ -464,7 +468,7 @@ def record_stands(conn, *, tenant_id: str) -> dict:
     after `LOOKS` looks that found the chain where it was."""
     _idle(conn)
     p = {"t": tenant_id, "kind": KIND, "keys": [RECORD, AHEAD],
-         "m": RECORD_MINUTES, "looks": LOOKS}
+         "record": RECORD, "m": RECORD_MINUTES, "looks": LOOKS}
     with conn.transaction(), conn.cursor() as cur:
         _begin(cur, tenant_id)
         cur.execute(_RECORD_CLOCKS, p)
@@ -472,7 +476,7 @@ def record_stands(conn, *, tenant_id: str) -> dict:
         cur.execute(_RECORD, p)
         stands, ahead, head = cur.fetchone()
         now, at = [RECORD] * stands + [AHEAD] * ahead, {"head": head}
-        p["at"], p["again"], p["moved"] = json.dumps(at), [], []
+        p["again"], p["moved"] = [], []
         for episode_id, key, since, seen in clocks:
             if key in now and (key != RECORD or since == at):
                 p["again"].append(episode_id)

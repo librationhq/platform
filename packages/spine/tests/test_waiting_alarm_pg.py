@@ -1328,6 +1328,38 @@ class WaitingAlarm(unittest.TestCase):
             self._look()
         self.assertEqual(len(self._record_pages()), 1)
 
+    def test_a_late_worker_opens_no_clock_for_a_stop_another_has_rung(self):
+        """The same, but nobody had rung yet when it read: the other worker
+        rang the stop, saw its end and closed the clock. RED if the first opens
+        one on what it read by then: the stop rings a second time. A stop that
+        began since is another one and rings, once: RED if its clock says where
+        the chain was when the first worker read."""
+        def taken_in():
+            worker.fold_staging(self._worker(), tenant_id=self.t)
+
+        for minutes, it_ends, begins, pages in (
+                (6, taken_in, False, 1), (-60 * 24, self._file_them, False, 1),
+                (6, taken_in, True, 2)):
+            with self.subTest(minutes=minutes, another_begins=begins):
+                self.t = self._campus()
+                self._staged(minutes)
+                other = self._worker()
+
+                def rung_and_over():
+                    self.assertEqual(self._look(other), {"paged": 1})
+                    it_ends()
+                    self._look(other)
+                    self.assertEqual(self._open_clocks(), 0)
+                    if begins:
+                        self._staged(6)
+
+                with self._between(_alarm()._RECORD, rung_and_over):
+                    self._look()
+                self.assertEqual(len(self._record_pages()), pages)
+                with self._stopped():
+                    self._beats(5)
+                self.assertEqual(len(self._record_pages()), pages)
+
     def test_a_late_worker_closes_no_clock_another_found_standing(self):
         """A clock that has not rung, and nothing waits. Then a stop begins,
         two looks of another worker find it, and it rings on this clock. RED if
