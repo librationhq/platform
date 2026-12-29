@@ -184,19 +184,20 @@ class OneReadForEveryNotice(unittest.TestCase):
     def test_when_the_tasks_cannot_be_read_everyone_takes_the_lock(self):
         """The read before the loop only saves locks: without it nobody is
         left out, and the read under the lock decides, as it always has."""
-        conn = _Conn({GOOD: [("member-2", True, True)],
-                      OLD: [("member-3", False, True)]},
-                     tasks=psycopg.errors.QueryCanceled(SECRET))
-        with self.assertLogs(LOGGER, "WARNING") as logs:
-            out = _sweep(conn)
-        self.assertEqual([(r["member_ref"], r["opened"]) for r in out],
-                         [("member-2", True), ("member-3", True)])
-        self.assertEqual(conn.asked[1:], [
-            "tasks of all", "lock " + GOOD, "open member-2", "lock " + OLD,
-            "open member-3"])
-        [line] = logs.output
-        self.assertIn("error_type=QueryCanceled", line)
-        self.assertNotIn(SECRET, line)
+        for error in (psycopg.errors.QueryCanceled(SECRET), MemoryError(SECRET)):
+            with self.subTest(error=type(error).__name__):
+                conn = _Conn({GOOD: [("member-2", True, True)],
+                              OLD: [("member-3", False, True)]}, tasks=error)
+                with self.assertLogs(LOGGER, "WARNING") as logs:
+                    out = _sweep(conn)
+                self.assertEqual([(r["member_ref"], r["opened"]) for r in out],
+                                 [("member-2", True), ("member-3", True)])
+                self.assertEqual(conn.asked[1:], [
+                    "tasks of all", "lock " + GOOD, "open member-2",
+                    "lock " + OLD, "open member-3"])
+                [line] = logs.output
+                self.assertIn(f"error_type={type(error).__name__}", line)
+                self.assertNotIn(SECRET, line)
 
     def test_only_a_person_without_a_task_takes_the_lock(self):
         conn = _Conn({BAD: [("member-1", False, True)],

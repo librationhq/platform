@@ -288,8 +288,9 @@ def _is_fatal_world_error(conn, exc: BaseException) -> bool:
 
 def _ends_the_sweep(conn, exc: BaseException) -> bool:
     """`_is_fatal_world_error`, but for a MemoryError on a live connection:
-    the need of a whole campus can be too large for one read where each notice
-    by itself is not, and one that is refuses its own people, not a campus."""
+    the needs or the tasks of a whole campus can be too large for one read
+    where each notice by itself is not, and one that is refuses its own people,
+    not a campus."""
     return conn.closed or (not isinstance(exc, MemoryError)
                            and _is_fatal_world_error(conn, exc))
 
@@ -1856,7 +1857,7 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                             "GROUP BY notice_id, member_ref", (tenant_id,))
                 tasked = {(str(n), m): done for n, m, done in cur.fetchall()}
             except Exception as exc:  # noqa: BLE001 — it only saves locks
-                if _is_fatal_world_error(conn, exc):
+                if _ends_the_sweep(conn, exc):
                     raise
                 _LOG.warning("restore-reach tasks could not be read at once "
                              "(error_type=%s); asking for each person under "
