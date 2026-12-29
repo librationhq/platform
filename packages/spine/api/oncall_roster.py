@@ -29,8 +29,10 @@ shield seat. Any other is refused (422 `ROSTER_SEAT_NOT_PAGEABLE`, nothing
 written): once saved, nobody at it would ever be texted. One sentence serves
 every cause. It never says why, nor that a shield seat is one of the causes
 (the founder's answer of 2 December 2026, issue #1277). One number for both
-seats is refused too (422 `ROSTER_SAME_NUMBER`, #1078). A seat switched off,
-or given a shield role, AFTER the save is not caught here.
+seats is refused too (422 `ROSTER_SAME_NUMBER`, #1078). The seats are looked
+at last, just before COMMIT, and nobody is kept waiting for it: a seat
+switched off, or given a shield role, in that instant or AFTER the save is
+not caught here.
 A seat ref is refused too (422, nothing written) when it is a way to
 reach a person, by `pii.addresses_a_person` (an address, a telephone
 shape or a dialling URI), or when it holds five or more digits: every
@@ -314,22 +316,16 @@ def _seat_lines(seats) -> str:
 
 def _require_pageable_seats(cur, tenant_id: str, seats) -> None:
     """Refuse (422) every seat no page would be texted to, by paging's own
-    rule, inside the caller's writing transaction and under the roster's own
-    lock. The named operators' rows and the role table are locked first, in
-    the house order (operators, then `operator_roles`): a deactivation or a
-    shield grant is either seen here or waits until the roster is saved."""
+    rule, all of them in one statement. It only reads, never locks: nobody who
+    switches a seat off, gives a role, takes over an emergency or sends a page
+    waits for a save."""
     cur.execute(
-        "SELECT o.operator_id FROM spine.operators o "
-        "WHERE o.tenant_id = %s AND o.handle = ANY(%s) "
-        "ORDER BY o.operator_id ASC FOR SHARE",
-        (tenant_id, [seat_ref for _, seat_ref, _ in seats]))
-    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
-    refused = []
-    for seat in seats:
-        cur.execute("SELECT " + _operational_seat_eligible_sql(
-            "%(seat)s::text"), {"t": tenant_id, "seat": seat[1]})
-        if cur.fetchone()[0] is not True:
-            refused.append(seat)
+        "SELECT " + ", ".join(
+            "(" + _operational_seat_eligible_sql(f"%({slot})s::text") + ")"
+            for slot, _, _ in seats),
+        {"t": tenant_id, **{slot: ref for slot, ref, _ in seats}})
+    refused = [seat for seat, reached in zip(seats, cur.fetchone())
+               if reached is not True]
     if refused:
         raise HTTPException(422, detail={
             "code": "ROSTER_SEAT_NOT_PAGEABLE",
@@ -370,10 +366,6 @@ def put_roster(body: RosterIn,
                     seats=_seat_lines(seats))})
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended("
                     "'spine.oncall_roster|' || %s, 0))", (tenant_id,))
-        # After the roster's lock, never before it: a save that waits its
-        # turn holds no seat, so whoever switches a seat off waits for the
-        # save under way and not for the line behind it.
-        _require_pageable_seats(cur, tenant_id, seats)
         cur.execute("SELECT coalesce(max(r.revision), 0) + 1 "
                     "FROM spine.oncall_roster r WHERE r.tenant_id = %s",
                     (tenant_id,))
@@ -390,7 +382,14 @@ def put_roster(body: RosterIn,
             "SET contact_ref = EXCLUDED.contact_ref "
             "WHERE oncall_contacts.tenant_id = %s",
             (tenant_id, body.primary_ref, tenant_id))
-        return _current(cur, tenant_id)
+        saved = _current(cur, tenant_id)
+        # Last, so that a change that landed while this save waited its turn
+        # or wrote is seen; a refusal rolls every row above back. What lands
+        # between here and COMMIT leaves the roster that the same change
+        # leaves one moment after the save, and paging skips such a seat.
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
+        _require_pageable_seats(cur, tenant_id, seats)
+        return saved
 
 
 @router.get("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])

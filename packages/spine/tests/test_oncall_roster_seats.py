@@ -6,10 +6,11 @@ The failures this witnesses, named before the door changed:
 - A refusal that has already written: a revision, or the contact row a page names.
 - A refusal that tells why: that a handle is unknown, switched off or a shield seat.
 - One number for both seats: the backup's page rings the phone that did not answer.
-- A gap between the check and the save: a seat switched off, or given a shield role, in between.
-- Two seats saving at once: one of them with a mistake, or both right and each keeping the other waiting for ever.
-- A save that only waits its turn and already keeps a seat from being switched off, and an emergency handoff from being
-  claimed.
+- A seat switched off, or given a shield role, while the save waits or writes, and saved all the same; or a roster saved
+  by somebody who was made a shield seat meanwhile.
+- Two people saving at once, one of them with a mistake: the good roster is lost, or mixed with the other.
+- A save under way that holds somebody up: a seat cannot be switched off, a role not given, an emergency handoff not
+  claimed or a page not texted until it is over.
 
 Every save goes through the public route (`PUT /api/console/oncall/roster`), signed in, the route connecting as the
 application's own role; a page goes through the real sweep and `page_delivery.beat` to a fake wire. A race is held
@@ -41,9 +42,18 @@ SEAT, PW = "dean-rivera", "meridian-sandbox"
 PRIMARY, BACKUP, LEFT, ELSEWHERE = "rs-primary", "rs-backup", "rs-left", "rs-elsewhere"
 EP, EP_BACKUP, EP_OTHER = "+12015550161", "+12015550162", "+12015550163"
 ROUTE = "/api/console/oncall/roster"
-#: The roster's own lock: a save holds it from before its check until it is over.
+#: The roster's own lock: a save holds it from before its first row until it is over.
 TURN = "SELECT pg_advisory_lock(hashtextextended('spine.oncall_roster|' || %s, 0))"
 OFF = "UPDATE spine.operators SET active = false WHERE tenant_id = %s AND handle = %s"
+#: A campus has one shield backup at most (0137), so the role passes from seat to seat.
+SHIELD = "UPDATE spine.operator_roles SET handle = %s WHERE tenant_id = %s AND role = 'shield_backup'"
+#: With this trigger a save stands at its COMMIT for as long as another session holds the lock `LAST`.
+LAST = 3976
+STAND = f"""
+    CREATE FUNCTION public.rs_stand() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+        PERFORM pg_advisory_xact_lock_shared({LAST}); RETURN NULL; END $$;
+    CREATE CONSTRAINT TRIGGER rs_stand AFTER INSERT ON spine.oncall_roster DEFERRABLE INITIALLY DEFERRED
+        FOR EACH ROW EXECUTE FUNCTION public.rs_stand()"""
 #: The longest any wait below may last. A bound on a failure, never a measure.
 BOUND = 60
 
@@ -98,10 +108,10 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
         r = self.client.put(ROUTE, json=_good())
         self.assertEqual(r.status_code, 200, r.text)
 
-    def _signed_in(self):
+    def _signed_in(self, handle=SEAT):
         client = self.TestClient(self.app)
         self.addCleanup(client.close)
-        r = client.post("/api/console/session/login", json={"handle": SEAT, "password": PW})
+        r = client.post("/api/console/session/login", json={"handle": handle, "password": PW})
         self.assertEqual(r.status_code, 200, r.text)
         return client
 
@@ -215,97 +225,99 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
             raise box["error"]
         return box["result"]
 
-    def test_a_seat_SWITCHED_OFF_or_given_a_SHIELD_role_during_the_save_is_refused(self):
-        """The change is written and not yet committed when the save arrives: the save waits for it, then refuses."""
-        changes = {
-            "switched off": "UPDATE spine.operators SET active = false WHERE handle = %s AND tenant_id = %s",
-            # A campus has one shield backup at most (0137), so the role passes to the seat.
-            "given a shield role": "UPDATE spine.operator_roles SET handle = %s WHERE tenant_id = %s "
-                                   "AND role = 'shield_backup'",
-        }
-        self.addCleanup(self.conn.execute, changes["given a shield role"], ("shield-backup", A))
-        for name, change in changes.items():
+    def _goes_through(self, act):
+        """`act(session)` in a session and a thread of its own. (True when it ends and False when it has to wait for a
+        lock, what `_result` takes)"""
+        conn = self._other()
+        started, until = self._start(lambda: act(conn)), time.monotonic() + BOUND
+        while time.monotonic() < until:
+            if self.ended.is_set():
+                return True, started
+            [(waits,)] = self.conn.execute("SELECT cardinality(pg_blocking_pids(%s)) > 0", (conn.info.backend_pid,))
+            if waits:
+                return False, started
+            time.sleep(0.02)
+        raise AssertionError("fixture: neither a lock wait nor the end came")
+
+    def test_what_LANDS_while_the_save_waits_or_writes_is_still_refused_and_NOTHING_stays(self):
+        """The save has written its two seats and stands before the contact row when the change is made. The look at the
+        seats comes after that, so it sees the change, and what was written goes with the refusal."""
+        with self.conn.cursor() as cur:
+            for handle in ("rs-goes", "rs-shielded", "rs-signer"):
+                _operator(cur, A, handle)
+        self.addCleanup(self.conn.execute, SHIELD, ("shield-backup", A))
+        for name, change, args, signer, backup in (
+                ("a seat is switched off", OFF, (A, "rs-goes"), SEAT, "rs-goes"),
+                ("a seat is given a shield role", SHIELD, ("rs-shielded", A), SEAT, "rs-shielded"),
+                ("the one who saves is given a shield role", SHIELD, ("rs-signer", A), "rs-signer", BACKUP)):
             with self.subTest(name):
-                handle = "rs-moment-" + name.split()[0]
-                with self.conn.cursor() as cur:
-                    _operator(cur, A, handle)
-                before, other = self._written(), self._other()
-                with other.transaction():
-                    other.execute(change, (handle, A))
-                    save = self._start(lambda h=handle: self.client.put(ROUTE, json=_good(backup=h)))
-                    waited = self._waits_for(other.info.backend_pid)
-                self._refused(self._result(save), ("backup", handle))
-                self.assertTrue(waited, "the save did not wait for the open change")
+                before, client, contact = self._written(), self._signed_in(signer), self._other()
+                contact.execute("BEGIN")
+                contact.execute("SELECT 1 FROM spine.oncall_contacts WHERE tenant_id = %s FOR UPDATE", (A,))
+                save = self._start(lambda c=client, b=backup: c.put(ROUTE, json=_good(backup=b)))
+                stands = self._waits_for(contact.info.backend_pid)
+                through, changed = self._goes_through(lambda conn, c=change, a=args: conn.execute(c, a))
+                contact.execute("ROLLBACK")
+                r = self._result(save)
+                self._result(changed)
+                self.assertTrue(stands, "fixture: the save does not stand between its rows")
+                self.assertTrue(through, "the change waited for the save")
+                if signer == SEAT:
+                    self._refused(r, ("backup", backup))
+                else:
+                    self.assertEqual(r.status_code, 403, r.text)
+                    self.assertEqual(r.json()["detail"]["code"], "shield_seat")
                 self.assertEqual(self._written(), before)
 
-    def _hold_the_roster(self):
-        """The lock a save waits for before its check, held by another session."""
-        other = self._other()
-        other.execute(TURN, (A,))
-        self.addCleanup(other.execute, "SELECT pg_advisory_unlock_all()")
-        return other
-
-    def _hold_the_first_row(self):
-        """What a save needs after its check, for its first row, held by another session until its ROLLBACK."""
-        other = self._other()
-        other.execute("BEGIN")
-        other.execute("LOCK TABLE spine.oncall_roster IN SHARE MODE")
-        self.addCleanup(other.execute, "ROLLBACK")
-        return other
-
-    def test_a_seat_that_PASSED_the_check_stays_as_it_was_until_the_roster_is_saved(self):
-        """The save stands between its check and its first row; a switch-off that comes then waits for it."""
-        holder = self._hold_the_first_row()
-        save = self._start(lambda: self.client.put(ROUTE, json=_good()))
-        self.assertTrue(self._waits_for(holder.info.backend_pid), "fixture: the save is not between check and row")
-        [saver] = self._waiting(holder.info.backend_pid)
-        off = self._start(lambda: self._other().execute(OFF, (A, BACKUP)))
-        waited = self._waits_for(saver)
-        holder.execute("ROLLBACK")
-        r = self._result(save)
-        self._result(off)
-        self.assertTrue(waited, "a seat was switched off between the check and the save")
-        self.assertEqual((r.status_code, r.json()["backup"]["seat_ref"]), (200, BACKUP), r.text)
-
-    def test_a_switch_off_waits_for_the_save_UNDER_WAY_and_not_for_the_one_that_WAITS_ITS_TURN(self):
-        """Save 1 stands inside its transaction, its backup is being switched off, save 2 comes after that. When save 1
-        ends, the seat is switched off and an emergency handoff is claimed, while save 2 still waits its turn. Another
-        session has the turn between the two saves, so that nothing here hangs on who is faster."""
+    def test_a_save_UNDER_WAY_holds_up_NOBODY_and_the_next_page_skips_a_seat_switched_off_meanwhile(self):
+        """The save has done everything but its COMMIT, so it holds all it will ever hold. Its new primary is switched
+        off, a role is given, an emergency handoff is claimed and a page is texted, none of them waiting. The roster is
+        then saved with a seat that is off, as it would be one moment later: the next page goes to the backup."""
+        seat = "rs-instant"
+        with self.conn.cursor() as cur:
+            _operator(cur, A, seat)
+        self.conn.execute(STAND)
+        self.addCleanup(self.conn.execute, "DROP FUNCTION public.rs_stand() CASCADE")
         card = self.conn.execute("INSERT INTO spine.cards (tenant_id, base, overlay) VALUES (%s, 'received', "
                                  "'contact_attempted') RETURNING card_id", (A,)).fetchone()[0]
         handoff.sweep(self.conn, tenant_id=A, fake=None, claimant="fictional-round")
         [(episode,)] = self.conn.execute("SELECT episode_id FROM spine.emergency_handoffs WHERE tenant_id = %s "
                                          "AND card_id = %s", (A, card)).fetchall()
-        later, row, between = self._signed_in(), self._hold_the_first_row(), self._other()
-        first = self._start(lambda: self.client.put(ROUTE, json=_good()))
-        self.assertTrue(self._waits_for(row.info.backend_pid), "fixture: save 1 is not inside its transaction")
-        [saver] = self._waiting(row.info.backend_pid)
-        turn = self._start(lambda: between.execute(TURN, (A,)))
-        self.assertTrue(self._waits_for(saver), "fixture: the turn after save 1 is not taken")
-        off = self._start(lambda: self._other().execute(OFF, (A, BACKUP)))
-        off_ended = self.ended
-        self.assertTrue(self._waits_for(saver, count=2), "the switch-off did not wait for save 1")
-        second = self._start(lambda: later.put(ROUTE, json=_good()))
-        self.assertTrue(self._waits_for(between.info.backend_pid), "fixture: save 2 does not wait its turn")
-        [waiter] = self._waiting(between.info.backend_pid)
+        page, wire, claimer, end = _breach_page(self.conn, A)[0], FakeWire(), self._signed_in(), self._other()
+        end.execute("SELECT pg_advisory_lock(%s)", (LAST,))
+        self.addCleanup(end.execute, "SELECT pg_advisory_unlock_all()")
+        save = self._start(lambda: self.client.put(ROUTE, json={**_good(primary=seat), "primary_endpoint": EP_OTHER}))
+        self.assertTrue(self._waits_for(end.info.backend_pid), "fixture: the save does not stand at its COMMIT")
 
-        row.execute("ROLLBACK")
-        saved = self._result(first)
-        self._result(turn)
-        self.ended = off_ended
-        kept = self._waits_for(waiter)      # until the seat is off, or its switch-off waits for save 2
-        claim = self.client.post(f"/api/console/emergency-handoffs/{episode}/claim",
-                                 json={"request_id": str(uuid.uuid4()), "reason": "Fictional claim."})
-        in_line = second[0].is_alive()
-        between.execute("SELECT pg_advisory_unlock_all()")
-        answer = self._result(second)
-        self._result(off)
-        self.assertEqual((kept, claim.status_code), (False, 200),
-                         f"a save that only waits its turn kept the seat from being switched off: {claim.text}")
-        self.assertTrue(in_line, "fixture: save 2 did not wait its turn")
-        self.assertEqual((saved.status_code, saved.json()["backup"]["seat_ref"]), (200, BACKUP), saved.text)
-        self._refused(answer, ("backup", BACKUP))
-        self.assertEqual(self.client.get(ROUTE).json(), saved.json())
+        off, one = self._goes_through(lambda conn: conn.execute(OFF, (A, seat)))
+        role, two = self._goes_through(lambda conn: conn.execute(
+            "INSERT INTO spine.operator_roles (tenant_id, handle, role, granted_by) "
+            "VALUES (%s, %s, 'on_call', 'hand:rs')", (A, BACKUP)))
+        claim = claimer.post(f"/api/console/emergency-handoffs/{episode}/claim",
+                             json={"request_id": str(uuid.uuid4()), "reason": "Fictional claim."})
+        paged, three = self._goes_through(lambda conn: page_delivery.beat(conn, tenant_id=A, wire=wire))
+        texted, standing = [to for to, body, _ in wire.sent if page in body], save[0].is_alive()
+        end.execute("SELECT pg_advisory_unlock_all()")
+        saved = self._result(save)
+        for started in (one, two, three):
+            self._result(started)
+        self.assertTrue(standing, "fixture: the save was over too early")
+        for who, got, wanted in (("a switch-off", off, True), ("a role change", role, True),
+                                 ("an emergency claim", claim.status_code, 200),
+                                 ("a page, to the roster in place", (paged, texted), (True, [EP]))):
+            with self.subTest(who):
+                self.assertEqual(got, wanted, "held up by a save under way")
+        self.assertEqual((saved.status_code, saved.json()["primary"]["seat_ref"]), (200, seat), saved.text)
+        page, wire = _breach_page(self.conn, A)[0], FakeWire()
+        page_delivery.beat(self.conn, tenant_id=A, wire=wire)
+        self.assertEqual([to for to, body, _ in wire.sent if page in body], [EP_BACKUP])
+
+    def _hold_the_roster(self):
+        """The lock a save waits for before its first row, held by another session."""
+        other = self._other()
+        other.execute(TURN, (A,))
+        self.addCleanup(other.execute, "SELECT pg_advisory_unlock_all()")
+        return other
 
     def test_TWO_savers_at_once_one_with_a_mistake_leave_the_good_roster(self):
         before = self._written()[0]
@@ -324,28 +336,6 @@ class ARosterNamesOnlySeatsAPageCanReach(unittest.TestCase):
                          [(r.json()["revision"], "primary", BACKUP, EP_OTHER)])
         self.assertEqual(self.client.get(ROUTE).json(), r.json())
         self.assertIn(BACKUP, contact)
-
-    def test_TWO_good_savers_at_once_both_save_whole_one_after_the_other(self):
-        """The same two seats, each way round. A save asks for the next number only when it has its turn."""
-        before = self._written()[0]
-        holder = self._hold_the_roster()
-        started = []
-        for count, body in enumerate((_good(), _good(BACKUP, PRIMARY)), start=1):
-            client = self._signed_in()
-            started.append(self._start(lambda c=client, b=body: c.put(ROUTE, json=b)))
-            self.assertTrue(self._waits_for(holder.info.backend_pid, count=count), "fixture: a save is not under way")
-        holder.execute("SELECT pg_advisory_unlock_all()")
-        answers = [self._result(one) for one in started]
-        self.assertEqual([r.status_code for r in answers], [200, 200], [r.text for r in answers])
-        first = before[-1][1] + 1
-        rows, [contact] = self._written()
-        saved = [row[1:4] for row in rows[len(before):]]
-        self.assertEqual(sorted(revision for revision, _, _ in saved), [first, first, first + 1, first + 1])
-        self.assertEqual({revision: {slot: seat for n, slot, seat in saved if n == revision}
-                          for revision in (first, first + 1)},
-                         {r.json()["revision"]: {slot: r.json()[slot]["seat_ref"] for slot in ("primary", "backup")}
-                          for r in answers})
-        self.assertIn(self.client.get(ROUTE).json()["primary"]["seat_ref"], contact)
 
 
 if __name__ == "__main__":
