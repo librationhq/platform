@@ -210,6 +210,8 @@ type RowProps = {
   interrupted: RefObject<WeakSet<Event>>
 }
 
+type Press = { id: number; lift?: { at: number; point: Point | null } }
+
 /** **THE RESOLVE ACT — a named human closes the last inch** (founder ruling
  *  R4a, 2026-08-12). The `SignPanel` ceremony, on a queue row.
  *
@@ -242,10 +244,10 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
   const stepGenRef = useRef(0)
   const held = useRef(false)
   const heldReleaseCleanup = useRef<(() => void) | null>(null)
-  const pointerHold = useRef<{ point: Point | null; measured: boolean } | null>(null)
-  // A touch click can arrive after pointerout and the next animation frame.
-  // Keep the identity of this press until a clean tap or its own trailing click.
-  const touchPress = useRef<{ id: number; lift?: { at: number; point: Point | null } } | null>(null)
+  const pointerHold = useRef<{ type: string; point: Point | null; measured: boolean } | null>(null)
+  // Primary pointers of different types can overlap. Keep each press until
+  // a clean release, its trailing click, or the next down of the same type.
+  const presses = useRef(new Map<string, Press>())
   const readyRef = useRef(false)
   const sendingRef = useRef(sending)
   const control = useRef<HTMLButtonElement | null>(null)
@@ -344,10 +346,13 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     }
   }, [])
 
-  useEffect(() => () => {
-    stop()
-    clearHeld()
-    touchPress.current = null
+  useEffect(() => {
+    const pending = presses.current
+    return () => {
+      stop()
+      clearHeld()
+      pending.clear()
+    }
   }, [stop, clearHeld, e.task_id])
   useEffect(() => {
     if (lastReason.current !== reason) {
@@ -366,7 +371,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
       inFlightRef.current = false
       stop()
       clearHeld()
-      touchPress.current = null
+      presses.current.clear()
       if (confirmingRef.current) closeStep(false)
       else returnFocus.current = false
     }
@@ -398,17 +403,28 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
 
   // The control can move even when the pointer is stationary. Once it has
   // real bounds, losing those bounds also breaks the hold.
-  function stillOnControl() {
+  function stillOnControl(at?: Point | null, samples?: readonly PointerEvent[]) {
+    if (document.hidden || document.visibilityState === 'hidden') return false
     const pointer = pointerHold.current
     if (!pointer) return true
-    const box = readBoxRect(control.current)
-    if (!box) return !pointer.measured && control.current !== null
+    const button = control.current
+    if (!button || !button.isConnected) return false
+    const box = readBoxRect(button)
+    if (!box) return !pointer.measured
     pointer.measured = true
-    return isPointInRect(pointer.point, box)
+    const point = at ?? pointer.point
+    if (!point || !isPointInRect(point, box)) return false
+    // A single move can leave and return. Check its recorded path against
+    // the same bounds without measuring the button again for each sample.
+    if (samples?.some(sample => !isPointInRect(readPoint(sample), box))) return false
+    // Capture keeps delivering events to a button even if another element
+    // covers it without moving its bounds.
+    return typeof document.elementFromPoint !== 'function'
+      || button.contains(document.elementFromPoint(point.x, point.y))
   }
 
   async function commit() {
-    const wasPointer = pointerHold.current !== null
+    const untypedPointer = pointerHold.current?.type === ''
     const continuous = stillOnControl()
     stop()
     if (
@@ -420,7 +436,7 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     ) {
       return
     }
-    if (wasPointer && !touchPress.current) armHeldWatcher()
+    if (untypedPointer) armHeldWatcher()
     const flightId = ++flightIdRef.current
     inFlightRef.current = true
     try {
@@ -493,18 +509,22 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     }
     window.addEventListener('pointerdown', interrupt, capture)
     if ('pointerId' in press) {
-      if (press.pointerType === 'touch') {
-        // These listeners run before stop on an ordinary release. Interruptions
-        // and commit already detached them, so a later lift cannot become a tap.
-        const id = press.pointerId
+      const { pointerId, pointerType } = press
+      if (pointerType) {
+        presses.current.set(pointerType, { id: pointerId })
+        // Only a release during the active hold can turn a press into a tap.
+        // Interruptions and commit detach this listener before the lift.
         function allowTap(event: PointerEvent | TouchEvent) {
           if ('pointerId' in event) {
-            if (event.pointerType !== 'touch' || !isMatchingPointerEnd(id, event)) return
+            if (event.pointerType !== pointerType || !isMatchingPointerEnd(pointerId, event)) return
           } else if (event.touches?.length !== 0 || event.changedTouches?.length !== 1) return
-          if (isPointerOnControl(control.current, event)) touchPress.current = null
+          const point = readPoint('pointerId' in event ? event : event.changedTouches[0])
+          if (isPointerOnControl(control.current, event) && stillOnControl(point)) {
+            presses.current.delete(pointerType)
+          }
         }
         window.addEventListener('pointerup', allowTap, capture)
-        window.addEventListener('touchend', allowTap, capture)
+        if (pointerType === 'touch') window.addEventListener('touchend', allowTap, capture)
       }
       // Implicit capture can keep targeting Close after the contact leaves it.
       const passive = { ...capture, passive: true }
@@ -513,13 +533,23 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
         if (!pointer || event.pointerId !== press.pointerId) return
         const point = readPoint(event)
         if (point !== null) pointer.point = point
-        if (!isPointerOnControl(control.current, event)) stop()
+        if (!isPointerOnControl(control.current, event) ||
+            !stillOnControl(point, event.getCoalescedEvents?.())) stop()
       }, passive)
       const check = () => { if (!stillOnControl()) stop() }
       for (const type of ['scroll', 'resize']) {
         window.addEventListener(type, check, passive)
         window.visualViewport?.addEventListener(type, check, passive)
       }
+      // A sibling can move Close away and back without any of those events.
+      // Sample each rendered frame only for the life of this pointer hold.
+      const observe = () => {
+        if (listeners.signal.aborted) return
+        check()
+        if (!listeners.signal.aborted) frame = requestAnimationFrame(observe)
+      }
+      let frame = requestAnimationFrame(observe)
+      listeners.signal.addEventListener('abort', () => cancelAnimationFrame(frame), { once: true })
     }
     // A different row can receive a click without a key or pointer down.
     // Stop the pending hold but let the clicked button handle its own action.
@@ -554,40 +584,38 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
     }
     if (confirmingRef.current) closeStep(false)
     clearHeld()
-    pointerHold.current = event.type === 'pointerdown'
-      ? { point: 'pointerId' in event ? readPoint(event) : null, measured: !!readBoxRect(control.current) }
+    pointerHold.current = 'pointerId' in event
+      ? { type: event.pointerType, point: readPoint(event), measured: !!readBoxRect(control.current) }
       : null
-    if (pointerHold.current) {
-      touchPress.current = 'pointerType' in event && event.pointerType === 'touch'
-        ? { id: event.pointerId } : null
-    }
     watchHold(event)
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
 
-  function consumeTouchClick(event: MouseEvent & PointerLike & {
+  function consumeTrailingClick(event: MouseEvent & PointerLike & {
     sourceCapabilities?: { firesTouchEvents: boolean } | null
   }) {
-    const touch = touchPress.current
-    if (!touch?.lift || event.button !== 0 || event.buttons !== 0) return false
+    if (event.button !== 0 || event.buttons !== 0) return false
     // The primary contact is established by down and up. A click after lift
-    // can report isPrimary=false, so require its own evidence of touch.
-    const fromTouch = event.pointerType === 'touch'
-      || (!event.pointerType && event.sourceCapabilities?.firesTouchEvents === true)
-    if (!fromTouch) return false
+    // can report isPrimary=false. Leave bare assistive activations alone.
+    const type = event.pointerType || (event.sourceCapabilities?.firesTouchEvents ? 'touch' : '')
+    if (!type && !event.detail) return false
     const id = event.pointerId
-    if (id !== undefined && id !== 0) {
-      if (id < 0 || id !== touch.id) return false
-    } else {
-      // Without an ID, require a nearby point and a short delay from lift.
-      const point = readPoint(event)
-      if (!touch.lift.point || !point || pointMoved(touch.lift.point, point, RETARGET_FUZZ_PX)) return false
-      const elapsed = Date.now() - touch.lift.at
-      if (elapsed < 0 || elapsed > DEFAULT_COMPAT_CLICK_MS) return false
+    for (const [kind, press] of presses.current) {
+      if (!press.lift || (type ? kind !== type : kind === 'touch')) continue
+      if (id !== undefined && id !== 0) {
+        if (id < 0 || id !== press.id) continue
+      } else {
+        // Without an ID, require a nearby point and a short delay from lift.
+        const point = readPoint(event)
+        if (!press.lift.point || !point || pointMoved(press.lift.point, point, RETARGET_FUZZ_PX)) continue
+        const elapsed = Date.now() - press.lift.at
+        if (elapsed < 0 || elapsed > DEFAULT_COMPAT_CLICK_MS) continue
+      }
+      presses.current.delete(kind)
+      return true
     }
-    touchPress.current = null
-    return true
+    return false
   }
 
   function openStep() {
@@ -690,14 +718,16 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
           // full 900ms hold commits through the single shared in-flight guard.
           onPointerDown={(ev) => {
             if (ev.button !== 0 || ev.ctrlKey) return
-            if (ev.pointerType === 'touch' && !ev.isPrimary) return
+            if (ev.pointerType && !ev.isPrimary) return
+            // A fresh tap supersedes a missing click even when this down
+            // interrupted another row and cannot start a second timer.
+            presses.current.delete(ev.pointerType)
             start(ev.nativeEvent)
           }}
           onPointerUp={(ev) => {
-            const touch = touchPress.current
-            if (touch && !touch.lift && ev.pointerType === 'touch' && ev.isPrimary &&
-                ev.buttons === 0 && isMatchingPointerEnd(touch.id, ev.nativeEvent)) {
-              touch.lift = { at: Date.now(), point: readPoint(ev) }
+            const press = presses.current.get(ev.pointerType)
+            if (press && !press.lift && ev.buttons === 0 && isMatchingPointerEnd(press.id, ev.nativeEvent)) {
+              press.lift = { at: Date.now(), point: readPoint(ev) }
             }
             stop()
           }}
@@ -705,8 +735,8 @@ function ResolveAct({ e, seat, onResolved, interrupted }: RowProps) {
           onPointerCancel={cancelHold}
           onClickCapture={(ev) => {
             // React captures at the root before the queue's native listener.
-            // A click from an already lifted touch belongs to that old press.
-            if (consumeTouchClick(ev.nativeEvent)) interrupted.current.add(ev.nativeEvent)
+            // A click from an already lifted pointer belongs to that old press.
+            if (consumeTrailingClick(ev.nativeEvent)) interrupted.current.add(ev.nativeEvent)
           }}
           onClick={(ev) => {
             if (interrupted.current.delete(ev.nativeEvent)) return
