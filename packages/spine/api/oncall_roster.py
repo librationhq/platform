@@ -92,6 +92,12 @@ from packages.spine.record_requests import (
     live_counted_page_counts,
 )
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.waiting_alarm import (
+    PAGE_CARD,
+    CardHeld,
+    hold_card,
+    unnamed_card,
+)
 
 router = APIRouter(prefix="/api/console/oncall", tags=["console"])
 pages_router = APIRouter(prefix="/api/console/pages", tags=["console"])
@@ -380,7 +386,7 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     tenant_id, clean_operator = _require_campus_operator(operator)
     em = _emergency_card_uuid_sql("ap_imp")
     page_card_ids_sql = (
-        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "SELECT " + PAGE_CARD + " AS cid "
         "UNION "
         "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
         "WHERE ap_imp.tenant_id = %(t)s "
@@ -519,6 +525,12 @@ def record_manual_fallback(
                             )
                             if cid is not None
                         })
+                        unnamed = unnamed_card(
+                            cur, tenant_id=tenant_id, page_id=page_id_str,
+                            kind=meta_kind, card_id=page_card_id)
+                        if unnamed is not None:
+                            hold_card(cur, tenant_id=tenant_id,
+                                      card_id=unnamed)
                         if card_ids:
                             cur.execute(
                                 "SELECT 1 FROM spine.cards "
@@ -573,6 +585,11 @@ def record_manual_fallback(
                 break
             except _AppealCardSetChanged:
                 continue
+            except CardHeld:
+                raise HTTPException(
+                    status_code=503,
+                    detail="The page state changed concurrently. Please retry.",
+                ) from None
         else:
             raise HTTPException(
                 status_code=503,

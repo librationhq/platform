@@ -130,6 +130,7 @@ from packages.spine.reasons import (
 )
 from packages.spine.roles import is_canonical_operator_handle
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.waiting_alarm import PAGE_CARD, hold_card, unnamed_card
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 
@@ -283,10 +284,7 @@ def _non_appeal_seat_eligible_sql(seat_expr: str,
         _operational_seat_eligible_sql(seat_expr)
         + " AND NOT "
         + _cards_implicate_seat_sql(
-            seat_expr,
-            f"SELECT ({card_id_expr})::pg_catalog.uuid AS cid "
-            f"WHERE ({card_id_expr}) IS NOT NULL",
-        )
+            seat_expr, f"({card_id_expr})::pg_catalog.uuid")
     )
 
 
@@ -386,6 +384,7 @@ def _require_read_committed(cur, *, conn=None,
 
 def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
     """SQL boolean predicate over `%(t)s`: True iff any card in `card_ids_sql`
+    (a SELECT of them, or one card's expression, NULL for none)
     is elevated (`spine.reports.shield_level = 'elevated'`) and either:
       1. is pre-routing (`implicated_refs IS NULL` or empty `'{}'`) and
          `seat_expr` is not an active shield seat (fail closed, matching
@@ -559,7 +558,7 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
             params["card_id"] = str(card_id)
             card_id_expr = "COALESCE(p.card_id, %(card_id)s::pg_catalog.uuid)"
         else:
-            card_id_expr = "p.card_id"
+            card_id_expr = PAGE_CARD
         cur.execute(
             "SELECT 1 FROM spine.oncall_roster r "
             "LEFT JOIN spine.pages p "
@@ -576,11 +575,10 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
             "    WHERE d.tenant_id = %(t)s AND d.page_id = %(page_id)s "
             "      AND d.phase = 'manual_required') "
-            "  AND NOT ("
-            "    p.card_id IS NOT NULL AND p.contact_ref = r.seat_ref "
+            "  AND NOT (p.contact_ref IS NOT DISTINCT FROM r.seat_ref "
             "    AND EXISTS (SELECT 1 FROM spine.reports e_el "
             "      WHERE e_el.tenant_id = %(t)s "
-            "        AND e_el.card_id = p.card_id "
+            "        AND e_el.card_id = " + PAGE_CARD + " "
             "        AND e_el.shield_level = 'elevated'))",
             params)
         return "backup" if cur.fetchone() is not None else "none_configured"
@@ -1505,7 +1503,7 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
 
 def _page_implicates_seat_cur(cur, *, tenant_id: str, page_id: str,
                               seat: str) -> bool:
-    """True iff `page_id`'s card (`p.card_id`, for ANY `subject_kind`), its
+    """True iff `page_id`'s card (`PAGE_CARD`, for ANY `subject_kind`), its
     appeal's card (`ap.card_id`, when `p.subject_kind = APPEAL_KIND`), or its
     appeal's `#1063` born emergency card (`ap.concerns->'emergency'->>'card_id'`)
     is elevated and W6-3 blocks `seat` (issue #2230, #3727). Caller must have
@@ -1513,6 +1511,8 @@ def _page_implicates_seat_cur(cur, *, tenant_id: str, page_id: str,
     em = _emergency_card_uuid_sql("ap_imp")
     card_ids_sql = (
         "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "UNION "
+        "SELECT " + PAGE_CARD + " AS cid WHERE p.card_id IS NULL "
         "UNION "
         "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
         "WHERE ap_imp.tenant_id = %(t)s "
@@ -1572,7 +1572,7 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
     — require the seat to satisfy `_appeal_seat_eligible_sql` (active campus
     operator, non-shield, non-contested on the appeal, and not W6-3 implicated
     on an elevated card). Non-appeal pages also refuse W6-3 implicated seats
-    on elevated cards (`p.card_id`), and Leg 4 additionally requires
+    on elevated cards (`PAGE_CARD`), and Leg 4 additionally requires
     `_non_appeal_seat_eligible_sql` (active, non-shield, not W6-3 implicated).
     There is no `p.contact_ref` exemption, so a contested, shield, or
     implicated fallback seat written into `spine.pages.contact_ref` can never
@@ -1581,8 +1581,7 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
 
     not_blocked_appeal_seat = (
         "((p.subject_kind <> %(appeal_kind)s AND NOT "
-        + _cards_implicate_seat_sql(
-            "%(seat)s", "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+        + _cards_implicate_seat_sql("%(seat)s", PAGE_CARD)
         + ") OR ("
         + _appeal_seat_eligible_sql("%(seat)s", "p.subject_id",
                                     card_id_expr="p.card_id") + "))")
@@ -1626,7 +1625,7 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
         + _appeal_seat_eligible_sql("%(seat)s", "p.subject_id",
                                     card_id_expr="p.card_id")
         + ") ELSE ("
-        + _non_appeal_seat_eligible_sql("%(seat)s", card_id_expr="p.card_id")
+        + _non_appeal_seat_eligible_sql("%(seat)s", card_id_expr=PAGE_CARD)
         + ") END)"
         ")",
         {"t": tenant_id, "page_id": page_id, "seat": seat,
@@ -1691,7 +1690,9 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     pages`) so neither a direct caller nor a TOCTOU race between
     `page_addressed_to` and `acknowledge_page` can let a contested, shield,
     inactive, W6-3-implicated, or unaddressed seat acknowledge and silence the
-    page."""
+    page. A page `waiting_alarm` wrote without its card is asked the same of that
+    card; while somebody holds the card it raises `CardHeld` and writes
+    nothing."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1731,6 +1732,9 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                 )
                 if cid is not None
             })
+            unnamed = unnamed_card(
+                cur, tenant_id=tenant_id, page_id=page_id, kind=meta_kind,
+                card_id=page_card_id)
             if meta_kind == APPEAL_KIND:
                 # Canonical global lock order: operators (ORDER BY operator_id
                 # ASC FOR SHARE) -> operator_roles (SHARE) -> cards (sorted
@@ -1769,7 +1773,7 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                     raise AppealPageSeatIneligibleError(
                         "this seat is not eligible to acknowledge this "
                         "unanswered-appeal page; nothing was written")
-            elif card_ids:
+            elif card_ids or unnamed is not None:
                 # Non-appeal page with a card: enforce W6-3 guard under
                 # canonical global lock order operators -> operator_roles ->
                 # cards (sorted) -> reports (sorted) -> pages.
@@ -1779,6 +1783,8 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
                     "ORDER BY o.operator_id ASC FOR SHARE",
                     (tenant_id,))
                 cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+                if unnamed is not None:  # and `card_ids` is empty
+                    hold_card(cur, tenant_id=tenant_id, card_id=unnamed)
                 cur.execute(
                     "SELECT 1 FROM spine.cards "
                     "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "

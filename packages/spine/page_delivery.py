@@ -83,8 +83,9 @@ at escalation. WINDOW-BLIND: the hour was decided when the page row was written
 (paging.py's arms, 0127's handoff pass), so delivery never re-asks it.
 
 A LATE PAGE (#935, #2271) got its escalation row before anything was sent
-about it: a freeze, or a wire that could not be opened, outlasted its ack
-clock. A bound backup still gets it, as before; with none bound it now gets
+about it: a freeze, a wire that could not be opened, or somebody holding the
+card of a page that `waiting_alarm` wrote without it (`CardHeld`: no text while
+the card is held) outlasted its ack clock. A bound backup still gets it, as before; with none bound it now gets
 its one first try too, by the rule of every first try, at the first pass that
 can send after the one that wrote its row. Its phase and the manual path stay
 as they are. A late page is tried only while what it is about still stands
@@ -1100,7 +1101,13 @@ def _lock_page_w63_context(cur, tenant_id, page_id, *,
     Returns `False` when `page_id` does not exist for `tenant_id`. Raises
     `_AppealCardSetChanged` when an appeal's linked card set grows before the
     `appeals FOR SHARE` lock is acquired so the transaction rolls back and
-    re-locks cleanly in global order."""
+    re-locks cleanly in global order.
+
+    A page `waiting_alarm` wrote without its card: a text (`slot_filter`) takes
+    the card's locks too, or raises `waiting_alarm.CardHeld`. An escalation does
+    not: it sends nothing, whom it binds is asked again before every text, list
+    and answer, and a card held for good must not keep the page from the manual
+    path."""
     cur.execute(
         "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
         + _emergency_card_uuid_sql("ap") + " "
@@ -1146,7 +1153,11 @@ def _lock_page_w63_context(cur, tenant_id, page_id, *,
         )
         if cid is not None
     })
-    if slot_filter is not None and meta_kind != APPEAL_KIND and not card_ids:
+    unnamed = None if slot_filter is None else waiting_alarm.unnamed_card(
+        cur, tenant_id=tenant_id, page_id=page_id, kind=meta_kind,
+        card_id=page_card_id)
+    if (slot_filter is not None and meta_kind != APPEAL_KIND and not card_ids
+            and unnamed is None):
         revision, slot = slot_filter
         cur.execute(
             "SELECT o.operator_id FROM spine.operators o "
@@ -1165,6 +1176,8 @@ def _lock_page_w63_context(cur, tenant_id, page_id, *,
             (tenant_id,),
         )
     cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+    if unnamed is not None:
+        waiting_alarm.hold_card(cur, tenant_id=tenant_id, card_id=unnamed)
     if card_ids:
         cur.execute(
             "SELECT 1 FROM spine.cards "
@@ -1223,9 +1236,8 @@ def _promote_implicated_backups(conn, *, tenant_id: str, out: dict,
                 + _appeal_implicated_sql("r.seat_ref", "p.subject_id",
                                          card_id_expr="p.card_id")
                 + ") ELSE ("
-                + _cards_implicate_seat_sql(
-                    "r.seat_ref",
-                    "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+                + _cards_implicate_seat_sql("r.seat_ref",
+                                            waiting_alarm.PAGE_CARD)
                 + ") END "
                 "ORDER BY d.escalated_at, d.page_id",
                 {"t": tenant_id, "appeal_kind": APPEAL_KIND},
@@ -1292,9 +1304,8 @@ def _promote_implicated_backups(conn, *, tenant_id: str, out: dict,
                         + _appeal_implicated_sql("r.seat_ref", "p.subject_id",
                                                  card_id_expr="p.card_id")
                         + ") ELSE ("
-                        + _cards_implicate_seat_sql(
-                            "r.seat_ref",
-                            "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+                        + _cards_implicate_seat_sql("r.seat_ref",
+                                                    waiting_alarm.PAGE_CARD)
                         + ") END "
                         "RETURNING d.page_id",
                         {"t": tenant_id, "page_id": page_id,
@@ -1395,6 +1406,10 @@ def escalate_due(conn, *, tenant_id: str, out=None, moved_now=None) -> dict:
 
 def _escalate_one(cur, tenant_id, page_id, *, conn=None,
                   subject_kind=None, item_count=None):
+    """One page's escalation row. `s.at` is its moment, one value for all its
+    stamps, taken when it is written: a try's row and this one are both written
+    under the page's lock, so whichever was first carries the earlier stamp
+    (`_LATE_SQL`). `now()` is when the TRANSACTION began, before that lock."""
     assert_session_tenant(cur, tenant_id)
     _require_read_committed(
         cur, conn=conn, default_only=False, action="escalate_one"
@@ -1452,18 +1467,17 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
             "  AND NOT (p.subject_kind = %(appeal_kind)s "
             "    AND p.contact_ref = r.seat_ref) "
             "  AND NOT (p.subject_kind <> %(appeal_kind)s "
-            "    AND p.card_id IS NOT NULL "
             "    AND p.contact_ref = r.seat_ref "
             "    AND EXISTS (SELECT 1 FROM spine.reports e_el "
             "      WHERE e_el.tenant_id = %(t)s "
-            "        AND e_el.card_id = p.card_id "
+            "        AND e_el.card_id = " + waiting_alarm.PAGE_CARD + " "
             "        AND e_el.shield_level = 'elevated')) "
             "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
                                         card_id_expr="p.card_id")
             + ") ELSE ("
             + _non_appeal_seat_eligible_sql("r.seat_ref",
-                                            card_id_expr="p.card_id")
+                                            card_id_expr=waiting_alarm.PAGE_CARD)
             + ") END",
             {"t": tenant_id, "page_id": page_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS,
@@ -1480,9 +1494,10 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
             "sealed_cascade, roster_revision, backup_slot, phase, "
             "escalated_at, backup_deadline, ack_minutes, ack_policy_version) "
             "SELECT p.tenant_id, p.page_id, %s, %s, 'backup', 'backup', "
-            "       now(), now() + %s::numeric * interval '1 minute', "
+            "       s.at, s.at + %s::numeric * interval '1 minute', "
             "       %s::numeric, %s "
-            "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
+            "FROM spine.pages p CROSS JOIN (SELECT clock_timestamp() AS at) s "
+            "WHERE p.tenant_id = %s AND p.page_id = %s "
             "  AND p.acked_at IS NULL "
             "ON CONFLICT (tenant_id, page_id) DO NOTHING RETURNING page_id",
             (cascade, backup[0], minutes, minutes, version, tenant_id,
@@ -1491,8 +1506,9 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
     cur.execute(
         "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
         "sealed_cascade, phase, escalated_at, manual_required_at) "
-        "SELECT p.tenant_id, p.page_id, %s, 'manual_required', now(), now() "
-        "FROM spine.pages p WHERE p.tenant_id = %s AND p.page_id = %s "
+        "SELECT p.tenant_id, p.page_id, %s, 'manual_required', s.at, s.at "
+        "FROM spine.pages p CROSS JOIN (SELECT clock_timestamp() AS at) s "
+        "WHERE p.tenant_id = %s AND p.page_id = %s "
         "  AND p.acked_at IS NULL "
         "ON CONFLICT (tenant_id, page_id) DO NOTHING RETURNING page_id",
         (cascade, tenant_id, page_id))
@@ -1638,6 +1654,8 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
       `UnicodeEncodeError` for text that is not valid Unicode, such as a lone
       surrogate (`UnicodeEncodeError` is a `ValueError` but never
       `ManualFallbackRefused`);
+    - `waiting_alarm.CardHeld` while somebody holds the card of a page that
+      `waiting_alarm` wrote without it;
     - psycopg's own error when the connection or the server fails (a lost
       connection, a cancelled statement), as for any database call;
     - Python's or psycopg's own error for any other argument not of its
@@ -1708,7 +1726,11 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                         )
                         if cid is not None
                     })
-                    if meta_kind == APPEAL_KIND or card_ids:
+                    unnamed = waiting_alarm.unnamed_card(
+                        cur, tenant_id=tenant_id, page_id=page_id,
+                        kind=meta_kind, card_id=page_card_id)
+                    if (meta_kind == APPEAL_KIND or card_ids
+                            or unnamed is not None):
                         cur.execute(
                             "SELECT o.operator_id FROM spine.operators o "
                             "WHERE o.tenant_id = %s "
@@ -1716,6 +1738,9 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                             (tenant_id,),
                         )
                         cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+                        if unnamed is not None:
+                            waiting_alarm.hold_card(
+                                cur, tenant_id=tenant_id, card_id=unnamed)
                         if card_ids:
                             cur.execute(
                                 "SELECT 1 FROM spine.cards "
@@ -1846,7 +1871,10 @@ def _stands_sql(unseen: str = "FALSE") -> str:
     every other kind (harm risk, the freeze's own page among them, a stopped
     beat, a silent observer, a quarantine, record requests) the end is not
     seen here, and the answer is `unseen`: no text with no backup bound, one
-    ("TRUE") to a bound backup, both as before."""
+    ("TRUE") to a bound backup, both as before. But a page `waiting_alarm` wrote
+    without its card stands while its clock runs: a card that is held longer than
+    the page's ack clock delays its first text (`_attempt_open`), and must not
+    cost it."""
     def ends(what, table, key, subject="p.subject_id"):
         # One row by its key for each page, never the whole table: these
         # tables grow with the campus's age.
@@ -1864,6 +1892,8 @@ def _stands_sql(unseen: str = "FALSE") -> str:
         + ends("ls.resolved_at IS NOT NULL", "restore_reach_tasks", "task_id")
         + "WHEN %(appeal_kind)s THEN "
         + ends(sealed_appeal_answer_sql("ls"), "appeals", "appeal_id")
+        + "WHEN 'harm_risk_notify' THEN CASE WHEN "
+        + waiting_alarm.UNNAMED_AND_WAITING + " THEN TRUE END "
         + "END, " + unseen + ")")
 
 
@@ -1888,16 +1918,15 @@ def _in_late_order(conn, tenant_id, late) -> list:
         key=lambda turn: turn[0])
 
 
-def _late_turn(conn, out, faults, *, tenant_id, page_id, attempt,
+def _late_turn(conn, out, faults, *, tenant_id, page_id, slot, try_no, attempt,
                in_round=False) -> bool:
-    """One page's try: was it recorded? What a late page raises goes to `faults`,
-    for the end of the pass, so a page that cannot be written or texted never
-    stops the next page's first text; `in_round`, any page. Else, or on a lost
-    connection, it is raised at once, as it always was."""
-    before = out["sent"]
+    """One page's try: was THIS try recorded? A page's second try has its first
+    beside it, so the page alone does not say. What a late page raises goes to
+    `faults`, for the end of the pass, so a page that cannot be written or texted
+    never stops the next page's first text; `in_round`, any page. Else, or on a
+    lost connection, it is raised at once, as it always was."""
     try:
-        attempt()
-        return out["sent"] > before
+        return bool(attempt())
     except Exception as exc:
         if conn.closed:
             raise
@@ -1905,10 +1934,12 @@ def _late_turn(conn, out, faults, *, tenant_id, page_id, attempt,
             cur.execute(
                 "SELECT " + _LATE_SQL + ", EXISTS (SELECT 1 "
                 "  FROM spine.page_delivery_attempts a "
-                "  WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id) "
+                "  WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id "
+                "    AND a.slot = %(slot)s AND a.try_no = %(try_no)s) "
                 "FROM spine.pages p "
                 "WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s",
-                {"t": tenant_id, "page_id": page_id})
+                {"t": tenant_id, "page_id": page_id, "slot": slot,
+                 "try_no": try_no})
             late, recorded = cur.fetchone()
         if not (late or in_round):
             raise
@@ -2002,7 +2033,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                                         card_id_expr="p.card_id")
             + ") ELSE ("
             + _non_appeal_seat_eligible_sql("r.seat_ref",
-                                            card_id_expr="p.card_id")
+                                            card_id_expr=waiting_alarm.PAGE_CARD)
             + ") END "
             "  AND ((a.slot = 'primary' AND (NOT EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
@@ -2057,6 +2088,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             item_count = live_count
         _late_turn(
             conn, out, faults, tenant_id=tenant_id, page_id=page_id,
+            slot=slot, try_no=TRIES,
             attempt=functools.partial(
                 attempt, held=page_id in behind, page_id=page_id, slot=slot,
                 try_no=TRIES, revision=revision, client_ref=first_attempt,
@@ -2088,7 +2120,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                                         card_id_expr="p.card_id")
             + ") ELSE ("
             + _non_appeal_seat_eligible_sql("r.seat_ref",
-                                            card_id_expr="p.card_id")
+                                            card_id_expr=waiting_alarm.PAGE_CARD)
             + ") END "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = d.page_id "
@@ -2148,6 +2180,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         attempt_id = uuid.uuid4()
         _late_turn(
             conn, out, faults, tenant_id=tenant_id, page_id=page_id,
+            slot="backup", try_no=1,
             attempt=functools.partial(
                 attempt, page_id=page_id, slot="backup", try_no=1,
                 revision=revision, client_ref=attempt_id, endpoint=endpoint,
@@ -2181,7 +2214,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                                         card_id_expr="p.card_id")
             + ") ELSE ("
             + _non_appeal_seat_eligible_sql("%(backup_seat)s::text",
-                                            card_id_expr="p.card_id")
+                                            card_id_expr=waiting_alarm.PAGE_CARD)
             + ") END")
     else:
         backup_elig_sql = "FALSE"
@@ -2194,7 +2227,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                                         card_id_expr="p.card_id")
             + ") ELSE ("
             + _non_appeal_seat_eligible_sql("%(primary_seat)s::text",
-                                            card_id_expr="p.card_id")
+                                            card_id_expr=waiting_alarm.PAGE_CARD)
             + ") END, "
             + backup_elig_sql + ", d.page_id IS NOT NULL "
             "FROM spine.pages p "
@@ -2309,7 +2342,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                       for word in ("not_attempted", "held")}
             recorded = _late_turn(
                 conn, out, faults, tenant_id=tenant_id,
-                page_id=one["page_id"], in_round=True,
+                page_id=one["page_id"], slot=one["slot"],
+                try_no=one["try_no"], in_round=True,
                 attempt=functools.partial(
                     _attempt, conn, out, tenant_id=tenant_id, wire=wire,
                     wire_name=wire_name, judgment=judgment, **one))
@@ -2364,10 +2398,17 @@ def _live_record_request_count(
     return counts.get(pid, fallback_count)
 
 
+def _card_held(out, exc) -> None:
+    """No row, no text: the page stays owed, every pass asks again, and says so."""
+    out.setdefault("failed", {})
+    _failed(out, exc)
+
+
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
              try_no, revision, client_ref, endpoint, judgment, attempt_id=None,
              subject_kind=None, item_count=None):
     """The wire opened, the freeze read, intent (committed), act, fenced result.
+    True once the intent was committed.
 
     **THE WIRE IS ASKED FIRST (#502 slice 2).** `provider.opened` connects and writes nothing. A provider that
     cannot be reached (or a request that cannot be built) is NOT a refusal: no attempt row is written, the page
@@ -2391,6 +2432,12 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
         item_count = live_count
     if judgment.closed():
         out["not_attempted"] = out.get("not_attempted", 0) + 1
+        return
+    try:
+        waiting_alarm.card_is_free(conn, tenant_id=tenant_id, page_id=page_id,
+                                   kind=subject_kind)
+    except waiting_alarm.CardHeld as exc:
+        _card_held(out, exc)
         return
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
@@ -2420,11 +2467,11 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     opened_for = _phase_elapsed(began, judgment.now())
     body_failed = False
     try:
-        _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
-                      page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
-                      attempt_id=attempt_id, lease_token=lease_token, judgment=judgment,
-                      opened_for=opened_for, refusal=refusal,
-                      subject_kind=subject_kind, item_count=item_count)
+        return _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
+                             page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
+                             attempt_id=attempt_id, lease_token=lease_token, judgment=judgment,
+                             opened_for=opened_for, refusal=refusal,
+                             subject_kind=subject_kind, item_count=item_count)
     except BaseException:
         body_failed = True
         raise
@@ -2440,9 +2487,10 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
 def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, try_no, revision, client_ref,
                   attempt_id, lease_token, judgment, opened_for, refusal,
                   subject_kind=None, item_count=None):
-    """The intent and the send of one open try. `opened_for` is the wire
-    time `opened` took; `refusal` is what `opened` raised, if it refused.
-    The judgment hears this try once, at its end (#946)."""
+    """The intent and the send of one open try: True once its row was written,
+    whatever came of the send. `opened_for` is the wire time `opened` took;
+    `refusal` is what `opened` raised, if it refused. The judgment hears this
+    try once, at its end (#946)."""
     def closed_unwritten():
         _judge_phases(judgment, opened_for,
                       answered=refusal is not None and _a_no(refusal))
@@ -2483,11 +2531,12 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                     cur.execute(
                         "INSERT INTO spine.page_delivery_attempts (tenant_id, "
                         "attempt_id, page_id, slot, try_no, roster_revision, "
-                        "client_ref, wire, state, lease_token, lease_until) "
+                        "client_ref, wire, state, lease_token, lease_until, "
+                        "created_at) "
                         "SELECT p.tenant_id, %(attempt_id)s, p.page_id, %(slot)s, "
                         "       %(try_no)s, %(revision)s, %(client_ref)s, "
                         "       %(wire_name)s, 'submitting', %(lease_token)s, "
-                        "       now() + %(lease)s "
+                        "       now() + %(lease)s, clock_timestamp() "
                         "FROM spine.pages p WHERE p.tenant_id = %(t)s "
                         "  AND p.page_id = %(page_id)s AND p.acked_at IS NULL "
                         # Issues #730, #2230 & #3159: delivery intent never admits a
@@ -2501,7 +2550,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                                                     card_id_expr="p.card_id")
                         + ") ELSE ("
                         + _non_appeal_seat_eligible_sql("r.seat_ref",
-                                                        card_id_expr="p.card_id")
+                                                        card_id_expr=waiting_alarm.PAGE_CARD)
                         + ") END)) "
                         # A late page: only while it stands, and its first try
                         # only when nothing was sent and no backup is bound.
@@ -2559,6 +2608,10 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
             break
         except _AppealCardSetChanged:
             continue
+        except waiting_alarm.CardHeld as exc:
+            closed_unwritten()
+            _card_held(out, exc)
+            return
     else:
         closed_unwritten()
         return
@@ -2590,6 +2643,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                provider_ref=provider_ref) is not None:
         out["sent"] = out.get("sent", 0) + 1
         out[outcome] = out.get(outcome, 0) + 1
+    return True
 
 
 def _settle(conn, *, tenant_id, attempt_id, lease_token, outcome,

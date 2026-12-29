@@ -61,6 +61,83 @@ WAITING = "waiting:"
 NOTICE = WAITING + "notice:"
 RECORD, AHEAD = WAITING + "record", WAITING + "ahead"
 
+#: THE CARD OF PAGE `p` (SQL): the one its row names, and for a page `_ring` had
+#: to write without it, the card of the notice whose clock the page is about.
+#: Everyone who asks whether a page's card implicates a seat (W6-3) asks this, so
+#: a shield raised after such a page was written counts as on any other page. No
+#: product act changes a clock's key or a notice's card, or deletes either row, so
+#: the answer is one and the same for good. Two rows by their keys; a key that names no notice, or is
+#: not ours, has no card. A SELECT in a cast, so that `IN (PAGE_CARD)` is one
+#: value found first: under row-level security a COALESCE there reaches no index,
+#: and as `IN (SELECT ...)` the planner reads every report of the campus.
+PAGE_CARD = (
+    "(SELECT COALESCE(p.card_id, "
+    "CASE WHEN p.subject_kind = 'harm_risk_notify' THEN ("
+    "SELECT pc_n.card_id FROM spine.notices pc_n "
+    "WHERE pc_n.tenant_id = p.tenant_id AND pc_n.notice_id = ("
+    "SELECT CASE WHEN pg_input_is_valid(split_part(pc_e.dedup_key, ':', 3), "
+    "'uuid') THEN split_part(pc_e.dedup_key, ':', 3)::pg_catalog.uuid END "
+    "FROM spine.harm_risk_episodes pc_e "
+    "WHERE pc_e.tenant_id = p.tenant_id AND pc_e.episode_id = p.subject_id "
+    f"AND starts_with(pc_e.dedup_key, '{NOTICE}'))) END))::pg_catalog.uuid")
+
+#: Page `p` is one of those, and its clock still runs: somebody still waits.
+UNNAMED_AND_WAITING = (
+    "(p.card_id IS NULL AND EXISTS (SELECT 1 FROM spine.harm_risk_episodes uw "
+    "WHERE uw.tenant_id = p.tenant_id AND uw.episode_id = p.subject_id "
+    f"AND uw.resolved_at IS NULL AND starts_with(uw.dedup_key, '{NOTICE}')))")
+
+
+class CardHeld(Exception):
+    """Somebody holds the card this page is about, and may be raising its shield
+    in the same moment. Whoever would text about the page, or answer it, does
+    nothing now and asks again: the page stays owed and open."""
+
+
+def unnamed_card(cur, *, tenant_id: str, page_id, kind, card_id):
+    """The card of a page that `_ring` wrote without it; None for every other
+    page, which costs no question."""
+    if card_id is not None or kind != "harm_risk_notify":
+        return None
+    cur.execute("SELECT " + PAGE_CARD + " FROM spine.pages p "
+                "WHERE p.tenant_id = %s AND p.page_id = %s",
+                (tenant_id, page_id))
+    row = cur.fetchone()
+    return None if row is None else row[0]
+
+
+def hold_card(cur, *, tenant_id: str, card_id) -> None:
+    """The locks a page that names its card takes on it, in the same order, but
+    WITHOUT WAITING: a lock that never ends may have kept the card off this page,
+    and it must hold neither the worker nor a person. Raises `CardHeld`."""
+    try:
+        cur.execute("SELECT 1 FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR SHARE NOWAIT",
+                    (tenant_id, card_id))
+        cur.execute("SELECT 1 FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY report_id FOR SHARE NOWAIT",
+                    (tenant_id, card_id))
+    except psycopg.errors.LockNotAvailable as exc:
+        raise CardHeld("the card of this page is held") from exc
+
+
+def card_is_free(conn, *, tenant_id: str, page_id, kind) -> None:
+    """Asked before the wire is opened, so that a page whose card is held costs
+    the pages behind it no wire time. Raises `CardHeld`. It decides nothing else:
+    the same question is asked again, and its locks kept, where the text's row is
+    written."""
+    if kind != "harm_risk_notify":
+        return
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT card_id FROM spine.pages "
+                    "WHERE tenant_id = %s AND page_id = %s", (tenant_id, page_id))
+        for card_id, in cur.fetchall():
+            card = unnamed_card(cur, tenant_id=tenant_id, page_id=page_id,
+                                kind=kind, card_id=card_id)
+            if card is not None:
+                hold_card(cur, tenant_id=tenant_id, card_id=card)
+
 
 def _old(stamp: str, limit: str) -> str:
     return (f"NOT ({stamp} > now() - make_interval(mins => {limit}) "
@@ -85,11 +162,13 @@ _WATCH = (
 _THESE = "AND n.notice_id = ANY(%(ids)s::uuid[]) "
 _ONCE = "ON CONFLICT DO NOTHING"
 
+#: The clocks that were READ, never their keys: by now another worker may have
+#: closed one of them and opened the next under the same key.
 _CLOSE = (
     "UPDATE spine.harm_risk_episodes "
     "SET resolved_at = GREATEST(last_observed_at, now()) "
-    "WHERE tenant_id = %(t)s AND signal_kind = %(kind)s "
-    "  AND resolved_at IS NULL AND dedup_key = ANY(%(keys)s)")
+    "WHERE tenant_id = %(t)s AND episode_id = ANY(%(over)s::uuid[]) "
+    "  AND resolved_at IS NULL")
 
 #: One row per open clock. `waits`: somebody has not started. `due`: for longer
 #: than the limit, with no freeze now or within the limit (a missing or unread
@@ -175,6 +254,17 @@ def _watch_the_unwatched(conn, *, tenant_id: str) -> None:
     _LOOKED.add(tenant_id)
 
 
+def _idle(conn) -> None:
+    """The limits of `_begin` end with the transaction it is asked in. Inside one
+    that a caller has open they would bind the caller's own statements to its
+    end, so such a call is refused, as `page_delivery` and `harm_risk_paging`
+    refuse it."""
+    if conn.info.transaction_status is not psycopg.pq.TransactionStatus.IDLE:
+        raise RuntimeError(
+            "the waiting alarm needs an idle connection: inside a caller's "
+            "transaction its limits would outlast it")
+
+
 def _begin(cur, tenant_id: str) -> None:
     """A database that hangs costs this alarm its turn, never the pass: the
     limits end with the transaction, and the worker names the error."""
@@ -191,8 +281,13 @@ def _ring(conn, *, tenant_id: str, episode_id: str, card_id: str | None,
 
     The page names the card, for which `_page` locks it. Whatever stopped the
     notice may hold that lock, so when the page fails it is tried once more
-    without the card: a page that names less, rather than none."""
-    from packages.spine.paging import _ack_minutes, _page
+    without the card: a page that names less, rather than none. It is on the
+    console's list at once. Who may see, hear or answer it is asked of the card
+    all the same (`PAGE_CARD`), and no text about it leaves while the card is
+    held (`hold_card`): the lock may be the one that raises the shield."""
+    from packages.spine.paging import (
+        MANUAL_REQUIRED_CONTACT, _ack_minutes, _non_appeal_page_recipient,
+        _page)
 
     p = {"t": tenant_id, "kind": KIND, "e": episode_id, "notice": NOTICE,
          "held": HELD_MINUTES}
@@ -222,9 +317,16 @@ def _ring(conn, *, tenant_id: str, episode_id: str, card_id: str | None,
                 contact = cur.fetchone()
                 if contact is None:
                     return "unpaged"
+                to, channel = contact
+                if card is None and card_id is not None:
+                    # Unlocked, so by what is committed: what comes later is
+                    # asked again of everyone who sees, hears or answers it.
+                    to = _non_appeal_page_recipient(
+                        cur, tenant_id=tenant_id, card_id=card_id,
+                        fallback=to) or MANUAL_REQUIRED_CONTACT
                 _page(conn, tenant_id=tenant_id,
                       subject_kind="harm_risk_notify", subject_id=episode_id,
-                      card_id=card, contact_ref=contact[0], channel=contact[1],
+                      card_id=card, contact_ref=to, channel=channel,
                       ack_minutes=_ack_minutes(cur), extra=facts)
                 cur.execute(
                     "UPDATE spine.harm_risk_episodes "
@@ -264,6 +366,7 @@ def _report(paged: int, left: int, why: str) -> dict:
 def notice_not_sent(conn, *, tenant_id: str) -> dict:
     """The approved notices nobody sends, the critical ones first, then the
     oldest. The rest of them waits for the next pass, or is `held`."""
+    _idle(conn)
     p = {"t": tenant_id, "kind": KIND, "notice": NOTICE, "m": NOTICE_MINUTES,
          "held": HELD_MINUTES}
     with conn.transaction(), conn.cursor() as cur:
@@ -271,12 +374,12 @@ def notice_not_sent(conn, *, tenant_id: str) -> dict:
         cur.execute("SELECT set_config('enable_sort', 'off', true)")
         cur.execute(_NOTICES, p)
         rows = cur.fetchall()
-        over = [(key, notice) for _e, key, paged, notice, _c, waits, *_ in rows
+        over = [(e, notice) for e, _k, paged, notice, _c, waits, *_ in rows
                 if notice is None or (paged and not waits)]
         if over:
-            cur.execute(_CLOSE, {**p, "keys": [key for key, _n in over]})
+            cur.execute(_CLOSE, {**p, "over": [e for e, _n in over]})
             watch(cur, tenant_id=tenant_id,
-                  notice_ids=[n for _key, n in over if n is not None])
+                  notice_ids=[n for _e, n in over if n is not None])
     due = [(e, notice, card, free)
            for e, _k, paged, notice, card, _w, late, free in rows
            if late and not paged]
@@ -311,33 +414,45 @@ _RECORD = (
     "COALESCE((SELECT c.head_seq FROM spine.chain_state c "
     "  WHERE c.tenant_id = %(t)s), 0)")
 
-#: Its cause is gone, or the chain has taken something in since it opened.
+#: The open clocks of the record, asked BEFORE the three answers above: whatever
+#: was open by then and is over by those is over, and one that another worker
+#: opens meanwhile is not in this list, so nothing below touches it.
+_RECORD_CLOCKS = (
+    "SELECT episode_id::text, dedup_key, metrics, observation_count "
+    "FROM spine.harm_risk_episodes "
+    "WHERE tenant_id = %(t)s AND signal_kind = %(kind)s "
+    "  AND resolved_at IS NULL AND dedup_key = ANY(%(keys)s) "
+    "ORDER BY dedup_key")
+
+#: Its cause is gone, or the chain has taken something in since it opened. Not
+#: when another worker has looked since it was read, and found that it stands.
 _RECORD_OVER = (
     "UPDATE spine.harm_risk_episodes "
     "SET resolved_at = GREATEST(last_observed_at, now()) "
-    "WHERE tenant_id = %(t)s AND signal_kind = %(kind)s "
-    "  AND resolved_at IS NULL AND dedup_key = ANY(%(keys)s) "
-    "  AND (dedup_key <> ALL(%(now)s::text[]) "
-    "       OR (dedup_key = %(record)s AND metrics <> %(at)s::jsonb)) "
+    "WHERE tenant_id = %(t)s AND episode_id = %(e)s "
+    "  AND resolved_at IS NULL AND observation_count = %(seen)s "
     "RETURNING dedup_key")
 
-#: One row for each clock that has not rung, and whether it may.
+#: A clock that was read and stands: one look more, until it has rung.
+_RECORD_AGAIN = (
+    "UPDATE spine.harm_risk_episodes "
+    "SET observation_count = observation_count + 1, "
+    "    last_observed_at = GREATEST(last_observed_at, now()) "
+    "WHERE tenant_id = %(t)s AND episode_id = ANY(%(again)s::uuid[]) "
+    "  AND resolved_at IS NULL AND page_id IS NULL "
+    "RETURNING episode_id::text, "
+    "  suppression_reason IS NULL OR observation_count >= %(looks)s")
+
+#: One row for each clock that did not run, and whether it may ring.
 _RECORD_OPEN = (
     "INSERT INTO spine.harm_risk_episodes (tenant_id, signal_class, "
     "signal_kind, dedup_key, opened_at, last_observed_at, metrics, "
     "suppression_reason) "
     "SELECT %(t)s, 'notify', %(kind)s, k, now(), now(), %(at)s::jsonb, "
     "  CASE WHEN k = ANY(%(moved)s) THEN 'chain_moved' END "
-    "FROM unnest(%(now)s::text[]) k "
+    "FROM unnest(%(new)s::text[]) k "
     "ON CONFLICT (tenant_id, signal_kind, dedup_key) WHERE resolved_at IS NULL "
-    "DO UPDATE SET "
-    "  observation_count = harm_risk_episodes.observation_count + 1, "
-    "  last_observed_at = "
-    "    GREATEST(harm_risk_episodes.last_observed_at, now()) "
-    "WHERE harm_risk_episodes.page_id IS NULL "
-    "RETURNING harm_risk_episodes.episode_id::text, "
-    "  harm_risk_episodes.suppression_reason IS NULL "
-    "  OR harm_risk_episodes.observation_count >= %(looks)s")
+    "DO NOTHING RETURNING episode_id::text, suppression_reason IS NULL")
 
 
 def record_stands(conn, *, tenant_id: str) -> dict:
@@ -347,18 +462,30 @@ def record_stands(conn, *, tenant_id: str) -> dict:
     When the chain has moved since the clock opened and something old waits all
     the same, it may be slow or may stand anew. So the new clock rings only
     after `LOOKS` looks that found the chain where it was."""
+    _idle(conn)
     p = {"t": tenant_id, "kind": KIND, "keys": [RECORD, AHEAD],
-         "record": RECORD, "m": RECORD_MINUTES, "looks": LOOKS}
+         "m": RECORD_MINUTES, "looks": LOOKS}
     with conn.transaction(), conn.cursor() as cur:
         _begin(cur, tenant_id)
+        cur.execute(_RECORD_CLOCKS, p)
+        clocks = cur.fetchall()
         cur.execute(_RECORD, p)
         stands, ahead, head = cur.fetchone()
-        p["now"] = [RECORD] * stands + [AHEAD] * ahead
-        p["at"] = json.dumps({"head": head})
-        cur.execute(_RECORD_OVER, p)
-        p["moved"] = [key for key, in cur.fetchall()]
-        cur.execute(_RECORD_OPEN, p)
-        due = [episode_id for episode_id, rings in cur.fetchall() if rings]
+        now, at = [RECORD] * stands + [AHEAD] * ahead, {"head": head}
+        p["at"], p["again"], p["moved"] = json.dumps(at), [], []
+        for episode_id, key, since, seen in clocks:
+            if key in now and (key != RECORD or since == at):
+                p["again"].append(episode_id)
+                continue
+            cur.execute(_RECORD_OVER, {**p, "e": episode_id, "seen": seen})
+            p["moved"] += [closed for closed, in cur.fetchall()]
+        ran = {key for _e, key, *_ in clocks}
+        p["new"] = [key for key in now if key not in ran or key in p["moved"]]
+        found = []
+        for ask in (_RECORD_AGAIN, _RECORD_OPEN):
+            cur.execute(ask, p)
+            found += cur.fetchall()
+        due = [episode_id for episode_id, rings in found if rings]
     ends = [_ring(conn, tenant_id=tenant_id, episode_id=e, card_id=None,
                   facts={"waiting": "record"}) for e in due]
     return _report(ends.count("paged"), ends.count("unpaged"), "unpaged")

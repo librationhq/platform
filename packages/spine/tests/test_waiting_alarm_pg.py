@@ -1247,6 +1247,139 @@ class WaitingAlarm(unittest.TestCase):
             _alarm().notice_not_sent(self._worker(), tenant_id=self.t)
         self.assertEqual(self._pages(), [])
 
+    @contextlib.contextmanager
+    def _between(self, question, act):
+        """The first worker has read `question`; now another does `act` to its
+        end; then the first goes on with what it read."""
+        real, once = psycopg.Cursor.execute, [act]
+
+        def execute(cur, query, params=None, **kw):
+            answer = real(cur, query, params, **kw)
+            if query == question and once:
+                once.pop()()
+            return answer
+
+        with mock.patch.object(psycopg.Cursor, "execute", execute):
+            yield
+        self.assertEqual(once, [], "the question was never asked")
+
+    def test_a_late_worker_closes_no_clock_it_has_not_read(self):
+        """It read that everybody has started. Meanwhile another worker closed
+        that clock, a person waits anew, and her stop has rung on the next one.
+        RED if clocks are closed by their key: the same stop rings again."""
+        notice, card = self._approved(people=2)
+        self._beats()
+        self._only(notice, card)
+        self._beats(adapter=Phones())
+        other = self._worker()
+
+        def a_second_stop():
+            _alarm().notice_not_sent(other, tenant_id=self.t)
+            self._waits_again(notice, "sms", 6, people=1)
+            self.assertEqual(_alarm().notice_not_sent(
+                other, tenant_id=self.t), {"paged": 1})
+
+        with self._between(_alarm()._NOTICES, a_second_stop):
+            _alarm().notice_not_sent(self._worker(), tenant_id=self.t)
+        self._beats(3)
+        self.assertEqual(self._pages(),
+                         [("harm_risk_notify", card, notice)] * 2)
+
+    def _look(self, conn=None):
+        return _alarm().record_stands(conn or self._worker(), tenant_id=self.t)
+
+    def _file_them(self):
+        """Nothing waits any more, and nothing entered the chain."""
+        with self._unguarded("event_staging"):
+            self.admin.execute("UPDATE spine.event_staging SET folded = true "
+                               "WHERE tenant_id = %s", (self.t,))
+
+    def test_a_late_worker_closes_no_newer_clock_of_the_record(self):
+        """It read where the chain was. Meanwhile the chain moved and stopped
+        again, and that stop has rung. RED if a clock is closed by its key."""
+        self._staged(6)
+        other = self._worker()
+
+        def the_next_stop():
+            worker.fold_staging(other, tenant_id=self.t)
+            self._staged(6)
+            self.assertEqual(self._look(other), {"paged": 1})
+
+        with self._between(_alarm()._RECORD, the_next_stop):
+            self._look()
+        with self._stopped():
+            self._beats(10)
+        self.assertEqual(len(self._record_pages()), 1)
+
+    def test_a_late_worker_opens_no_clock_for_a_stop_that_is_over(self):
+        """It read that the chain stands, which has rung. Meanwhile the chain
+        took everything in, and another worker closed the clock. RED if the
+        first opens a new one: the stop that is over rings a second time."""
+        self._staged(6)
+        self.assertEqual(self._look(), {"paged": 1})
+        other = self._worker()
+
+        def it_is_over():
+            worker.fold_staging(other, tenant_id=self.t)
+            self._look(other)
+            self.assertEqual(self._open_clocks(), 0)
+
+        with self._between(_alarm()._RECORD, it_is_over):
+            self._look()
+        self.assertEqual(len(self._record_pages()), 1)
+
+    def test_a_late_worker_closes_no_clock_another_found_standing(self):
+        """A clock that has not rung, and nothing waits. Then a stop begins,
+        two looks of another worker find it, and it rings on this clock. RED if
+        the first worker closes it all the same: the stop rings again."""
+        self._staged(6)
+        self._look()
+        worker.fold_staging(self._worker(), tenant_id=self.t)
+        self._staged(6)
+        self.assertEqual(self._look(), {}, "the chain has moved: not at once")
+        self._file_them()
+        other = self._worker()
+
+        def a_stop_begins():
+            self._staged(6)
+            self.assertEqual([self._look(other) for _ in range(2)],
+                             [{}, {"paged": 1}])
+
+        with self._between(_alarm()._RECORD, a_stop_begins):
+            self._look()
+        with self._stopped():
+            self._beats(5)
+        self.assertEqual(len(self._record_pages()), 2)
+
+    def test_a_callers_open_transaction_keeps_its_own_limits(self):
+        """Both questions set limits for their own transaction. RED if they
+        stay behind in one that the caller has open; an idle connection may be
+        of either kind."""
+        notice, card = self._approved()
+        self._staged(6)
+        conn = self._worker()
+
+        def limits():
+            return [conn.execute("SHOW " + name).fetchone()[0] for name in (
+                "statement_timeout", "lock_timeout", "enable_sort")]
+
+        asks = (_alarm().notice_not_sent, _alarm().record_stands)
+        for ask in asks:
+            with self.subTest(ask.__name__), conn.transaction():
+                before = limits()
+                with self.assertRaises(RuntimeError):
+                    ask(conn, tenant_id=self.t)
+                self.assertEqual(limits(), before)
+        self.assertEqual(self._pages(), [])
+        conn.autocommit = False
+        for ask in asks:
+            ask(conn, tenant_id=self.t)
+            self.assertEqual(conn.info.transaction_status,
+                             psycopg.pq.TransactionStatus.IDLE)
+        self.assertCountEqual(self._pages(), [
+            ("harm_risk_notify", card, notice),
+            ("harm_risk_notify", None, "record")])
+
     def test_a_worker_told_to_stop_asks_no_further_question(self):
         self._approved()
         self._staged(6)
@@ -1440,13 +1573,13 @@ class WaitingAlarm(unittest.TestCase):
                 self.assertLessEqual(abs(a - b), 9 * 3,
                                      f"{was} to {now}: {sql}")
 
-    def _history(self, n):
+    def _history(self, n, card=None):
         """`n` finished notices, each with its clock, its rows, its event, a
         report and the page it rang, answered; they rang one a minute, the last
         an hour ago. (With no pages of its own it would be measured on the few
         that other tests left: so small a table is read whole or by its key, as
-        its size falls.)"""
-        card = self.admin.execute(
+        its size falls.) They hang on `card`, or on some card with a notice."""
+        card = card or self.admin.execute(
             "SELECT card_id FROM spine.notices WHERE tenant_id = %s LIMIT 1",
             (self.t,)).fetchone()[0]
         with self._unguarded("approvals", "notices", "delivery_projections",

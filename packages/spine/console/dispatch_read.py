@@ -74,11 +74,12 @@ from packages.spine.record_requests import (
     live_counted_page_counts,
 )
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.waiting_alarm import PAGE_CARD
 
 def _page_card_ids_sql() -> str:
     em = _emergency_card_uuid_sql("ap_imp")
     return (
-        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "SELECT " + PAGE_CARD + " AS cid "
         "UNION "
         "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
         "WHERE ap_imp.tenant_id = %(t)s "
@@ -350,9 +351,9 @@ def open_dispatch(
     seat-scoped read like `read_escalations`, and its empty answer is a
     truthful calm, not a missing record. When `reader_seat` is provided,
     rows riding on elevated cards blocked under Floor-2 W6-3
-    (`paging._cards_implicate_seat_sql`, covering direct `p.card_id`,
-    `APPEAL_KIND` `ap.card_id`, and `#1063` born emergency cards) are
-    withheld. `reader_seat=None` exists solely for legacy zero-DB callers;
+    (`paging._cards_implicate_seat_sql`, covering the page's own card
+    `PAGE_CARD`, `APPEAL_KIND` `ap.card_id`, and `#1063` born emergency
+    cards) are withheld. `reader_seat=None` exists solely for legacy zero-DB callers;
     every HTTP/route caller MUST pass `operator.handle`.
     """
     with conn.cursor() as cur:

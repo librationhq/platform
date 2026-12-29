@@ -7,11 +7,13 @@ minute. Fictional data only.
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import itertools
 import os
 import pathlib
 import sys
+import threading
 import time
 import types
 import unittest
@@ -224,6 +226,147 @@ class TheRound(_Round):
         self.assertEqual(out["late_first_pass"], 38.0)
         self._beat(t, wire)
         self.assertEqual(wire.pages()[2:], [*pages, alarm[2]])
+
+
+class ThePlaces(_Round):
+    """The five places of the held pages are for texts, not for tries that came to nothing."""
+    _emergency, _wait_out = TheOrder._emergency, TheOrder._wait_out
+    _lease_over = held.OtherPagesThatCouldNotLeave._lease_over
+
+    @contextlib.contextmanager
+    def _no_second_try(self, pages):
+        """The database refuses the row of a second try about one of these."""
+        name = "late_" + uuid.uuid4().hex[:8]
+        listed = ",".join(f"'{uuid.UUID(page)}'" for page in pages)
+        self.owner.execute(
+            f"CREATE FUNCTION spine.{name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            f"IF NEW.try_no = 2 AND NEW.page_id IN ({listed}) THEN RAISE EXCEPTION 'refused by the test'; END IF; "
+            "RETURN NEW; END $$")
+        self.owner.execute(f"CREATE TRIGGER {name} BEFORE INSERT ON spine.page_delivery_attempts "
+                           f"FOR EACH ROW EXECUTE FUNCTION spine.{name}()")
+        try:
+            yield
+        finally:
+            self.owner.execute(f"DROP FUNCTION spine.{name}() CASCADE")
+
+    def test_second_tries_that_fail_take_no_place(self):
+        """Six emergencies whose second text fails in every pass, by the wire or by the database, with one emergency
+        before them, one behind them and another page after all. RED if a page's first try passes for its second: the
+        failing ones take all five places, pass after pass, and nobody hears of those behind them."""
+        campuses = {}
+        for way in ("the wire", "the database"):
+            t = self._new_campus()
+            campuses[way] = t, [self._emergency(t) for _ in range(LATE + 3)]
+        self._wait_out([page for _t, pages in campuses.values() for page in pages])
+        for way, (t, emergencies) in campuses.items():
+            with self.subTest(way):
+                front, *failing, behind = emergencies
+                other = self._page_about(t)
+                self._list(t, [*emergencies, other])
+                self._freeze(t, False)
+                with mock.patch.object(page_delivery, "LATE_TEXTS", 99), self.assertRaises(RuntimeError):
+                    self._pass(t, Wire(fault=[front, behind, other], lost=True))
+                self.assertEqual({len(self._tries(t, page)) for page in failing}, {1})
+                by_wire = way == "the wire"
+                wire = Wire(fault=failing if by_wire else ())
+                with contextlib.nullcontext() if by_wire else self._no_second_try(failing):
+                    for _ in range(3):
+                        with self.assertRaises(RuntimeError if by_wire else psycopg.errors.RaiseException):
+                            self._pass(t, wire)
+                        self.assertEqual(wire.pages(), [front, behind, other])
+                # The fault is gone. A second text that leaves does take a place.
+                self.assertEqual([self._pass(t, Wire()) for _ in range(3)], [failing[:LATE], failing[LATE:], []])
+
+    def test_a_text_whose_end_another_worker_writes_has_its_place(self):
+        """The answer takes so long that the try's time runs out, and another worker writes its end. RED if only an
+        end this worker wrote is counted: more than five texts leave in one pass."""
+        t, pages, _alarm = self._owed(LATE + 2, 0)
+
+        def the_other_worker():
+            self._lease_over(t)
+            page_delivery.deliver_due(self._app_conn(t), tenant_id=t, wire=Wire(down=True))
+        wire = Wire()
+        open_send = wire.open_send
+
+        def slow(**call):
+            opened = open_send(**call)
+            send = opened.send
+
+            def and_then():
+                answer = send()
+                the_other_worker()
+                return answer
+            opened.send = and_then
+            return opened
+        wire.open_send = slow
+        texted = self._pass(t, wire)
+        self.assertEqual({state for page in texted for _s, _n, state, _w in self._tries(t, page)}, {"unknown"})
+        self.assertEqual(len(texted), LATE)
+
+
+class TheClock(_Round):
+    """Whether a page was texted before its time ran out is told by two stamps of two transactions."""
+
+    def _overtaken(self, first, second):
+        """`first` runs on its own thread and connection, and stops when its transaction has begun and it is about to
+        take the page's lock; `second` runs to its end; then `first` goes on."""
+        real, began, go_on, mine, errors = page_delivery._lock_page, threading.Event(), threading.Event(), [], []
+
+        def lock_page(*args):
+            if threading.get_ident() in mine and not began.is_set():
+                began.set()
+                go_on.wait(60)
+            return real(*args)
+
+        def run():
+            mine.append(threading.get_ident())
+            try:
+                first()
+            except BaseException as exc:  # noqa: BLE001 - told below
+                errors.append(exc)
+        thread = threading.Thread(target=run)
+        with mock.patch.object(page_delivery, "_lock_page", lock_page):
+            thread.start()
+            try:
+                self.assertTrue(began.wait(60), errors)
+                second()
+            finally:
+                go_on.set()
+                thread.join(60)
+        self.assertEqual((errors, thread.is_alive()), ([], False))
+
+    def _stale(self):
+        t = self._new_campus()
+        page = self._page_about(t)
+        self.assertEqual(paging.sweep_stale_pages(self._app_conn(t), tenant_id=t), 1)
+        return t, page, self._app_conn(t), self._app_conn(t)
+
+    def _texted_in_time(self, page):
+        return self.owner.execute("SELECT a.created_at < d.escalated_at FROM spine.page_delivery_attempts a "
+                                  "JOIN spine.page_deliveries d ON d.page_id = a.page_id WHERE a.page_id = %s",
+                                  (page,)).fetchone()[0]
+
+    def test_a_text_before_the_escalation_is_not_late(self):
+        """The escalation's transaction began first and wrote last. RED if its stamp is its beginning: the page that
+        was texted in time counts as one nobody was told of, and is texted again after its time."""
+        t, page, one, two = self._stale()
+        wire = Wire(lost=True)
+        self._overtaken(lambda: page_delivery.escalate_due(one, tenant_id=t),
+                        lambda: page_delivery.deliver_due(two, tenant_id=t, wire=wire))
+        self.assertEqual((wire.pages(), self._asked_for_by_hand(t)), ([page], [page]))
+        self.assertTrue(self._texted_in_time(page))
+        self.assertEqual([self._pass(t, Wire()) for _ in range(2)], [[], []])
+
+    def test_a_text_after_the_escalation_is_late(self):
+        """The text's transaction began first and wrote last. RED if its stamp is its beginning: the late page's text
+        that got no answer counts as one sent in time, and its second never leaves."""
+        t, page, one, two = self._stale()
+        wire = Wire(lost=True)
+        self._overtaken(lambda: page_delivery.deliver_due(one, tenant_id=t, wire=wire),
+                        lambda: page_delivery.escalate_due(two, tenant_id=t))
+        self.assertEqual((wire.pages(), self._asked_for_by_hand(t)), ([page], [page]))
+        self.assertFalse(self._texted_in_time(page))
+        self.assertEqual([self._pass(t, Wire()) for _ in range(2)], [[page], []])
 
 
 class ThePause(_Round):
