@@ -1,10 +1,10 @@
 """Pure-Python unit tests for the clean-slate O(N) evals.tranche.u7_receipt."""
 import json
 import random
-import time
 import unittest
 
 from evals.tranche import u7_receipt
+from packages.spine.tests.stall_clock import marks, seconds_since
 
 CHANNELS = frozenset({
     "campus_email", "coordinator_relay", "member_sms", "member_web",
@@ -305,11 +305,11 @@ class LinearScalingAndR25ToR32DoS(unittest.TestCase):
         for name, builder in shapes:
             for n in (100, 400, 1200, 2000):
                 payload = builder(n)
-                t0 = time.perf_counter()
+                t0 = marks()
                 receipt = u7_receipt._Receipt(CHANNELS)
                 receipt.text(payload)
                 obs = receipt.result("partial" if receipt.partial else "complete")
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                elapsed_ms = seconds_since(t0) * 1000.0
                 with self.subTest(shape=name, n=n):
                     self.assertEqual(obs, NO_CLAIM)
                     self.assertLess(elapsed_ms, 50.0, f"{name} N={n} took {elapsed_ms:.2f}ms")

@@ -349,8 +349,13 @@ class BlindWait(_Keeper):
         self._stage_free_act(act, mine2["card_id"], OPS)
         aid2 = self._contest(mine2)["appeal_id"]
         page, before = self._her_page(mine2["receipt"]), self._written()
-        self._refused_card_busy(self._answer(OPS, aid2))
-        self._refused_card_busy(self._take(OKAFOR, aid2))
+        # `act` holds the fence until after both calls, so the refusal is owed
+        # at any bound: a short one here, never the shipped five seconds.
+        from packages.spine import appeal
+        with mock.patch.object(appeal, "SETTLE_SECONDS", 0.1):
+            answered, taken = self._answer(OPS, aid2), self._take(OKAFOR, aid2)
+        self._refused_card_busy(answered)
+        self._refused_card_busy(taken)
         self.assertEqual(self._written(), before, "a busy refusal wrote")
         self.assertEqual(self._her_page(mine2["receipt"]), page)
         act.commit()

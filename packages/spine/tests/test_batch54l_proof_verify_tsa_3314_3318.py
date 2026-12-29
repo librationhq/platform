@@ -56,6 +56,7 @@ from packages.spine.tests.local_tsa import (  # noqa: E402
     WIDE,
     _generate_local_tsa,
 )
+from packages.spine.tests.stall_clock import marks, seconds_since  # noqa: E402
 from verifier import verify_libration_export as standalone  # noqa: E402
 
 # Fictional UUIDs reserved for Batch 54L tests.
@@ -626,9 +627,9 @@ class TestIssue3314SubclassSmuggling(_Batch54LBase):
         cyc["self"] = cyc
         b_cyc = self._honest_bundle()
         b_cyc["events"][0]["payload"] = cyc
-        t0 = time.monotonic()
+        t0 = marks()
         r_cyc = verify_export(b_cyc, trusted_ca_pem=self.ca_pem)
-        self.assertLess(time.monotonic() - t0, 0.5)
+        self.assertLess(seconds_since(t0), 0.5)
         self.assertFalse(r_cyc.ok)
         self.assertEqual(r_cyc.failed_layer, "unusable")
         self.assertEqual(r_cyc.detail, _TOO_DEEP)
@@ -639,9 +640,9 @@ class TestIssue3314SubclassSmuggling(_Batch54LBase):
             bad_dag = [bad_dag, bad_dag]
         b_dag = self._honest_bundle()
         b_dag["events"][0]["payload"] = bad_dag
-        t1 = time.monotonic()
+        t1 = marks()
         r_dag = verify_export(b_dag, trusted_ca_pem=self.ca_pem)
-        self.assertLess(time.monotonic() - t1, 0.5)
+        self.assertLess(seconds_since(t1), 0.5)
         self.assertFalse(r_dag.ok)
         self.assertEqual(r_dag.failed_layer, "unusable")
 
@@ -654,9 +655,9 @@ class TestIssue3314SubclassSmuggling(_Batch54LBase):
             deep_arm = [deep_arm]
         b_mixed = self._honest_bundle()
         b_mixed["events"][0]["payload"] = {"shallow": [shared_sub], "deep": deep_arm}
-        t2 = time.monotonic()
+        t2 = marks()
         r_mixed = verify_export(b_mixed, trusted_ca_pem=self.ca_pem)
-        self.assertLess(time.monotonic() - t2, 0.5)
+        self.assertLess(seconds_since(t2), 0.5)
         self.assertFalse(r_mixed.ok)
         self.assertEqual(r_mixed.failed_layer, "unusable")
         self.assertEqual(r_mixed.detail, _TOO_DEEP)
@@ -1129,9 +1130,9 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
 
         bundle = self._honest_bundle()
         bundle["events"][0]["payload"] = dag
-        t0 = time.monotonic()
+        t0 = marks()
         res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
-        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        elapsed_ms = seconds_since(t0) * 1000.0
         self.assertFalse(res.ok, res)
         self.assertEqual(res.failed_layer, "unusable", res)
         self.assertLess(elapsed_ms, 50.0, f"40-level diamond DAG took {elapsed_ms:.1f}ms")
@@ -1142,22 +1143,22 @@ class TestBatch54LAttackerFindings(_Batch54LBase):
             dict_dag = {"a": dict_dag, "b": dict_dag}
         b_dict_dag = self._honest_bundle()
         b_dict_dag["events"][0]["payload"] = dict_dag
-        t1 = time.monotonic()
+        t1 = marks()
         res2 = verify_export(b_dict_dag, trusted_ca_pem=self.ca_pem)
         self.assertFalse(res2.ok, res2)
         self.assertEqual(res2.failed_layer, "unusable", res2)
-        self.assertLess((time.monotonic() - t1) * 1000.0, 50.0)
+        self.assertLess(seconds_since(t1) * 1000.0, 50.0)
 
         tup_dag: object = "clean"
         for _ in range(40):
             tup_dag = (tup_dag, tup_dag)
         b_tup_dag = self._honest_bundle()
         b_tup_dag["events"][0]["payload"] = {"t": tup_dag}
-        t2 = time.monotonic()
+        t2 = marks()
         res3 = verify_export(b_tup_dag, trusted_ca_pem=self.ca_pem)
         self.assertFalse(res3.ok, res3)
         self.assertEqual(res3.failed_layer, "unusable", res3)
-        self.assertLess((time.monotonic() - t2) * 1000.0, 50.0)
+        self.assertLess(seconds_since(t2) * 1000.0, 50.0)
 
     def test_finding_3_huge_int_over_4300_digits_returns_unusable_never_raises(self):
         """[P1] >4300-digit exact int (10**5000) in any field must return unusable, never raise."""

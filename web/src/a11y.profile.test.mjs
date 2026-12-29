@@ -1761,3 +1761,48 @@ createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', chunk => {
     })
   })
 })
+
+// A killed browser whose pipe outlasts it. The holder of the pipe is there before the browser answers anything, outside its
+// process group, so that the driver cannot kill it, and counts from the browser's end: no slow start and no slow end of
+// either decides. The driver's short waits are over three seconds after its Browser.close.
+async function latePipeCase(t, holdMs) {
+  const owned = await fs.mkdtemp(join(tmpdir(), 'libration-late-pipe-test-'))
+  const command = join(owned, 'late')
+  await fs.writeFile(command, fixture.replace('let width\n', `let width
+appendFileSync(__filename + '.profile', require('node:path').dirname(
+  process.argv.find(arg => arg.startsWith('--user-data-dir=')).slice(16)))
+const held = 'const look = setInterval(() => { if (process.ppid === ' + process.pid +
+  ') return; clearInterval(look); setTimeout(() => {}, ${holdMs}) }, 20)'
+const holder = require('node:child_process').spawn(process.execPath, ['-e', held], { detached: true, stdio: ['ignore', 'ignore', 2] })
+appendFileSync(__filename + '.holder', String(holder.pid))
+holder.unref()
+`), { mode: 0o700 })
+  const error = await runChromium(command, '<title>Fictional page</title>', 320).then(() => undefined, caught => caught)
+  const profile = await fs.readFile(command + '.profile', 'utf8')
+  const holder = Number(await fs.readFile(command + '.holder', 'utf8'))
+  t.after(() => {
+    try { process.kill(holder, 'SIGKILL') } catch (caught) { if (caught.code !== 'ESRCH') throw caught }
+    return Promise.all([profile, owned].map(path => fs.rm(path, { force: true, recursive: true })))
+  })
+  return { error, profile }
+}
+
+test('a killed browser whose pipe closes two seconds late has closed', async t => {
+  const { error, profile } = await latePipeCase(t, 4000)
+  assert.ifError(error)
+  await assert.rejects(fs.stat(profile), { code: 'ENOENT' })
+})
+
+test('a killed browser whose pipe does not close is an error, keeps its profile and ends the long wait for later ones', async t => {
+  const timers = (await import('node:timers/promises')).default
+  const delay = timers.setTimeout
+  let long = 0
+  t.mock.method(timers, 'setTimeout', (ms, ...rest) => delay(ms === 25000 ? ++long : ms, ...rest))
+  syncBuiltinESMExports()
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports() })
+  const { error, profile } = await latePipeCase(t, 30000) // far longer than this process may be held up before it looks
+  assert.equal(error?.message, 'Chromium did not close before the shutdown deadline. Its profile was retained.')
+  await fs.stat(profile)
+  await latePipeCase(t, 30000)
+  assert.equal(long, 1)
+})

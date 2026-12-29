@@ -49,7 +49,6 @@ import pathlib
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -72,6 +71,7 @@ from packages.spine.tests.local_tsa import (  # noqa: E402
     WIDE,
     _generate_local_tsa,
 )
+from packages.spine.tests.stall_clock import marks, seconds_since  # noqa: E402
 from verifier import verify_libration_export as standalone  # noqa: E402
 
 # Fictional UUIDs reserved for Wave Verifier 56X tests.
@@ -539,17 +539,17 @@ class TestIssue3704MaterializeExact(_Wave56XBase):
             ("single_oversized_str", {"p": huge_scalar}),
         ):
             with self.subTest(bomb=label):
-                t0 = time.monotonic()
+                t0 = marks()
                 m_in, e_in = in_tree._materialize_exact(bomb)
-                dt_in = (time.monotonic() - t0) * 1000.0
+                dt_in = seconds_since(t0) * 1000.0
                 self.assertIsNone(m_in, f"in-tree admitted {label}")
                 self.assertIsNotNone(e_in)
                 self.assertIn("bytes", e_in)
                 self.assertLess(dt_in, 100.0, f"in-tree took {dt_in:.1f}ms on {label}")
 
-                t1 = time.monotonic()
+                t1 = marks()
                 m_st, e_st = standalone._materialize_exact(bomb)
-                dt_st = (time.monotonic() - t1) * 1000.0
+                dt_st = seconds_since(t1) * 1000.0
                 self.assertIsNone(m_st, f"standalone admitted {label}")
                 self.assertIsNotNone(e_st)
                 self.assertIn("bytes", e_st)
@@ -563,9 +563,9 @@ class TestIssue3704MaterializeExact(_Wave56XBase):
         # End-to-end verify_export() rejects depth-18 13.1 GB bomb as unusable
         b_bomb = self._honest_bundle()
         b_bomb["events"][0]["payload"] = {"dag": dag18}
-        t2 = time.monotonic()
+        t2 = marks()
         res = in_tree.verify_export(b_bomb, trusted_ca_pem=self.ca_pem)
-        dt_e2e = (time.monotonic() - t2) * 1000.0
+        dt_e2e = seconds_since(t2) * 1000.0
         self.assertFalse(res.ok, res)
         self.assertEqual(res.failed_layer, "unusable", res)
         self.assertIn("bytes", res.detail, res)
@@ -992,9 +992,9 @@ class TestWave56XBoundaryKillers(_Wave56XBase):
         ):
             for mod_name, mod in (("in_tree", in_tree), ("standalone", standalone)):
                 with self.subTest(bomb=label, mod=mod_name):
-                    t0 = time.monotonic()
+                    t0 = marks()
                     mat, err = mod._materialize_exact(bomb, allow_bytes=allow_b)
-                    dt_ms = (time.monotonic() - t0) * 1000.0
+                    dt_ms = seconds_since(t0) * 1000.0
                     self.assertIsNone(mat)
                     self.assertIsNotNone(err)
                     self.assertIn("bytes", err)
@@ -1054,11 +1054,11 @@ class TestWave56XBoundaryKillers(_Wave56XBase):
 
         for mod_name, mod in (("in_tree", in_tree), ("standalone", standalone)):
             with self.subTest(mod=mod_name):
-                t0 = time.monotonic()
+                t0 = marks()
                 mt, et = mod._materialize_exact(tup_dag)
                 self.assertIsNone(mt)
                 self.assertIn("bytes", et)
-                self.assertLess((time.monotonic() - t0) * 1000.0, 100.0)
+                self.assertLess(seconds_since(t0) * 1000.0, 100.0)
 
                 ml_ok, el_ok = mod._materialize_exact(list_at_cap)
                 self.assertIsNotNone(ml_ok)

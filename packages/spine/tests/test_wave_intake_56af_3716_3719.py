@@ -34,7 +34,6 @@ import contextlib
 import json
 import pathlib
 import sys
-import time
 import unittest
 import uuid
 from datetime import datetime, timezone
@@ -46,6 +45,7 @@ import psycopg  # noqa: E402
 from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.intake import damper, intake, tripwire, worker  # noqa: E402
+from packages.spine.tests.stall_clock import marks, seconds_since  # noqa: E402
 
 TENANT_A = "00000000-0000-4000-8000-00000000aa01"
 TENANT_B = "00000000-0000-4000-8000-00000000bb02"
@@ -916,10 +916,10 @@ class Wave56AFIssue3719JsonBudgetTest(unittest.TestCase):
                 self.assertIn("maximum serialized payload size", str(ctx.exception))
 
         # Huge non-BMP string (would serialize to 12 MiB) aborts rapidly in O(budget).
-        t0 = time.perf_counter()
+        t0 = marks()
         with self.assertRaises(ValueError):
             intake._materialize_provenance({"source": "member_web", "chain": "\U0001f525" * 1_000_000})
-        elapsed = time.perf_counter() - t0
+        elapsed = seconds_since(t0)
         self.assertLess(elapsed, 0.25)
 
         # Lawful non-BMP payload safely under 1 MiB serialized length succeeds.

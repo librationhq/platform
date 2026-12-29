@@ -45,7 +45,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -74,6 +73,7 @@ from packages.spine.tests.local_tsa import (  # noqa: E402
     WIDE,
     _generate_local_tsa,
 )
+from packages.spine.tests.stall_clock import marks, seconds_since  # noqa: E402
 from verifier import verify_libration_export as standalone  # noqa: E402
 
 VERIFIER_CLI = str(ROOT / "verifier" / "verify_libration_export.py")
@@ -843,10 +843,10 @@ class TestIssue3410StandaloneVerifierParity(_Batch55ABase):
         dag: object = {"leaf": "clean"}
         for _ in range(40):
             dag = [dag, dag]
-        t0 = time.monotonic()
+        t0 = marks()
         with self.assertRaises(ValueError):
             standalone.canonical({"dag": dag})
-        self.assertLess((time.monotonic() - t0) * 1000.0, 50.0)
+        self.assertLess(seconds_since(t0) * 1000.0, 50.0)
 
         # 5. JSON file carrying NaN / Infinity rejected as UNUSABLE in verify_export()
         bundle, _ = self._honest_bundle_path()

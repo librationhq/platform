@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import time
 import unittest
 from unittest import mock
 
@@ -27,6 +26,7 @@ from packages.spine.route.apply import (
     commit_action,
 )
 from packages.spine.statespec.model import Base, CardState
+from packages.spine.tests.stall_clock import marks, seconds_since
 from verifier import verify_libration_export as cli_verifier
 
 
@@ -325,10 +325,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         for kind in ("list", "dict", "tuple", "mixed"):
             payload = _binary_dag(18, kind)
             with self.subTest(k=18, kind=kind):
-                t0 = time.perf_counter()
+                t0 = marks()
                 with self.assertRaises(ValueError):
                     _prepare_staged_payload("route.resolved", payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = seconds_since(t0)
                 self.assertLess(
                     elapsed,
                     _DAG_REJECT_MAX_SECONDS,
@@ -340,10 +340,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         for kind in ("list", "dict", "tuple", "mixed"):
             payload = _binary_dag(28, kind)
             with self.subTest(k=28, kind=kind):
-                t0 = time.perf_counter()
+                t0 = marks()
                 with self.assertRaises(ValueError):
                     _prepare_staged_payload("route.resolved", payload)
-                elapsed = time.perf_counter() - t0
+                elapsed = seconds_since(t0)
                 self.assertLess(
                     elapsed,
                     _DAG_REJECT_MAX_SECONDS,
@@ -358,10 +358,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         lvl4 = [lvl3] * 100
         payload = {"dag": lvl4, "_actor": dict(ACTOR)}
 
-        t0 = time.perf_counter()
+        t0 = marks()
         with self.assertRaises(ValueError):
             _prepare_staged_payload("route.resolved", payload)
-        elapsed = time.perf_counter() - t0
+        elapsed = seconds_since(t0)
         self.assertLess(elapsed, _DAG_REJECT_MAX_SECONDS)
         self._assert_commit_rejected_before_write(payload)
 
@@ -391,10 +391,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         big = "a" * 200_000
         payload = {"items": [big] * 200, "_actor": dict(ACTOR)}
 
-        t0 = time.perf_counter()
+        t0 = marks()
         with self.assertRaises(ValueError):
             _prepare_staged_payload("route.resolved", payload)
-        elapsed = time.perf_counter() - t0
+        elapsed = seconds_since(t0)
         self.assertLess(elapsed, _DAG_REJECT_MAX_SECONDS)
         self._assert_commit_rejected_before_write(payload)
 
@@ -437,10 +437,10 @@ class Issue2703DagAndResourceBudgetTest(unittest.TestCase):
         # Under 4300 digits individually, but repeated to exceed byte budget.
         big_int = 10**4000
         amplified_ints = {"nums": [big_int] * 300, "_actor": dict(ACTOR)}
-        t0 = time.perf_counter()
+        t0 = marks()
         with self.assertRaises(ValueError):
             _prepare_staged_payload("route.resolved", amplified_ints)
-        self.assertLess(time.perf_counter() - t0, _DAG_REJECT_MAX_SECONDS)
+        self.assertLess(seconds_since(t0), _DAG_REJECT_MAX_SECONDS)
         self._assert_commit_rejected_before_write(amplified_ints)
 
     def test_small_lawful_shared_dag_and_sibling_invariants_preserved(self):
