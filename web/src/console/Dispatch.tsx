@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createContext, useContext } from 'react'
 
+import { isSpaceKey } from './holdToSign'
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
@@ -2127,7 +2128,7 @@ function HoldToSign(
           }
         }}
         onKeyUp={(ev) => {
-          if (ev.key === ' ') {
+          if (isSpaceKey(ev)) {
             ev.preventDefault()
             if (timer.current !== null && !pointerHold.current) {
               abortHold(false, true, false)

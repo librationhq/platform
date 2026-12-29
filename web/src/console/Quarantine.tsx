@@ -210,7 +210,7 @@ function isEnterKey(ev: { key: string; code?: string }): boolean {
 }
 
 function isSpaceKey(ev: { key: string; code?: string }): boolean {
-  return ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
+  return ev.key === ' ' || ev.key === '\u00a0' || ev.code === 'Space' || ev.key === 'Spacebar'
 }
 
 function isSyntheticDefaultPointer(ev: PointerLike): boolean {
