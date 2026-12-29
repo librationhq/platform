@@ -47,6 +47,7 @@ test is measuring the role, not a policy that would bind anyone.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 import uuid
 
 import psycopg
@@ -62,6 +63,11 @@ _INT8_MAX = 2**63 - 1
 _PG_MAX_TZ_OFFSET = timedelta(hours=15, minutes=59)
 _PgTransactionStatus = psycopg.pq.TransactionStatus
 _TX_IDLE = _PgTransactionStatus.IDLE
+
+#: How long one statement may run when the console asks for the NEXT cards. An
+#: operator waits for the answer, and her button asks nothing else until then.
+#: PROVISIONAL: its row is in `exchange/PROVISIONAL_SETTINGS.md`.
+NEXT_PAGE_STATEMENT_TIMEOUT = "5s"
 
 #: The read transaction's role. NOLOGIN — it is assumed, never connected
 #: as, so there is no second credential to manage or leak.
@@ -176,6 +182,24 @@ def _validate_after_cursor(after) -> tuple[int, datetime, str]:
         ) from None
     return (intake_rank, normalized_created_at, canonical_card_id)
 
+
+class QueueCursor(NamedTuple):
+    """The last card of a page, by the three values the queue is ordered by."""
+
+    intake_rank: int
+    card_created_at: datetime
+    card_id: str
+
+
+def next_page_cursor(intake_rank, card_created_at, card_id) -> QueueCursor | None:
+    """The place to go on from, or None when nothing is named (the first
+    page). Raises ValueError for a place that is incomplete or impossible."""
+    after = QueueCursor(intake_rank, card_created_at, card_id)
+    if after == (None, None, None):
+        return None
+    return QueueCursor(*_validate_after_cursor(after))
+
+
 #: The terminal filter MOVED INTO THE VIEW at 0024, and the move is
 #: worth 11x on an aged tenant (337 ms → 30 ms at 20 000 cards, 90%
 #: terminal). `console.queue` is non-flattenable — `DISTINCT ON` plus
@@ -212,6 +236,16 @@ WHERE (%s::int IS NULL)
      > (%s::int, %s::timestamptz, %s::uuid)
 ORDER BY intake_rank, card_created_at, card_id
 LIMIT %s
+"""
+
+#: What a page after a cursor cannot say of itself: which open cards stand up
+#: to its place, and whether ANY open card is raw.
+_AHEAD_SQL = """
+SELECT coalesce(array_agg(card_id::text) FILTER (
+           WHERE (intake_rank, card_created_at, card_id)
+              <= (%s::int, %s::timestamptz, %s::uuid)), '{}'),
+       bool_or(assist_state = 'raw_degraded')
+FROM console.queue
 """
 
 
@@ -347,23 +381,19 @@ class QueuePage(BaseModel):
     #: than left to be inferred, because "200 of 2000" and "200 of 1800"
     #: mean different things to whoever is counting down.
     total: int
+    #: On a later page, the ids of the open cards up to its place, in the same
+    #: snapshot: one the operator does not have came or rose there since she
+    #: read. With `total` they are the whole queue. None on the first page.
+    ahead: list[str] | None = None
     #: Submissions the damper queued that are not cards yet.
     backlog: Backlog
     #: §5.8's named banner when ANY matching card is `raw_degraded` —
     #: not merely the ones on this page, and not for `declined` or
     #: `not_run`.
     #:
-    #: **SAME SCOPE AS `total`, AND THE EARLIER WORDING OVERSTATED IT.**
-    #: This said "the WHOLE work queue". `bool_or(...) OVER ()` is
-    #: evaluated AFTER the keyset `WHERE`, so its frame is "from this
-    #: cursor onward" — exactly what `total` above states honestly, and
-    #: the two docstrings sat adjacent claiming different scopes with
-    #: only one of them true. On the first page (no cursor) they agree
-    #: and the claim held; a door measured the divergence by reading a
-    #: page whose cursor was PAST the degraded card and getting no
-    #: banner. Unreachable from the API today, which exposes neither
-    #: `limit` nor `after` — so this is written down for whoever adds
-    #: pagination, who would otherwise inherit it. §5.8's row is "Model API slow/down → U-steps time
+    #: On a later page too it speaks of the WHOLE queue (`_AHEAD_SQL`):
+    #: `any_degraded` is evaluated after the keyset `WHERE` and sees only what
+    #: is from the cursor onward. §5.8's row is "Model API slow/down → U-steps time
     #: out": a model that DECLINED is working correctly, and a model
     #: never ASKED is not degraded. Both facts live on the card's own
     #: `assist_state`; collapsing them into the banner would put the
@@ -380,7 +410,7 @@ class QueuePage(BaseModel):
 
 
 def read_queue(conn, *, tenant_id: str, limit: int = 200,
-               after: "QueueRow | None" = None) -> QueuePage:
+               after: "QueueRow | QueueCursor | None" = None) -> QueuePage:
     """The operator's queue for one tenant, read under reduced privilege.
 
     **THE CONNECTION MUST BE IDLE, and that is a correctness rule, not a
@@ -476,6 +506,10 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             cur.execute(_SQL, (key[0], *key, limit))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+            ahead, degraded = None, bool(rows and rows[0]["any_degraded"])
+            if after is not None:
+                cur.execute(_AHEAD_SQL, key)
+                ahead, degraded = cur.fetchone()
             # Same transaction, same reduced role, same tenant context —
             # so the backlog an operator is shown is the backlog that
             # existed when the queue they are looking at was read.
@@ -489,9 +523,8 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                           "report_id": str(r["report_id"])})
               for r in ({k: v for k, v in row.items()
                          if k != "any_degraded"} for row in rows)],
-        total=total, backlog=Backlog(**b),
-        assist_banner=(ASSIST_DEGRADED_BANNER
-                       if rows and rows[0]["any_degraded"] else None))
+        total=total, ahead=ahead, backlog=Backlog(**b),
+        assist_banner=ASSIST_DEGRADED_BANNER if degraded else None)
 
 
 class EvidenceRow(BaseModel):

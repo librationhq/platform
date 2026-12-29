@@ -54,7 +54,8 @@ from packages.spine import consent_commands
 from packages.spine.api import (
     body_limit, json_strict, receipt_door, session, webhook_auth)
 from packages.spine.console.queue import (
-    EvidenceRow, QueuePage, read_evidence, read_queue)
+    NEXT_PAGE_STATEMENT_TIMEOUT, EvidenceRow, QueuePage, next_page_cursor,
+    read_evidence, read_queue)
 from packages.spine.intake import carrier_idempotency
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
@@ -1646,15 +1647,35 @@ def _require_non_shield_console_operator(
     return seat
 
 
+def _next_cards(conn, tenant_id: str, after) -> QueuePage:
+    """The page after a card. The time limit holds for the rest of this
+    connection, which serves one request: the read and its access record."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('statement_timeout', %s, false)",
+                    (NEXT_PAGE_STATEMENT_TIMEOUT,))
+    try:
+        return read_queue(conn, tenant_id=tenant_id, after=after)
+    except psycopg.errors.QueryCanceled:
+        raise HTTPException(
+            status_code=503, detail="the queue took too long to read") from None
+
+
 @app.get(
     "/api/console/queue",
     response_model=QueuePage,
     dependencies=[Depends(_require_non_shield_console_operator)],
 )
 def console_queue(
+    after_rank: int | None = None,
+    after_created_at: datetime | None = None,
+    after_card_id: uuid.UUID | None = None,
     operator: session.WitnessedOperator = Depends(session.require_operator),
 ) -> QueuePage:
     """The operator's queue — this system's FIRST read path.
+
+    The three `after_*` values are the last card of the page the caller has
+    (`intake_rank`, `card_created_at`, `card_id`) and ask for the cards that
+    follow it. Each page served is one sealed access record of its own.
 
     **BEHIND `require_operator`** since ruling 213 (2026-10-01, landed
     2026-11-24, #534): it serves a member's own words (`content_text`), and
@@ -1680,12 +1701,18 @@ def console_queue(
     header carries the measurement.
     """
     tenant_id, seat = _verified_console_operator(operator)
+    try:
+        after = next_page_cursor(after_rank, after_created_at, after_card_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=422, detail="that is not a place in the queue") from None
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
             _console_api._forbid_shield_seat_on_cursor(cur, tenant_id, seat)
-        served = read_queue(conn, tenant_id=tenant_id)
+        served = (read_queue(conn, tenant_id=tenant_id) if after is None
+                  else _next_cards(conn, tenant_id, after))
         # E10.2: sealed after `read_queue`'s own transaction has ended (its
         # reduced role cannot write staging), before the page leaves, with the
         # witnessed operator from `require_operator` (#534/#920, D7).
