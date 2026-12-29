@@ -892,7 +892,9 @@ class TestTranscriptVerification(unittest.TestCase):
                 self._assert_block(field, {"type": kind, "id": "c1", "name": "run"}, True)
                 self._assert_block(field, {"type": kind, "id": "c1", "function": {"name": "run", "arguments": "{}"}}, True)
         self._assert_block("tool_calls", {"name": "run", "args": {}}, True)
-        self._assert_block("content", "Yes", True)
+        for word in ("Yes", "\u597d", "\u0434\u0430", "oui", "0"):  # of any script, and a digit
+            self._assert_block("content", word, True)
+            self._assert_block("content", {"type": "text", "text": word}, True)
 
     def test_no_other_kind_of_block_is_an_answer(self):
         """A thought by any name, an error, the mark of a switch, a kind nobody has heard of: none of them passes."""
@@ -906,9 +908,9 @@ class TestTranscriptVerification(unittest.TestCase):
         self._assert_block("content", {"type": "text", "thought": True, "text": "I read"}, False)
         self._assert_block("tool_calls", "run", False)
 
-    def test_a_text_or_a_name_without_a_letter_is_no_answer(self):
+    def test_a_text_or_a_name_that_shows_no_letter_or_digit_is_no_answer(self):
         """Blank, invisible, a control character, or no string at all."""
-        for empty in ("", " \n", "\u200b", "\ufeff", "\u200c\u200d\u2060", "\u00ad", "\0", "\x07\x1b", "\u3164", "...",
+        for empty in ("", " \n", "\u200b", "\ufeff", "\u200c\u200d\u2060", "\u00ad", "\0", "\x07\x1b", "\u115f", "\u1160", "\u3164\uffa0", "...",
                       None, True, 7, [""], {"value": ""}, {"value": "Yes"}):
             self._assert_block("content", empty, False)
             self._assert_block("content", {"type": "text", "text": empty}, False)

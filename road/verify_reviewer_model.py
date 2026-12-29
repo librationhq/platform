@@ -61,6 +61,7 @@ MODEL_KEYS = ("served_model", "model")
 TEXT_KINDS = ("text", "output_text")  # the kinds of block that hold written text
 CALL_KINDS = ("tool_use", "tool_call", "function_call", "function")  # the kinds that hold a tool call
 THOUGHT_FIELDS = ("thinking", "reasoning", "reasoning_content")
+INVISIBLE_LETTERS = "\u115f\u1160\u3164\uffa0"  # the only four letters that show nothing
 
 _MODEL_ID_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}\Z", re.ASCII)
 _SEGMENT_RE = re.compile(r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z", re.ASCII)
@@ -361,7 +362,8 @@ def _extract_models_from_containers(
 
 
 def _is_word(value: object) -> bool:
-    return isinstance(value, str) and bool(_ASCII_LETTER_RE.search(value))
+    """Whether it holds a letter or a digit, of any script, that can be seen."""
+    return isinstance(value, str) and any(c.isalnum() and c not in INVISIBLE_LETTERS for c in value)
 
 
 def _is_text(item: object) -> bool:
