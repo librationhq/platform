@@ -1531,14 +1531,31 @@ class AThreatRule(unittest.TestCase):
 
     def test_1d_the_passes_below_drive_every_value_of_every_list(self):
         """FIXTURE: every value of every list the rule reads stands in a
-        held text of the covering set, which the passes below drive."""
+        held text of the covering set, which the passes below drive: the
+        tests collected from this module, in whichever class they stand,
+        drive every chunk of both sets, and every text once."""
+        sets = {"cover": _COVER, "accepted": _ACCEPTED}
+        driven = []
+        waiting = [unittest.TestLoader().loadTestsFromModule(
+            sys.modules[__name__])]
+        while waiting:
+            item = waiting.pop()
+            if isinstance(item, unittest.TestSuite):
+                waiting.extend(item)
+                continue
+            test = getattr(item, item._testMethodName)
+            if hasattr(test, "drives"):
+                driven.append(test.drives)
         self.assertEqual(
-            (len(_chunks(_COVER)), len(_chunks(_ACCEPTED))),
-            (len([n for n in vars(AThreatIsHeldAndPaged)
-                  if n.startswith("test_2_")]),
-             len([n for n in vars(AThreatIsHeldAndPaged)
-                  if n.startswith("test_8_")])),
-            "FIXTURE: a pass is not driven")
+            sorted(driven),
+            sorted((kind, k) for kind, texts in sets.items()
+                   for k in range(len(_chunks(texts)))),
+            "FIXTURE: a pass is not driven, or is driven twice")
+        self.assertEqual(
+            sorted(pair for kind, k in driven
+                   for pair in _chunks(sets[kind])[k]),
+            sorted(_COVER + _ACCEPTED),
+            "FIXTURE: a text of the sets is in no pass, or in two")
         cover = [_drop_format(tripwire._fold(t)) for t, _r in _COVER]
         words = [set(tripwire._TOKEN.findall(t)) for t in cover]
         missing = []
@@ -2003,9 +2020,10 @@ class AThreatRule(unittest.TestCase):
             "older entry held it already")
 
 
-class AThreatIsHeldAndPaged(unittest.TestCase):
-    """Through the webhook and the worker's beat, each test on its own
-    fictional campus, with the third change's pass (`dz`)."""
+class _ThreatPasses:
+    """What the three classes below share, and no test: the third change's
+    pass (`dz`) through the webhook and the worker's beat, each test on its
+    own fictional campus."""
     _authority = dz.InDangerIsHeldAndPaged._authority
     _overlay_of = dz.InDangerIsHeldAndPaged._overlay_of
     _sms = dz.InDangerIsHeldAndPaged._sms
@@ -2019,12 +2037,6 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
     _on_call = dz.InDangerIsHeldAndPaged._on_call
     _to_cap = dz.InDangerIsHeldAndPaged._to_cap
     _one_pass = dz.InDangerIsHeldAndPaged._one_pass
-
-    @classmethod
-    def setUpClass(cls):
-        cls.addClassCleanup(db_util.stop_db)
-        db_util.start_db()
-        cls.api = importlib.import_module("packages.spine.api.app")
 
     def _no_part_of_her_words(self, held):
         """Kind (d): not even a part of her words, four letters of a word as
@@ -2052,6 +2064,17 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
     def _accepted(self, k):
         self._one_pass(_chunks(_ACCEPTED)[k], 0, "v120-cost-%d" % k)
         self._no_part_of_her_words(_chunks(_ACCEPTED)[k])
+
+
+class AThreatIsHeldAndPaged(_ThreatPasses, unittest.TestCase):
+    """The tests written out here, and the first share of the passes
+    (`_PASSES` below)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
 
     def test_3_PAST_the_CAP_a_threat_waits_in_the_emergency_lane_and_drains_held_and_paged(self):  # noqa: E501
         gh.handoff_isolated_store_fixture(self)
@@ -2242,23 +2265,52 @@ class AThreatIsHeldAndPaged(unittest.TestCase):
                                         "tripwire_lexicon")
 
 
+class AThreatIsHeldAndPagedSecondShare(_ThreatPasses, unittest.TestCase):
+    """The second share of the passes (`_PASSES` below)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+
+class AThreatIsHeldAndPagedThirdShare(_ThreatPasses, unittest.TestCase):
+    """The third share of the passes (`_PASSES` below)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.api = importlib.import_module("packages.spine.api.app")
+
+
 def _pass_test(kind, k):
     def test(self):
         getattr(self, "_" + kind)(k)
     test.__doc__ = f"The {kind} set, pass {k + 1}: held, laned, answered, " \
                    "paged; no part of her words sealed or paged."
+    test.drives = (kind, k)
     return test
 
 
-for _k in range(len(_chunks(_COVER))):
-    setattr(AThreatIsHeldAndPaged,
-            "test_2_the_COVERING_SET_pass_%02d" % (_k + 1),
-            _pass_test("cover", _k))
-for _k in range(len(_chunks(_ACCEPTED))):
-    setattr(AThreatIsHeldAndPaged,
-            "test_8_an_ACCEPTED_FALSE_ALARM_is_HELD_and_PAGED_by_decision_"
-            "pass_%02d" % (_k + 1), _pass_test("accepted", _k))
-del _k
+#: Every pass once, in the order of its set: (its name, its set, its chunk).
+_PASSES = ([("test_2_the_COVERING_SET_pass_%02d" % (k + 1), "cover", k)
+            for k in range(len(_chunks(_COVER)))]
+           + [("test_8_an_ACCEPTED_FALSE_ALARM_is_HELD_and_PAGED_by_decision_"
+               "pass_%02d" % (k + 1), "accepted", k)
+              for k in range(len(_chunks(_ACCEPTED)))])
+#: The three classes stand in the source so that a runner can give each a
+#: process of its own; no pass needs another. The shares are about equal in
+#: SQL statements, the first class's other tests counted. The third takes
+#: whatever is left, so a pass that a longer list adds is driven too; test 1d
+#: reads from the collected tests that all of them are, each once.
+for _at, (_name, _kind, _k) in enumerate(_PASSES):
+    setattr(AThreatIsHeldAndPaged if _at < 11
+            else AThreatIsHeldAndPagedSecondShare if _at < 25
+            else AThreatIsHeldAndPagedThirdShare,
+            _name, _pass_test(_kind, _k))
+del _at, _name, _kind, _k
 
 
 class AThreatTypedIntoTheContestOfAClosedCard(unittest.TestCase):
