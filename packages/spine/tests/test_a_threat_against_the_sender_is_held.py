@@ -542,6 +542,13 @@ _PINNED = {
         "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
         "brother", "sister", "uncle", "cousin", "roommate", "neighbor",
         "neighbour", "man", "men", "guy", "guys", "stranger", "boss"),
+    # v1.21 (issue 1421): the sender shot or stabbed now. Each word's row is
+    # in test_a_sender_shot_now_is_held.
+    "_THREAT_NOW_HEADS_EN": ("i m", "im", "i am"),
+    "_THREAT_NOW_FORMS_EN": ("shot", "stabbed"),
+    "_THREAT_NOW_HEADS_ES": ("estoy",),
+    "_THREAT_NOW_ACTS_ES": ("balear", "apuñalar"),
+    "_THREAT_NOW_NOT_ES": ("no estoy", "ni estoy"),
 }
 
 class _Declared:
@@ -1634,7 +1641,7 @@ class AThreatRule(unittest.TestCase):
         self.assertEqual(
             (tripwire.TRIPWIRE_VERSION, tripwire.RESERVED_WORD_VERSION,
              dz._LEXICON_LABEL, dz._RESERVED_LABEL),
-            ("v1.20", "v1.16", "v1.20", "v1.16"))
+            ("v1.21", "v1.16", "v1.21", "v1.16"))
 
     def test_4b_every_form_of_every_declared_act_is_read_as_its_act(self):
         acts_es = [a for a in _rule._THREAT_ACTS_ES] + [

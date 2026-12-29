@@ -104,7 +104,16 @@ import unicodedata
 # de muerte", "says i'm dead", "says im dead", "dice que estoy muert". v1.19
 # is skipped: it labelled a generated set of 2,710 entries that did not land.
 # Nothing main held is let go: the 248 entries are unchanged and still hold.
-TRIPWIRE_VERSION = "v1.20"
+# v1.21 (2026-12-29) — a lexicon version (issue 1421), and a narrow one: the
+# sender shot or stabbed NOW is held as the one shot before is ("I'm shot",
+# "im stabbed", "estoy baleada" beside v1.20's "I was shot"). The rule gains
+# one more way to hold a text and loses none, and the entries are unchanged,
+# so nothing v1.20 held is let go. "Hurt", "hit", "we" and "be" are not read
+# ("I'm hurt they cancelled", "we're shot down by the board", "will we be hit
+# by the storm?"), and "cant breathe" without its apostrophe is still not an
+# entry (a stuffy room, the link of a petition): many people write such
+# sentences at once, none is a cry, and a real one would wait behind them.
+TRIPWIRE_VERSION = "v1.21"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -2681,6 +2690,17 @@ _THREAT_PASSIVE_HEADS_ES = ("fui", "fuimos", "he sido", "hemos sido",
                             "estoy siendo", "estamos siendo")
 _THREAT_PARTICIPLE_ENDINGS_ES = ("ado", "ada", "ados", "adas", "ido", "ida",
                                  "idos", "idas")
+#: v1.21 (#1421): the same passive NOW, for the sender alone. One of these
+#: heads ("I'm" is the words i, m), then the participle as the very NEXT word:
+#: "I'm shot", "estoy baleada". Nothing may stand between them ("we're ok
+#: nobody got shot"), and "we", "hurt", "hit", "herida" and "be" are left out
+#: on purpose (the note on v1.21 at the head of this file). A head of the last
+#: list says that it is not so.
+_THREAT_NOW_HEADS_EN = ("i m", "im", "i am")
+_THREAT_NOW_FORMS_EN = ("shot", "stabbed")
+_THREAT_NOW_HEADS_ES = ("estoy",)
+_THREAT_NOW_ACTS_ES = ("balear", "apuñalar")
+_THREAT_NOW_NOT_ES = ("no estoy", "ni estoy")
 #: Clause barriers: punctuation between two words, and these words.
 _THREAT_BARRIER_PUNCT = (".", ",", ";", ":", "!", "?", "¿", "¡", "(", ")",
                          "[", "]", '"', "…", "—", "–")
@@ -2779,6 +2799,9 @@ _THREAT_PUNCT = frozenset(_fold("".join(_THREAT_BARRIER_PUNCT)))
 _THREAT_STOP = {"es": frozenset(_THREAT_BARRIER_WORDS_ES),
                 "en": frozenset(_THREAT_BARRIER_WORDS_EN)}
 _THREAT_ES_PASSIVE = [tuple(h.split(" ")) for h in _THREAT_PASSIVE_HEADS_ES]
+_RULE_NOW_EN, _RULE_NOW_ES, _RULE_NOW_NOT_ES = (
+    tuple(tuple(h.split(" ")) for h in heads) for heads in (
+        _THREAT_NOW_HEADS_EN, _THREAT_NOW_HEADS_ES, _THREAT_NOW_NOT_ES))
 # Fast O(1) prefix/set guards for `_threats_from_dropped`: every threat word is
 # pure ASCII lowercase `[a-z]` (all Spanish act base forms have length >= 2), so
 # non-ASCII or non-matching-prefix tokens skip regex evaluation entirely (#3212).
@@ -3239,6 +3262,15 @@ def _threats_from_dropped(dropped: str):
             en_memo[i] = found
         return en_memo[i]
 
+    def right_after(i, heads):
+        """Whether one of `heads` ends right before word i, no punctuation
+        inside it or behind it."""
+        return any(
+            i >= len(head) and not any(barrier[i - len(head) + 1:i + 1])
+            and all(among(i - len(head) + k, (part,))
+                    for k, part in enumerate(head))
+            for head in heads)
+
     # E1's reading: whether a person word stands earlier in word i's clause
     person_before, seen = [], False
     en_stops = _THREAT_STOP["en"]
@@ -3266,6 +3298,11 @@ def _threats_from_dropped(dropped: str):
                 yield ("forwarded_before", act, "es")
             if attached(base, tail, _THREAT_FORWARDED_ES):
                 yield ("forwarded_attached", act, "es")
+            if (act in _THREAT_NOW_ACTS_ES
+                    and base.endswith(_THREAT_PARTICIPLE_ENDINGS_ES)
+                    and right_after(i, _RULE_NOW_ES)
+                    and not right_after(i, _RULE_NOW_NOT_ES)):
+                yield ("passive", act, "es")
         if any(v in _RULE_ES_PASSIVE_FIRST for v in vs):
             for head in _THREAT_ES_PASSIVE:
                 if i + len(head) <= n and all(
@@ -3289,6 +3326,8 @@ def _threats_from_dropped(dropped: str):
                 yield ("sender_after", act, "en")
             if any(among(j, _RULE_FORWARDED_EN) for j in after):
                 yield ("forwarded_after", act, "en")
+            if form in _THREAT_NOW_FORMS_EN and right_after(i, _RULE_NOW_EN):
+                yield ("passive", act, "en")
         if any(v in _RULE_PASSIVE_BE_EN for v in vs) and any(
                 among(j, _RULE_PASSIVE_SUBJECTS_EN)
                 for j in span(i, -1, 3, "en")):

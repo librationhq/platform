@@ -356,7 +356,7 @@ class TripwireDamper2962InvisibleFillersPuaMcTest(unittest.TestCase):
         )
 
         # Version pins, clause barriers, Cn survival in _fold, and Ruling 127.
-        self.assertEqual(tripwire.TRIPWIRE_VERSION, "v1.20")
+        self.assertEqual(tripwire.TRIPWIRE_VERSION, "v1.21")
         self.assertEqual(tripwire.RESERVED_WORD_VERSION, "v1.16")
         self.assertEqual(tripwire._fold("\u2014"), "\u2014")
         self.assertEqual(tripwire._fold("\u2013"), "\u2013")

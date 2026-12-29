@@ -240,7 +240,7 @@ class TripwireWiregate4eInvisibleCharsTest(unittest.TestCase):
                 self.assertFalse(intake.engages(body, "member_web"))
 
     def test_4e_preserves_version_pins_clause_barriers_cn_fold_and_ruling_127(self):
-        self.assertEqual(tripwire.TRIPWIRE_VERSION, "v1.20")
+        self.assertEqual(tripwire.TRIPWIRE_VERSION, "v1.21")
         self.assertEqual(tripwire.RESERVED_WORD_VERSION, "v1.16")
 
         # Em/en-dash threat clause barriers stay intact.
