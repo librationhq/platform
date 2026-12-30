@@ -8,7 +8,7 @@
  *  backlog arithmetic, shown-vs-total), the served order kept, the
  *  three content states, loading-is-nothing, and axe.
  */
-import { fireEvent, render, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -398,4 +398,261 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
         expect(getByRole('status').textContent).toContain(shown))
       expect(getByRole('status').textContent).not.toContain('[object Object]')
     })
+})
+
+// ── Issue 1484 · a way to the cards after the first page ─────────────────────────
+describe('Show more cards', () => {
+  type Answer = (body: unknown, status?: number) => Promise<void>
+  /** The first read answers with `first`; each later one waits in `asked`. */
+  async function open(first: unknown) {
+    const asked: Array<{ url: URL; answer: Answer }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = new URL(String(input), 'https://example.edu')
+      if (!url.search) return Promise.resolve(new Response(JSON.stringify(first)))
+      return new Promise((resolve) => {
+        asked.push({
+          url,
+          answer: async (body, status = 200) => {
+            await act(async () => resolve(new Response(JSON.stringify(body), { status })))
+            await waitFor(() => expect(view.container.querySelector('[aria-disabled]')).toBeNull())
+          },
+        })
+      })
+    })
+    const view = render(<Storm />)
+    await waitFor(() => expect(view.container.querySelector('.stormbrief')).not.toBeNull())
+    return {
+      ...view,
+      asked,
+      cards: () => [...view.container.querySelectorAll('.escwhy')].map((n) => n.textContent),
+      /** The cards and what is said among and below them, in the order of the page. */
+      order: () => [...view.container.querySelectorAll('.escwhy, [role=status]')]
+        .map((n) => n.textContent).filter(Boolean),
+      brief: () => view.container.querySelector('.stormbrief')!.textContent,
+      more: () => view.queryByRole('button', { name: 'Show more cards' }),
+    }
+  }
+  const cards = (...names: string[]) =>
+    names.map((n) => row({ card_id: n, content_text: n, intake_rank: 5 }))
+  const FAILED = 'More cards could not be read, and new cards may stand ahead of these.'
+    + ' Press again, or open the page again.'
+  const ONE = '1 card now stands ahead of these and is not on this page.'
+    + ' Open the page again to look for it; it can also stand behind the button there.'
+  const many = (n: number) => `${n} cards now stand ahead of these and are not on this page.`
+    + ' Open the page again to look for them; they can also stand behind the button there.'
+
+  it('asks once per press, after the last card, and adds what comes below', async () => {
+    const at = '2026-12-29T10:00:00.123456+05:30'
+    const first = cards('a', 'b')
+    first[1].card_created_at = at
+    const page1 = page({ rows: first, total: 5 })
+    const s = await open(page1)
+    expect(s.brief()).toBe('5 cards waiting for a person, 2 shown on this page.')
+    expect(s.asked).toHaveLength(0)
+    const old = s.container.querySelectorAll('.esccard')[1]
+    const region = s.container.querySelector('.stormbrief')!
+
+    s.more()!.focus()
+    fireEvent.click(s.more()!)
+    fireEvent.click(s.more()!)
+    expect(s.asked).toHaveLength(1)
+    expect(Object.fromEntries(s.asked[0].url.searchParams)).toEqual({
+      after_rank: '5', after_created_at: at, after_card_id: 'b',
+    })
+    expect(s.more()!.getAttribute('aria-disabled')).toBe('true')
+    expect(s.cards()).toEqual(['a', 'b'])
+
+    await s.asked[0].answer(page({ rows: cards('c', 'd'), total: 3, ahead: ['a', 'b'] }))
+    expect(s.cards()).toEqual(['a', 'b', 'c', 'd'])
+    expect(s.container.querySelectorAll('.esccard')[1]).toBe(old)
+    expect(s.brief()).toBe('4 cards shown on this page, 1 more behind the button below.')
+    expect(document.activeElement).toBe(s.more())
+
+    fireEvent.click(s.more()!)
+    expect(s.asked[1].url.searchParams.get('after_card_id')).toBe('d')
+    await s.asked[1].answer(page({ rows: cards('e'), total: 1, ahead: ['a', 'b', 'c', 'd'] }))
+    expect(s.more()).toBeNull()
+    expect(document.activeElement).toBe(s.container.querySelectorAll('.esccard')[4])
+    // The region that was there before the presses says it: a screen reader is told of the last cards too.
+    expect(s.container.querySelector('.stormbrief')).toBe(region)
+    expect(region.getAttribute('aria-live')).toBe('polite')
+    expect(s.brief()).toBe('5 cards waiting for a person.')
+  })
+
+  // The page has `a` and `b`; the place is `b`; `c` is the next card and `d` waits behind it.
+  it.each<[string, string[], string[], number, string]>([
+    ['nothing happened', ['c'], ['a', 'b'], 3, ''],
+    ['one came in ahead', ['c'], ['a', 'b', 'new'], 4, ONE],
+    ['one rose past her place', ['c'], ['a', 'b', 'd'], 4, ONE],
+    ['one of hers was closed', ['c'], ['b'], 2, ''],
+    ['one of hers fell and comes again', ['c', 'a'], ['b'], 3, ''],
+    ['all four at once', ['c', 'a'], ['new', 'd', 'e'], 5, many(3)],
+  ])('%s: draws each card once and says how many stand ahead', async (_n, rows, ahead, waiting, said) => {
+    const s = await open(page({ rows: cards('a', 'b'), total: 4 }))
+    const told = s.getAllByRole('status')[0]
+    expect(told.textContent).toBe('')
+    s.more()!.focus()
+    fireEvent.click(s.more()!)
+    await s.asked[0].answer(page({ rows: cards(...rows), total: rows.length, ahead }))
+    expect(s.cards()).toEqual(['a', 'b', 'c'])
+    expect(s.brief()).toBe(`${waiting} cards waiting for a person${waiting > 3 ? ', 3 shown on this page' : ''}.`)
+    expect(s.more()).toBeNull()
+    expect(s.queryAllByRole('status').map((n) => n.textContent)).toEqual(said ? [said] : [])
+    // The region that was there before the press speaks, and has the focus the button lost.
+    if (said) expect(document.activeElement).toBe(told)
+  })
+
+  it('says how many wait behind the button when cards on the page were closed, also after a failure', async () => {
+    const s = await open(page({ rows: cards('a', 'b', 'c'), total: 9 }))
+    fireEvent.click(s.more()!)
+    // `a` and `b` were closed; four wait behind `d`.
+    await s.asked[0].answer(page({ rows: cards('d'), total: 5, ahead: ['c'] }))
+    const said = '4 cards shown on this page, 4 more behind the button below.'
+    expect(s.brief()).toBe(said)
+    fireEvent.click(s.more()!)
+    await s.asked[1].answer(null, 503)
+    expect(s.brief()).toBe(said)
+  })
+
+  it.each([
+    [3, 2, 'more submissions wait to become cards, 2 of them damper-held', 'more submissions wait behind it, 2 of them damper-held'],
+    [3, 0, 'more submissions wait to become cards', 'more submissions wait behind it'],
+    [1, 1, 'more submission waits to become a card, 1 of them damper-held', 'more submission waits behind it, 1 of them damper-held'],
+    [1, 0, 'more submission waits to become a card', 'more submission waits behind it'],
+  ])('says of %i submissions, %i held, that they wait to become cards only while cards are behind the button', async (
+    waiting, held, between, today,
+  ) => {
+    const backlog = { ...CALM_BACKLOG, waiting, waiting_deferred: held }
+    const s = await open(page({ rows: cards('a'), total: 3, backlog }))
+    expect(s.brief()).toBe(`3 cards waiting for a person, 1 shown on this page — and ${waiting} ${today}.`)
+    fireEvent.click(s.more()!)
+    await s.asked[0].answer(page({ rows: cards('b'), total: 2, ahead: ['a'], backlog }))
+    expect(s.brief()).toBe(`2 cards shown on this page, 1 more behind the button below — and ${waiting} ${between}.`)
+    fireEvent.click(s.more()!)
+    await s.asked[1].answer(page({ rows: cards('c'), total: 1, ahead: ['a', 'b'], backlog }))
+    expect(s.brief()).toBe(`3 cards waiting for a person — and ${waiting} ${today}.`)
+  })
+
+  it('keeps saying that cards stand ahead when a later press fails, and says a new number once', async () => {
+    const s = await open(page({ rows: cards('a'), total: 9 }))
+    const told = s.getAllByRole('status')[0]
+    const statuses = () => s.queryAllByRole('status').map((n) => n.textContent).filter(Boolean)
+    fireEvent.click(s.more()!)
+    await s.asked[0].answer(page({ rows: cards('b'), total: 8, ahead: ['a', 'x'] }))
+    const one = told.textContent
+    expect(one).toBe(ONE)
+    fireEvent.click(s.more()!)
+    await s.asked[1].answer({ detail: 'the queue took too long to read' }, 503)
+    expect(statuses()).toEqual([one, FAILED])
+    fireEvent.click(s.more()!)
+    await s.asked[2].answer(page({ rows: cards('c'), total: 7, ahead: ['a', 'b', 'x', 'y'] }))
+    expect(told.isConnected).toBe(true)
+    expect(statuses()).toEqual([told.textContent])
+    expect(told.textContent).toContain('2 cards now stand ahead')
+    expect(s.brief()).not.toContain('ahead')
+  })
+
+  it('says it between the last card she had and the first new one, after each press at the newest', async () => {
+    const s = await open(page({ rows: cards('a', 'b'), total: 9 }))
+    const had = [...s.container.querySelectorAll('.esccard')]
+    expect(s.order()).toEqual(['a', 'b'])
+    fireEvent.click(s.more()!)
+    await s.asked[0].answer(page({ rows: cards('c', 'd'), total: 7, ahead: ['a', 'b', 'x'] }))
+    expect(s.order()).toEqual(['a', 'b', ONE, 'c', 'd'])
+    had.push(...[...s.container.querySelectorAll('.esccard')].slice(2))
+    fireEvent.click(s.more()!)
+    await s.asked[1].answer(page({ rows: cards('e'), total: 5, ahead: ['a', 'b', 'c', 'd', 'x', 'y'] }))
+    expect(s.order()).toEqual(['a', 'b', 'c', 'd', many(2), 'e'])
+    const now = s.container.querySelectorAll('.esccard')
+    had.forEach((card, i) => expect(now[i] === card).toBe(true))
+    fireEvent.click(s.more()!)
+    await s.asked[2].answer(null, 503)
+    expect(s.order()).toEqual(['a', 'b', 'c', 'd', many(2), 'e', FAILED])
+  })
+
+  it('does not promise that the page opened again shows what stands ahead: in a flood it cannot', async () => {
+    const had = Array.from({ length: 200 }, (_, i) => `had-${i}`)
+    const flood = Array.from({ length: 201 }, (_, i) => `new-${i}`)
+    const s = await open(page({ rows: cards(...had), total: 201 }))
+    fireEvent.click(s.more()!)
+    await s.asked[0].answer(page({ rows: cards('last'), total: 1, ahead: [...flood, ...had] }))
+    expect(s.order()).toEqual([...had, many(201), 'last'])
+  })
+
+  it.each([
+    ['a refusal', { detail: 'the queue took too long to read' }, 503],
+    ['an answer that does not say what stands ahead', page({ rows: cards('c'), total: 1 }), 200],
+    ['an empty answer', null, 200],
+  ])('says beside the button that %s brought no cards, and can be pressed again', async (_n, body, status) => {
+    const s = await open(page({ rows: cards('a', 'b'), total: 3 }))
+    const region = within(s.more()!.parentElement!).getByRole('status')
+    expect(region.textContent).toBe('')
+    fireEvent.click(s.more()!)
+    await s.asked[0].answer(body, status)
+    expect(region.textContent).toBe(FAILED)
+    expect(s.cards()).toEqual(['a', 'b'])
+    expect(s.brief()).toBe('3 cards waiting for a person, 2 shown on this page.')
+    expect(s.more()!.parentElement!.textContent).toBe(`Show more cards${FAILED}`)
+
+    fireEvent.click(s.more()!)
+    expect(s.container.textContent).not.toContain(FAILED)
+    await s.asked[1].answer(page({ rows: cards('c'), total: 1, ahead: ['a', 'b'] }))
+    expect(s.cards()).toEqual(['a', 'b', 'c'])
+  })
+
+  it.each([['the panel below', 200], ['the button', 0]])(
+    'when new cards come, %s keeps its place under her', async (aim, scrolled) => {
+      const s = await open(page({ rows: cards('a', 'b'), total: 4 }))
+      const below = document.body.appendChild(document.createElement('button'))
+      vi.spyOn(below, 'getBoundingClientRect')
+        .mockImplementation(() => new DOMRect(0, s.cards().length * 100))
+      const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+      fireEvent.click(s.more()!)
+      fireEvent.mouseOver(aim === 'the button' ? s.more()! : below)
+      await s.asked[0].answer(page({ rows: cards('c', 'd'), total: 2, ahead: ['a', 'b'] }))
+      below.remove()
+      expect(s.cards()).toHaveLength(4)
+      expect(scrollBy.mock.calls).toEqual(scrolled ? [[{ top: scrolled, behavior: 'instant' }]] : [])
+    })
+
+  it.each([['the words that the answer takes away', 0], ['the sentence about cards ahead', 1]])(
+    'when %s cannot keep its place, the last card shown does', async (_n, pressed) => {
+      const s = await open(page({ rows: cards('a'), total: 9 }))
+      if (pressed) {
+        fireEvent.click(s.more()!)
+        await s.asked[0].answer(page({ rows: cards('b'), total: 8, ahead: ['a', 'x'] }))
+      }
+      const under = pressed ? s.getAllByRole('status')[0] : s.container.querySelector('.needs')!
+      const last = [...s.container.querySelectorAll('.esccard')].at(-1)!
+      vi.spyOn(under, 'getBoundingClientRect')
+        .mockImplementation(() => new DOMRect(0, under.isConnected ? s.cards().length * 300 : 0))
+      vi.spyOn(last, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, s.cards().length * 10))
+      const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+      fireEvent.click(s.more()!)
+      fireEvent.mouseOver(under)
+      await s.asked[pressed].answer(page({ rows: cards('c'), total: 7, ahead: ['a', 'b', 'x'] }))
+      expect(scrollBy.mock.calls).toEqual([[{ top: 10, behavior: 'instant' }]])
+    })
+
+  it('names the raw triage that began after the page was read', async () => {
+    const s = await open(page({ rows: cards('a'), total: 2 }))
+    fireEvent.click(s.more()!)
+    const assist_banner = 'AI assist degraded — raw triage'
+    await s.asked[0].answer(page({ rows: cards('b'), total: 1, ahead: ['a'], assist_banner }))
+    expect(s.getByRole('status').textContent).toBe(assist_banner)
+  })
+
+  it('has no button when every card is on the page', async () => {
+    const s = await open(page())
+    expect(s.more()).toBeNull()
+    expect(s.brief()).toBe('1 card waiting for a person.')
+  })
+
+  it('has no serious axe violations with the failure on screen', async () => {
+    const s = await open(page({ rows: cards('a'), total: 2 }))
+    fireEvent.click(s.more()!)
+    await s.asked[0].answer(null, 500)
+    const { violations } = await axe.run(s.container)
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
+  })
 })

@@ -1,4 +1,5 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { useConsoleRead } from './session'
 import { visibleOrFallback } from './visibleText'
 
@@ -46,11 +47,27 @@ import { visibleOrFallback } from './visibleText'
  *  erased their words"), the floor sentence ("floored — §5.1a lifted this card"), the stale word
  *  ("stale escalation open"), the overlay word ("overlay: …"), the
  *  report-count word ("N reports"), the card link ("Open card …"), and
- *  the amber LEAD ("the queue could not be read") — the brief's FORM is
+ *  the amber LEAD ("the queue could not be read"), and those of `MORE`
+ *  below — the brief's FORM is
  *  Voice 1's drawn grammar with the needs clause; only its words are
  *  mine. Chrome, not wire words; they say what happened to the RECORD,
  *  never what any person was or was not told.
  */
+
+/** DRAFT, for the founder: the words of the way to the next cards. */
+const MORE = {
+  button: 'Show more cards',
+  failed: 'More cards could not be read, and new cards may stand ahead of these.'
+    + ' Press again, or open the page again.',
+  shown: (n: number, behind: number) =>
+    `${n} card${n === 1 ? '' : 's'} shown on this page, ${behind} more behind the button below`,
+  submissions: (n: number) => (n === 1 ? 'waits to become a card' : 'wait to become cards'),
+  ahead: (n: number) => (n === 1
+    ? '1 card now stands ahead of these and is not on this page.'
+      + ' Open the page again to look for it; it can also stand behind the button there.'
+    : `${n} cards now stand ahead of these and are not on this page.`
+      + ' Open the page again to look for them; they can also stand behind the button there.'),
+}
 
 type Backlog = {
   waiting: number
@@ -85,8 +102,48 @@ type QueueRow = {
 type QueuePage = {
   rows: QueueRow[]
   total: number
+  ahead?: string[] | null
   backlog: Backlog
   assist_banner: string | null
+}
+
+/** What stands on the page: the first page read, and the ones she asked for. */
+type Shown = QueuePage & {
+  /** The last card the server gave: the next question goes on from it. */
+  last?: QueueRow
+  /** How many cards the last answer left behind its last card. */
+  behind: number
+  asked: boolean
+  /** How many cards stood on the page before the last answer. */
+  seam: number
+  /** How many open cards stand above the last one shown and are not on the page. */
+  missing: number
+}
+
+// The pin covers the WHOLE page contract (rows AND total AND backlog), because
+// a partial body rendered confidently is the "shorter truth told confidently"
+// queue.py names.
+function isPage(d: unknown): d is QueuePage {
+  const p = d as QueuePage | null
+  return !!p && Array.isArray(p.rows) && typeof p.total === 'number'
+    && !!p.backlog && typeof p.backlog.waiting === 'number'
+}
+
+/** The next page below what is shown. A card that fell in rank comes again
+ *  and is not drawn twice. `total` of a later page counts only from there on;
+ *  with the cards `ahead` of it, it is the number that waits. */
+function withNext(from: Shown, p: QueuePage, ahead: string[]): Shown {
+  const drawn = new Set(from.rows.map((r) => r.card_id))
+  return {
+    ...p,
+    rows: [...from.rows, ...p.rows.filter((r) => !drawn.has(r.card_id))],
+    total: ahead.length + p.total,
+    last: p.rows.at(-1) || from.last,
+    behind: p.total - p.rows.length,
+    asked: true,
+    seam: from.rows.length,
+    missing: ahead.filter((id) => !drawn.has(id)).length,
+  }
 }
 
 /** THE ELAPSED AGE — the siblings' helper, body-identical (NaN → '',
@@ -210,10 +267,11 @@ function Row({ r, onOpenCard }: { r: QueueRow; onOpenCard?: (cardId: string) => 
  *  (a LOWER bound by the server's own law — queue.py: "the operator
  *  saw a queue of N with no way to learn that M more were behind
  *  it"). */
-function Brief({ d }: { d: QueuePage }) {
+function Brief({ d }: { d: Shown }) {
   const shown = d.rows.length < d.total
     ? `, ${d.rows.length} shown on this page`
     : ''
+  const left = d.asked && d.behind > 0
   const b = d.backlog
   const held = b.waiting_deferred > 0
     ? `, ${b.waiting_deferred} of them damper-held`
@@ -223,14 +281,21 @@ function Brief({ d }: { d: QueuePage }) {
     : ''
   const backlog = b.waiting > 0
     ? ` — and ${b.waiting} more submission${b.waiting === 1 ? '' : 's'}`
-      + `${trip} wait${b.waiting === 1 ? 's' : ''} behind it${held}`
+      + `${trip} ${left
+        ? MORE.submissions(b.waiting)
+        : `wait${b.waiting === 1 ? 's' : ''} behind it`}${held}`
     : ''
   return (
-    <p className="stormbrief">
-      <span className="needs">
-        {d.total} card{d.total === 1 ? '' : 's'} waiting for a person
-      </span>
-      {shown}
+    // Read out again when more cards came: the numbers say how many.
+    <p className="stormbrief" aria-live="polite" aria-atomic="true">
+      {left ? MORE.shown(d.rows.length, d.behind) : (
+        <>
+          <span className="needs">
+            {d.total} card{d.total === 1 ? '' : 's'} waiting for a person
+          </span>
+          {shown}
+        </>
+      )}
       {backlog}.
     </p>
   )
@@ -238,8 +303,13 @@ function Brief({ d }: { d: QueuePage }) {
 
 export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } = {}) {
   const read = useConsoleRead()
-  const [data, setData] = useState<QueuePage | null>(null)
+  const [data, setData] = useState<Shown | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const section = useRef<HTMLElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const ahead = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
     let live = true
@@ -256,14 +326,12 @@ export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } 
       })
       .then((d) => {
         if (!live) return
-        // A 200 that is not the contract's shape answered nothing —
-        // the pin covers the WHOLE page contract (rows AND total AND
-        // backlog), because a partial body rendered confidently is the
-        // "shorter truth told confidently" queue.py names.
-        const p = d as QueuePage
-        if (p && Array.isArray(p.rows) && typeof p.total === 'number'
-            && p.backlog && typeof p.backlog.waiting === 'number') {
-          setData(p)
+        // A 200 that is not the contract's shape answered nothing.
+        if (isPage(d)) {
+          setData({
+            ...d, last: d.rows.at(-1), behind: d.total - d.rows.length,
+            asked: false, seam: d.rows.length, missing: 0,
+          })
         } else {
           setRefused('the read answered with no record')
         }
@@ -275,6 +343,55 @@ export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } 
       live = false
     }
   }, [read])
+
+  /** Changes the list and leaves in its place what she aims at (recorded on
+   *  issue 3671 on 20 December, point 1): what her pointer is on, else what has
+   *  the focus; and the last card shown when that is the button itself, or the
+   *  sentence about cards ahead (it moves on), or is gone after the change. */
+  function inPlace(change: () => void) {
+    const cards = () => section.current?.querySelectorAll<HTMLElement>('.esccard') || []
+    const shown = cards().length
+    const lastCard = cards()[shown - 1]
+    if (!lastCard) return flushSync(change)
+    const aim = [...document.querySelectorAll(':hover')].at(-1) || document.activeElement
+    const kept = !aim || aim.contains(section.current) || button.current?.parentElement?.contains(aim)
+      || ahead.current?.contains(aim) ? lastCard : aim
+    const [top, lastTop] = [kept, lastCard].map((n) => n.getBoundingClientRect().top)
+    const focused = document.activeElement === button.current
+    flushSync(change)
+    const moved = kept.isConnected ? kept.getBoundingClientRect().top - top
+      : lastCard.getBoundingClientRect().top - lastTop
+    if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: 'instant' })
+    if (focused && !button.current) {
+      // The last page took the button away. The focus goes to the sentence
+      // about cards ahead, if it stands there, else to the first new card.
+      const next = (ahead.current?.textContent && ahead.current) || cards()[shown] || lastCard
+      next.tabIndex = -1
+      next.focus({ preventScroll: true })
+    }
+  }
+
+  /** On a press and never by itself: the server seals each page in her name. */
+  function showMore() {
+    if (asking || !data?.last) return
+    const from = data
+    setAsking(true)
+    setFailed(false)
+    const { intake_rank, card_created_at, card_id } = data.last
+    const after = new URLSearchParams({
+      after_rank: String(intake_rank), after_created_at: card_created_at, after_card_id: card_id,
+    })
+    read(`/api/console/queue?${after}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((d: unknown) => inPlace(() => {
+        setAsking(false)
+        const before = isPage(d) ? d.ahead : null
+        if (isPage(d) && Array.isArray(before))
+          setData((now) => (now === from ? withNext(from, d, before) : now))
+        else setFailed(true)
+      }))
+  }
 
   if (refused)
     return (
@@ -299,7 +416,7 @@ export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } 
       </section>
     )
   return (
-    <section className="storm" aria-label="The queue — Screen 2, storm">
+    <section ref={section} className="storm" aria-label="The queue — Screen 2, storm">
       {data.assist_banner && (
         // §5.8's named banner, the server's CONSTANT verbatim — "so the
         // surface and the record say the same words." The attention
@@ -307,10 +424,32 @@ export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } 
         <p className="escrefused" role="status">{data.assist_banner}</p>
       )}
       <Brief d={data} />
-      {data.rows.map((r, i) => {
+      {data.rows.flatMap((r, i) => {
         const key = safeCardId(r.card_id) || `row-${i}`
-        return <Row key={key} r={r} onOpenCard={onOpenCard} />
+        const card = <Row key={key} r={r} onOpenCard={onOpenCard} />
+        if (i + 1 !== data.seam || (data.behind <= 0 && data.missing <= 0)) return card
+        // In the list itself, so that no card is drawn again when it moves on. It
+        // stands empty from the start: a screen reader says what changes in it.
+        return [card, (
+          <p key="ahead" ref={ahead} className="escrefused" role="status">
+            {data.missing > 0 && MORE.ahead(data.missing)}
+          </p>
+        )]
       })}
+      {data.behind > 0 && data.last && (
+        <div className="actrow">
+          <button
+            ref={button}
+            type="button"
+            className="quiet"
+            aria-disabled={asking || undefined}
+            onClick={showMore}
+          >
+            {MORE.button}
+          </button>
+          <span className="escrefused" role="status">{failed && MORE.failed}</span>
+        </div>
+      )}
     </section>
   )
 }
