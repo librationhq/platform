@@ -1,6 +1,7 @@
 """The last-inch sweep's two joint reads, with no database: which statements
 are asked, and what one failing statement may cost. The real statements are
 witnessed in `test_last_inch_sweeps_once_pg`. Fictional people only."""
+import sys
 import unittest
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -236,6 +237,24 @@ class OneReadForEveryNotice(unittest.TestCase):
         conn.closed = True      # as before: a closed connection always leaves
         with self.assertRaises(MemoryError):
             _sweep(conn)
+
+    def test_a_list_too_large_for_memory_asks_each_notice_by_itself(self):
+        """The names of the missed are put together before the joint read is
+        asked. A MemoryError there is judged like one in the read itself."""
+        conn = _Conn({GOOD: [("member-2", True, True)],
+                      OLD: [("member-3", False, True)]})
+
+        def too_large(names):
+            if sys._getframe(1).f_code is rr._needs_at_once.__code__:
+                raise MemoryError(SECRET)
+            return sorted(names)
+        with mock.patch.object(rr, "sorted", too_large, create=True), \
+                self.assertLogs(LOGGER, "WARNING") as logs:
+            out = _sweep(conn)
+        self.assertEqual([(r["member_ref"], r["high_need"]) for r in out],
+                         [("member-2", True), ("member-3", False)])
+        self.assertEqual(conn.asked[:2], ["need of one"] * 2)
+        self.assertNotIn(SECRET, "".join(logs.output))
 
     def test_only_a_notice_left_over_is_read_in_a_savepoint_of_its_own(self):
         need = {GOOD: [("member-2", True, True)],

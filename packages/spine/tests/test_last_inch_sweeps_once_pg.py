@@ -10,7 +10,10 @@ THE WAYS THE ONE READ CAN FAIL, one witness each:
   * one broken record fails the one statement and denies a campus
     (`BrokenRecordsRefuseOnlyTheirNotice`);
   * it reads only the unreached and misses a broken flag on a signed person
-    who was reached (same class);
+    who was reached (same class, and `OnlyTheMissedAreSent`);
+  * it is sent everybody on the notice for the sake of the few who were missed,
+    or somebody missed is not among them and passes for ordinary
+    (`OnlyTheMissedAreSent`);
   * a person who becomes unreached later, or whose task a human closes while
     the sweep runs, is dropped, tasked twice or reopened (`PeopleWhoMove`);
   * a dead connection is taken for a broken record, or an error poisons a
@@ -127,7 +130,7 @@ class _History:
              minutes))
 
 
-def _each_by_itself(_conn, _cur, _tenant, notices):
+def _each_by_itself(_conn, _cur, _tenant, notices, _owed):
     """What the joint read says when it knows nothing: ask each notice."""
     return dict.fromkeys(notices)
 
@@ -289,7 +292,8 @@ class BrokenRecordsRefuseOnlyTheirNotice(_Case):
                 plan = "\n".join(line for (line,) in self.app(
                     psycopg.ClientCursor).execute(
                         "EXPLAIN (COSTS off) " + text,
-                        {"t": self.campus.tenant, "n": asked}))
+                        {"t": self.campus.tenant, "n": asked,
+                         "on": [notice], "who": ["a"]}))
                 self.assertIn("CTE g\n", plan)
                 self.assertIn("CTE s\n", plan)
 
@@ -312,6 +316,166 @@ class BrokenRecordsRefuseOnlyTheirNotice(_Case):
                            for r in out if not r["refused"]),
                     [("a", False, True), ("a", False, True),
                      ("b", True, True), ("c", True, True)])
+
+
+class OnlyTheMissedAreSent(_Case):
+    def signed(self, *, missed, high=(), flagless=()):
+        """One notice to fifty people: `missed` bounced, the rest have it."""
+        c, names = self.campus, [f"p{i:02d}" for i in range(50)]
+        for name in names:
+            if name not in c.refs:
+                c.person(name)
+        return c.notice(
+            dict.fromkeys(names, False),
+            traces=[{"reason_refs": [c.refs[n]],
+                     **({} if n in flagless else {"high_need": n in high})}
+                    for n in names],
+            rows=[(n, "email", "failed", 90, "dlr:failed") if n in missed else
+                  (n, "email", "gateway_accepted", 90, None) for n in names])
+
+    def counted(self):
+        """A connection that keeps how many rows each joint read sent."""
+        self.sent = sent = []
+
+        class Counted(psycopg.Cursor):
+            def execute(self, query, params=None, **k):
+                done = super().execute(query, params, **k)
+                if NEED in str(query) and "ANY(" in str(query):
+                    sent.append(self.rowcount)
+                return done
+        return self.app(Counted)
+
+    def test_fifty_signed_and_one_missed_is_one_row(self):
+        self.signed(missed=["p07"], high=["p07"])
+        out = self.sweep(self.counted())
+        self.assertEqual([(r["member_ref"], r["high_need"], r["opened"])
+                          for r in out], [("p07", True, True)])
+        self.assertEqual(self.sent, [1])
+
+    def test_five_missed_on_each_of_two_notices_are_ten_rows(self):
+        """Three of them were missed on both notices, two on one and reached
+        on the other: a person is asked about notice by notice."""
+        one = self.signed(missed=[f"p{i:02d}" for i in range(5)],
+                          high=["p04"])
+        two = self.signed(missed=[f"p{i:02d}" for i in range(2, 7)],
+                          high=["p06"])
+        out = self.sweep(self.counted())
+        self.assertEqual(
+            sorted((r["notice_id"], r["member_ref"], r["high_need"],
+                    r["opened"]) for r in out),
+            sorted([(one, f"p{i:02d}", i == 4, True) for i in range(5)]
+                   + [(two, f"p{i:02d}", i == 6, True) for i in range(2, 7)]))
+        self.assertEqual(self.sent, [10])
+
+    def test_a_flag_missing_on_somebody_reached_still_refuses(self):
+        bad = self.signed(missed=["p07"], flagless=["p31"])
+        with self.assertLogs(LOGGER, "ERROR"):
+            [row] = self.sweep(self.counted())
+        self.assertEqual((row["notice_id"], row["member_ref"],
+                          row["high_need"], row["opened"]),
+                         (bad, "p07", None, False))
+        self.assertIn("carry no `high_need` key for ['p31']", row["refused"])
+        self.assertEqual((self.sent, self.tasks()), ([2], []))
+
+    def test_who_is_missed_after_the_first_read_is_found_by_the_next_beat(self):
+        """Her delivery fails between the read of who was missed and the read
+        of their need. This beat does not know her yet, the next one does,
+        with her need; the person already missed waits for neither."""
+        n = self.signed(missed=["p07"], high=["p31"])
+        moved = []
+
+        def fail(_conn, query):
+            if NEED in query and not moved:
+                moved.append(self.owner.execute(
+                    "UPDATE spine.delivery_projections SET state = 'failed', "
+                    "detail = 'dlr:failed' WHERE tenant_id = %s AND "
+                    "notice_id = %s AND recipient_ref = 'p31'",
+                    (self.campus.tenant, n)).rowcount)
+        first = self.sweep(self.hooked(before=fail))
+        self.assertEqual(moved, [1])
+        said = lambda rows: [(r["member_ref"], r["high_need"], r["opened"])  # noqa: E731
+                             for r in rows]
+        self.assertEqual(said(first), [("p07", False, True)])
+        self.assertEqual(said(self.sweep()),
+                         [("p07", False, False), ("p31", True, True)])
+
+    def test_somebody_missed_who_does_not_come_back_is_refused(self):
+        """Never "no high need" in silence: the read is made to forget one of
+        the two it was asked about, and the notice is refused aloud."""
+        n = self.campus.notice({"a": False, "b": True})
+        real = restore_reach._needs_at_once
+
+        def forgets(conn, cur, tenant, notices, owed):
+            return real(conn, cur, tenant, notices,
+                        {nid: refs - {"b"} for nid, refs in owed.items()})
+        with mock.patch.object(restore_reach, "_needs_at_once", forgets), \
+                self.assertLogs(LOGGER, "ERROR"):
+            out = self.sweep()
+        self.assertEqual([(r["notice_id"], r["member_ref"], r["high_need"],
+                           r["opened"]) for r in out],
+                         [(n, "a", None, False), (n, "b", None, False)])
+        self.assertIn("do not resolve to ['b']", out[0]["refused"])
+        self.assertEqual(self.tasks(), [])
+
+    def _sweep_says(self):
+        return [(r["member_ref"], r["reason"], r["high_need"], r["refused"])
+                for r in derive_unreached(self.app(),
+                                          tenant_id=self.campus.tenant)]
+
+    def test_one_good_mark_does_not_hide_a_broken_one_of_the_same_person(self):
+        """Ben was reached and is signed twice, once without the flag."""
+        c = self.campus
+        ann, ben = c.person("ann"), c.person("ben")
+        again = c.person("ben", declared=True)
+        c.notice({"ann": False, "ben": False}, traces=[
+            {"reason_refs": [ann], "high_need": False},
+            {"reason_refs": [ben], "high_need": False},
+            {"reason_refs": [again]}], rows=[
+            ("ann", "email", "failed", 90, "dlr:failed"),
+            ("ben", "email", "gateway_accepted", 90, None)])
+        with self.assertLogs(LOGGER, "ERROR"):
+            [(who, reason, high, refused)] = self._sweep_says()
+        self.assertEqual((who, reason, high), ("ann", None, None))
+        self.assertIn("carry no `high_need` key for ['ben']", refused)
+
+    def test_one_high_mark_of_two_is_high_whichever_comes_first(self):
+        """The product joins a person's reasons into one mark before it is
+        signed; should a snapshot carry two, the high one counts. Every text
+        failed and every email is still under way: only high need makes that
+        the moment already, so cy, twice ordinary, is not named yet."""
+        c = self.campus
+        marks = {"ann": (False, True), "ben": (True, False),
+                 "cy": (False, False)}
+        c.notice(dict.fromkeys(marks, False), state="notice_active", traces=[
+            {"reason_refs": [c.person(name, declared=i == 1)],
+             "high_need": high}
+            for name, both in marks.items() for i, high in enumerate(both)],
+            rows=[row for name in marks for row in (
+                (name, "sms", "failed", 5, "dlr:failed"),
+                (name, "email", "dispatched", 1, None))])
+        self.assertEqual(self._sweep_says(), [
+            ("ann", "channel_failed", True, None),
+            ("ben", "channel_failed", True, None)])
+
+    def test_two_names_that_differ_only_in_case_are_two_people(self):
+        self.campus.notice({"Ann": True, "ann": False})
+        self.assertEqual(sorted(self._sweep_says()), [
+            ("Ann", "channel_failed", True, None),
+            ("ann", "channel_failed", False, None)])
+
+    def test_a_long_list_of_the_missed_is_looked_up(self):
+        """Two thousand missed where the server may keep some nine hundred in
+        a table: told the length, it would walk the list for every signed
+        person. The plan is read, nothing is timed."""
+        notice = self.campus.notice({"a": False})
+        conn = self.app(psycopg.ClientCursor)
+        conn.execute("SET work_mem = '64kB'")
+        conn.execute("SET hash_mem_multiplier = 1")
+        plan = "\n".join(line for (line,) in conn.execute(
+            "EXPLAIN (COSTS off) " + restore_reach._NEED_OF_ALL,
+            {"t": self.campus.tenant, "n": [notice], "on": [notice] * 2000,
+             "who": [f"p{i:04d}" for i in range(2000)]}))
+        self.assertIn("hashed SubPlan", plan)
 
 
 class TheQuietSweep(_Case):
