@@ -236,7 +236,7 @@ const HAS_BROWSER_ENGINE = (() => {
     'targets',
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Probe</title></head><body><main><h1>Probe</h1></main></body></html>',
   )
-  return probe.status === 0
+  return probe.status !== 3 // the tool's own code for "no engine"; any other failure must fail the tests below
 })()
 
 // ---------------------------------------------------------------- Defect 1: inlineExcused(t) negative-index wrap

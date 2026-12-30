@@ -1953,8 +1953,8 @@ class Orders(_Campus):
         `created_at, staging_seq`, but it seals only what is committed, so an
         act dated before her contest that commits after a fold has already
         sealed her contest's opening is sealed AFTER it. Here, on the campus
-        one human deep: the act's transaction begins before her contest, her
-        contest is routed to the one seat (the act unseen), the worker's fold
+        one human deep: the act is staged but not committed before her contest,
+        her contest is routed to the one seat (the act unseen), the worker's fold
         seals her contest, then the act commits and a second fold seals it
         after her contest. Because `_contested_sql` follows `spine.events`
         (`e.seq < o.seq`) once `appeal.opened` is sealed, the reading and the
@@ -1966,26 +1966,34 @@ class Orders(_Campus):
         act = self._connection(autocommit=False)
         act.execute("SELECT set_config('app.tenant_id', %s, false)", (SOLO,))
         act.commit()
-        act.execute("SELECT now()")          # begins before her contest
-        aid = self._contest(mine)["appeal_id"]
-        self.assertEqual(self._row(aid, SOLO)[:2], ("routed", LONE))
-        self._fold(SOLO)                     # her contest is sealed
         act.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'notice.approved', %s)",
             (SOLO, mine["card_id"], json.dumps({
                 "notice_id": str(uuid.uuid4()),
                 "_actor": {"type": "human", "ref": LONE}})))
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid, SOLO)[:2], ("routed", LONE))
+        self._fold(SOLO)                     # her contest is sealed
         act.commit()
         self._fold(SOLO)
-        [(chain_before,)] = self._q(
-            "SELECT x.seq < o.seq FROM spine.events x, spine.events o "
-            "WHERE x.tenant_id = %s AND x.card_id = %s "
-            "AND x.literal = 'notice.approved' AND o.tenant_id = %s "
-            "AND o.literal = 'appeal.opened' AND o.payload->>'appeal_id' = %s",
-            SOLO, mine["card_id"], SOLO, aid, tenant=SOLO)
+        [order] = self._q(
+            "SELECT s.created_at < so.created_at, x.seq < o.seq "
+            "FROM spine.event_staging s, spine.event_staging so, "
+            "spine.events x, spine.events o "
+            "WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.literal = 'notice.approved' "
+            "AND so.tenant_id = s.tenant_id AND so.literal = 'appeal.opened' "
+            "AND so.payload->>'appeal_id' = %s "
+            "AND x.tenant_id = s.tenant_id AND x.card_id = s.card_id "
+            "AND x.literal = 'notice.approved' "
+            "AND o.tenant_id = s.tenant_id AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = so.payload->>'appeal_id'",
+            SOLO, mine["card_id"], aid, tenant=SOLO)
+        self.assertEqual(order, (True, False),
+                         "fixture: dated before her contest, sealed after it")
         r = self._answer(LONE, aid)
-        self.assertEqual(r.status_code == 403, chain_before,
+        self.assertEqual(r.status_code, 200,
                          "the seat is refused as contested by an act the "
                          f"chain seals after her contest: {r.text}")
 
