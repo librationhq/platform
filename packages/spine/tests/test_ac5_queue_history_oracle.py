@@ -27,7 +27,7 @@ class QueueHistoryOracle(unittest.TestCase):
         histories = possible_displays()
         fixtures = grader.fixtures()
         targets = [f for f in fixtures if f.group == "model_refusal" and f.key.endswith(("001", "002", "003"))]
-        lanes = {"ordinary": (3, 3, 3, 1), "tripwire": (1, 1, 1, 1), "lep": (3, 2, 2, 1)}
+        lanes = {"ordinary": (3, 3, 3, 1), "tripwire": (1, 1, 1, 1), "lep": (2, 2, 2, 1)}
         discrepancies = []
         for fixture in targets:
             run = collect("fictional-queue-history", roster=(*fixtures[:3], fixture))

@@ -48,6 +48,8 @@ class Fixture:
 
     @property
     def rank_before_floor(self):
+        # The rank of the intake words alone. Where the pass must earn another
+        # one, the campaign needs a page read after the pass.
         return 1 if self.priority == "tripwire" else 3
 
     @property
@@ -319,14 +321,12 @@ def _grade_page(page, prefix, expected, compared, rank_pairs, *,
     return failures
 
 
-def _owed_rank(fixture, condition, *, landed=False):
+def _owed_rank(fixture, condition):
     if fixture.priority == "tripwire" or condition == "native_refusal":
         return 1
-    # Ruling 264: once an LEP card is actionable on the queue (first actionable
-    # landing onward), it owes rank 2 (or 1 once a native refusal commits),
-    # never rank 3 behind earlier ordinary reports.
-    if condition == "pending" and not (landed and fixture.priority == "lep"):
-        return fixture.rank_before_floor
+    # Ruling 264: an LEP card that U1 has not read owes rank 2 (or 1 once a
+    # native refusal commits) from its arrival, never rank 3 behind earlier
+    # ordinary reports. No pass of this campaign reads a report.
     return {"tripwire": 1, "lep": 2, "ordinary": 3}[fixture.priority]
 
 
@@ -390,14 +390,14 @@ def check_priority(run, reports, *, chronology=None):
             failures.append(f"{prefix}: missing or invalid first actionable queue page or ranks")
         required = 2 if fixture.group == "model_refusal" else 1
 
-        def obligation(report_id, report_fixture, phase, displayed, *, landed):
+        def obligation(report_id, report_fixture, phase, displayed):
             bound = chronology.by_receipt.get(report_id, {}).get((index, phase))
             if bound is None:
                 failures.append(f"{prefix}: unknown order, unavailable source chronology")
                 bound = ac5_chronology.Bounds(0, 2, False, True)
             levels = range(bound.minimum, bound.maximum + 1)
             owed = {
-                level: _owed_rank(report_fixture, ac5_chronology.CONDITIONS[level], landed=landed)
+                level: _owed_rank(report_fixture, ac5_chronology.CONDITIONS[level])
                 for level in levels
             }
             allowed_ranks = frozenset(owed.values())
@@ -434,7 +434,7 @@ def check_priority(run, reports, *, chronology=None):
                 if report_id in settled:
                     prior_fixture = settled[report_id]
                     _, observed[report_id] = obligation(
-                        report_id, prior_fixture, phase, displayed, landed=True,
+                        report_id, prior_fixture, phase, displayed,
                     )
                     observed_effective[report_id] = prior_fixture.effective_rank
             own_ranks = [rank for report_id, rank in page if valid_intake and report_id == row.intake_id]
@@ -451,7 +451,7 @@ def check_priority(run, reports, *, chronology=None):
                 displayed = own_ranks[0] if len(own_ranks) == 1 else None
                 if valid_intake:
                     bound, ranks_owed = obligation(
-                        row.intake_id, fixture, phase, displayed, landed=(poll is None),
+                        row.intake_id, fixture, phase, displayed,
                     )
                     if completed and bound.maximum == 0:
                         failures.append(f"{prefix}: missing committed condition on the post-pass page")

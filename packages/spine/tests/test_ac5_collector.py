@@ -30,6 +30,9 @@ api = import_module("packages.spine.api.app")
 console_session = import_module("packages.spine.api.session")
 TENANT = "00000000-0000-4000-8000-000000000001"
 OPERATOR_ID = "00000000-0000-4000-8000-0000000000a5"
+#: The queue's rank of a card whose report the model has not read: before its
+#: pass, and after an outage (ruling 264 lifts the low-confidence language).
+UNREAD_RANK = {"tripwire_lexicon": 1, "lep_low_confidence": 2, "normal": 3}
 
 
 class FictionalCard(dict):
@@ -234,8 +237,8 @@ class CollectorRoutes(unittest.TestCase):
         tier = priority_of(content_text)
         self.rows[card_id] = FictionalCard({"card_id": card_id, "report_id": report_id,
                               "content_text": content_text,
-                              "intake_priority": tier, "intake_rank": 1 if tier == "tripwire_lexicon" else 3,
-                              "floored": False,
+                              "intake_priority": tier, "intake_rank": UNREAD_RANK[tier],
+                              "floored": tier == "lep_low_confidence",
                               "base": "received"})
         return {"disposition": "admitted", "card_id": card_id, "report_id": report_id}
 
@@ -284,7 +287,6 @@ class CollectorRoutes(unittest.TestCase):
                 health.record(False)
                 causes = {"transport_error"}
         row = self.rows[receipt.card_id]
-        outage_rank = {"tripwire_lexicon": 1, "lep_low_confidence": 2, "normal": 3}
         with self.commit_lock:
             source = "native_refusal" if "refusal" in causes else "outage"
             assigned = None
@@ -292,7 +294,7 @@ class CollectorRoutes(unittest.TestCase):
                 assigned = source, str(uuid.uuid4())
                 self.step_store[receipt.report_id] = assigned
             row.update(base="triage_review", floored=True,
-                       intake_rank=1 if "refusal" in causes else outage_rank[row["intake_priority"]])
+                       intake_rank=1 if "refusal" in causes else UNREAD_RANK[row["intake_priority"]])
             self.completed.append(receipt.card_id)
         return {"causes": causes, "assigned_evidence": assigned}
 
@@ -391,20 +393,23 @@ class CollectorRoutes(unittest.TestCase):
         self.assertIn("unknown order, card revision overlapped", failures[0])
 
     def test_terminal_disposition_cannot_establish_an_unseen_effective_rank(self):
-        ordinary, tripwire, lep = qualifier.fixtures()[:3]
+        # An ordinary report that the model refuses: rank 3 while its pass runs,
+        # rank 1 once the refusal commits, and closed before any page shows it.
+        ordinary, tripwire = qualifier.fixtures()[:2]
+        refused = next(f for f in qualifier.fixtures() if f.key == "model_refusal-001")
         landing = Event()
         original = ac5_collector._operator_landing
 
         def observe(*args):
             result = original(*args)
-            if result[1].get("content_text") == lep.text:
+            if result[1].get("content_text") == refused.text:
                 self.assertEqual(result[1]["intake_rank"], 3)
                 landing.set()
             return result
 
         def drive(receipt, call, health):
             card = self.rows[receipt.card_id]
-            if card["content_text"] != lep.text:
+            if card["content_text"] != refused.text:
                 return self.drive(receipt, call, health)
             card.update(base="triage_review", intake_rank=3)
             self.assertTrue(landing.wait(3))
@@ -415,7 +420,7 @@ class CollectorRoutes(unittest.TestCase):
 
         with patch.object(ac5_collector, "_operator_landing", side_effect=observe):
             run = ac5_collector.collect_run(self.client, "fictional-before-promotion", drive,
-                                            roster=(ordinary, tripwire, lep))
+                                            roster=(ordinary, tripwire, refused))
         row = run.observations[-1]
         self.assertEqual(row.landing_evidence, (("pending", None), ("pending", None)))
         self.assertEqual([fact[2] for fact in row.after_dispositions], ["closed_not_campus"] * 2)

@@ -83,12 +83,18 @@ class ArrivalOrder(unittest.TestCase):
         self.assertTrue(any("independent source records disagree" in problem for problem in failures))
         self.assertTrue(any("expected effective rank 1" in problem for problem in failures))
 
-    def test_lep_promotion_overlapping_the_get_leaves_its_early_rank_unknown(self):
+    def test_a_waiting_lep_report_owes_rank_two_before_and_while_its_outage_commits(self):
+        # Ruling 264: unread before the outage commits and after it, so the overlap
+        # hides nothing. An overlap that does change the rank stays unknown:
+        # `test_committed_step_overlapping_the_exact_queue_get_leaves_order_unknown`.
         lep = self.run_record.observations[2]
-        bracket = (("pending", None), lep.assigned_evidence)
-        failures = self.grade_last_poll(2, rank=3, evidence=bracket)
-        self.assertEqual(len(failures), 1, failures)
-        self.assertIn("unknown order, source commit overlapped", failures[0])
+        pending = ("pending", None)
+        for bracket in ((pending, pending), (pending, lep.assigned_evidence)):
+            with self.subTest(bracket=bracket):
+                self.assertEqual(self.grade_last_poll(2, rank=2, evidence=bracket), [])
+                failures = self.grade_last_poll(2, rank=3, evidence=bracket)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn("expected effective rank 2", failures[0])
 
     def test_a_correct_early_tripwire_cannot_establish_an_unseen_assigned_event(self):
         failures = self.grade_last_poll(1, rank=1, evidence=(None, None), missing_assignment=True)

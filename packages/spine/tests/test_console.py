@@ -774,9 +774,9 @@ class ConsoleReadPathTest(unittest.TestCase):
         into the quiet inbox §5.1a(iii) exists to prevent.
 
         This asserts they agree, on a fixture built to make them
-        DISAGREE under the old rule: a healthy LEP card (must NOT be
-        hoisted), a refused ordinary card (MUST be), and a degraded LEP
-        card (must be).
+        DISAGREE under the old rule: a healthy LEP card that U1 has read
+        (must NOT be hoisted), a refused ordinary card (MUST be), and a
+        degraded LEP card (must be).
         """
         import json
         healthy_lep = self._seed(T1, "una puerta rota en el ala norte",
@@ -792,6 +792,11 @@ class ConsoleReadPathTest(unittest.TestCase):
                 cur.execute("UPDATE spine.cards SET base = 'triage_review' "
                             "WHERE tenant_id = %s AND card_id = %s",
                             (T1, card))
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'understand.step_completed', %s)",
+                (T1, healthy_lep, json.dumps({"step": "u1"})))
             for card, cause in ((refused, "refusal"),
                                 (degraded_lep, "breaker_open")):
                 cur.execute(
