@@ -29,8 +29,11 @@ own options (#435).
         parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and rule 1 (`what_lands(repo, B, H)`,
         #1114) holds on the bound pull request head H. Then `head` and `author` go to $GITHUB_OUTPUT. Otherwise exit 1
         with one routine line.
-    decide.py verdict --jobs a,b,c
-        a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON)
+    decide.py verdict --jobs a,b,c [--parts a]
+        a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON). A job named by --parts is cut
+        in the parts the tier job listed (its output `<job>_parts`): where the job is needed, that list must be 1 to N
+        and each of the N parts must have left its receipt (road/fast_parts.py) in the job's outputs. $NEEDS may hold
+        `tier` and the named jobs only: a job that this one waits for and does not judge is refused
 
 WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flags:
   road.yml, a pull request to main (pull_request_target; no code of the change runs), and with `--for road` a merge
@@ -45,7 +48,9 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
       a push to main      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
                           (in QUEUE mode the merge group already ran the suite on the exact candidate;
                           switching ROAD_MODE to NO-QUEUE restores the suite on pull requests and main).
-  `fixed` (the checks run once beside the suite's jobs) goes with the suite.
+  `fixed` (the oracle's rows, run once beside the suite's jobs) goes with the suite. What is said of `fixed` here holds for
+  `web`, the console's witnesses, too: checks.yml gives that job the same flag, and lists its parts itself.
+  The fast checks run in as many parts as `how_many_parts` says, listed in the output `fast_parts` for the job's matrix.
   checks.yml never runs the attack or the approval: they are road.yml's.
 When the tier cannot be computed the change carries the full weight: suite, attack, founder and approval.
 
@@ -107,7 +112,7 @@ say that the separation of approver from maker rests on the record.
 
 WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, re, subprocess, sys, tomllib
+import argparse, importlib.machinery, importlib.util, json, os, re, subprocess, sys, tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -122,6 +127,7 @@ FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
 FULL = {"suite": True, "attack": True, "founder": True, "approval": True, "attack_after_merge": False}
 MODES = ("QUEUE", "NO-QUEUE")
 JOBS = ("fast", "suite", "fixed", "attack", "approval")
+WITH_FIXED = ("web",)  # a result job may name it; `plan` does not: its flag in checks.yml is `run_fixed`
 UNBOUND = ("the attack status is not bound to an identity: the separation of maker and reviewer rests on the "
            "orchestrator")
 UNNAMED = ("no reviewer identity is named: the founder names one in road/attack_identity.toml, or allows the "
@@ -283,6 +289,53 @@ def verdict(tier_result, needed, results):
         else:
             lines.append(f"{j}: not needed for this change ({results.get(j)}): counts as passed")
     return ok, lines
+
+
+PARTS = 6             # of the fast checks, for everybody who waits for them; both workflows declare as many receipts
+PARTS_GROUP = 1       # a merge group whose modules the suite's jobs run: they last longer than one part, and each part more
+                      # costs its own start. Raise it when the suite's own shape brings a full run near 5 minutes
+
+
+def how_many_parts(event, changes, tree):
+    """In how many parts this run's fast checks run -> (N, why). It bears on the time alone: whatever N is, the parts
+    hold every unit once (road/fast_parts.py). `changes` is tier.read_changes_git's list, None when it could not be read;
+    what is asked of it is asked by check-fast's own function. By the two files of seconds (2026-12-30), the longest
+    part and all parts together, before each runner's own set-up:
+        the road's tests and the modules        6 parts: 342 of 2050
+        a pull request without road tests       6 parts: 220 of 1320   (in 3 parts 440, and the run ends after 5 minutes)
+        a merge group, its modules left out     1 part:  742 of  742   (the road's tests: check-fast always runs them there)
+    A merge group that keeps its modules, and a push to main, have the first line's 6."""
+    try:
+        loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
+        check_fast = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(check_fast)
+        if check_fast.suite_runs_these_tests(changes, event_name=event, tree=tree):
+            return PARTS_GROUP, "a merge group whose modules are left to the suite's jobs"
+    except Exception as e:
+        return PARTS, f"what it runs could not be told ({type(e).__name__})"
+    return PARTS, "the modules without a database run here"
+
+
+def parts_wrong(outputs, due):
+    """A job cut in parts. due: the tier job's list of them, as text; outputs: the job's own, with each part's receipt,
+    {part_K: "K/N DEAL"}. -> "" when `due` is [1, ..., N], parts 1 to N each left a receipt, and all cut the same deal in
+    N (whose groups hold every unit once: road/fast_parts.py `cut`), else what is wrong."""
+    try:
+        want = json.loads(due)
+    except (TypeError, ValueError, RecursionError):
+        want = None
+    if not isinstance(want, list) or not want or [(type(k), k) for k in want] != [(int, k) for k in range(1, len(want) + 1)]:
+        return "the tier job gave no list of its parts, 1 to N"
+    said = {k: re.fullmatch(r"([0-9]+)/([0-9]+) ([0-9a-f]{16})", str(v)) for k, v in (outputs or {}).items() if v}
+    if not said or not all(said.values()) or any(k != "part_" + m[1] for k, m in said.items()):
+        return "no receipt, or one that is not a part's own"
+    if len({m.group(2, 3) for m in said.values()}) != 1:
+        return "its parts did not cut the same work"
+    n = len(want)
+    if any(m[2] != str(n) for m in said.values()):
+        return f"it was cut in {next(iter(said.values()))[2]} parts where the tier job asked for {n}"
+    missing = [k for k in range(1, n + 1) if f"part_{k}" not in said]
+    return f"no receipt of part {', '.join(map(str, missing))} of {n}" if missing or len(said) != n else ""
 
 
 def attack(needs_attack, after_merge, statuses, who, head, author="", group=False):
@@ -903,9 +956,18 @@ def cmd_plan(a):
                                require_bound_head=(a.event == "merge_group" and a.for_ == "road"))
     need = plan(a.event, a.mode, flags, a.for_)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
+    parts, why = 0, ""
+    if need["fast"]:
+        try:
+            _base, head, start = _span(a.repo or ".", a.base, a.head)
+            changes = tier.read_changes_git(start, head, a.repo or ".") if "needs" in answer else None
+        except Exception:  # the change is not known: neither is what it leaves out
+            changes = None
+        parts, why = how_many_parts(a.event, changes, a.tree or None)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
             fh.writelines(f"{k}={'true' if v else 'false'}\n" for k, v in out.items())
+            fh.write(f"fast_parts={list(range(1, parts + 1))}\n" if parts else "")
     reasons = answer.get("reasons", {})
     text = [f"### The tier of this change ({shown(a.event)}{', mode ' + shown(a.mode) if a.mode else ''})", "",
             shown(answer.get("line", "")), "", "| flag | | first paths that ask |", "|---|---|---|"]
@@ -914,6 +976,8 @@ def cmd_plan(a):
     unbound = (f" Note: {UNBOUND_APPROVAL}." if flags["approval"] and approval_status.identity() == ("", True) else "")
     text += ["", "This run needs: " + (", ".join(j for j in JOBS if need[j]) or "nothing beyond the tier") + ".",
              (GROUP_FOUNDER if a.event == "merge_group" and a.for_ == "road" else FOUNDER) + unbound]
+    if parts:
+        text.append(f"The fast checks run in {parts} part{'s' * (parts > 1)}: {why}.")
     if not a.tree:
         text.append("`suite` is by the paths' classes alone here: checks.yml also reads which files the tests name.")
     blind, lands = [], True
@@ -994,12 +1058,21 @@ def cmd_approval(a):
 
 def cmd_verdict(a):
     jobs = [j for j in a.jobs.split(",") if j]
-    if not jobs or set(jobs) - set(JOBS):
-        raise ValueError(f"--jobs names jobs of {JOBS}")
+    if not jobs or set(jobs) - {*JOBS, *WITH_FIXED}:
+        raise ValueError(f"--jobs names jobs of {JOBS + WITH_FIXED}")
     needs = json.loads(os.environ["NEEDS"])
+    if unjudged := [j for j in needs if j != "tier" and j not in jobs]:
+        raise ValueError(f"this job waits for {', '.join(unjudged)}, and --jobs does not name it: its result would not count")
     outputs = needs.get("tier", {}).get("outputs") or {}
     needed = {j: outputs.get("run_" + j) != "false" for j in jobs}  # anything but a plain `false` is needed
-    ok, lines = verdict(needs.get("tier", {}).get("result"), needed, {j: needs.get(j, {}).get("result") for j in jobs})
+    results = {j: needs.get(j, {}).get("result") for j in jobs}
+    for j in filter(None, a.parts.split(",")):
+        if j not in jobs:
+            raise ValueError(f"--parts names a job of --jobs, not {j!r}")
+        wrong = parts_wrong(needs.get(j, {}).get("outputs"), outputs.get(j + "_parts"))
+        if results[j] == "success" and wrong:
+            results[j] = wrong
+    ok, lines = verdict(needs.get("tier", {}).get("result"), needed, results)
     _say(f"### {'passes' if ok else 'FAILS'}\n\n" + "\n".join(f"- {shown(line)}" for line in lines))
     return 0 if ok else 1
 
@@ -1010,7 +1083,7 @@ def main(argv=None):
     for verb, names in (("plan", ("event", "mode", "base", "head", "repo", "tree")),  # each verb its own options (#435)
                         ("attack", ("attack", "after", "statuses", "head", "author", "event")),
                         ("approval", ("approval", "statuses", "head", "author", "event")),
-                        ("verdict", ("jobs",)), ("number", ("ref",)), ("group", ("ref", "pull", "base", "head"))):
+                        ("verdict", ("jobs", "parts")), ("number", ("ref",)), ("group", ("ref", "pull", "base", "head"))):
         sub = verbs.add_parser(verb)
         for name in names:
             sub.add_argument("--" + name, default="")

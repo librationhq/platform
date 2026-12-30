@@ -1,6 +1,5 @@
 """Exercise the suite receipt CLI with fictional worker files and Checks API replies."""
 import contextlib
-import hashlib
 import io
 import json
 import os
@@ -602,19 +601,15 @@ class Tamper(unittest.TestCase):
                 self.assertNotIn("Traceback", ran.stdout + ran.stderr)
                 self.assertEqual(victim_file.read_bytes(), forged_victim)
 
-    def test_symlinked_intermediate_dir_refused_in_image_and_split_ladder(self):
+    def test_symlinked_intermediate_dir_refused_in_image(self):
         outside_tests = self.root / "outside-tests"
         outside_tests.mkdir()
         (outside_tests / "db_util.py").write_text('IMAGE = "example/pg:9"\n', encoding="ascii")
-        handoff_bytes = b"# fictional qualified handoff module\n"
-        (outside_tests / f"{suite.HANDOFF}.py").write_bytes(handoff_bytes)
-        digest = hashlib.sha256(handoff_bytes).hexdigest()
 
         real_tree = self.root / "real-tree"
         real_tests = real_tree / "packages" / "spine" / "tests"
         real_tests.mkdir(parents=True)
         (real_tests / "db_util.py").write_text('IMAGE = "example/pg:9"\n', encoding="ascii")
-        (real_tests / f"{suite.HANDOFF}.py").write_bytes(handoff_bytes)
 
         link_tests_tree = self.root / "link-tests-tree"
         (link_tests_tree / "packages" / "spine").mkdir(parents=True)
@@ -623,19 +618,15 @@ class Tamper(unittest.TestCase):
         outside_spine = self.root / "outside-spine"
         (outside_spine / "tests").mkdir(parents=True)
         (outside_spine / "tests" / "db_util.py").write_text('IMAGE = "example/pg:9"\n', encoding="ascii")
-        (outside_spine / "tests" / f"{suite.HANDOFF}.py").write_bytes(handoff_bytes)
         link_spine_tree = self.root / "link-spine-tree"
         (link_spine_tree / "packages").mkdir(parents=True)
         os.symlink(outside_spine, link_spine_tree / "packages" / "spine")
 
-        with patch.object(suite, "HANDOFF_SHA256", digest):
-            self.assertEqual(suite.image(str(real_tree)), "example/pg:9")
-            self.assertTrue(suite._can_split_ladder(str(real_tree)))
-            for bad_tree in (link_tests_tree, link_spine_tree):
-                with self.subTest(tree=bad_tree.name):
-                    with self.assertRaises(SystemExit):
-                        suite.image(str(bad_tree))
-                    self.assertFalse(suite._can_split_ladder(str(bad_tree)))
+        self.assertEqual(suite.image(str(real_tree)), "example/pg:9")
+        for bad_tree in (link_tests_tree, link_spine_tree):
+            with self.subTest(tree=bad_tree.name):
+                with self.assertRaises(SystemExit):
+                    suite.image(str(bad_tree))
 
     def test_dangling_and_existing_symlink_receipt_dir_refused_without_creating_target(self):
         tree = self._tamper_tree(

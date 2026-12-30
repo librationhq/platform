@@ -181,7 +181,7 @@ class SuiteSection9HardeningTests(unittest.TestCase):
     def test_2507_dotted_method_load_normalizes_activity_module_for_annotations(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            # Simulate a LADDER-style dotted test method target that aborts during load.
+            # Simulate a dotted test method target that aborts during load.
             tree, sha = _make_git_tree(
                 root,
                 {

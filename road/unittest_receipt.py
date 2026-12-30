@@ -8,7 +8,7 @@ a module start may enclose teardown of the preceding module. A module_end
 closes its matching start. A result or exit closes all activity.
 """
 from collections import deque
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 import errno
 import json
 import os
@@ -17,7 +17,7 @@ import re
 import signal
 import stat
 import sys
-import time
+from time import monotonic  # by its own name: a test may replace time.monotonic, and what is measured here stays real
 from typing import NamedTuple
 import unittest
 
@@ -255,9 +255,71 @@ def command(path, unittest_args, *, active_fd=None, timing_fd=None):
     return [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve()), str(path), *opts, *unittest_args]
 
 
+@contextmanager
+def _seconds_per_test(result, unit, stream):
+    """Write each outer test's seconds, and the seconds before each class's first test (its set-up, the import, the
+    tear-down of the class before). Names only: nothing a test printed is here."""
+    start, stop = result.startTest, result.stopTest
+    last, began, current = monotonic(), 0.0, None
+
+    def write(cls, test, seconds):
+        stream.write(json.dumps({"unit": unit, "class": f"{cls.__module__}.{cls.__qualname__}", "test": test,
+                                 "seconds": round(seconds, 3)}) + "\n")
+        stream.flush()
+
+    def start_test(test):
+        nonlocal began, current
+        began = monotonic()
+        if type(test) is not current:
+            current = type(test)
+            write(current, None, began - last)
+        start(test)
+
+    def stop_test(test):
+        nonlocal last
+        stop(test)
+        last = monotonic()
+        write(type(test), getattr(test, "_testMethodName", None) or "", last - began)
+
+    result.startTest, result.stopTest = start_test, stop_test
+    try:
+        yield
+    finally:
+        del result.startTest, result.stopTest
+
+
+def _reds(result):
+    """How many times the result was told of something that makes it not successful."""
+    return len(result.failures) + len(result.errors) + len(result.unexpectedSuccesses)
+
+
+DATABASE = "packages.spine.tests.db_util"  # the helper that starts a process's test database
+
+
+def _builds():
+    """The seconds of each database this process has built so far, as the helper keeps them; None where it keeps none."""
+    helper = sys.modules.get(DATABASE)
+    try:
+        return [] if helper is None else [float(seconds) for seconds in helper.BUILDS]
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _starts(before, after, seconds):
+    """What a target of `seconds` paid for its process's first database, and for later ones; None where nobody can say.
+    It only measures: a target reports its seconds and its tests with or without it."""
+    if before is None or after is None:
+        return None
+    new = after[len(before):] if after[:len(before)] == before else after  # a test may have loaded the helper anew
+    first = new[0] if new and not before else 0.0
+    return (first, sum(new) - first) if all(s >= 0 for s in new) and sum(new) <= seconds + 0.01 else None
+
+
 def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
     """Build a TestSuite subclass that loads, runs, tears down, and times each target independently.
     Only a target that ran to its end gets a time: not one that an exception or `result.stop()` cut short.
+    A target with a red test is named as red by the name it was given, which an inherited test's id does not show.
+    What a target paid for the start of the test database is written beside its time (`_starts`).
     stop_at_red: start no further target once one is red, or once the job has said with SIGUSR1 that it is stopped."""
     class GroupSuite(suite_base):
         def __init__(self, names, loader, stream):
@@ -270,18 +332,27 @@ def timed_group_suite(suite_base=unittest.TestSuite, *, stop_at_red=False):
             for name in self._names:
                 if result.shouldStop or (stop_at_red and not result.wasSuccessful()):
                     break
-                started = time.monotonic()
-                tests_before = result.testsRun
+                started, built = monotonic(), _builds()
+                tests_before, red_before = result.testsRun, _reds(result)
                 try:
-                    loaded = self._loader.loadTestsFromName(name)
-                    suite_base([loaded]).run(result, debug=debug)
+                    with _seconds_per_test(result, name, self._stream):
+                        loaded = self._loader.loadTestsFromName(name)
+                        suite_base([loaded]).run(result, debug=debug)
                 finally:
+                    if _reds(result) > red_before:
+                        self._stream.write(json.dumps({"red": name}) + "\n")
+                        self._stream.flush()
+                        with suppress(OSError):  # a line of output, for the reader looks at the times when one comes
+                            os.write(2, b"\n")
                     result._testRunEntered = False
                     result._previousTestClass = None
                     result._moduleSetUpFailed = False
                 if not result.shouldStop:
+                    seconds = monotonic() - started
+                    if starts := _starts(built, _builds(), seconds):
+                        self._stream.write(json.dumps({"start": name, "first": starts[0], "again": starts[1]}) + "\n")
                     self._stream.write(
-                        json.dumps([name, time.monotonic() - started, result.testsRun - tests_before]) + "\n"
+                        json.dumps([name, seconds, result.testsRun - tests_before]) + "\n"
                     )
                     self._stream.flush()
             return result
@@ -776,7 +847,15 @@ def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None
         unittest.main(module=None, testLoader=Loader(), testRunner=Runner)
 
 
+def own_order_for_children():
+    """A worker's first act: it has its order of sets, and forgets the PYTHONHASHSEED that gave it. A process that a test
+    starts would take the value over and be the twin of the first one; a server that starts again is not, so a product that
+    keeps a `hash()` or the order of a set would pass here and fail after a restart."""
+    os.environ.pop("PYTHONHASHSEED", None)
+
+
 if __name__ == "__main__":
+    own_order_for_children()
     path, *args = sys.argv[1:]
     active_fd = timing_fd = None
     while len(args) >= 2 and args[0] in ("--active-test-fd", "--timing-fd"):

@@ -2,14 +2,15 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import collections, contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap
+import tomllib, types, unittest
 from pathlib import Path
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+import attack_status, codeowners, decide, fast_parts, scan, suite, tier, weekly  # noqa: E402
 import clocks  # noqa: E402
 from test_suite_annotations import ReceiptHardening, SuiteAnnotations  # noqa: E402,F401
 
@@ -178,25 +179,15 @@ class Suite(Tmp):
             checked_in = fh.read()
         real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", checked_in)
         self.addCleanup(setattr, suite, "WEIGHTS", real)
-        log = put(self.dir, "job.log", f"2026 suite 3 of 8\t{suite.MARK}\ttest_new\t4.0\t2\n{suite.MARK}\ttest_new\t6.0\t2\n")
+        none = f"{suite.START_MARK}\ttest_new\t0.0\t0.0\n"  # it paid for no database, whether or not the file has the row of a start
+        log = put(self.dir, "job.log", f"2026 suite 3 of 8\t{suite.MARK}\ttest_new\t4.0\t2\n{none}{suite.MARK}\ttest_new\t6.0\t2\n{none}")
         with contextlib.redirect_stdout(io.StringIO()):
             suite.cmd_weights(None, [])
             with open(suite.WEIGHTS, encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), checked_in)
             suite.cmd_weights(None, [log])
         self.assertEqual(suite.read_weights()["test_new"], 5.0)  # the mean of its two measurements
-        self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - 2 + 1)
-
-    def test_weight_refresh_preserves_a_whole_measurement_until_both_parts_are_present(self):
-        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", f"{suite.HANDOFF}\t350.0\n")
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        first = put(self.dir, "ladder.log", f"{suite.MARK}\t{suite.LADDER}\t125.2\t1\n")
-        second = put(self.dir, "rest.log", f"{suite.MARK}\t{suite.REMAINDER}\t201.3\t90\n")
-        with contextlib.redirect_stdout(io.StringIO()):
-            suite.cmd_weights(None, [first])
-            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 350.0})
-            suite.cmd_weights(None, [first, second])
-            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 326.5})
+        self.assertEqual(len(suite.read_weights()), sum(not line.startswith("#") for line in checked_in.splitlines()) + 1)
 
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
         self.enterContext(clocks.stepped_worker())
@@ -377,19 +368,20 @@ class Suite(Tmp):
                     def test_two(self): pass
                 """,
             **{
-                suite.HANDOFF: f"""
+                "test_split": """
                     import time, unittest
-                    class {suite.LADDER_CLASS}(unittest.TestCase):
+                    class Ladder(unittest.TestCase):
                         @classmethod
                         def setUpClass(cls):
                             time.sleep(0.25)
                             print("db_util: remainder setup", flush=True)
-                        def {suite.LADDER_METHOD}(self): pass
+                        def test_step(self): pass
                         def test_other(self): pass
                     """
             },
         )
-        # Path 3: receipt_dir without REMAINDER
+        rest, splits = "test_split" + suite.REST, {"test_split": ["Ladder.test_step"]}
+        # Path 3: receipt_dir without a split
         rdir1 = Path(self.dir) / "r_plain"
         with unittest_receipt.prepare(
             rdir1, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.test_slow_setup"])], 1000
@@ -402,25 +394,25 @@ class Suite(Tmp):
         self.assertEqual(per["test_fast"][0], 0.0)
         self.assertAlmostEqual(per["test_slow_setup"][0], 0.30)
 
-        # Path 2: REMAINDER without receipt_dir
-        code, ran, per, _kept = suite.run_group(tree, ["test_fast", suite.REMAINDER], worker=1, echo=None)
+        # Path 2: the rest of a split module without receipt_dir
+        code, ran, per, _kept = suite.run_group(tree, ["test_fast", rest], worker=1, echo=None, splits=splits)
         self.assertEqual((code, ran), (0, 2))
-        self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
+        self.assertEqual((per["test_fast"][1], per[rest][1]), (1, 1))
         self.assertEqual(per["test_fast"][0], 0.0)
-        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
+        self.assertAlmostEqual(per[rest][0], 0.25)
 
-        # Path 4: REMAINDER with receipt_dir
+        # Path 4: the rest with receipt_dir
         rdir2 = Path(self.dir) / "r_rem"
         with unittest_receipt.prepare(
-            rdir2, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.{suite.HANDOFF}"])], 1001
+            rdir2, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.test_split"])], 1001
         ) as pinned:
             code, ran, per, _kept = suite.run_group(
-                tree, ["test_fast", suite.REMAINDER], worker=1, echo=None, receipt_dir=pinned
+                tree, ["test_fast", rest], worker=1, echo=None, receipt_dir=pinned, splits=splits
             )
         self.assertEqual((code, ran), (0, 2))
-        self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
+        self.assertEqual((per["test_fast"][1], per[rest][1]), (1, 1))
         self.assertEqual(per["test_fast"][0], 0.0)
-        self.assertAlmostEqual(per[suite.REMAINDER][0], 0.25)
+        self.assertAlmostEqual(per[rest][0], 0.25)
 
     def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
         tree = self.make(
@@ -547,131 +539,13 @@ class Suite(Tmp):
         self.assertNotRegex(result.stdout, r"FICTIONAL_|Traceback")
         return result.stdout, reports
 
-    def test_long_ladder_and_cadence_run_in_distinct_jobs_without_changing_discovery(self):
-        module = "test_governed_handoff"
-        cls = "GovernedHandoffCutCDiscoveryAndLadder"
-        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
-        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
-        fixture = f"""
-            import os, unittest
-            class {cls}(unittest.TestCase):
-                def setUp(self):
-                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
-                def {ladder}(self): pass
-                def {cadence}(self): pass
-                def test_future_witness(self): pass
-        """
-        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
-                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
-                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
-        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
-            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        # Qualify the lightweight fixture for this test, just as the measured source was qualified.
-        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
-        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
-
-        def run_jobs():
-            results = []
-            for job in ("1/2", "2/2"):
-                with contextlib.redirect_stdout(io.StringIO()) as said:
-                    code = suite.cmd_run(tree, job, workers=2)
-                results.append((code, said.getvalue()))
-            return results
-
-        result = run_jobs()
-        self.assertEqual([code for code, _ in result], [0, 0])
-        self.assertNotEqual([ladder + " (" in said for _, said in result],
-                            [cadence + " (" in said for _, said in result])
-        output = "".join(said for _, said in result)
-        self.assertEqual(sum(int(m) for m in re.findall(r"ROAD-SUITE .*?modules=(\d+)", output)), 4)
-        for method in (ladder, cadence, "test_future_witness", "test_a", "test_b", "test_c"):
-            self.assertEqual(output.count(method + " ("), 1, method)
-        for method in (ladder, cadence):
-            name = f"{suite.PKG}.{module}.{cls}.{method}"
-            public = subprocess.run([sys.executable, "-m", "unittest", name], cwd=tree, capture_output=True)
-            self.assertEqual(public.returncode, 0, public.stderr)
-        for method in (ladder, "test_future_witness"):
-            with patch.dict(os.environ, FAIL_HANDOFF_CASE=method):
-                result = run_jobs()
-            self.assertEqual(sorted(code for code, _ in result), [0, 1])
-            self.assertIn("FAIL: " + method, "".join(said for _, said in result))
-
-        # A tree with an ordinary custom discovery hook or a renamed ladder keeps its whole-module deal.
-        for alternate in (fixture + "\n            def load_tests(loader, tests, pattern): return tests\n",
-                          fixture.replace(ladder, "test_renamed")):
-            self.make(**{module: alternate})
-            groups = suite.deal(suite.discover(tree), suite.read_weights(), 4)
-            got = [g for k in (1, 2) for g in suite.job_groups(suite.discover(tree), suite.read_weights(),
-                                                              k, 2, 2, tree=tree)]
-            self.assertEqual(got, groups)
-
-    def test_split_ladder_and_remainder_emit_valid_suite_receipts(self):
-        import suite_annotations
-        from pathlib import Path
-        module = "test_governed_handoff"
-        cls = "GovernedHandoffCutCDiscoveryAndLadder"
-        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
-        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
-        fixture = f"""
-            import os, unittest
-            class {cls}(unittest.TestCase):
-                def setUp(self):
-                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
-                def {ladder}(self): pass
-                def {cadence}(self): pass
-                def test_future_witness(self): pass
-        """
-        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
-                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
-                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
-        subprocess.run(["git", "-C", tree, "init", "--quiet"], check=True)
-        subprocess.run(["git", "-C", tree, "add", "."], check=True)
-        subprocess.run(["git", "-C", tree, "-c", "user.name=Example", "-c", "user.email=example@example.edu",
-                        "commit", "--quiet", "-m", "Fictional split handoff tree"], check=True)
-        commit = subprocess.check_output(["git", "-C", tree, "rev-parse", "HEAD"], text=True).strip()
-        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
-            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
-        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
-
-        for fail_case, want_codes in ((None, [0, 0]), (ladder, [0, 1]), (cadence, [0, 1])):
-            codes, outputs, receipts = [], [], []
-            env = {k: v for k, v in os.environ.items() if k != "FAIL_HANDOFF_CASE"}
-            if fail_case:
-                env["FAIL_HANDOFF_CASE"] = fail_case
-            with patch.dict(os.environ, env, clear=True):
-                for job in ("1/2", "2/2"):
-                    rdir = os.path.join(self.dir, f"receipt-{fail_case or 'ok'}-{job.replace('/', '-')}")
-                    with contextlib.redirect_stdout(io.StringIO()) as said:
-                        code = suite.cmd_run(tree, job, workers=2, receipt_dir=rdir)
-                    codes.append(code)
-                    outputs.append(said.getvalue())
-                    receipt, _ = suite_annotations.collect(Path(tree), Path(rdir), commit, None)
-                    receipts.append(receipt)
-            self.assertEqual(sorted(codes), want_codes, (fail_case, outputs))
-            states = [lane["state"] for r in receipts for lane in r["lanes"]]
-            self.assertEqual(states, ["completed"] * len(states), (fail_case, receipts))
-            total_tests = sum(lane["result"]["tests"] for r in receipts for lane in r["lanes"])
-            self.assertEqual(total_tests, 6, (fail_case, receipts))
-            failures = [f for r in receipts for lane in r["lanes"] for f in lane["failures"]]
-            if fail_case is None:
-                self.assertEqual(failures, [])
-            else:
-                self.assertEqual([f["test"] for f in failures], [f"{suite.PKG}.{module}.{cls}.{fail_case}"])
-
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
-        modules, weights = suite.discover(ROOT), suite.read_weights()
+        modules, weights, lean = suite.discover(ROOT), suite.read_weights(), set(suite.no_database(ROOT))
         for n, workers in ((8, 2), (8, 1), (3, 4)):
-            jobs = [suite.job_groups(modules, weights, k, n, workers, tree=ROOT) for k in range(1, n + 1)]
-            selections = [m for job in jobs for group in job for m in group]
-            if suite.LADDER in selections:
-                self.assertEqual(selections.count(suite.LADDER), 1)
-                self.assertEqual(selections.count(suite.REMAINDER), 1)
-                selections.remove(suite.LADDER)
-                selections[selections.index(suite.REMAINDER)] = suite.HANDOFF
-            self.assertEqual(sorted(selections), modules, (n, workers))
+            jobs = [suite.job_groups(modules, weights, k, n, workers, lean) for k in range(1, n + 1)]
+            dealt = sorted(m for job in jobs for group in job for m in group)  # which test a unit holds: test_suite_units.py
+            whole = {m for m in modules if m in dealt}  # a split module is dealt whole or in all its units
+            self.assertEqual(dealt, sorted([*whole, *suite.units([m for m in modules if m not in whole], weights, 10**6)]), (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
@@ -1018,7 +892,7 @@ class Decide(Tmp):
 
     def test_the_verdict_verb_reads_githubs_needs_and_takes_a_missing_answer_as_needed(self):
         def run(needs, jobs="fast,suite,fixed"):
-            os.environ["NEEDS"] = json.dumps(needs)
+            os.environ["NEEDS"] = json.dumps({j: said for j, said in needs.items() if j in ("tier", *jobs.split(","))})
             self.addCleanup(os.environ.pop, "NEEDS", None)
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 return decide.main(["verdict", "--jobs", jobs])
@@ -1035,6 +909,140 @@ class Decide(Tmp):
         os.environ["NEEDS"] = "not json"
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decide.main(["verdict", "--jobs", "fast"]), 2)
+
+    def test_a_result_job_judges_every_job_that_it_waits_for(self):
+        """GitHub gives a job in `needs` the result of each job that its own `needs` line names, and of no other."""
+        for name, job in (("checks.yml", "checks"), ("road.yml", "road")):
+            last = load_workflow(workflow(name))["jobs"][job]
+            args = last["steps"][-1]["run"].removeprefix("python3 road/decide.py ").split()
+            jobs = args[args.index("--jobs") + 1].split(",")
+            self.assertEqual(sorted(last["needs"]), sorted(["tier", *jobs]), f"{name}: `needs` and --jobs name the same jobs")
+            idle = {"tier": {"result": "success", "outputs": {f"run_{j}": "false" for j in jobs}}, **{j: {"result": "skipped", "outputs": {}} for j in jobs}}
+
+            def run(needs):
+                with patch.dict(os.environ, NEEDS=json.dumps(needs)), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()) as said:
+                    return decide.main(args), said.getvalue()
+            self.assertEqual(run(idle), (0, ""), name)
+            for other in ("lint", *sorted({*decide.JOBS, *decide.WITH_FIXED} - set(jobs))):  # a name nobody knows, and each known one
+                for word in ("success", "failure", "cancelled", "skipped"):
+                    with self.subTest(file=name, job=other, result=word):
+                        code, said = run({**idle, other: {"result": word, "outputs": {}}})
+                        self.assertEqual(code, 2, "a job that this one waits for and does not judge")
+                        self.assertIn(f"this job waits for {other}, and --jobs does not name it", said)
+
+    def test_a_job_cut_in_parts_passes_only_with_the_receipt_of_every_part_of_one_deal(self):
+        deal, other = "0123456789abcdef", "f" * 16
+        whole = {f"part_{k}": f"{k}/3 {deal}" for k in (1, 2, 3)}
+        rest = {j: {"result": "skipped", "outputs": {}} for j in ("suite", "fixed")}
+
+        def run(outputs, result="success", needed="true", args=("--jobs", "fast,suite,fixed", "--parts", "fast"),
+                due="[1, 2, 3]", tier_result="success"):
+            tier_job = {"result": tier_result, "outputs": {"run_fast": needed, "run_suite": "false", "run_fixed": "false",
+                                                           **({} if due is None else {"fast_parts": due})}}
+            with patch.dict(os.environ, {"NEEDS": json.dumps({"tier": tier_job, "fast": {"result": result, "outputs": outputs}, **rest})}), \
+                    contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                return decide.main(["verdict", *args]), out.getvalue()
+        self.assertEqual(run(whole)[0], 0)
+        self.assertEqual(run({"part_1": f"1/1 {deal}"}, due="[1]")[0], 0)
+        self.assertEqual(run({**whole, "part_4": ""})[0], 0)               # GitHub's word for an output nobody set
+        for result in ("failure", "cancelled", "skipped", None):
+            self.assertEqual(run(whole, result)[0], 1, result)
+        for label, outputs, words in (
+                ("no part", {}, "no receipt"), ("no outputs", None, "no receipt"),
+                ("a part is missing", {**whole, "part_2": ""}, "no receipt of part 2 of 3"),
+                ("only the first", {"part_1": whole["part_1"]}, "no receipt of part 2, 3 of 3"),
+                ("another deal", {**whole, "part_2": f"2/3 {other}"}, "did not cut the same work"),
+                ("another number of parts", {**whole, "part_2": f"2/4 {deal}"}, "did not cut the same work"),
+                ("fewer than the tier asked for", {"part_1": f"1/1 {deal}"}, "cut in 1 parts where the tier job asked for 3"),
+                ("a part in another's place", {**whole, "part_2": f"1/3 {deal}"}, "not a part's own"),
+                ("one part too many", {**whole, "part_4": f"4/3 {deal}"}, "of 3"),
+                ("no parts at all", {"part_0": f"0/0 {deal}"}, "cut in 0 parts"),
+                ("other words", {**whole, "part_2": "passed"}, "not a part's own")):
+            with self.subTest(label):
+                code, said = run(outputs)
+                self.assertEqual(code, 1); self.assertIn(words, said)
+        # What the tier listed is what is due: a list that is not 1 to N is red whatever the parts say, and so is a list
+        # shorter than the parts that ran. Of an empty list GitHub makes no job at all, whatever word it finds for that.
+        for due in (None, "", "[]", "null", "3", "true", "{}", "[1, 1, 2, 3]", "[1, 2, 2]", "[2, 3]", "[0, 1, 2]", "[3, 2, 1]",
+                    '["1", "2", "3"]', "[true, 2, 3]", "[1.0, 2, 3]", "[1, 2, 3", "1,2,3"):
+            for outputs in (whole, {"part_1": f"1/1 {deal}"}, {}):
+                code, said = run(outputs, due=due)
+                self.assertEqual(code, 1, (due, outputs)); self.assertIn("no list of its parts", said)
+            for result in ("skipped", "failure", "cancelled", None):
+                self.assertEqual(run({}, result, due=due)[0], 1, (due, result))
+        six = {f"part_{k}": f"{k}/6 {deal}" for k in range(1, 7)}
+        self.assertEqual(run(six, due="[1, 2, 3, 4, 5, 6]")[0], 0)
+        self.assertEqual(run({"part_1": six["part_1"]}, due="[1]")[0], 1)   # one part ran of a cut in six
+        self.assertEqual(run({"part_1": f"1/1 {deal}"}, due="[1, 2, 3, 4, 5, 6]")[0], 1)
+        for word in ("failure", "cancelled", "skipped", None):             # a tier job that failed calls nothing unneeded
+            for needed in ("true", "false", ""):
+                self.assertEqual(run(whole, needed=needed, tier_result=word)[0], 1, (word, needed))
+        self.assertEqual(run({}, "skipped", needed="false")[0], 0)         # not needed for this change: counts as passed
+        self.assertEqual(run({}, args=("--jobs", "fast,suite,fixed"))[0], 0)  # a job in one piece leaves no receipt
+        self.assertEqual(run(whole, args=("--jobs", "suite", "--parts", "fast"))[0], 2)
+
+    def parts_of(self, event, changes, **said):
+        """`how_many_parts` with check-fast's own answers, but for those given in `said`: {its function: the answer}."""
+        real = importlib.machinery.SourceFileLoader.exec_module
+
+        def loaded(loader, module):
+            real(loader, module)
+            for name, answer in said.items():
+                setattr(module, name, lambda *a, _answer=answer, **k: _answer)
+        with patch.object(importlib.machinery.SourceFileLoader, "exec_module", loaded):
+            return decide.how_many_parts(event, changes, ROOT)
+
+    def test_the_fast_checks_have_one_part_only_where_nobody_waits_for_them(self):
+        most, prose = decide.PARTS, [("M", "docs/x.md")]
+        self.assertEqual((most, decide.PARTS_GROUP), (6, 1))
+        self.assertEqual(self.parts_of("pull_request", prose), (most, "the modules without a database run here"))
+        for event, changes in (("pull_request", [("M", "road/tier.py")]), ("pull_request", prose + [("A", ".github/x.yml")]),
+                               ("pull_request", None), ("pull_request", []), ("pull_request", [("M",)]), ("pull_request", "docs/x.md"),
+                               ("push", prose), ("merge_group", prose), ("merge_group", None), ("", prose), ("workflow_dispatch", prose)):
+            self.assertEqual(self.parts_of(event, changes)[0], most, (event, changes))
+        every = ["test_m1", "test_m2"]                                      # which modules a rule leaves out is no matter of the number
+        self.assertEqual(fast.modules_for(prose, every, ROOT), (every, []))
+        for answer in ((every[:1], every[1:]), (every, []), None):
+            self.assertEqual(self.parts_of("pull_request", prose, modules_for=answer)[0], most, answer)
+        with patch.object(importlib.machinery.SourceFileLoader, "exec_module", side_effect=ImportError):
+            self.assertEqual(decide.how_many_parts("pull_request", prose, ROOT), (most, "what it runs could not be told (ImportError)"))
+        self.assertEqual(decide.how_many_parts("pull_request", prose, os.path.join(self.dir, "nothing here"))[0], most)
+        # Nobody waits for the fast checks of a merge group whose modules the suite's jobs run: one part, its road tests too.
+        for road in (True, False):
+            for left, event, want in ((True, "merge_group", decide.PARTS_GROUP), (False, "merge_group", most), (False, "push", most),
+                                      (False, "pull_request", most)):
+                self.assertEqual(self.parts_of(event, prose, needs_road_tests=road, suite_runs_these_tests=left)[0], want, (road, left, event))
+        asks = [("M", "packages/spine/spine/x.py")]                         # by check-fast's own answers: a path that asks for the suite
+        self.assertEqual(self.parts_of("merge_group", asks), (1, "a merge group whose modules are left to the suite's jobs"))
+        for event, changes in (("merge_group", prose), ("merge_group", None), ("merge_group", []), ("push", asks), ("", asks),
+                               ("pull_request", asks), ("MERGE_GROUP", asks)):  # it keeps its modules, or cannot be told
+            self.assertEqual(self.parts_of(event, changes)[0], most, (event, changes))
+        for name in ("checks.yml", "soak-full-ci.yml"):                    # and there is a receipt for each part it can ask for
+            self.assertEqual(len(job_block(jobs_of(workflow(name))["fast"], "outputs")), most, name)
+
+    def test_plan_lists_the_parts_of_the_fast_checks(self):
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        base = commit(repo, "the start", **{"docs/x.md": "a\n"})
+        prose = commit(repo, "prose", **{"docs/x.md": "b\n"})
+        asked = []
+
+        def listed(event, base, head):
+            out = put(self.dir, "out.txt")
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": out}), contextlib.redirect_stdout(io.StringIO()) as said, \
+                    patch.object(decide, "how_many_parts", lambda *a: (asked.append(a), (2, "a reason"))[1]):
+                code = decide.main(["plan", "--event", event, "--mode", "QUEUE", "--base", base, "--head", head, "--repo", repo])
+            with open(out, encoding="utf-8") as fh:
+                return code, [line.rstrip("\n") for line in fh if line.startswith("fast_parts")], said.getvalue()
+        code, parts, said = listed("pull_request", base, prose)
+        self.assertEqual((code, parts, asked.pop()), (0, ["fast_parts=[1, 2]"], ("pull_request", [("M", "docs/x.md")], None)))
+        self.assertIn("The fast checks run in 2 parts: a reason.", said)
+        for start, head in (("0" * 40, prose), (base, "nothing")):           # a change that cannot be read is handed on as that
+            self.assertEqual((listed("pull_request", start, head)[0], asked.pop()), (0, ("pull_request", None, None)))
+        with patch.object(decide, "tier_flags", return_value=(dict(decide.FULL), {"line": "could not be computed", "reasons": {}})):
+            self.assertEqual((listed("pull_request", base, prose)[0], asked.pop()), (0, ("pull_request", None, None)))
+        self.assertEqual((listed("pull_request_target", base, base)[1], asked), ([], []))  # road.yml runs no fast checks: its outputs stay
 
     def test_the_attack_job_takes_the_newest_status_on_the_head_commit_itself(self):
         ok = status("success", "attacked: no blocking finding")
@@ -1180,7 +1188,7 @@ class Decide(Tmp):
             got = dict(line.rstrip("\n").split("=") for line in fh)
         self.assertEqual(got, dict(suite="true", attack="false", founder="false", approval="true", attack_after_merge="false",
                                    run_fast="true", run_suite="true", run_fixed="true", run_attack="false",
-                                   run_approval="false"))  # his words as implemented: an approver's, asked by road.yml
+                                   run_approval="false", fast_parts="[1, 2, 3, 4, 5, 6]"))  # his words as implemented: an approver's, asked by road.yml
         self.assertIn("approval | YES", said.getvalue()); self.assertIn("founder | no", said.getvalue())
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decide.main(["plan", "--event", "pull_request", "--mode", "BOTH", "--base", base,
@@ -1419,8 +1427,13 @@ class Decide(Tmp):
                 if event == "pull_request_target":                              # the control: there, rule 1 refuses
                     self.assertEqual((said["before"][0], said["now"][0]), (0, 1))
                     self.assertIn("**`road` fails:** what would land changes paths", said["now"][1])
-                else:
-                    self.assertEqual(said["now"], said["before"])
+                else:  # since then one output and its sentence came in: how many parts the fast checks have
+                    code, *texts = said["now"]
+                    texts = [re.sub(line, b"" if isinstance(t, bytes) else "", t) for t, line in zip(texts, (
+                        r"(?m)^The fast checks run in 6 parts: .*\n", rb"(?m)^fast_parts=\[1, 2, 3, 4, 5, 6\]\n",
+                        rb"(?m)^The fast checks run in 6 parts: .*\n"))]
+                    self.assertEqual((code, *texts), said["before"])
+                    self.assertIn(b"\nfast_parts=", said["now"][2])
 
     def test_one_function_computes_the_merge_and_it_is_the_only_merge_tree_call(self):
         """#1114 (P4): `merged_tree(repo, base, head)` is the one place `decide.py` runs git's merge, so that part two's
@@ -5538,7 +5551,7 @@ class Fast(Tmp):
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         self.enterContext(patch.dict(os.environ, {"GITHUB_EVENT_NAME": "push"}))  # an event that leaves no line to another job
         tree = self.made_tree()
-        every = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["object inventory", "twin canary", "splits", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -5966,6 +5979,38 @@ class Sample(unittest.TestCase):
         self.assertEqual((checks["tests"], code), ("FAIL", 1), checks)
         self.assertIsNone(fast.planned_changes("no-such-commit", tree))
 
+    def test_who_renames_or_removes_a_part_of_a_split_module_reads_it_on_the_pull_request_and_is_not_red(self):
+        self.enterContext(patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}))
+        tree, module, rows = self.made_tree(), f"{suite.TESTS}/test_plain.py", "tools/suite_weights.tsv"
+        plain = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n    def test_two(self): pass\n"
+        split = "test_plain\t9.0\ntest_plain.T.test_ok\t5.0\ntest_plain:remaining\t4.0\n"
+        put(tree, module, plain); put(tree, rows, split)
+        put(tree, f"{suite.TESTS}/test_stays.py", plain)
+        put(tree, ".gitignore", "__pycache__/\n*.pyc\n")  # as here: the bytecode of one run is no new file to the next
+        git(tree, "add", "-A"); git(tree, "commit", "-qm", "a split"); git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        put(tree, module, plain.replace("test_two", "test_three"))
+        code, checks, _ = self.run_fast(tree)
+        self.assertEqual((code, checks["splits"], checks["road tests"]), (0, "ok", "note"))
+        for label, text, words in (("renamed", plain.replace("test_ok", "test_fine"), "test_plain.T.test_ok does not stand"),
+                                   ("its class renamed", plain.replace("class T(", "class U("), "test_plain.T.test_ok does not stand"),
+                                   ("removed", plain.replace("    def test_ok(self): pass\n", ""), "test_plain.T.test_ok does not stand"),
+                                   ("its module removed", None, "test_plain is split and the tree has no such module")):
+            with self.subTest(label):
+                put(tree, module, text) if text else os.remove(os.path.join(tree, module))
+                code, checks, lines = self.run_fast_lines(tree)
+                self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"], checks["splits"]), (0, [], "note"), lines)
+                self.assertEqual(checks.get("road tests"), "note" if text else None)  # a file that goes away asks for them
+                self.assertIn(words, fast.check_splits(tree)[1])
+                self.assertTrue(any(line.startswith("note") and "splits: nothing to do for this change" in line for line in lines), lines)
+        put(tree, module, plain)
+        put(tree, rows, split + "test_plain.T\t1.0\n")  # a test in two parts is the file's own fault: nobody renamed it
+        self.assertEqual((fast.check_splits(tree)[0], "in two parts" in fast.check_splits(tree)[1]), ("FAIL", True))
+        for row in ("test_plain.T.more", "test_plain"):  # no part, and no number: it cannot be read, so it has not passed
+            put(tree, rows, f"{split}{row}\n" if row == "test_plain" else f"{split}{row}\t1.0\n")
+            self.assertEqual(fast.check_splits(tree)[0] if "." in row else self.run_fast(tree)[1]["splits"], "FAIL")
+        os.remove(os.path.join(tree, rows))
+        self.assertEqual(fast.check_splits(tree)[0], "note")
+
     def test_run_road_tests_executes_modules_concurrently_with_multiple_workers(self):
         tree = os.path.join(self.dir, "barrier")
         meeting = os.path.join(self.dir, "meeting")
@@ -5985,7 +6030,7 @@ with open({meeting!r}, {mode!r}) as end:
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
 
     def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
-        expected = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+        expected = ["object inventory", "twin canary", "splits", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
                     "entry files", "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
         for label, rel, body in (
@@ -6057,6 +6102,254 @@ with open({meeting!r}, {mode!r}) as end:
         verdict, words = fast.command(self.dir, [sys.executable, "-c", "import sys; print('why'); sys.exit(3)"])
         self.assertEqual(verdict, "FAIL"); self.assertIn("exit 3", words); self.assertIn("why", words)
         self.assertEqual(fast.command(self.dir, ["no-such-program-on-this-path"])[0], "FAIL")
+
+
+class FastInParts(Tmp):
+    """`road/check-fast --part K/N` (road/fast_parts.py). The ways it can fail, named first: a test no part runs, or two
+    parts run; a class of a split file, or what that file does outside its classes, left out; parts that cut different
+    deals; a wrong K/N, a missing file of seconds or a file that fails to import that passes; the short checks in no
+    part; a part whose silence reads as a pass."""
+    made_tree, run_fast_lines, run_fast = Fast.made_tree, Fast.run_fast_lines, Fast.run_fast
+    SPLIT_FILE = "road/test_checks.py"
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(os.environ))
+        for name in ("ROAD_LIVE_ADVISORIES", "GITHUB_EVENT_NAME", "PYTHONHASHSEED"):
+            os.environ.pop(name, None)
+        self.ran = os.path.join(self.dir, "ran.txt")
+
+    def module(self, *classes, imports="", main="    unittest.main()\n"):
+        """A test file whose every test writes its own name to `self.ran`, and whose file writes `import` when it is run."""
+        return (f"import unittest\n{imports}\ndef ran(name):\n    with open({self.ran!r}, 'a') as fh: fh.write(name + '\\n')\n"
+                + "".join(f"class {c}(unittest.TestCase):\n    def test_one(self): ran(self.id())\n    def test_two(self): ran(self.id())\n"
+                          for c in classes) + "if __name__ == '__main__':\n" + main)
+
+    def tree(self):
+        tree = self.made_tree()
+        for n in range(5):
+            put(tree, f"{suite.TESTS}/test_m{n}.py", self.module("A", "B"))
+        put(tree, "road/shared.py", self.module("Shared"))
+        put(tree, self.SPLIT_FILE, self.module(
+            "One", "Two", "AddedTomorrow", main="    from shared import Shared\n    unittest.main()\n"))
+        put(tree, "road/test_whole.py", self.module("Whole"))
+        return tree
+
+    def run_and_name(self, tree, *extra):
+        """-> (exit code, {check: verdict}, output lines, [the tests that ran, sorted])"""
+        put(self.dir, "ran.txt")
+        code, checks, lines = self.run_fast_lines(tree, ("--force-road-tests", *extra))
+        with open(self.ran, encoding="utf-8") as fh:
+            return code, checks, lines, sorted(fh.read().split())
+
+    def test_the_parts_run_every_test_of_an_undivided_run_once_and_the_short_checks_once(self):
+        tree = self.tree()
+        code, whole, lines, every = self.run_and_name(tree)
+        self.assertEqual((code, len(every), len(set(every))), (0, 5 * 4 + 3 * 2 + 2 + 2, len(every)), lines)
+        self.assertNotIn("part", whole)
+        self.assertIn("ok", whole[self.SPLIT_FILE])                       # undivided: the file, not its classes
+        in_all = {"object inventory", "twin canary", "part", "tests"}
+        for n in (1, 3, 15):  # 13 units
+            with self.subTest(parts=n):
+                got, short, idle = [], collections.Counter(), 0
+                for k in range(1, n + 1):
+                    code, checks, lines, ran = self.run_and_name(tree, f"--part={k}/{n}")
+                    self.assertEqual(code, 0, lines)
+                    got += ran
+                    short.update(c for c in checks if c not in in_all and not c.startswith("road/test_"))
+                    self.assertEqual(checks["part"], "note" if any("nothing was dealt to this part" in line for line in lines) else "ok")
+                    idle += checks["part"] == "note"
+                self.assertEqual(sorted(got), every)
+                self.assertEqual(short, {c: 1 for c in whole if c not in in_all and not c.startswith("road/test_")})
+                self.assertEqual(idle, 2 if n == 15 else 0)
+
+    def test_the_real_trees_parts_are_its_whole_for_any_n(self):
+        modules, road = suite.no_database(ROOT), fast.road_tests(ROOT)
+        units = fast_parts.units(ROOT, modules, road)
+        self.assertEqual([u for u in units if u in modules], modules)     # each module is one unit
+        self.assertEqual({u.split(" ")[0] for u in units} - set(modules) - {fast_parts.SHORT.split(" ")[0]}, set(road))
+        for name in set(fast_parts.SPLIT) & set(road):                   # and each long file is cut
+            self.assertGreater(len([u for u in units if u.startswith(name + " ")]), 1, name)
+        for name in ("SharedDiscovery", "SuiteAnnotations", "FastInParts"):  # what the file's last block adds, too
+            self.assertIn(f"{self.SPLIT_FILE} {name}", units)
+        for n in (1, 2, 3, 4, 5, 6, 7, 16, len(units), len(units) + 3):
+            held = [fast_parts.cut(units, k, n) for k in range(1, n + 1)]
+            self.assertEqual(sorted(u for mine, _deal in held for u in mine), sorted(units), n)
+            self.assertEqual(len({deal for _mine, deal in held}), 1, n)
+        self.assertNotEqual(fast_parts.cut(units, 1, 4)[1], fast_parts.cut(units[1:], 1, 4)[1])
+
+    def test_a_deal_that_loses_or_repeats_a_unit_is_refused(self):
+        units = ["a", "b", "c"]
+        with self.assertRaisesRegex(RuntimeError, "not the whole"):
+            fast_parts.cut(units + ["a"], 1, 2)
+        for wrong in ([["a"], ["b"]], [["a", "b"], ["b", "c"]], [["a", "b", "c"]], [["a", "b", "c", "d"], []]):
+            with patch.object(suite, "deal", return_value=wrong), self.assertRaisesRegex(RuntimeError, "not the whole"):
+                fast_parts.cut(units, 1, 2)
+
+    def test_a_file_is_cut_only_where_its_classes_hold_exactly_its_tests(self):
+        put(self.dir, "shared.py", self.module("Shared"))
+        put(self.dir, "base.py", "import unittest\nclass Empty(unittest.TestCase): pass\n"
+                                 "def load_tests(loader, tests, pattern): return tests\n")
+        for label, text, want in (
+                ("classes", self.module("One", "Two"), ["x.py One", "x.py Two"]),
+                ("its last block", self.module("One", main="    from shared import Shared\n    unittest.main(verbosity=2)\n"),
+                 ["x.py One", "x.py Shared"]),
+                ("a class with no test", self.module("One", "Two", imports="from base import Empty\n"), ["x.py One", "x.py Two"]),
+                ("a class of unittest's own", self.module("One", "Two", imports="from unittest import TestCase\n"), ["x.py"]),
+                ("two names of one class", self.module("One", main="    Again = One\n    unittest.main()\n"), ["x.py Again", "x.py One"]),
+                ("load_tests", self.module("One", "Two", imports="from base import load_tests\n"), ["x.py"]),
+                ("a last block of its own", self.module("One", main="    unittest.main(defaultTest='One.test_one')\n"), ["x.py"]),
+                ("a script", "print('no unittest here')\n", ["x.py"])):
+            with self.subTest(label):
+                put(self.dir, "x.py", text)
+                self.assertEqual(fast_parts.classes(self.dir, "x.py"), want)
+        for label, text in (("a syntax error", "def ("), ("an import that fails", "import no_such_module_here\n"),
+                            ("a last block that fails", self.module("One", main="    raise SystemExit(3)\n"))):
+            with self.subTest(label), self.assertRaisesRegex(RuntimeError, "x.py cannot be listed"):
+                put(self.dir, "x.py", text)
+                fast_parts.classes(self.dir, "x.py")
+
+    def test_a_wrong_number_of_parts_costs_time_and_no_test(self):
+        """The tier job does not ask which modules run: three parts run all of them as six do, and what a rule leaves out it
+        leaves out of every number of parts alike."""
+        tree, less = self.tree(), lambda changes, modules, tree: (modules[:2], modules[2:])
+        everything, reached = self.run_and_name(tree)[3], None
+        for rule, ns in ((fast.modules_for, (3,)), (less, (3, 6))):
+            for n in ns:
+                with patch.object(fast, "modules_for", rule):
+                    runs = [self.run_and_name(tree, f"--part={k}/{n}") for k in range(1, n + 1)]
+                    whole = self.run_and_name(tree)[3]
+                self.assertEqual([r[0] for r in runs], [0] * n)
+                self.assertEqual(sorted(name for r in runs for name in r[3]), whole)
+                reached = whole
+        self.assertLess(len(reached), len(everything))
+
+    def test_what_is_wrong_is_red(self):
+        tree = self.tree()
+        for wrong in ("0/2", "3/2", "2", "/", "", "a/b", "1/0", "-1/2", "1/2/3", " 1/2", "\u00b2/3"):
+            with self.subTest(part=wrong), contextlib.redirect_stderr(io.StringIO()) as said, \
+                    self.assertRaises(SystemExit) as stop:
+                fast.main(["--tree", tree, f"--part={wrong}"])
+            self.assertEqual(stop.exception.code, 2); self.assertIn("is not K/N with 1 <= K <= N", said.getvalue())
+
+        def red(n=2):
+            return [k for k in range(1, n + 1) if self.run_and_name(tree, f"--part={k}/{n}")[0] != 0]
+        self.assertEqual(red(), [])
+        with patch.object(fast_parts, "WEIGHTS", os.path.join(self.dir, "none.tsv")):
+            self.assertEqual(red(), [1, 2])                              # no seconds of the road's own units
+        with patch.object(suite, "WEIGHTS", os.path.join(self.dir, "none.tsv")):
+            self.assertEqual(red(), [1, 2])                              # nor of the modules
+        with patch.object(suite, "no_database", return_value=["test_register"]):
+            self.assertEqual(red(), [1, 2])                              # no module at all, as in an undivided run
+        for path, text, parts in (
+                (self.SPLIT_FILE, "import no_such_module_here\n", 2),    # it cannot be cut: no part knows its own work
+                ("road/test_whole.py", "import no_such_module_here\n", 1),
+                (f"{suite.TESTS}/test_m1.py", "import no_such_module_here\n", 1),
+                (self.SPLIT_FILE, self.module("One", "Two").replace("ran(self.id())", "self.fail('x')", 1), 1)):
+            with self.subTest(path=path, text=text[:30]):
+                with open(os.path.join(tree, path), encoding="utf-8") as fh:
+                    before = fh.read()
+                put(tree, path, text)
+                self.assertEqual(len(red()), parts)
+                put(tree, path, before)
+
+    def test_a_module_that_did_not_run_to_its_end_reddens_its_own_part_and_one_dealt_to_no_part_the_whole(self):
+        tree, deal, units = self.tree(), suite.deal, fast_parts.units
+        path, stop = os.path.join(tree, suite.TESTS, "test_m1.py"), "ran(self.id()); self._outcome.result.stop()"
+        mine = next(k for k in (1, 2, 3) if "test_m1" in fast_parts.cut(units(tree, suite.no_database(tree), fast.road_tests(tree)), k, 3)[0])
+
+        def codes():
+            return [self.run_and_name(tree, f"--part={k}/3")[0] for k in (1, 2, 3)]
+
+        def processes_lose_it(modules, weights, n):  # the deal over the parts is whole: a part's own, over its processes, is not
+            return [[m for m in g if m != "test_m1" or fast_parts.SHORT in modules] for g in deal(modules, weights, n)]
+        with patch.object(suite, "deal", processes_lose_it):
+            self.assertEqual(codes(), [int(k == mine) for k in (1, 2, 3)])
+        with patch.object(fast_parts, "units", lambda tree, modules, road: units(tree, [m for m in modules if m != "test_m1"], road)):
+            self.assertEqual(codes(), [1, 1, 1])
+        with patch.object(fast_parts, "units", lambda tree, modules, road: units(tree, modules, road[1:])):
+            self.assertEqual(codes(), [1, 1, 1])
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        put(tree, f"{suite.TESTS}/test_m1.py", text.replace("ran(self.id())", stop, 1))
+        for cpus in (1, 8):  # it shares its process with other modules, or has one of its own
+            with patch.object(os, "cpu_count", return_value=cpus):
+                self.assertEqual(codes(), [int(k == mine) for k in (1, 2, 3)], cpus)
+
+    def test_a_class_dealt_to_a_part_that_then_runs_no_test_is_red(self):
+        tree = self.tree()
+        ran = fast.run_road_tests(tree, 2, [f"{self.SPLIT_FILE} {c}" for c in ("One", "Gone", "unittest.TestCase")])
+        self.assertEqual({n.split(" ")[1]: v for n, v, _w, _e in ran}, {"One": "ok", "Gone": "FAIL", "unittest.TestCase": "FAIL"})
+
+    def test_a_class_that_is_a_unit_is_the_same_in_every_process(self):
+        """Python orders a set of words anew in each process: a class named by its place there, or made for the word that comes
+        first, would hold another test where it is run than where it was listed, and a red one could be run by nobody."""
+        put(self.dir, self.SPLIT_FILE, self.module(main="    unittest.main()\n").replace("if __name__", (
+            "def made(word): return type('Case', (unittest.TestCase,), {'test_case': lambda self: ran(word)})\n"
+            "words = list({f'case_{n}' for n in range(200)})\n"
+            "Placed, globals()[f'First_{words[0]}'] = made(words[0]), made(words[0])\nif __name__")))
+        listed = [fast_parts.classes(self.dir, self.SPLIT_FILE) for _ in range(3)]
+        self.assertEqual((len(listed[0]), listed[1:]), (2, listed[:1] * 2))
+        put(self.dir, "ran.txt")
+        for _ in range(3):
+            self.assertEqual([v for _n, v, _w, _e in fast.run_road_tests(self.dir, 1, listed[0])], ["ok", "ok"])
+        with open(self.ran, encoding="utf-8") as fh:
+            self.assertEqual(set(fh.read().split()), {listed[0][0].split("First_")[1]})
+
+    def test_the_inventory_the_names_and_the_canary_stop_every_part_before_it_deals_or_runs_anything(self):
+        tree, guid = self.tree(), "01234567-89ab-4def-8123-456789abcdef"
+        long = "/".join(["docs", *["d" * 90] * 6, "x.md"])                 # a path a machine that clones cannot write
+
+        def each_part():
+            return [self.run_and_name(tree, f"--part={k}/3") for k in (1, 2, 3)]
+        with patch.object(fast, "check_objects", return_value=("FAIL", "x")):
+            self.assertEqual([(code, checks, ran) for code, checks, _lines, ran in each_part()], [(1, {"object inventory": "FAIL"}, [])] * 3)
+        with patch.object(fast, "inspect_names", return_value=[("docs/x.md", "docs/X.md")]):   # two names that are one to some disks
+            for code, checks, lines, ran in each_part():
+                self.assertEqual((code, checks.get("scan"), "part" in checks, ran), (1, "FAIL", False, []), lines)
+        put(tree, long, "x\n")
+        for code, checks, lines, ran in each_part():
+            self.assertEqual((code, checks.get("scan"), "part" in checks, ran), (1, "FAIL", False, []), lines)
+        os.remove(os.path.join(tree, long)); put(tree, "docs/x.md", guid + "\n")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": hashlib.sha256(guid.encode()).hexdigest()}):
+            for code, checks, lines, ran in each_part():
+                self.assertEqual((code, checks.get("twin canary"), "part" in checks, ran), (1, "FAIL", False, []), lines)
+
+    def test_a_merge_groups_parts_leave_the_modules_to_the_suites_jobs(self):
+        tree = self.tree()
+        put(tree, f"{suite.TESTS}/test_plain.py",
+            "import unittest\nclass T(unittest.TestCase):\n    def test_no(self): self.fail('x')\n")
+        git(tree, "add", "-A"); git(tree, "commit", "-qm", "the merge group's own commit")
+        for event, red in (("merge_group", 0), ("push", 1), ("pull_request", 1)):
+            os.environ["GITHUB_EVENT_NAME"] = event
+            codes, ran = [], []
+            for k in (1, 2, 3):
+                code, checks, lines, names = self.run_and_name(tree, f"--part={k}/3")
+                codes.append(code); ran += names
+                if event == "merge_group":
+                    self.assertTrue(any("left to this merge group's suite jobs" in line for line in lines), lines)
+            self.assertEqual(sum(codes), red, event)
+            self.assertEqual(len(ran), 5 * 4 * (event != "merge_group") + 10, event)
+
+    def test_the_part_survives_the_clean_environments_second_start_and_leaves_its_receipt(self):
+        """The canary's check starts check-fast again with a clean environment: an option lost there would run the whole
+        in every part, or the wrong part. The receipt is written last, by the part itself, and only when it is asked for."""
+        tree, receipt = self.tree(), os.path.join(self.dir, "receipt")
+        deals = set()
+        for k in (1, 2):
+            put(self.dir, "receipt", "kept=1\n")
+            done = subprocess.run([sys.executable, os.path.join(HERE, "check-fast"), "--tree", tree, f"--part={k}/2", "--receipt", receipt],
+                                  capture_output=True, text=True, env={**own_env(), "TWIN_CANARY_SHA256": "0" * 64})
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertRegex(done.stdout, rf"(?m)^ok +[0-9.]+s  part: {k} of 2: ")
+            with open(receipt, encoding="utf-8") as fh:
+                said = re.fullmatch(rf"kept=1\npart_{k}={k}/2 ([0-9a-f]{{16}})\n", fh.read())
+            self.assertTrue(said); deals.add(said.group(1))
+        self.assertEqual(len(deals), 1)
+        put(tree, "road/test_whole.py", "raise SystemExit(1)\n"); put(self.dir, "receipt")
+        codes = [self.run_and_name(tree, f"--part={k}/2", "--receipt", receipt)[0] for k in (1, 2)]
+        with open(receipt, encoding="utf-8") as fh:
+            self.assertEqual((sorted(codes), len(fh.read().splitlines())), ([0, 1], 1))  # a red part leaves none
 
 
 def workflow(name):
@@ -6701,13 +6994,101 @@ class Workflows(Tmp):
         # more options may follow, but nothing that would hide the exit code
         self.assertRegex(run_of(deal), r'^python3 road/suite\.py run --tree \. --job "\$GROUP"[ \w=./-]*$')
         result = step["Did every needed job pass?"]
-        self.assertRegex(run_of(result), r"^python3 road/decide\.py verdict --jobs fast,suite,fixed(?: --[ \w=./-]*)?$")
-        self.assertEqual(job_key(jobs["checks"], "needs"), "[tier, fast, suite, fixed]")
+        self.assertRegex(run_of(result), r"^python3 road/decide\.py verdict --jobs fast,suite,fixed,web(?: --[ \w=,./-]*)?$")
+        self.assertEqual(job_key(jobs["checks"], "needs"), "[tier, fast, suite, fixed, web]")
         self.assertEqual(job_key(jobs["checks"], "if"), "always()")  # skipped after a red job, it would hold nothing back
         for one in (deal, result):
             self.assertFalse([line for line in one if line.startswith("        if:")], one)  # a skipped step is a green job
             self.assertEqual(run_of(one).count("--job"), 1)  # of two, the last one counts
         self.assertNotIn("continue-on-error", text)  # GitHub calls such a job a success
+
+    def test_every_job_of_a_divided_job_takes_a_share_of_its_own_and_all_shares_are_taken(self):
+        """The suite, the fast checks and the web tests are each cut into `strategy.job-total` shares. GitHub counts every
+        job of the matrix there, so the list of shares has to be all that makes jobs: 1 to N, each once. Another axis may
+        stand beside it with one value, for that makes no job more. This judges the deal, not how a job ends."""
+        for name in ("checks.yml", "soak-full-ci.yml"):
+            jobs = load_workflow(workflow(name))["jobs"]
+            divided = {job for job, given in jobs.items() if "strategy" in given or "job-total" in json.dumps(given)}
+            self.assertEqual(divided, {"fast", "suite", "web"}, name)
+            for job in sorted(divided):
+                with self.subTest(file=name, job=job):
+                    matrix = jobs[job]["strategy"]["matrix"]
+                    self.assertIsInstance(matrix, dict, "a matrix that an expression makes cannot be counted here")
+                    used = [found for step in jobs[job]["steps"] for value in (step.get("env") or {}).values()
+                            for found in re.findall(r"^\$\{\{ matrix\.(\w+) \}\}/\$\{\{ strategy\.job-total \}\}$", value)]
+                    self.assertEqual(len(used), 1, "one step takes one share, named by the matrix and its size")
+                    self.assertFalse({"include", "exclude"} & set(matrix), "a job beside the list of shares, or one taken from it")
+                    more = {axis: values for axis, values in matrix.items() if axis != used[0] and not (isinstance(values, list) and len(values) == 1)}
+                    self.assertEqual(more, {}, "a second axis makes more jobs than there are shares")
+                    shares = matrix[used[0]]
+                    if isinstance(shares, list):
+                        self.assertEqual(shares, [str(k) for k in range(1, len(shares) + 1)], "the shares are 1 to N, each once")
+                    elif name == "checks.yml":  # the tier job's list, from which `checks` asks for each part's receipt
+                        self.assertEqual(shares, f"${{{{ fromJSON(needs.tier.outputs.{job}_parts) }}}}")
+                    else:                       # one of the soak's lists; their numbers are held where its shape is
+                        self.assertRegex(shares, r"^\$\{\{ fromJSON\('[^']*'\)\[inputs\.jobs\] \}\}$")
+
+    def test_what_a_change_needs_reaches_each_job_as_the_plan_said_it(self):
+        """check-fast leaves its modules to the suite by GitHub's own event. Whether the suite runs is the tier job's word:
+        were it told another event, or its answer changed on the way, no job would run these modules and none would be red."""
+        jobs = load_workflow(workflow("checks.yml"))["jobs"]
+        plan = [step for step in jobs["tier"]["steps"] if "run" in step]
+        self.assertEqual([(step.get("name"), step.get("id"), step.get("env"), " ".join(step["run"].split())) for step in plan],
+                         [("What this change needs", "plan", {"EVENT": "${{ github.event_name }}", "BASE": "${{ github.event_name == 'pull_request' "
+                           "&& 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}"},
+                           'python3 road/decide.py plan --event "$EVENT" --mode "$ROAD_MODE" --base "$BASE" --head HEAD --tree .')])
+        flags = {"run_fast": "run_fast", "run_suite": "run_suite", "run_fixed": "run_fixed", "run_web": "run_fixed"}
+        said = jobs["tier"]["outputs"]
+        self.assertEqual({key: value for key, value in said.items() if key.startswith("run_")},
+                         {key: f"${{{{ steps.plan.outputs.{flag} }}}}" for key, flag in flags.items()})
+        self.assertEqual({job: (given.get("needs"), given.get("if")) for job, given in jobs.items() if job not in ("tier", "checks")},
+                         {job: ("tier", f"needs.tier.outputs.run_{job} == 'true'") for job in ("fast", "suite", "fixed", "web")})
+
+    def test_the_fast_checks_start_from_the_base_the_tier_starts_from(self):
+        """The step of `fast` that finds its base, whole and in its place among the three checkouts, and what is made of its answer."""
+        why = ("the tier and `fast` must compare with the same base, or `fast` leaves modules to a suite that does not run. To change this "
+               "on purpose: give the tier's step `plan` the same BASE, show for a pull request, a merge group and a push that both "
+               "still find one commit, and write the new words here in the same change")
+        jobs = load_workflow(workflow("checks.yml"))["jobs"]
+        plan, fast = next(step for step in jobs["tier"]["steps"] if step.get("id") == "plan"), jobs["fast"]["steps"]
+        self.assertEqual([step for step in fast if step.get("id") == "fast_base"], [{
+            "name": "Resolve the base of the fast checks", "id": "fast_base", "env": {"BASE": plan["env"]["BASE"]},
+            "run": 'if ! git -C history rev-parse --quiet --verify --end-of-options "${BASE}^{commit}" > /dev/null; then\n  BASE=origin/main\nfi\n'
+                   'printf \'sha=\' >> "$GITHUB_OUTPUT"\ngit -C history merge-base "$BASE" HEAD >> "$GITHUB_OUTPUT"\n'}], why)
+        found = "${{ steps.fast_base.outputs.sha }}"
+        self.assertEqual([step.get("id") or (step["with"].get("path"), step["with"].get("ref")) for step in fast
+                          if step.get("id") == "fast_base" or step.get("uses", "").startswith("actions/checkout@")],
+                         [("tree", None), ("history", None), "fast_base", ("base-tests", found)], why)
+        self.assertEqual([step["env"].get("BASE_SHA") for step in fast if step.get("name") == "The fast checks"], [found], why)
+
+    def test_no_job_or_step_has_a_key_that_could_hide_how_its_command_ended(self):
+        """A step is green when its shell says 0. GitHub's own shell for `run` stops at the first red command; one that is
+        named in the file (`shell`, `defaults`) may not, a step or job with a condition may not run at all, and a shell and
+        its programs obey some variables. So these are the keys that a job and a step may have, and the variables a step may
+        be given. A step before the job's own command could change what that command finds: beside it a job only installs the
+        toolchain, with GitHub's own actions, on GitHub's runner. And the two verdicts are given what GitHub says of the jobs
+        they need, not a text of the file. Who needs more says here why it hides no red."""
+        told = {}
+        installs = {"python -m pip install --quiet -r road/requirements.txt", "npm ci",
+                    'docker pull "$(python3 road/suite.py image --tree .)"'}
+        for name, variables in (("checks.yml", {"BASE", "BASE_SHA", "EVENT", "GROUP", "NEEDS", "PART"}),
+                                ("soak-full-ci.yml", {"BASE_SHA", "GROUP", "PART", "PROCESSES", "RAW_NEEDS", "SOAK_LABEL"})):
+            parsed = load_workflow(workflow(name))
+            self.assertLessEqual(set(parsed), {"name", "on", "env", "permissions", "jobs"}, name)
+            for job, given in parsed["jobs"].items():
+                with self.subTest(file=name, job=job):
+                    self.assertLessEqual(set(given), {"name", "needs", "if", "runs-on", "timeout-minutes", "permissions", "outputs", "strategy", "steps"})
+                    self.assertLessEqual(set(given.get("strategy", {})), {"fail-fast", "max-parallel", "matrix"})
+                    self.assertEqual(given["runs-on"], "ubuntu-latest")
+                    for step in given["steps"]:
+                        self.assertLessEqual(set(step), {"name", "id", "uses", "with", "env", "run", "working-directory", "timeout-minutes"},
+                                             step.get("name", step.get("uses")))
+                        self.assertLessEqual(set(step.get("env") or {}), variables, step.get("name", step.get("uses")))
+                        told.update({(name, key): value for key, value in (step.get("env") or {}).items() if key.endswith("NEEDS")})
+                        self.assertIn(step.get("uses", "actions/checkout@").split("@")[0], {"actions/checkout", "actions/setup-python", "actions/setup-node"})
+                    own = [step.get("name") for step in given["steps"] if "run" in step and " ".join(step["run"].split()) not in installs]
+                    self.assertEqual(len(own), 2 if job == "fast" else 1, own)  # `fast` finds its base first
+        self.assertEqual(told, {("checks.yml", "NEEDS"): "${{ toJSON(needs) }}", ("soak-full-ci.yml", "RAW_NEEDS"): "${{ toJSON(needs) }}"})
 
     def test_runner_guest_admission_and_fixture_provisioning(self):
         callee = workflow("runner-guest-jobs.yml")
@@ -6921,7 +7302,7 @@ class Workflows(Tmp):
 
     def test_where_the_changes_code_runs_no_checkout_keeps_its_credentials(self):
         checkouts = [step for step in steps(workflow("checks.yml")) if any("uses: actions/checkout@" in line for line in step)]
-        self.assertEqual(len(checkouts), 7)
+        self.assertEqual(len(checkouts), 8)
         for step in checkouts:
             self.assertEqual([line.strip() for line in step].count("persist-credentials: false"), 1, step[0])
             refs = [line.strip() for line in step if re.match(r" +(ref|repository|token):", line)]
@@ -6996,16 +7377,16 @@ class Workflows(Tmp):
         self.assertEqual(block(tier_step, "sparse-checkout"), ["/road/", "/packages/*/tests/**/*.py", "/web/src/**/*.test.*"] + WALLS_OUT)
         self.assertIn("          sparse-checkout-cone-mode: false", tier_step)
 
-    def test_one_sparse_list_the_scripts_and_the_three_jobs_that_run_the_changes_code(self):
+    def test_one_sparse_list_the_scripts_and_the_four_jobs_that_run_the_changes_code(self):
         listed = the_sparse_list()
         self.assertEqual(listed, ["/*"] + WALLS_OUT)
         all_steps = steps(workflow("checks.yml"))
         checkouts = [step for step in all_steps if any("uses: actions/checkout@" in line for line in step)]
         blocks = [block(step, "sparse-checkout") for step in all_steps]
         whole = [b for b in blocks if b and b[0] == "/*"]
-        self.assertEqual(whole, [listed] * 3)
-        self.assertEqual(sum(1 for b in blocks if b), 7)  # every checkout in checks.yml uses non-cone sparse-checkout
-        self.assertEqual(len(checkouts), 7)
+        self.assertEqual(whole, [listed] * 4)
+        self.assertEqual(sum(1 for b in blocks if b), 8)  # every checkout in checks.yml uses non-cone sparse-checkout
+        self.assertEqual(len(checkouts), 8)
         for step in checkouts:
             # No single-line cone-mode `sparse-checkout: <dir>` anywhere in checks.yml
             for line in step:
@@ -7037,10 +7418,176 @@ class Workflows(Tmp):
         self.assertFalse(any(line.strip().startswith("if:") for line in npm_step), npm_step)
         self.assertEqual(run_of(npm_step), "npm ci")
         run_step = suite_steps["One job of the suite"]
-        self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
+        # the command itself is held by test_checks_asks_for_every_job_that_the_suite_was_dealt_to
+        said = re.findall(r"(?<= )-[^ =]*", run_of(run_step))
+        self.assertEqual(len(said), len(set(said)), said)  # of two, the last one counts
+        # With these every test of the share runs or the job is red. argparse also takes the beginning of a name, and
+        # `--help` ends in 0 without a test: a new option is named here, in full.
+        self.assertLessEqual(set(said), {"--tree", "--job", "--workers", "--receipt-dir", "--fail-early"})
+        self.assertEqual(re.findall(r"--workers[ =]*(\S*)", run_of(run_step)), ["2"])
         self.assertIn("Two processes in each job", "\n".join(suite_lines))
 
-    def test_soak_full_ci_workflow_is_main_only_dispatch_walled_and_pinned(self):
+    def test_the_fast_job_is_a_matrix_whose_every_part_must_answer(self):
+        """checks.yml takes its parts from the tier job's list; the soak has no tier job and always runs the most."""
+        every = f"[{', '.join(str(k) for k in range(1, decide.PARTS + 1))}]"
+        for name, before, parts in (("checks.yml", "", "${{ fromJSON(needs.tier.outputs.fast_parts) }}"),
+                                    ("soak-full-ci.yml", " --force-road-tests", every)):
+            with self.subTest(name):
+                text = workflow(name)
+                jobs = load_workflow(text)["jobs"] if name == "checks.yml" else None
+                lines = jobs_of(text)["fast"]
+                self.assertEqual(job_block(lines, "strategy"), ["fail-fast: false", "matrix:", f"part: {parts}"])
+                self.assertEqual(job_name(lines), "fast ${{ matrix.part }} of ${{ strategy.job-total }}")
+                self.assertEqual(job_block(lines, "outputs"),
+                                 [f"part_{k}: ${{{{ steps.part.outputs.part_{k} }}}}" for k in range(1, decide.PARTS + 1)])
+                step = [s for s in steps("\n".join(lines)) if s[0].strip() == "- name: The fast checks"]
+                self.assertEqual(len(step), 1)
+                self.assertIn("        id: part", step[0])
+                self.assertIn("          PART: ${{ matrix.part }}/${{ strategy.job-total }}", step[0])
+                self.assertEqual(" ".join(run_of(step[0]).split()), 'python3 tree/road/check-fast --history history --base "$BASE_SHA" --base-tests base-tests'
+                                 f'{before} --part "$PART" --receipt "$GITHUB_OUTPUT"')
+                self.assertNotIn("continue-on-error", text)
+                if jobs:
+                    self.assertEqual(jobs["tier"]["outputs"]["fast_parts"], "${{ steps.plan.outputs.fast_parts }}")
+                    self.assertEqual((jobs["fast"]["needs"], jobs["fast"]["if"]), ("tier", "needs.tier.outputs.run_fast == 'true'"))
+                    self.assertEqual(jobs["checks"]["needs"], ["tier", "fast", "suite", "fixed", "web"])
+                    self.assertEqual(jobs["checks"]["steps"][-1]["run"], "python3 road/decide.py verdict --jobs fast,suite,fixed,web --parts fast,web")
+                else:
+                    self.assertIn(f'"fast_parts": "{every}", "web_parts": "[1, 2]"}},', text)
+                    self.assertIn('"verdict", "--jobs", "fast,suite,fixed,web", "--parts", "fast,web"]', text)
+
+    def the_web_run(self, text, needed="true", **ends):
+        """The road from the tier job to the verdict in the workflow `text`, by its own lines: the matrix, each part's script,
+        the receipts and the last step's script are run, with GitHub's part played here. `ends`: how a part ends that does
+        not pass, by its place in the matrix (part_1="failure"). -> (exit code, what the verdict says, the shards vitest ran)."""
+        parsed = load_workflow(text)["jobs"]
+        plan = dict(run_fast="false", run_suite="false", run_fixed=needed)
+        given = {k: plan.get(v[len("${{ steps.plan.outputs."):-len(" }}")], "") if v.startswith("${{") else v
+                 for k, v in parsed.get("tier", {"outputs": {"web_parts": "[1, 2]"}})["outputs"].items()}
+        web, tree, log = parsed["web"], os.path.join(self.dir, "tree"), put(self.dir, "shards")
+        if not os.path.isdir(tree):
+            os.makedirs(tree); git(tree, "init", "-q"); commit(tree, "a console", **{"web/a.test.tsx": "1\n"})
+        put(self.dir, "bin/npx", '#!/bin/sh\necho "$*" >> "$SHARDS"\nexit "$ENDS"\n')
+        put(self.dir, "bin/python3", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+        for tool in ("npx", "python3"):
+            os.chmod(os.path.join(self.dir, "bin", tool), 0o755)
+        env = dict(own_env(), PATH=os.path.join(self.dir, "bin") + os.pathsep + os.environ["PATH"], SHARDS=log)
+        env.pop("GITHUB_STEP_SUMMARY", None)
+        parts = web["strategy"]["matrix"]["part"]
+        if isinstance(parts, str):
+            self.assertEqual(parts, "${{ fromJSON(needs.tier.outputs.web_parts) }}")
+            parts = json.loads(given["web_parts"])
+        step, words, left = web["steps"][-1], [], {}
+        self.assertEqual(step["env"], {"PART": "${{ matrix.part }}/${{ strategy.job-total }}"})
+        flag = re.fullmatch(r"needs\.tier\.outputs\.(\w+) == 'true'", web["if"]) if "tier" in parsed else None
+        self.assertEqual(bool(flag), "tier" in parsed, web["if"])
+        if not flag or given[flag[1]] == "true":
+            for place, part in enumerate(parts, 1):
+                word, out = ends.get(f"part_{place}", "success"), put(self.dir, "out")
+                if word in ("success", "failure"):               # a part that is cut off or never starts runs no line to its end
+                    done = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=os.path.join(tree, step["working-directory"]), capture_output=True, text=True,
+                                          env=dict(env, PART=f"{part}/{len(parts)}", GITHUB_OUTPUT=out, ENDS=str(int(word == "failure"))))
+                    word = "failure" if done.returncode else "success"
+                words.append(word)
+                with open(out, encoding="utf-8") as fh:
+                    wrote = dict(line.rstrip("\n").split("=", 1) for line in fh)
+                for key, value in web["outputs"].items():
+                    if wrote.get(value[len("${{ steps.part.outputs."):-len(" }}")]):
+                        left[key] = wrote[value[len("${{ steps.part.outputs."):-len(" }}")]]
+        result = next((w for w in ("failure", "cancelled", "skipped") if w in words), "success" if words else "skipped")
+        ran = {"tier": {"result": "success", "outputs": given}, "web": {"result": result, "outputs": left}}
+        for job in ("fast", "suite", "fixed"):
+            asked = "tier" not in parsed or given.get("run_" + job) != "false"
+            ran[job] = {"result": "success" if asked else "skipped", "outputs": {}}
+        if "tier" not in parsed:                                 # the soak asks for the fast checks' receipts as well
+            ran["fast"]["outputs"] = {f"part_{k}": f"{k}/{decide.PARTS} {'0' * 16}" for k in range(1, decide.PARTS + 1)}
+        last = parsed["checks" if "tier" in parsed else "soak"]
+        needs = json.dumps({job: ran[job] for job in last["needs"]})
+        done = subprocess.run(["bash", "-e", "-c", last["steps"][-1]["run"]], cwd=ROOT, capture_output=True, text=True,
+                              env=dict(env, NEEDS=needs, RAW_NEEDS=needs))
+        with open(log, encoding="utf-8") as fh:
+            return done.returncode, done.stdout + done.stderr, fh.read().splitlines()
+
+    def test_the_consoles_witnesses_run_in_two_halves_and_no_half_can_fail_or_go_missing_unseen(self):
+        both = ["vitest run --shard=1/2", "vitest run --shard=2/2"]
+        for name in ("checks.yml", "soak-full-ci.yml"):
+            text, asked = workflow(name), name == "checks.yml"
+            run = lambda new=text, **more: self.the_web_run(new, **more)  # noqa: E731
+            with self.subTest(f"{name}: both halves pass"):
+                code, said, shards = run()
+                self.assertEqual((code, shards), (0, both), said)
+                self.assertIn("- web: needed: success", said); self.assertIn("- fixed: needed: success", said)
+            for part in ("part_1", "part_2"):
+                for word in ("failure", "cancelled", "skipped"):
+                    with self.subTest(f"{name}: {part}: {word}"):
+                        code, said, _ = run(**{part: word})
+                        self.assertEqual(code, 1, said); self.assertIn(f"- web: needed: {word}   \\x3c- this fails", said)
+            parts = 'web_parts: "[1, 2]"' if asked else "part: [1, 2]\n"
+            self.assertEqual(text.count(parts), 1)
+            matrix = "part: ${{ fromJSON(needs.tier.outputs.web_parts) }}\n" if asked else parts
+            with self.subTest(f"{name}: a half is not in the matrix"):
+                code, said, shards = run(text.replace(matrix, "part: [1]\n"))
+                self.assertEqual((code, len(shards)), (1, 1), said); self.assertIn("cut in 1 parts where the tier job asked for 2", said)
+            with self.subTest(f"{name}: two halves of one number"):
+                code, said, shards = run(text.replace(matrix, "part: [1, 1]\n"))
+                self.assertEqual((code, shards), (1, both[:1] * 2), said); self.assertIn("no receipt of part 2 of 2", said)
+            if asked:
+                with self.subTest(f"{name}: two halves of one number in the tier's list"):
+                    code, said, _ = run(text.replace(parts, parts.replace("2", "1")))
+                    self.assertEqual(code, 1, said); self.assertIn("no list of its parts, 1 to N", said)
+                with self.subTest(f"{name}: neither job is needed"):
+                    code, said, shards = run(needed="false")
+                    self.assertEqual((code, shards), (0, []), said); self.assertIn("- web: not needed for this change (skipped)", said)
+                with self.subTest(f"{name}: the plan's answer is missing"):
+                    code, said, shards = run(needed="")
+                    self.assertEqual((code, shards), (1, []), said); self.assertIn("- web: needed: skipped   \\x3c- this fails", said)
+            for job in ("fixed", "web"):
+                with self.subTest(f"{name}: nobody waits for {job}"):
+                    whole = "fast, suite, fixed, web]"
+                    self.assertEqual(text.count(whole), 1)
+                    code, said, _ = run(text.replace(whole, whole.replace(f", {job}", "")))
+                    self.assertEqual(code, 1, said); self.assertIn(f"- {job}: needed: None   \\x3c- this fails", said)
+
+    def test_the_console_and_the_oracles_rows_are_one_job_each_in_the_gate_and_in_the_soak(self):
+        """Beyond who starts them, and where the list of the parts stands, the jobs of the two files are the same. The console's
+        job has the suite's own checkout and Node; no step of either is skipped, or red without its job being red."""
+        gate, soak = (load_workflow(workflow(name))["jobs"] for name in ("checks.yml", "soak-full-ci.yml"))
+        for job in ("fixed", "web"):
+            here, there = ({k: v for k, v in jobs[job].items() if k not in ("needs", "if", "strategy")} for jobs in (gate, soak))
+            self.assertEqual(here, there)
+            self.assertEqual(set(here) - {"outputs"}, {"name", "runs-on", "timeout-minutes", "permissions", "steps"})
+            self.assertEqual((gate[job]["needs"], gate[job]["if"]), ("tier", f"needs.tier.outputs.run_{job} == 'true'"))
+            for step in here["steps"]:
+                self.assertLessEqual(set(step), {"uses", "with", "name", "id", "env", "run", "working-directory"})
+        self.assertNotIn("strategy", gate["fixed"])
+        self.assertEqual([[step["run"] for step in gate[job]["steps"] if "run" in step] for job in ("fixed", "web")], [
+            ["python -m pip install --quiet -r road/requirements.txt", "python3 road/suite.py fixed --tree ."],
+            ["npm ci", 'npx vitest run --shard="$PART"\n'
+                       'echo "part_${PART%/*}=$PART $(git rev-parse --short=16 HEAD:web)" >> "$GITHUB_OUTPUT"\n']])
+        self.assertEqual(gate["web"]["strategy"], {**soak["web"]["strategy"], "matrix": {"part": "${{ fromJSON(needs.tier.outputs.web_parts) }}"}})
+        self.assertEqual(soak["web"]["strategy"]["matrix"], {"part": [str(k) for k in json.loads(gate["tier"]["outputs"]["web_parts"])]})
+        self.assertEqual(gate["tier"]["outputs"]["run_web"], gate["tier"]["outputs"]["run_fixed"])
+        own = lambda job, action: [s for s in gate[job]["steps"] if s.get("uses", "").startswith(action + "@")]  # noqa: E731
+        for action in ("actions/checkout", "actions/setup-node"):
+            self.assertEqual((len(own("web", action)), own("web", action)), (1, own("suite", action)))
+
+    def test_the_tier_counts_by_the_event_and_the_mode_the_fast_checks_see(self):
+        """What the fast checks run turns on two names in their environment, GITHUB_EVENT_NAME (GitHub's own, the same in every
+        job) and ROAD_MODE (the file's one line). The tier's `plan` step has both, and nothing gives a job others."""
+        text = workflow("checks.yml")
+        parsed = load_workflow(text)
+        self.assertEqual(parsed["env"], {"ROAD_MODE": "QUEUE"})
+        self.assertNotIn("GITHUB_EVENT_NAME", text)
+        self.assertEqual(len(re.findall(r"(?m)^ *ROAD_MODE:", text)), 1)
+        for job in ("tier", "fast"):
+            self.assertNotIn("env", parsed["jobs"][job])
+        plan = next(s for s in parsed["jobs"]["tier"]["steps"] if s.get("id") == "plan")
+        self.assertEqual(plan["env"]["EVENT"], "${{ github.event_name }}")
+        self.assertIn('--event "$EVENT" --mode "$ROAD_MODE"', plan["run"])
+
+    def test_soak_full_ci_workflow_is_a_dispatch_on_a_branch_walled_and_pinned(self):
+        """Started by hand alone, on main or any other branch, never on a tag; it may read the repository and nothing more,
+        names no secret, and makes no result a rule of main reads."""
         text = workflow("soak-full-ci.yml")
         parsed = load_workflow(text)
         self.assertEqual(list(parsed["on"]), ["workflow_dispatch"])
@@ -7050,15 +7597,21 @@ class Workflows(Tmp):
         self.assertNotIn("secrets.", text)
         self.assertNotIn("actions/cache", text)
         found = jobs_of(text)
-        self.assertEqual(list(found), ["fast", "suite", "fixed", "soak"])
-        guard = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+        self.assertEqual(list(found), ["fast", "suite", "fixed", "web", "soak"])
+        # read from the parsed file: a job whose id is in quotes counts too, and no name can be one that main requires
+        self.assertEqual({job_id: job.get("name") for job_id, job in parsed["jobs"].items()},
+                         {"fast": "fast ${{ matrix.part }} of ${{ strategy.job-total }}", "suite": "suite ${{ matrix.group }} of ${{ strategy.job-total }}", "fixed": "fixed", "web": "web ${{ matrix.part }} of ${{ strategy.job-total }}", "soak": "soak"})
+        # every other checkout takes the commit the soak was started on, so a branch's numbers are the branch's
+        self.assertEqual([(job_id, step.get("name"), key.lower(), value) for job_id, job in parsed["jobs"].items()
+                          for step in job["steps"] for key, value in (step.get("with") or {}).items()
+                          if key.lower() in ("ref", "repository", "token")],
+                         [("fast", "The base's test source", "ref", "${{ steps.fast_base.outputs.sha }}")])
+        guard = "github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')"
         for job_id, lines in found.items():
             self.assertEqual(job_block(lines, "permissions"), ["contents: read"], job_id)
             expected_if = f"always() && {guard}" if job_id == "soak" else guard
             self.assertEqual(job_key(lines, "if"), expected_if, job_id)
-        self.assertIn("    name: suite ${{ matrix.group }} of 16", found["suite"])
-        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", found["suite"])
-        self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed]")
+        self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed, web]")
         used = [line.split("uses:", 1)[1].strip() for line in text.split("\n") if re.match(r"\s*(- )?uses:", line)]
         self.assertTrue(used)
         for use in used:
@@ -7066,7 +7619,7 @@ class Workflows(Tmp):
             self.assertTrue(match, use)
             self.assertEqual(ACTIONS.get(match.group(1)), match.group(2), use)
         checkouts = [step for step in steps(text) if any("uses: actions/checkout@" in line for line in step)]
-        self.assertEqual(len(checkouts), 6)
+        self.assertEqual(len(checkouts), 7)
         for step in checkouts:
             patterns = block(step, "sparse-checkout")
             self.assertTrue(patterns, step[0])
@@ -7076,6 +7629,34 @@ class Workflows(Tmp):
                 self.assertIn(exclusion, patterns, (step[0], exclusion))
         runs = [run_of(step) for step in steps(text)]
         self.assertEqual([r for r in runs if "${{" in r], [])
+
+    def test_a_soak_deals_the_whole_suite_in_the_shape_it_is_asked_for_and_in_the_gates_own_when_it_is_not_asked(self):
+        """The shape comes from two fixed lists and never from free text. For every number of jobs on offer the jobs are
+        1 to that number, so no part of the suite is left out, and the shape nobody chose is checks.yml's."""
+        parsed, gate = (load_workflow(workflow(name))["jobs"]["suite"] for name in ("soak-full-ci.yml", "checks.yml"))
+        inputs = load_workflow(workflow("soak-full-ci.yml"))["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual({name: (given["type"], given.get("options")) for name, given in inputs.items()},
+                         {"soak_label": ("string", None), "jobs": ("choice", ["12", "16", "20", "32"]),
+                          "processes": ("choice", ["2", "3", "4"])})
+        table = re.fullmatch(r"\$\{\{ fromJSON\('([^']*)'\)\[inputs\.jobs\] \}\}", parsed["strategy"]["matrix"]["group"])
+        self.assertTrue(table, parsed["strategy"])
+        self.assertEqual(json.loads(table.group(1)), {n: list(range(1, int(n) + 1)) for n in inputs["jobs"]["options"]})
+        self.assertEqual(list(parsed["strategy"]["matrix"]), ["group"])
+        ran, at_the_gate = ({step.get("name"): step for step in job["steps"]}["One job of the suite"] for job in (parsed, gate))
+        self.assertEqual(ran["env"], {"GROUP": "${{ matrix.group }}/${{ strategy.job-total }}", "PROCESSES": "${{ inputs.processes }}"})
+        self.assertEqual(ran["run"], 'python3 road/suite.py run --tree . --job "$GROUP" --workers "$PROCESSES"')
+        self.assertEqual((str(len(gate["strategy"]["matrix"]["group"])), re.findall(r"--workers[ =]*(\S*)", at_the_gate["run"])),
+                         (inputs["jobs"]["default"], [inputs["processes"]["default"]]))
+        # Beyond the shape the two jobs are one job: a step that is skipped or a failure let through would leave tests out
+        # and stay green, in the gate as in the soak. The gate may end sooner: `fail-fast`, and options behind the command.
+        shape = ("name", "if", "needs", "strategy", "steps")
+        self.assertEqual({k: v for k, v in parsed.items() if k not in shape}, {k: v for k, v in gate.items() if k not in shape})
+        self.assertEqual(parsed["strategy"]["fail-fast"], "false")
+        self.assertEqual(parsed["steps"][:-1], gate["steps"][:-1])
+        self.assertEqual({**ran, "env": {"GROUP": ran["env"]["GROUP"]}, "run": at_the_gate["run"]}, at_the_gate)
+        whole = load_workflow(workflow("soak-full-ci.yml"))
+        self.assertEqual(list(whole), ["name", "on", "permissions", "jobs"])
+        self.assertIn('"verdict", "--jobs", "fast,suite,fixed,web", "--parts", "fast,web"]', whole["jobs"]["soak"]["steps"][-1]["run"])
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
@@ -7238,7 +7819,8 @@ class RoadRun(Tmp):
     holding `${{`, or an expression outside the grammar is refused before anything runs), and an event that is not a key
     of its `on:` is refused before any step. A checkout that keeps its credentials (the tier's) is a `blob:none` clone with
     the whole history, which may fetch by id later; any other is a clone at depth 1 of main alone, whose remote is then
-    made unreachable. Each `run:` step is written to a file in RUNNER_TEMP and run as `bash -e <file>`, GitHub's command
+    made unreachable (made once for each tip of main, and copied for each job).
+    Each `run:` step is written to a file in RUNNER_TEMP and run as `bash -e <file>`, GitHub's command
     for a step that names no shell, in an environment of STEP_ENV and the step's own `env:` alone (a fresh, empty HOME).
     A `gh` of the test's own, first on PATH, serves fixtures, records every call and refuses every write. setup-python
     is a no-op: steps run under the test's python3. Not modelled: the Python version, `sparse-checkout` (the work tree
@@ -7261,6 +7843,7 @@ class RoadRun(Tmp):
         os.chmod(os.path.join(self.bin, "gh"), 0o755)
         self.overlay = {}       # {path: text} written over each job's checkout once it is made (an identity mode, a program)
         self.after_step = None  # f(job, step index, checkout), called after each `run:` step that ran
+        self.fresh = {}         # {main's tip: a clone at depth 1 of it that no step has touched}: each job gets a copy
 
     def pull(self, parent=None, files=None):
         """A pull request's head, cut from `parent` (main's first commit with the road): kept where GitHub keeps it,
@@ -7313,10 +7896,19 @@ class RoadRun(Tmp):
         ran, refs, raw, here_of = {}, {}, {}, {}
         own = (event.get("merge_group") or {}).get("head_sha") if event_name == "merge_group" else None
 
+        def overlaid(here):
+            for rel, text in self.overlay.items():
+                put(here, rel, text)
+            return here
+
         def checkout(name, step):
             keeps = (step.get("with") or {}).get("persist-credentials") != "false"
             ref = refs[name] = text_of((step.get("with") or {}).get("ref") or "", ctx)
             here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
+            again = not keeps and ref == "refs/heads/main"  # the attack, approval and road jobs' own: made once a tip
+            if again and tip in self.fresh:
+                shutil.copytree(self.fresh[tip], here, symlinks=True)
+                return overlaid(here)
             if keeps and not ref and not own:  # pull_request_target: whole history, without contents; may fetch by id later
                 git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
                 target = tip
@@ -7332,14 +7924,15 @@ class RoadRun(Tmp):
             else:  # that ref/id alone, at depth 1, as actions/checkout fetches a ref it is given
                 git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
                 git(here, "config", "--unset-all", "remote.origin.fetch")
+                git(here, "config", "maintenance.auto", "false")  # a fetch leaves it at work, and this clone is copied below
                 git(here, "fetch", "-q", "--no-tags", "--depth", "1", "origin", ref or own)
                 target = "FETCH_HEAD"
             git(here, "checkout", "-q", "--detach", target)
             if not keeps:
                 git(here, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "no-origin-here.git"))
-            for rel, text in self.overlay.items():
-                put(here, rel, text)
-            return here
+            if again:
+                self.fresh[tip] = shutil.copytree(here, os.path.join(tempfile.mkdtemp(dir=self.dir), "fresh"), symlinks=True)
+            return overlaid(here)
 
         def job(name):
             # a job starts in an empty folder of the run, as GitHub's in its empty workspace; its checkout replaces it
@@ -7701,6 +8294,29 @@ class TheHarness(RoadRun):
                 r = through(with_step(text, "tier", "A command", f"{command}\necho DONE-HERE"), self, "pull_request_target", self.pr(head))
                 self.assertEqual(r.jobs["tier"][0], "success", r.jobs["tier"][3])   # the control: the tier's checkout can
                 self.assertIn("DONE-HERE", r.jobs["tier"][3])
+
+    def test_a_kept_clone_is_copied_whole_though_gits_own_maintenance_would_still_end_in_it(self):
+        """`git fetch` leaves `git maintenance run --auto --detach` at work in the clone, unless that is switched off: its lock
+        is there when the folder is listed, and gone when the file is copied."""
+        real, copy2, held = git, shutil.copy2, []
+
+        def at_work(repo, *args):
+            out = real(repo, *args)
+            if args[0] == "checkout" and os.path.basename(repo) == "clone" and real(
+                    repo, "config", "--type=bool", "--default", "true", "--get", "maintenance.auto") == "true":
+                held.append(put(repo, ".git/objects/maintenance.lock"))
+            return out
+
+        def copied(src, dst, **options):
+            if src.endswith("maintenance.lock"):
+                os.remove(src)
+            return copy2(src, dst, **options)
+        head = self.pull(); self.serve(head)
+        with patch.object(sys.modules[__name__], "git", at_work), \
+                patch.object(shutil.copytree, "__defaults__", tuple(copied if d is copy2 else d for d in shutil.copytree.__defaults__)):
+            ran = self.road("pull_request_target", self.pr(head))
+        self.assertEqual((ran.jobs["tier"][0], "road" in ran.jobs, len(self.fresh)), ("success", True, 1))
+        self.assertTrue(held)                                                   # the control: the tier's clone, never copied, has it
 
     def test_W47_an_event_outside_on_is_refused_before_any_step(self):
         before = sorted(os.listdir(self.dir))

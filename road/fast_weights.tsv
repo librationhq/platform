@@ -1,0 +1,98 @@
+# road/fast_weights.tsv: a unit of road/fast_parts.py, seconds. Read by its deal, with tools/suite_weights.tsv's modules.
+# Source: the lines of 22 `fast` jobs of 2026-12-29 (14 of pushes to main, 8 of pull requests) that ran the road's tests and
+# the modules in one job. A line's seconds are divided by what the modules of the same job took over their seconds in the
+# suite's jobs (1.4 to 2.8). A file that changed that day counts from the runs on main that hold its present bytes.
+# A log gives a split file's seconds, not its classes': the classes of test_checks.py and test_what_lands_attack_c.py keep the
+# rows of 2026-12-25; those of test_what_lands.py share the file's seconds as measured one at a time on 2026-12-30.
+# test_suite_units.py and SharedDiscovery stand in no log yet: measured beside test_checks.py that day, and scaled as it is.
+# Seconds only balance the parts.
+road/test_suite_units.py	68.7
+road/test_checks.py TheHarness	58.9
+road/test_checks.py FastInParts	52.0
+road/test_checks.py Fast	50.0
+road/test_what_lands.py WhatLands	43.3
+road/test_approval_status_s9.py	27.9
+road/test_queue_witnesses_435.py	26.4
+road/test_checks.py MergeGroup	25.6
+road/test_road.py	25.6
+road/test_what_lands.py TheDifferential_unbound	21.0
+road/test_what_lands.py TheDifferential_named	19.7
+road/test_what_lands.py TheDifferential_closed	18.0
+road/test_what_lands_attack_c.py LineCsCasesThroughTheDifferential_closed	16.7
+road/test_what_lands_attack_c.py LineCsCasesThroughTheDifferential_named	16.7
+road/test_what_lands_attack_c.py LineCsCasesThroughTheDifferential_unbound	16.7
+road/test_queue_attack_rule1_and_draft.py	16.3
+road/test_checks.py ApprovedAgentObjects	16.1
+road/test_checks.py ApprovalOnTheRoad	15.4
+road/test_fail_early.py	14.9
+road/test_attack_3845_r3_358f680a_v3.py	12.7
+the short checks	12.5
+road/test_checks.py ProbeEnrollment	11.8
+road/test_attack_3845_bdf3c80a_v2.py	10.6
+road/test_what_lands.py TheDifferentialWhereMainMoves	8.0
+road/test_scan_762_767.py	7.5
+road/test_suite_annotations.py	7.5
+road/test_checks.py Decide	7.2
+road/test_what_lands_attack_c.py LineCsStatesThroughTheDifferential	6.4
+road/test_what_lands_attack_c.py TheNextActsTheWordsGiveWork	6.1
+road/test_checks.py CodeOwners	6.0
+road/test_checks.py Suite	5.4
+road/test_apply_probes.py	5.3
+road/test_checks.py ApprovalRecord	5.1
+road/test_agent_objects.py	4.7
+road/test_checks.py Workflows	4.2
+road/test_approve_attack_c.py	3.9
+road/test_attack_3884_r1_4e5ca7f6_v1.py	3.8
+road/test_attack_3879_r2_879d5736_v1.py	3.6
+road/test_checks.py SuiteAnnotations	3.6
+road/test_agent_objects_r8_attack.py	3.5
+road/test_attack_3872_r2_ea5825a9_v1.py	3.5
+road/test_checks.py ApprovalJob	3.2
+road/test_attack_3872_r3_13aa96df_v1.py	3.1
+road/test_approve_attack_a.py	2.9
+road/test_runner_shadow_compare.py	2.7
+road/test_agent_objects_r6_attack.py	2.1
+road/test_attack_3879_r1_72b8c24d_v1.py	2.1
+road/test_what_lands_attack_c.py TheHarnessRunsAStepWhereGitHubRunsIt	2.1
+road/test_approve_attack_a2.py	2.0
+road/test_attack_3874_r2_f1965fd6_v1.py	1.9
+road/test_checks.py WeeklyComputeCredit	1.9
+road/test_attack_3859_r1_39cc26ba_v1.py	1.8
+road/test_checks.py ReceiptHardening	1.8
+road/test_attack_1255_owned_case.py	1.7
+road/test_attack_3872_r1_8021fcc8_v1.py	1.4
+road/test_attack_3874_r3_deac05e4_v1.py	1.4
+road/test_checks.py LandingGuard	1.4
+road/test_dependencies_s9.py	1.2
+road/test_decide_trust_at_b0.py	1.1
+road/test_dependencies_attack_1708_r6.py	1.1
+road/test_what_lands_attack_a.py	1.1
+road/test_agent_objects_r7_attack.py	1.0
+road/test_what_lands_attack_c.py AJobWhoseTierFailedIsSkipped	1.0
+road/test_attack_3845_r2_a7c8cfa3_v1.py	0.9
+road/test_checks.py SharedDiscovery	0.9
+road/test_agent_objects_attack.py	0.8
+road/test_approve_attack_b.py	0.6
+road/test_approve_attack_c2.py	0.6
+road/test_suite_s9.py	0.6
+road/test_attack_1254_v1.py	0.5
+road/test_queue_attack_b.py	0.4
+road/test_verify_reviewer_model.py	0.4
+road/test_approve_attack_1183_keepers.py	0.3
+road/test_checks.py PortablePathAdoption	0.3
+road/test_dependencies_attack_1708.py	0.3
+road/test_tier_named_by_speedup.py	0.3
+road/test_wall_hardening_s9.py	0.3
+road/test_checks.py CanonPins	0.2
+road/test_queue_attack_c.py	0.2
+road/test_attack_1186.py	0.1
+road/test_checks.py AdvisoryWatch	0.1
+road/test_checks.py Attack	0.1
+road/test_checks.py DependencyLocks	0.1
+road/test_checks.py Scan	0.1
+road/test_checks.py TheReader	0.1
+road/test_checks.py Weekly	0.1
+road/test_clocks.py	0.1
+road/test_handoff_shared_suite.py	0.1
+road/test_weekly_change_counts.py	0.1
+road/test_weekly_credit_attack_1353.py	0.1
