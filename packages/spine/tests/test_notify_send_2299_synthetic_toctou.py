@@ -77,6 +77,7 @@ from packages.spine.notify.send import (  # noqa: E402
 )
 from packages.spine.notify.twilio_shape import TwilioShapedSms  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.mint_statement import minted_rows  # noqa: E402
 
 T = db_util.TENANT
 CARD = "00000000-0000-4000-8000-000000002291"
@@ -480,20 +481,22 @@ class _SendLockStore:
                 self.rowcount = 1
         elif sql.startswith("INSERT INTO spine.delivery_projections"):
             assert in_tx
-            did = f"mint-{len(self.deliveries) + 1}"
-            self.deliveries[did] = {
-                "delivery_id": did,
-                "notice_id": str(args[1]),
-                "recipient_ref": args[2],
-                "channel": args[3],
-                "endpoint": args[4],
-                "page_token": TOKEN_1 if len(self.deliveries) == 0 else TOKEN_2,
-                "state": "queued" if "'queued'" in sql else "endpoint_suppressed",
-                "due_since": FIXED_NOW,
-            }
-            self.writes.append(f"mint:{args[2]}:{args[3]}")
-            self.order.append("mint delivery")
-            self.rowcount = 1
+            rows = minted_rows(sql, args)
+            for row in rows:
+                did = f"mint-{len(self.deliveries) + 1}"
+                self.deliveries[did] = {
+                    "delivery_id": did,
+                    "notice_id": str(row["notice_id"]),
+                    "recipient_ref": row["recipient_ref"],
+                    "channel": row["channel"],
+                    "endpoint": row["endpoint"],
+                    "page_token": TOKEN_1 if len(self.deliveries) == 0 else TOKEN_2,
+                    "state": row["state"],
+                    "due_since": FIXED_NOW,
+                }
+                self.writes.append(f"mint:{row['recipient_ref']}:{row['channel']}")
+                self.order.append("mint delivery")
+            self.rowcount = len(rows)
         elif sql.startswith("SELECT a.artifact, a.rendering_hash, n.urgency"):
             self.rows = [(
                 self.artifact,

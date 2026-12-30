@@ -1401,6 +1401,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     # every channel it withholds, and each queued leg carries the
                     # PLAN's clock, so a held leg is a fact with a release moment
                     # and never an unexplained wait.
+                    legs = []
                     for m in members + withdrawn:
                         for ch in channels:
                             # the address and the why (or None), decided in
@@ -1408,39 +1409,47 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                             # / FCC-ruling comments that used to sit here.
                             endpoint, why = consent[(m, ch)]
                             if why is not None:
-                                cur.execute(
-                                    "INSERT INTO spine.delivery_projections "
-                                    "(tenant_id, notice_id, recipient_ref, "
-                                    "channel, endpoint, state, detail, created_at, "
-                                    "updated_at) VALUES "
-                                    "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s,%s,%s)",
-                                    (tenant_id, notice_id, m, ch, endpoint, why,
-                                     send_clock, send_clock))
-                                _seal(cur, tenant_id, card_id,
-                                      "delivery.endpoint_suppressed",
-                                      {"notice_id": str(notice_id),
-                                       "member_ref": m, "channel": ch,
-                                       "why": why})
-                            else:
-                                cur.execute(
-                                    "INSERT INTO spine.delivery_projections "
-                                    "(tenant_id, notice_id, recipient_ref, "
-                                    "channel, endpoint, state, deferred_until, "
-                                    "detail, created_at, updated_at) VALUES "
-                                    "(%s,%s,%s,%s,%s,'queued',%s,%s,%s,%s)",
-                                    (tenant_id, notice_id, m, ch, endpoint,
-                                     her_plan[m][ch].deferred_until,
-                                     # 0075: "detail says why it WAITS" — so only
-                                     # a row with a clock carries one. The
-                                     # decision-level reason (an exemption, the
-                                     # hold) lives in the notice.dispatched seal's
-                                     # channels dict either way. HER plan (#905):
-                                     # a leg moved to the first position carries
-                                     # the hold's sentence or none, never the
-                                     # stagger's.
-                                     her_plan[m][ch].reason
-                                     if her_plan[m][ch].deferred_until is not None
-                                     else None, send_clock, send_clock))
+                                legs.append((m, ch, endpoint,
+                                             "endpoint_suppressed", None, why))
+                                continue
+                            # 0075: "detail says why it WAITS" — so only a row
+                            # with a clock carries one. The decision-level
+                            # reason (an exemption, the hold) lives in the
+                            # notice.dispatched seal's channels dict either
+                            # way. HER plan (#905): a leg moved to the first
+                            # position carries the hold's sentence or none,
+                            # never the stagger's.
+                            until = her_plan[m][ch].deferred_until
+                            legs.append((m, ch, endpoint, "queued", until,
+                                         her_plan[m][ch].reason
+                                         if until is not None else None))
+                    # **EVERY ROW IN ONE STATEMENT.** Nobody's text leaves
+                    # before this transaction commits, so a statement a row
+                    # made the first person wait for the whole audience's. The
+                    # rows go in as they stand in `legs`: person by person,
+                    # channel by channel.
+                    if legs:
+                        cur.execute(
+                            "INSERT INTO spine.delivery_projections "
+                            "(tenant_id, notice_id, recipient_ref, channel, "
+                            "endpoint, state, deferred_until, detail, "
+                            "created_at, updated_at) "
+                            "SELECT %s, %s, leg.recipient_ref, leg.channel, "
+                            "leg.endpoint, leg.state, leg.deferred_until, "
+                            "leg.detail, %s, %s FROM unnest(%s::text[], "
+                            "%s::text[], %s::text[], %s::text[], "
+                            "%s::timestamptz[], %s::text[]) AS leg("
+                            "recipient_ref, channel, endpoint, state, "
+                            "deferred_until, detail)",
+                            (tenant_id, notice_id, send_clock, send_clock,
+                             *(list(column) for column in zip(*legs))))
+                    for m, ch, _, state, _, why in legs:
+                        if state == "endpoint_suppressed":
+                            _seal(cur, tenant_id, card_id,
+                                  "delivery.endpoint_suppressed",
+                                  {"notice_id": str(notice_id),
+                                   "member_ref": m, "channel": ch,
+                                   "why": why})
         if cap_refusal is not None:
             raise cap_refusal
         return notice_id, card_id, signed_people, members, withdrawn

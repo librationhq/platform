@@ -8,6 +8,7 @@ from packages.spine import worker
 from packages.spine.notify import send
 from packages.spine.notify.locking import LockedNotice
 from packages.spine.tests import test_worker_send_clock as fixture
+from packages.spine.tests.mint_statement import minted_rows
 from packages.spine.tests.test_worker_send_clock import TENANT
 
 
@@ -50,10 +51,13 @@ class CascadeElapsed(unittest.TestCase):
             report = worker.beat(self.conn, tenant_id=TENANT, adapter=wire,
                                  email_adapter=wire, send_clock=instant)
         self.assertEqual(report["errors"], {})
-        inserts = [call.args[1] for call in self.cur.execute.call_args_list
-                   if call.args[0].startswith("INSERT INTO spine.delivery_projections")]
-        self.assertEqual([params[3] for params in inserts], ["sms", "email"])
-        return inserts[1][5].astimezone(timezone.utc)
+        rows = [row for call in self.cur.execute.call_args_list
+                if call.args[0].startswith("INSERT INTO spine.delivery_projections")
+                for row in minted_rows(*call.args)]
+        self.assertEqual([(row["channel"], row["state"]) for row in rows],
+                         [("sms", "queued"), ("email", "queued")])
+        self.assertIsNone(rows[0]["deferred_until"])
+        return rows[1]["deferred_until"].astimezone(timezone.utc)
 
     def test_fifteen_minutes_elapsed_from_both_sides_of_the_repeated_hour(self):
         campus = ZoneInfo("America/Los_Angeles")
