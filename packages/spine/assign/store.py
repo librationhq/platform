@@ -737,8 +737,9 @@ def _open_resolution(conn, tenant_id: str, card_id: str, base_now: str,
                           expect_resolve="in_progress")
 
 
-def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
-             by: str, reason: str, ack_deadline, now) -> str:
+def reassign(conn, *, tenant_id: str, card_id: str, assignment_id: str,
+             new_assignee_ref: str, by: str, reason: str, ack_deadline,
+             now) -> str:
     """THE RULED REASSIGNMENT EDGE — the 4AM council's second fork
     (founder, 2026-08-29): a NAMED HUMAN closes the old assignment with
     a TYPED REASON and hands the work to a new seat, in one transaction.
@@ -751,6 +752,9 @@ def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
     minted `'assigned'` for the new seat and seals its own
     `assign.assigned` — the existing act's exact shape, because the new
     seat's clock is a new assignment, not a continuation.
+
+    Only the row `assignment_id` names is closed: the typed reason is
+    about that seat, and the card's open row may by now be another's.
 
     **AN ACKNOWLEDGED ASSIGNMENT IS SOMEONE WORKING** — reassigning it
     is a different decision this edge deliberately refuses, with its own
@@ -775,6 +779,8 @@ def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             card_id = require_canonical_uuid(card_id, field="card_id")
+            assignment_id = require_canonical_uuid(
+                assignment_id, field="assignment_id")
             now = _require_an_instant(now, "reassign's clock", bounded=True)
             ack_deadline = _require_an_instant(
                 ack_deadline, "reassign's ack_deadline", bounded=True)
@@ -802,19 +808,21 @@ def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
             cur.execute(
                 "UPDATE spine.assignment_states "
                 "SET state = 'reassigned', updated_at = %s "
-                "WHERE tenant_id = %s AND card_id = %s "
+                "WHERE tenant_id = %s AND card_id = %s AND assignment_id = %s "
                 "  AND state = 'assigned' AND acknowledged_at IS NULL "
                 "RETURNING assignment_id, assignee_ref",
-                (now, tenant_id, card_id))
+                (now, tenant_id, card_id, assignment_id))
             old = cur.fetchone()
             if old is None:
                 cur.execute(
                     "SELECT state FROM spine.assignment_states "
                     "WHERE tenant_id = %s AND card_id = %s "
-                    "ORDER BY (state = 'reassigned'), updated_at DESC "
-                    "LIMIT 1", (tenant_id, card_id))
+                    "  AND assignment_id = %s",
+                    (tenant_id, card_id, assignment_id))
                 found = cur.fetchone()
                 state = found[0] if found else None
+                if state == "reassigned":
+                    raise ValueError(_NOT_THE_LIVE_ONE)
                 if state == "assignee_acknowledged":
                     raise ValueError(
                         "this assignment was ACKNOWLEDGED — the assignee "

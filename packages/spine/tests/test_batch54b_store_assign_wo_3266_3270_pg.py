@@ -513,8 +513,8 @@ class Batch54BStoreAssignWoLivePgWitness(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             assign_store.reassign(
-                app_a, tenant_id=T_A, card_id=card_a, new_assignee_ref="ops-seat-b",
-                by=_BlankIterStr("\u200b"), reason="handoff", ack_deadline=DEADLINE, now=T0,
+                app_a, tenant_id=T_A, card_id=card_a, assignment_id=aid,
+                new_assignee_ref="ops-seat-b", by=_BlankIterStr("\u200b"), reason="handoff", ack_deadline=DEADLINE, now=T0,
             )
         with self.assertRaises(ValueError):
             assign_store.acknowledge_on_behalf(

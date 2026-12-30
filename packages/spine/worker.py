@@ -2256,8 +2256,8 @@ def _draft_work_orders(conn, *, tenant_id: str,
     `push_failed` (unreachable through `OwnStore`; reachable the day a live
     adapter is the port), `elevated_withheld`, `stranded` (rows at
     `draft`/`pushed` — a crash between the store's own transactions; the
-    exit is `abandon_draft` by a named human, never a sweeper, by that
-    function's own words), `failures`.
+    exit is a named operator's `released` close, never a sweeper),
+    `failures`.
     """
     _require_optional_callable(se_now, name="se_now")
     active_serious_event_mode = None

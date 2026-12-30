@@ -621,7 +621,7 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
         for mode in ("override", "route_card"):
             base = "routing_exception" if mode == "override" else "triaged"
             card = self._new_card(base)
-            assign_card(
+            named = assign_card(
                 self.conn,
                 tenant_id=TENANT,
                 card_id=card,
@@ -634,6 +634,7 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
                 self.conn,
                 tenant_id=TENANT,
                 card_id=card,
+                assignment_id=named,
                 new_assignee_ref=SEAT,
                 by=DISPATCH,
                 reason="shift handover before routing",

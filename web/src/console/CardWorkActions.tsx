@@ -90,17 +90,16 @@ export const CLOSE_CAUSES: ReadonlyArray<readonly [string, string]> = [
   ['cancelled', 'cancelled — work will not be done (does not walk resolve_work_done)'],
 ]
 
-/** States admitted by `workorder/store.py::close_work_order` (`expect=("linked", "status_synced")`). */
-export const CLOSABLE_WO_STATES: ReadonlySet<string> = new Set(['linked', 'status_synced'])
+/** Orders that never crossed: `workorder/store.py::close_work_order` takes only `released` for these. */
+const NEVER_CROSSED_WO_STATES: ReadonlySet<string> = new Set(['draft', 'pushed', 'push_failed'])
+export const CLOSABLE_WO_STATES: ReadonlySet<string> = new Set(['linked', 'status_synced', ...NEVER_CROSSED_WO_STATES])
 
 const TAXONOMY_SET = new Set<string>(TAXONOMY_LEAVES)
 const URGENCY_SET = new Set<string>(URGENCY_BANDS)
 const ATTESTATION_CODE_SET = new Set<string>(ATTESTATION_REASON_CODES.map(([code]) => code))
-const CLOSE_CAUSE_SET = new Set<string>(CLOSE_CAUSES.map(([cause]) => cause))
 
 const isUrgencyBand = (v: string): v is UrgencyBand => URGENCY_SET.has(v)
 const isAttestationReasonCode = (v: string): boolean => ATTESTATION_CODE_SET.has(v)
-const isCloseCause = (v: string): boolean => CLOSE_CAUSE_SET.has(v)
 const isClosableWorkOrder = (w: WorkOrderItem): boolean => CLOSABLE_WO_STATES.has(w.state)
 
 export type Seat = { handle: string; display_name?: string }
@@ -1005,13 +1004,18 @@ function CloseWorkOrderAct({
   const [cause, setCause] = useDraft(`cwa:wo-close:cause:${cardId}`)
   const [note, setNote] = useDraft(`cwa:wo-close:note:${cardId}`)
   const answer = useAct(setWoId, setCause, setNote)
-  const selectedListed = closable.some((w) => w.wo_id === woId)
+  const selected = closable.find((w) => w.wo_id === woId)
+  const selectedListed = selected !== undefined
+  const causes = selected && NEVER_CROSSED_WO_STATES.has(selected.state)
+    ? CLOSE_CAUSES.filter(([value]) => value === 'released')
+    : CLOSE_CAUSES
+  const causeListed = causes.some(([value]) => value === cause)
   const endpoint = `/api/console/work-orders/${encodeURIComponent(woId)}/close`
   const flightKey = selectedListed ? endpoint : `cwa:wo-close:unselected:${cardId}`
   const [sending, once] = useInFlight(flightKey)
 
   const noteValid = note === '' || hasVisibleCharacter(note)
-  const ready = selectedListed && isCloseCause(cause) && noteValid
+  const ready = selectedListed && causeListed && noteValid
 
   async function submit(): Promise<boolean> {
     const targetCardId = cardId
@@ -1066,7 +1070,7 @@ function CloseWorkOrderAct({
       <div className="esckick">work order</div>
       <div className="escwho" id={whoId}>Close work order</div>
       <div className="escmeta" id={metaId}>
-        Closes a listed work order with a typed cause. Only done walks resolve_work_done; released and cancelled close the work order without advancing the resolve track.
+        Closes a listed work order with a typed cause. Only done walks resolve_work_done; released and cancelled close the work order without advancing the resolve track. A work order that was never linked can only be released, so that a new one can be drafted.
       </div>
       <div className="escact">
         <label className="reasonlabel" htmlFor={woSelectId} id={woLabelId}>
@@ -1095,14 +1099,14 @@ function CloseWorkOrderAct({
         <select
           id={causeId}
           className="reasonin"
-          value={cause}
+          value={causeListed ? cause : ''}
           disabled={sending}
           aria-labelledby={`${whoId} ${causeLabelId}`}
           aria-describedby={metaId}
           onChange={(ev) => { setRefused(null); onClearStatus(cardId, seat.handle); setCause(ev.target.value) }}
         >
           <option value="">Choose close cause</option>
-          {CLOSE_CAUSES.map(([value, label]) => (
+          {causes.map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
         </select>
@@ -1482,7 +1486,7 @@ function CardWorkActionsInner({
               <p className="escmeta">No work orders recorded on this card.</p>
             )}
             {woFresh && currentWo.orders && currentWo.orders.length > 0 && closableOrders.length === 0 && (
-              <p className="escmeta">No closable work orders on this card (only linked or status_synced work orders may be closed).</p>
+              <p className="escmeta">No closable work orders on this card.</p>
             )}
             {showWoAct && (
               <CloseWorkOrderAct

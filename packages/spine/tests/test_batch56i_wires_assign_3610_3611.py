@@ -457,11 +457,11 @@ class Issue3611AssignStoreTests(unittest.TestCase):
                     c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                     now=boom_dt)),
                 ("reassign.now", lambda c: assign_store.reassign(
-                    c, tenant_id=T_SESSION, card_id=CARD_1, new_assignee_ref="ops.b",
-                    by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=boom_dt)),
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                    new_assignee_ref="ops.b", by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=boom_dt)),
                 ("reassign.ack_deadline", lambda c: assign_store.reassign(
-                    c, tenant_id=T_SESSION, card_id=CARD_1, new_assignee_ref="ops.b",
-                    by="disp.a", reason="coverage", ack_deadline=boom_dt, now=NOW)),
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                    new_assignee_ref="ops.b", by="disp.a", reason="coverage", ack_deadline=boom_dt, now=NOW)),
                 ("acknowledge_on_behalf.now", lambda c: assign_store.acknowledge_on_behalf(
                     c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                     by="disp.a", reason="radioed in", now=boom_dt)),
@@ -504,11 +504,11 @@ class Issue3611AssignStoreTests(unittest.TestCase):
                     c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                     now=dt)),
                 ("reassign.now", lambda c, dt=bad_dt: assign_store.reassign(
-                    c, tenant_id=T_SESSION, card_id=CARD_1, new_assignee_ref="ops.b",
-                    by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=dt)),
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                    new_assignee_ref="ops.b", by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=dt)),
                 ("reassign.ack_deadline", lambda c, dt=bad_dt: assign_store.reassign(
-                    c, tenant_id=T_SESSION, card_id=CARD_1, new_assignee_ref="ops.b",
-                    by="disp.a", reason="coverage", ack_deadline=dt, now=NOW)),
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                    new_assignee_ref="ops.b", by="disp.a", reason="coverage", ack_deadline=dt, now=NOW)),
                 ("acknowledge_on_behalf.now", lambda c, dt=bad_dt: assign_store.acknowledge_on_behalf(
                     c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                     by="disp.a", reason="radioed in", now=dt)),
@@ -580,8 +580,8 @@ class Issue3611AssignStoreTests(unittest.TestCase):
                 c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                 now=NOW)),
             ("reassign", lambda c: assign_store.reassign(
-                c, tenant_id=T_SESSION, card_id=CARD_1, new_assignee_ref="ops.b",
-                by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=NOW)),
+                c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                new_assignee_ref="ops.b", by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=NOW)),
             ("acknowledge_on_behalf", lambda c: assign_store.acknowledge_on_behalf(
                 c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                 by="disp.a", reason="radioed in", now=NOW)),
@@ -646,8 +646,8 @@ class Issue3611AssignStoreTests(unittest.TestCase):
                     c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                     now=NOW)),
                 ("reassign", lambda c: assign_store.reassign(
-                    c, tenant_id=T_SESSION, card_id=CARD_1, new_assignee_ref="ops.b",
-                    by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=NOW)),
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                    new_assignee_ref="ops.b", by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=NOW)),
                 ("acknowledge_on_behalf", lambda c: assign_store.acknowledge_on_behalf(
                     c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
                     by="disp.a", reason="radioed in", now=NOW)),
