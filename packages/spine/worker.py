@@ -1096,9 +1096,15 @@ def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
-            "payload_ref) "
+            "payload_ref, created_at) "
             "SELECT n.tenant_id, 'notice.dispatch', "
-            "       jsonb_build_object('notice_id', n.notice_id::text) "
+            "       jsonb_build_object('notice_id', n.notice_id::text), "
+            # One statement has one `now()`, and every reader of the rail
+            # breaks a tie of rank by `created_at`, then by a random id. A
+            # microsecond a row, back from now, in the order of approval: an
+            # instruction and its correction leave as a human approved them.
+            "       now() - interval '1 microsecond' * row_number() OVER ("
+            "         ORDER BY ap.approved_at DESC, n.notice_id DESC) "
             "FROM spine.notices n "
             "JOIN spine.cards c ON c.tenant_id = n.tenant_id "
             "  AND c.card_id = n.card_id "
