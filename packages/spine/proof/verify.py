@@ -417,7 +417,7 @@ def _path_root(row_hash: bytes, path) -> bytes | None:
     return h
 
 
-def _scoped_anchor(gapped, tenant, rows, trusted_ca_pem):
+def _scoped_anchor(gapped, tenant, rows, trusted_ca_pem, run=None):
     """((name, seq_from, seq_to, when), None) for the ONE tenant checkpoint
     that every event carrying a `tenant_path` (`gapped`; every gap is one)
     reaches by its audit path, whose token verifies against the pin over
@@ -448,8 +448,8 @@ def _scoped_anchor(gapped, tenant, rows, trusted_ca_pem):
             continue
         token = base64.b64decode(cp["tsa1_ref"])
         if _token_refusal(token, _checkpoint_digest(
-                root, cp["seq_from"], cp["seq_to"]), trusted_ca_pem) is None:
-            at = _gen_time(token)
+                root, cp["seq_from"], cp["seq_to"]), trusted_ca_pem, run) is None:
+            at = _gen_time(token, run)
             return (name, cp["seq_from"], cp["seq_to"],
                     at.isoformat().replace("+00:00", "Z") if at
                     else "an unreadable genTime"), None
@@ -929,7 +929,7 @@ def _materialize_exact(value, *, allow_bytes: bool = True):
 
 
 def _token_refusal(token_der: bytes, digest: bytes,
-                   ca_pem: bytes) -> str | None:
+                   ca_pem: bytes, run=None) -> str | None:
     """Why the token does NOT verify over `digest` against the pinned CA —
     `ts-verify failed`, or `imprint algorithm not sha256` — or None when it
     does. `-digest` compares the imprint's bytes, never its algorithm, so
@@ -941,6 +941,7 @@ def _token_refusal(token_der: bytes, digest: bytes,
         return "ts-verify failed"
     if type(ca_pem) is not bytes or not ca_pem:
         return "ts-verify failed"
+    run = run or subprocess.run
     with tempfile.TemporaryDirectory() as d:
         tp = os.path.join(d, "token.tsr")
         cp = os.path.join(d, "ca.crt")
@@ -948,14 +949,14 @@ def _token_refusal(token_der: bytes, digest: bytes,
             f.write(token_der)
         with open(cp, "wb") as f:
             f.write(ca_pem)
-        r = subprocess.run(
+        r = run(
             ["openssl", "ts", "-verify", "-digest", digest.hex(),
              "-in", tp, "-CAfile", cp],
             capture_output=True, timeout=_TIMEOUT)
         if (r.returncode != 0
                 or b"Verification: OK" not in r.stdout + r.stderr):
             return "ts-verify failed"
-        text = subprocess.run(
+        text = run(
             ["openssl", "ts", "-reply", "-in", tp, "-token_out", "-text"],
             capture_output=True, text=True, timeout=_TIMEOUT).stdout
     if not text.partition("\nMessage data:\n")[0].endswith(
@@ -964,7 +965,7 @@ def _token_refusal(token_der: bytes, digest: bytes,
     return None
 
 
-def _gen_time(token_der: bytes) -> datetime | None:
+def _gen_time(token_der: bytes, run=None) -> datetime | None:
     """The token's genTime — the instant the authority signed — in UTC; None
     if none renders. Read ONLY from the SIGNED TimeStampToken inside the
     reply: `ts -reply -token_out -text` prints that token's TSTInfo and
@@ -980,9 +981,9 @@ def _gen_time(token_der: bytes) -> datetime | None:
         tp = os.path.join(d, "token.tsr")
         with open(tp, "wb") as f:
             f.write(token_der)
-        r = subprocess.run(["openssl", "ts", "-reply", "-in", tp,
-                            "-token_out", "-text"],
-                           capture_output=True, timeout=_TIMEOUT)
+        r = (run or subprocess.run)(
+            ["openssl", "ts", "-reply", "-in", tp, "-token_out", "-text"],
+            capture_output=True, timeout=_TIMEOUT)
     m = re.search(r"^Time stamp: (.+) GMT$",
                   r.stdout.decode("ascii", "replace"), re.M)
     if m is None:
@@ -1106,7 +1107,8 @@ def _verify_leaf_sources(events):
 
 
 def verify_export(export: dict, *, trusted_ca_pem: bytes,
-                  expected_head: dict | None = None) -> VerifyResult:
+                  expected_head: dict | None = None,
+                  run=None) -> VerifyResult:
     """Verify an export end to end against a PINNED, caller-supplied CA.
     No DB, no trust in our producers, no trust in the export's own CA.
 
@@ -1117,7 +1119,11 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     cannot be told from the complete record by inspection alone (D-141 /
     the reckoning's BLOCKER). Pinning the head closes that gap; WITHOUT a
     pin the verdict still passes but its `detail` says the head is
-    unpinned, because a self-contained bundle cannot prove its own head."""
+    unpinned, because a self-contained bundle cannot prove its own head.
+
+    `run`, when given, runs `openssl` in place of `subprocess.run`. The worker
+    passes one that raises when `openssl` was killed: here that reads as a
+    token that does not verify, and a skeptic's answers stay as they are."""
     if type(trusted_ca_pem) is not bytes:
         return _fail("unusable", "the bundle cannot be read "
                      "(TypeError: trusted_ca_pem must be exact bytes)")
@@ -1348,7 +1354,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     pathed = [e for e in events if v2 and "tenant_path" in e]
     if pathed:  # every gap is among them (above)
         scoped, why = _scoped_anchor(pathed, events[0]["tenant_id"], rows,
-                                     trusted_ca_pem)
+                                     trusted_ca_pem, run)
         if scoped is None:
             return _fail("chain", why)
 
@@ -1451,8 +1457,8 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 continue
             token = base64.b64decode(cp["tsa1_ref"])
             digest = _checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
-            if _token_refusal(token, digest, trusted_ca_pem) is None:
-                anchored.append((_gen_time(token), name))
+            if _token_refusal(token, digest, trusted_ca_pem, run) is None:
+                anchored.append((_gen_time(token, run), name))
             else:
                 failed.append((name, "timestamp"))
         if anchored:
@@ -1498,9 +1504,9 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 continue  # not a tenant checkpoint over this bundle's chain
             token = base64.b64decode(cp["tsa1_ref"])
             if _token_refusal(token, _checkpoint_digest(roots[to], first, to),
-                              trusted_ca_pem) is None:
+                              trusted_ca_pem, run) is None:
                 if tenant_to is None:
-                    at = _gen_time(token)
+                    at = _gen_time(token, run)
                     when = (at.isoformat().replace("+00:00", "Z") if at
                             else "an unreadable genTime")
                     lines.append(f"anchored: tenant chain seq {first}..{to} at "

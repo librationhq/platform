@@ -321,9 +321,10 @@ from packages.spine.route.apply import (ActionRefused, _actor,
                                         _intake_distress_engaged, _literal,
                                         commit_action, route_card)
 from packages.spine.route.resolve import Assignment
-from packages.spine.store.anchor import (_validate_ca_pem, checkpoint_card,
-                                         checkpoint_digest, local_tsa_signer,
-                                         make_query, verify_reply,
+from packages.spine.store.anchor import (TimestampOutage, _validate_ca_pem,
+                                         checkpoint_card, checkpoint_digest,
+                                         local_tsa_signer, make_query,
+                                         outage_as_refusal, verify_reply,
                                          verify_token)
 from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
@@ -509,6 +510,7 @@ def _require_optional_callable(value: object, *, name: str) -> None:
         )
 
 
+@outage_as_refusal()
 def _require_trusted_ca_pem(
     trusted_ca_pem: object, *, required: bool, caller: str = "worker",
 ) -> bytes | None:
@@ -2850,8 +2852,11 @@ def _seal(conn, *, tenant_id: str, sign,
     # local, so this unit's worker hunk stays inside `_seal`
     from packages.spine.store.anchor import checkpoint_tenant
     _require_optional_callable(sign, name="sign")
-    trusted_ca_pem = _require_trusted_ca_pem(
-        trusted_ca_pem, required=False, caller="_seal")
+    try:
+        trusted_ca_pem = _require_trusted_ca_pem(
+            trusted_ca_pem, required=False, caller="_seal")
+    except TimestampOutage:
+        pass  # the fold needs no pin; each checkpoint below checks it before using it
     report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
               "anchoring": "on" if sign is not None else "unconfigured"}
     if sign is None:
@@ -2919,7 +2924,7 @@ def _checkpoint_over(conn, *, tenant_id: str, card_id: str,
     # carries one; a flood of rows over one root costs CPU, never a false
     # seal (the same INSERT reaches event_staging, a larger power). A bound
     # on the walk lands with the first measured flood.
-    with tempfile.TemporaryDirectory() as d:  # openssl reads a file
+    with outage_as_refusal(), tempfile.TemporaryDirectory() as d:  # openssl reads a file
         pinned = os.path.join(d, "pin.crt")
         with open(pinned, "wb") as f:
             f.write(trusted_ca_pem)
@@ -3546,8 +3551,11 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             raise TypeError("beat: understanding.prompts_for must be callable")
         if not callable(getattr(understanding, "window_at", None)):
             raise TypeError("beat: understanding.window_at must be callable")
-    trusted_ca_pem = _require_trusted_ca_pem(
-        trusted_ca_pem, required=False, caller="beat")
+    try:
+        trusted_ca_pem = _require_trusted_ca_pem(
+            trusted_ca_pem, required=False, caller="beat")
+    except TimestampOutage:
+        pass  # nobody in danger waits for it: `_seal` and `_terminal` check the pin before using it
     now_injected = now is not None
     now = now or datetime.now(timezone.utc)
     se_now_kw = (

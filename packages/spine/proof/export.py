@@ -641,7 +641,9 @@ def verify_export_for_terminal_seal(
         "checkpoints": checkpoints,
     })
     bundle = parse_export_bytes(pages)
-    verdict = verify_export(bundle, trusted_ca_pem=validated_ca)
+    from packages.spine.store.anchor import outage_as_refusal, run_openssl
+    with outage_as_refusal():
+        verdict = verify_export(bundle, trusted_ca_pem=validated_ca, run=run_openssl)
     proved_selections: set[tuple[str, str]] = set()
     if verdict.ok:
         proved_selections = {
