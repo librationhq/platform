@@ -325,6 +325,7 @@ from packages.spine.understand.spend import (SpendScopeUnavailable,
 _ORIG_SPEND_CEILING_REACHED = spend_ceiling_reached
 _ORIG_SPEND_THIS_MONTH_USD = spend_this_month_usd
 from packages.spine.verification import attest_verification
+from packages.spine.waiting_alarm import CardHeld
 from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
 
 router = APIRouter(prefix="/api/console", tags=["console"])
@@ -4689,7 +4690,9 @@ def console_acknowledge_page(
     own sentence, which names nobody. **The residual, named:** a page
     answered between the ask and the act lands as that same 409 — honest,
     since the sentence says what actually happened; nothing deletes a
-    page row, so the reverse race cannot fire.
+    page row, so the reverse race cannot fire. A page the waiting alarm wrote
+    without its card, while somebody still holds that card → 503, and nothing
+    is written: the lock may be the one that raises the card's shield.
     """
     tenant_id = _operator_tenant_id(operator)
     with _open_conn(tenant_id) as conn:
@@ -4727,6 +4730,12 @@ def console_acknowledge_page(
             raise HTTPException(
                 status_code=403,
                 detail=PAGE_NOT_ADDRESSED_TO_THIS_SEAT) from None
+        except CardHeld:
+            # The sentence the roster's manual record already answers with.
+            raise HTTPException(
+                status_code=503,
+                detail="The page state changed concurrently. Please retry.",
+            ) from None
         except ValueError as e:
             # Read after the store's transaction ended: `acked_by` has one
             # writer and is set once, so this sees the committed answer.

@@ -458,6 +458,7 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
             _record_request_clock=DEFAULT,
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _page_lane=lambda *_a, **_kw: {
                 "unconfigured": "calendar_window (the page fires after hours)"
             },

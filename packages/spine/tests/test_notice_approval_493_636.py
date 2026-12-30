@@ -431,6 +431,8 @@ class _FakeCursor:
             self.rowcount = 1
         elif q.startswith("SELECT 1 FROM spine.events WHERE tenant_id = %s AND event_id = %s AND card_id = %s AND literal = 'correction.issued'"):
             self._rows = [(1,)]
+        elif q.startswith("INSERT INTO spine.harm_risk_episodes"):
+            self.rowcount = 1  # the clock of an urgent approval (`waiting_alarm.watch`)
         else:
             raise AssertionError(f"unexpected SQL in fake cursor: {q}")
 
@@ -1494,6 +1496,8 @@ class _Round3Cursor:
                 for c in ("notice_id", "channel", "state", "detail", "n")
             ]
             self._rows = []
+        elif q.startswith("INSERT INTO spine.harm_risk_episodes"):
+            self.rowcount = 1  # the clock of an urgent approval (`waiting_alarm.watch`)
         else:
             raise AssertionError(f"unexpected SQL in _Round3Cursor: {q}")
 

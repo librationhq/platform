@@ -389,6 +389,8 @@ class _ComposeUuidStubCursor:
         elif q.startswith("INSERT INTO spine.event_staging"):
             s["staged"].append(json.loads(params[2]))
             self.rowcount = 1
+        elif q.startswith("INSERT INTO spine.harm_risk_episodes"):
+            self.rowcount = 1  # the clock of an urgent approval (`waiting_alarm.watch`)
         else:
             raise AssertionError(f"unexpected SQL in compose stub: {q}")
 

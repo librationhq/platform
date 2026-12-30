@@ -938,6 +938,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _record_request_clock=DEFAULT,
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
             _redraft_owed=DEFAULT,
@@ -974,6 +975,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _record_request_clock=DEFAULT,
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
             _redraft_owed=DEFAULT,
@@ -1314,6 +1316,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _record_request_clock=DEFAULT,
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", side_effect=fake_deliver):
@@ -1346,6 +1349,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _record_request_clock=DEFAULT,
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={}):
@@ -1602,6 +1606,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _record_request_clock=DEFAULT,
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={}):
@@ -1724,6 +1729,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             _record_request_clock=DEFAULT,
             _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
+            _waiting_too_long=DEFAULT,
             _mark_beat=DEFAULT,
             _member_code=DEFAULT,
         ), patch.object(page_delivery, "beat", return_value={}):
