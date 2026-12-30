@@ -28,6 +28,8 @@ one, and no number is invented. Anything unreadable gives the fallback.
 
 **THE DEADLINE** is the earlier of the follow-up's opening plus the window and
 every earlier holding's deadline: a later naming never extends the clock.
+If the clock reads earlier than the recorded opening when naming a holder,
+also cap the deadline at assignment.
 
 This module pages nobody, records no acknowledgement and seals nothing of its
 own; the opener carries the first holding in its `restore_reach.opened` seal.
@@ -434,13 +436,17 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
 _INSERT = (
     "INSERT INTO spine.last_inch_holders (tenant_id, task_id, holder_ref, "
     "basis, ack_window_minutes, window_source, window_policy, ack_deadline, "
-    "from_holding) "
+    "from_holding, assigned_at) "
+    "WITH naming AS MATERIALIZED ("
+    "  SELECT COALESCE(%(handover)s::timestamptz, clock_timestamp()) AS instant) "
     "SELECT t.tenant_id, t.task_id, %(h)s, %(b)s, %(w)s, %(src)s, %(pol)s, "
     "  LEAST(t.opened_at + %(w)s * interval '1 minute', "
+    "        CASE WHEN naming.instant < t.opened_at "
+    "             THEN naming.instant END, "
     "        (SELECT min(p.ack_deadline) FROM spine.last_inch_holders p "
     "          WHERE p.tenant_id = t.tenant_id AND p.task_id = t.task_id)), "
-    "  %(from)s "
-    "FROM spine.restore_reach_tasks t "
+    "  %(from)s, naming.instant "
+    "FROM spine.restore_reach_tasks t CROSS JOIN naming "
     "WHERE t.tenant_id = %(t)s AND t.task_id = %(task)s "
     "AND t.notice_id = %(n)s AND t.resolved_at IS NULL "
     "AND ((%(from)s::uuid IS NULL AND NOT EXISTS ("
@@ -466,6 +472,12 @@ def hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
     the holding's id; raises `ValueError` when the notice does not exist or the
     task cannot be held (missing, resolved, belongs to another notice, or
     already holds a live row)."""
+    return _hold(conn, cur, tenant_id=tenant_id, task_id=task_id,
+                 notice_id=notice_id, from_holding=from_holding, end_reason=None)
+
+
+def _hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
+          from_holding: str | None, end_reason: str | None) -> dict:
     _require_hold_tx(conn, cur)
     tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
@@ -485,9 +497,29 @@ def hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
                                    notice_id=notice_id)
     window, source, policy = ack_window(conn, cur, tenant_id=tenant_id,
                                         owner_ref=owner, urgency=urgency)
+    # After the notice wait the holding itself may still be locked.
+    # Lock it before projecting the update time. Only this handover
+    # shares that time with its successor.
+    handover = None
+    if end_reason is not None:
+        cur.execute(
+            "UPDATE spine.last_inch_holders AS h "
+            "SET ended_at = clock_timestamp(), ended_reason = %s "
+            "FROM (SELECT tenant_id, task_id, holding_id "
+            "      FROM spine.last_inch_holders "
+            "      WHERE tenant_id = %s AND task_id = %s AND holding_id = %s "
+            "        AND ended_at IS NULL FOR NO KEY UPDATE) AS locked "
+            "WHERE h.tenant_id = locked.tenant_id AND h.task_id = locked.task_id "
+            "  AND h.holding_id = locked.holding_id AND h.ended_at IS NULL "
+            "RETURNING h.ended_at",
+            (end_reason, tenant_id, task_id, from_holding))
+        ended = cur.fetchone()
+        if ended is None:
+            raise ValueError("holding is no longer live")
+        handover = ended[0]
     cur.execute(_INSERT, {"t": tenant_id, "task": task_id, "n": notice_id,
                           "h": holder, "b": basis, "w": window, "src": source,
-                          "pol": policy, "from": from_holding})
+                          "pol": policy, "from": from_holding, "handover": handover})
     row = cur.fetchone()
     if row is None:
         raise ValueError(
@@ -574,16 +606,12 @@ def hold_unheld(conn, *, tenant_id: str,
                                            notice_id=str(task_notice))
                 if holder is None and live_basis == "none":
                     continue
+                end_reason = None
                 if live_id is not None:
-                    cur.execute(
-                        "UPDATE spine.last_inch_holders SET ended_at = now(), "
-                        "ended_reason = %s WHERE tenant_id = %s "
-                        "AND holding_id = %s AND ended_at IS NULL",
-                        ("named" if live_basis == "none" else "holder_left",
-                         tenant_id, live_id))
-                hold(conn, cur, tenant_id=tenant_id, task_id=str(task_id),
-                     notice_id=str(task_notice),
-                     from_holding=None if live_id is None else str(live_id))
+                    end_reason = "named" if live_basis == "none" else "holder_left"
+                _hold(conn, cur, tenant_id=tenant_id, task_id=str(task_id),
+                      notice_id=str(task_notice), end_reason=end_reason,
+                      from_holding=None if live_id is None else str(live_id))
         except Exception as exc:  # noqa: BLE001 — one follow-up, never the beat
             if loop_cur_closed[0] or _is_fatal_db_exception(conn, None, exc):
                 raise

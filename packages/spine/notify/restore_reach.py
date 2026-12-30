@@ -2155,13 +2155,28 @@ def resolve_restore_reach_task(
             # THE CAS. The three columns move TOGETHER — 0095's
             # `restore_reach_resolved_together` refuses any other shape,
             # so this statement is the only spelling the schema admits.
+            # The notice wait can include a handover. Check the stored time
+            # against the opening and the live holding only. A former holder
+            # may have been recorded before a clock correction.
+            # The task can also be locked. Get its key under lock before
+            # computing the time for the update.
             cur.execute(
-                "UPDATE spine.restore_reach_tasks SET resolved_at = now(), "
+                "UPDATE spine.restore_reach_tasks SET resolved_at = clock_timestamp(), "
                 "resolved_by = %s, resolved_reason = %s "
-                "WHERE tenant_id = %s AND task_id = %s "
-                "  AND resolved_at IS NULL "
+                "WHERE (tenant_id, task_id) = ("
+                "  SELECT tenant_id, task_id FROM spine.restore_reach_tasks "
+                "  WHERE tenant_id = %s AND task_id = %s "
+                "    AND resolved_at IS NULL FOR NO KEY UPDATE"
+                ") AND resolved_at IS NULL "
                 "RETURNING notice_id, member_ref, reason, high_need, "
-                "          resolved_at",
+                "CASE WHEN resolved_at >= opened_at AND NOT EXISTS ("
+                "  SELECT 1 FROM spine.last_inch_holders h "
+                "  WHERE h.tenant_id = restore_reach_tasks.tenant_id "
+                "    AND h.task_id = restore_reach_tasks.task_id "
+                "    AND h.ended_at IS NULL "
+                "    AND (h.assigned_at > restore_reach_tasks.resolved_at "
+                "      OR h.acked_at > restore_reach_tasks.resolved_at)"
+                ") THEN resolved_at END AS resolved_at",
                 (resolver_ref.strip(), reason.strip(), tenant_id, task_id))
             row = cur.fetchone()
             if row is None:
@@ -2181,6 +2196,10 @@ def resolve_restore_reach_task(
                     "walked once, and a second closing would record a walk "
                     "that did not happen")
             notice_id, member_ref, opened_reason, high_need, resolved_at = row
+            if resolved_at is None:
+                raise ValueError(
+                    "This attempt didn’t close the follow-up. The closing time "
+                    "would be earlier than activity already recorded.")
             # THE SEAL'S CARD, read from the notice rather than invented —
             # the opener's own line, one act over: `restore_reach.*` is not
             # a system-scoped namespace, so 0002's `card_scope` CHECK
