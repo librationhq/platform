@@ -1,4 +1,5 @@
 """Accessibility inputs from the served member routes, with fictional storage."""
+import functools
 import hashlib
 import html
 import json
@@ -11,6 +12,7 @@ import subprocess
 import time
 import unittest
 from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
@@ -78,6 +80,80 @@ KNOWN_MEMBER_PAGES = {
 
 AUDIT_DEADLINE_SECONDS = 150
 TERMINATION_GRACE_SECONDS = 4
+
+_UNKNOWN_STEP = "unknown"
+_OUTER_TIMEOUT_STEPS = frozenset({
+    "node_required",
+    "sigterm_fixture_setup",
+    "sigterm_audit_run",
+    "sigterm_audit_no_errors",
+    "sigterm_audit_single_failure",
+    "sigterm_audit_deadline_message",
+    "sigterm_browser_pid_file_exists",
+    "sigterm_browser_pid_read",
+    "sigterm_browser_reaped",
+    "sigterm_browser_fallback_kill",
+    "sigterm_profile_dir_removed",
+    "sigkill_driver_timeout_raised",
+    "sigkill_helper_pid_file_exists",
+    "sigkill_helper_pid_read",
+    "sigkill_helper_reaped",
+    "sigkill_helper_fallback_kill",
+    "tempdir_cleanup",
+})
+
+
+class _StepFailed(Exception):
+    """Internal control-flow sentinel to stop fail-fast after a recorded subTest step failure."""
+
+
+@contextmanager
+def _browser_test_step(case: unittest.TestCase, step: str, allowed: frozenset[str]):
+    token = step if isinstance(step, str) and step in allowed else _UNKNOWN_STEP
+    failed = False
+    skipped = None
+    with case.subTest(step=token):
+        try:
+            yield
+        except unittest.SkipTest as exc:
+            skipped = exc
+        except Exception:
+            failed = True
+            raise
+    if skipped is not None:
+        raise skipped
+    if failed:
+        raise _StepFailed()
+
+
+@contextmanager
+def _step_tempdir(case: unittest.TestCase, prefix: str, setup_step: str, allowed: frozenset[str]):
+    with _browser_test_step(case, setup_step, allowed):
+        tmpdir = TemporaryDirectory(prefix=prefix)
+    try:
+        yield pathlib.Path(tmpdir.name)
+    finally:
+        try:
+            with _browser_test_step(case, "tempdir_cleanup", allowed):
+                tmpdir.cleanup()
+        except _StepFailed:
+            pass
+
+
+def _with_fail_fast_steps(method):
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        except _StepFailed:
+            return None
+        except unittest.SkipTest:
+            raise
+        except Exception:
+            with self.subTest(step=_UNKNOWN_STEP):
+                raise
+
+    return wrapper
 
 
 def _signal_process_group(pid: int, sig: int) -> None:
@@ -967,95 +1043,115 @@ class MemberAuditRegressionChecks(unittest.TestCase):
             blank_params,
         )
 
+    @_with_fail_fast_steps
     def test_outer_timeout_sends_sigterm_so_driver_cleans_up_browser_and_profile(self):
-        node = shutil.which("node")
-        self.assertIsNotNone(node, "Node is required to run the accessibility audit")
-        with TemporaryDirectory(prefix="libration-outer-timeout-") as folder:
-            root = pathlib.Path(folder)
-            browser = root / "hanging-chromium"
-            pid_file = root / "browser.pid"
-            browser.write_text(
-                "#!/usr/bin/env node\n"
-                "const { createReadStream, writeFileSync } = require('node:fs')\n"
-                "if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }\n"
-                "process.on('SIGTERM', () => {})\n"
-                f"writeFileSync({json.dumps(str(pid_file))}, String(process.pid))\n"
-                "createReadStream(null, { fd: 3, encoding: 'utf8' }).resume()\n"
-                "setInterval(() => {}, 1000)\n",
-                encoding="utf-8",
-            )
-            browser.chmod(0o700)
-
-            routes = FastAPI()
-
-            @routes.get("/fictional/slow", response_class=HTMLResponse)
-            def slow():
-                return (
-                    '<!doctype html><html lang="en"><title>Fictional slow</title>'
-                    "<main><h1>Fictional slow</h1></main></html>"
+        with _browser_test_step(self, "node_required", _OUTER_TIMEOUT_STEPS):
+            node = shutil.which("node")
+            self.assertIsNotNone(node, "Node is required to run the accessibility audit")
+        with _step_tempdir(self, "libration-outer-timeout-", "sigterm_fixture_setup", _OUTER_TIMEOUT_STEPS) as root:
+            with _browser_test_step(self, "sigterm_fixture_setup", _OUTER_TIMEOUT_STEPS):
+                browser = root / "hanging-chromium"
+                pid_file = root / "browser.pid"
+                browser.write_text(
+                    "#!/usr/bin/env node\n"
+                    "const { createReadStream, writeFileSync } = require('node:fs')\n"
+                    "if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }\n"
+                    "process.on('SIGTERM', () => {})\n"
+                    f"writeFileSync({json.dumps(str(pid_file))}, String(process.pid))\n"
+                    "createReadStream(null, { fd: 3, encoding: 'utf8' }).resume()\n"
+                    "setInterval(() => {}, 1000)\n",
+                    encoding="utf-8",
                 )
+                browser.chmod(0o700)
 
-            class HangingAudit(ServerAccessibilityPages):
-                def collect(self):
-                    with TestClient(routes) as client:
-                        self.capture("fictional slow", client.get("/fictional/slow"), 200, "<h1>")
+                routes = FastAPI()
 
-            env = {
-                "TMPDIR": str(root),
-                "LIBRATION_BROWSER_SHELL": str(browser),
-                "LIBRATION_REQUIRE_BROWSER": "1",
-            }
-            with (patch.dict(os.environ, env),
-                  patch.object(
-                      __import__(__name__, fromlist=["AUDIT_DEADLINE_SECONDS"]),
-                      "AUDIT_DEADLINE_SECONDS",
-                      2,
-                  )):
-                result = HangingAudit("test_member_route_accessibility_in_chromium").run()
+                @routes.get("/fictional/slow", response_class=HTMLResponse)
+                def slow():
+                    return (
+                        '<!doctype html><html lang="en"><title>Fictional slow</title>'
+                        "<main><h1>Fictional slow</h1></main></html>"
+                    )
 
-            self.assertEqual(result.errors, [])
-            self.assertEqual(len(result.failures), 1)
-            self.assertIn("exceeded its deadline", result.failures[0][1])
-            self.assertTrue(pid_file.exists(), "hanging browser should have started before outer timeout")
-            browser_pid = int(pid_file.read_text(encoding="utf-8"))
-            deadline = time.monotonic() + 2.0
-            while alive(browser_pid) and time.monotonic() < deadline:
-                time.sleep(0.02)
+                class HangingAudit(ServerAccessibilityPages):
+                    def collect(self):
+                        with TestClient(routes) as client:
+                            self.capture("fictional slow", client.get("/fictional/slow"), 200, "<h1>")
+
+                env = {
+                    "TMPDIR": str(root),
+                    "LIBRATION_BROWSER_SHELL": str(browser),
+                    "LIBRATION_REQUIRE_BROWSER": "1",
+                }
+            with _browser_test_step(self, "sigterm_audit_run", _OUTER_TIMEOUT_STEPS):
+                with (patch.dict(os.environ, env),
+                      patch.object(
+                          __import__(__name__, fromlist=["AUDIT_DEADLINE_SECONDS"]),
+                          "AUDIT_DEADLINE_SECONDS",
+                          2,
+                      )):
+                    result = HangingAudit("test_member_route_accessibility_in_chromium").run()
+
+            with _browser_test_step(self, "sigterm_audit_no_errors", _OUTER_TIMEOUT_STEPS):
+                self.assertEqual(result.errors, [])
+            with _browser_test_step(self, "sigterm_audit_single_failure", _OUTER_TIMEOUT_STEPS):
+                self.assertEqual(len(result.failures), 1)
+            with _browser_test_step(self, "sigterm_audit_deadline_message", _OUTER_TIMEOUT_STEPS):
+                self.assertIn("exceeded its deadline", result.failures[0][1])
+            with _browser_test_step(self, "sigterm_browser_pid_file_exists", _OUTER_TIMEOUT_STEPS):
+                self.assertTrue(pid_file.exists(), "hanging browser should have started before outer timeout")
+            browser_pid = None
             try:
-                self.assertFalse(alive(browser_pid), "SIGTERM cleanup must reap hanging browser process")
+                with _browser_test_step(self, "sigterm_browser_pid_read", _OUTER_TIMEOUT_STEPS):
+                    browser_pid = int(pid_file.read_text(encoding="utf-8"))
+                    deadline = time.monotonic() + 2.0
+                    while alive(browser_pid) and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                with _browser_test_step(self, "sigterm_browser_reaped", _OUTER_TIMEOUT_STEPS):
+                    self.assertFalse(alive(browser_pid), "SIGTERM cleanup must reap hanging browser process")
             finally:
-                if alive(browser_pid):
-                    os.kill(browser_pid, signal.SIGKILL)
-            self.assertEqual(list(root.glob("libration-wcag-*")), [], "SIGTERM cleanup must remove profile dir")
+                if browser_pid is not None:
+                    with _browser_test_step(self, "sigterm_browser_fallback_kill", _OUTER_TIMEOUT_STEPS):
+                        if alive(browser_pid):
+                            os.kill(browser_pid, signal.SIGKILL)
+            with _browser_test_step(self, "sigterm_profile_dir_removed", _OUTER_TIMEOUT_STEPS):
+                self.assertEqual(list(root.glob("libration-wcag-*")), [], "SIGTERM cleanup must remove profile dir")
 
             # Also verify escalation to SIGKILL if a driver ignores SIGTERM and leaves a helper in its PGID.
-            stubborn_pid_file = root / "stubborn-helper.pid"
-            stubborn_script = (
-                "const { spawn } = require('node:child_process');\n"
-                "const { writeFileSync } = require('node:fs');\n"
-                "process.on('SIGTERM', () => {});\n"
-                "const helper = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)\"], { stdio: 'ignore' });\n"
-                f"writeFileSync({json.dumps(str(stubborn_pid_file))}, String(helper.pid));\n"
-                "setInterval(() => {}, 1000);\n"
-            )
-            with self.assertRaises(subprocess.TimeoutExpired):
-                _run_member_audit_driver(
-                    [node, "-e", stubborn_script],
-                    payload="",
-                    env={**os.environ, "TMPDIR": str(root)},
-                    timeout=0.5,
-                    grace_seconds=0.3,
+            with _browser_test_step(self, "sigkill_driver_timeout_raised", _OUTER_TIMEOUT_STEPS):
+                stubborn_pid_file = root / "stubborn-helper.pid"
+                stubborn_script = (
+                    "const { spawn } = require('node:child_process');\n"
+                    "const { writeFileSync } = require('node:fs');\n"
+                    "process.on('SIGTERM', () => {});\n"
+                    "const helper = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)\"], { stdio: 'ignore' });\n"
+                    f"writeFileSync({json.dumps(str(stubborn_pid_file))}, String(helper.pid));\n"
+                    "setInterval(() => {}, 1000);\n"
                 )
-            self.assertTrue(stubborn_pid_file.exists(), "stubborn helper should have started")
-            helper_pid = int(stubborn_pid_file.read_text(encoding="utf-8"))
-            deadline = time.monotonic() + 2.0
-            while alive(helper_pid) and time.monotonic() < deadline:
-                time.sleep(0.02)
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    _run_member_audit_driver(
+                        [node, "-e", stubborn_script],
+                        payload="",
+                        env={**os.environ, "TMPDIR": str(root)},
+                        timeout=0.5,
+                        grace_seconds=0.3,
+                    )
+            with _browser_test_step(self, "sigkill_helper_pid_file_exists", _OUTER_TIMEOUT_STEPS):
+                self.assertTrue(stubborn_pid_file.exists(), "stubborn helper should have started")
+            helper_pid = None
             try:
-                self.assertFalse(alive(helper_pid), "SIGKILL escalation must reap stubborn process-group helper")
+                with _browser_test_step(self, "sigkill_helper_pid_read", _OUTER_TIMEOUT_STEPS):
+                    helper_pid = int(stubborn_pid_file.read_text(encoding="utf-8"))
+                    deadline = time.monotonic() + 2.0
+                    while alive(helper_pid) and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                with _browser_test_step(self, "sigkill_helper_reaped", _OUTER_TIMEOUT_STEPS):
+                    self.assertFalse(alive(helper_pid), "SIGKILL escalation must reap stubborn process-group helper")
             finally:
-                if alive(helper_pid):
-                    os.kill(helper_pid, signal.SIGKILL)
+                if helper_pid is not None:
+                    with _browser_test_step(self, "sigkill_helper_fallback_kill", _OUTER_TIMEOUT_STEPS):
+                        if alive(helper_pid):
+                            os.kill(helper_pid, signal.SIGKILL)
 
 
 if __name__ == "__main__":
