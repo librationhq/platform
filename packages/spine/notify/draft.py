@@ -216,6 +216,9 @@ def _estimate_and_guide(conn, *, tenant_id: str, card_id: str,
     # the slot and this UPDATE into `seal_assessment`, which the reassessment
     # and the confession mint share — do it (or add a recovery beside that
     # one) if a strand is ever seen.
+    # 2026-12-26: the recovery beside that one exists now,
+    # `worker.py::_redraft_owed`; it pays F4's second snapshot only when
+    # there are words for the notice (`_draft_again`).
     # PR-38 narrows the four-transaction history above: nonempty seating
     # and this move are one transaction; assessment and composition remain
     # separate. Zero-audience behavior is unchanged.

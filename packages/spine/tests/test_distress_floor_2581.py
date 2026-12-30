@@ -654,7 +654,7 @@ class DistressFloor2581Contract(unittest.TestCase):
         with ExitStack() as stack:
             stack.enter_context(patch.object(worker, "_ratified_claims", return_value=stale_claims))
             stack.enter_context(patch.object(worker, "route_card", route_spy))
-            stack.enter_context(patch.object(worker, "assess_and_draft", draft_spy))
+            stack.enter_context(patch.object(worker, "_draft_once", draft_spy))
             summary = worker._route_ratified(
                 conn,
                 tenant_id=TENANT_A,

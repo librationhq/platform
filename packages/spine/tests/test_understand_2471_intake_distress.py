@@ -956,7 +956,7 @@ class IntakeDistressFloorContract(unittest.TestCase):
                         patch.object(worker, "_ratified_claims", return_value=stale_claims)
                     )
                     stack.enter_context(patch.object(worker, "route_card", route_spy))
-                    stack.enter_context(patch.object(worker, "assess_and_draft", draft_spy))
+                    stack.enter_context(patch.object(worker, "_draft_once", draft_spy))
                     summary = worker._route_ratified(
                         conn,
                         tenant_id=TENANT_A,
@@ -1140,7 +1140,7 @@ class IntakeDistressFloorContract(unittest.TestCase):
                     patch.object(route_apply, "_card_is_elevated", return_value=False)
                 )
                 stack.enter_context(patch.object(route_apply, "commit_action"))
-                stack.enter_context(patch.object(worker, "assess_and_draft", draft_spy))
+                stack.enter_context(patch.object(worker, "_draft_once", draft_spy))
                 summary = worker._route_ratified(
                     conn,
                     tenant_id=TENANT_A,

@@ -1042,7 +1042,7 @@ class TestIssue3533MidBatchSeriousEventSuspension(unittest.TestCase):
             mock.patch.object(worker, "understand_and_route", side_effect=_walk_side_effect),
             mock.patch.object(worker, "_card_intake_distress", return_value=False),
             mock.patch.object(
-                worker, "assess_and_draft",
+                worker, "_draft_once",
                 side_effect=lambda *a, **kw: (draft_calls.append(kw["card_id"]), {"notice_id": "n-1"})[1],
             ),
         ):
@@ -1103,7 +1103,7 @@ class TestIssue3533MidBatchSeriousEventSuspension(unittest.TestCase):
                 )[1],
             ),
             mock.patch.object(worker, "_card_intake_distress", return_value=False),
-            mock.patch.object(worker, "assess_and_draft", side_effect=_draft_then_activate),
+            mock.patch.object(worker, "_draft_once", side_effect=_draft_then_activate),
         ):
             report = worker._understand(conn, tenant_id=T1, understanding=und, now=NOW)
         self.assertEqual(walk_calls, [CARD_1])
@@ -1224,7 +1224,7 @@ class TestIssue3533MidBatchSeriousEventSuspension(unittest.TestCase):
             mock.patch.object(worker, "understand_and_route", side_effect=_walk_and_advance),
             mock.patch.object(worker, "_card_intake_distress", return_value=False),
             mock.patch.object(
-                worker, "assess_and_draft",
+                worker, "_draft_once",
                 side_effect=lambda *a, **kw: (draft_calls.append(kw["card_id"]), {"notice_id": "n-1"})[1],
             ),
             mock.patch.object(conn, "cursor", return_value=_WoCursor(conn)),
