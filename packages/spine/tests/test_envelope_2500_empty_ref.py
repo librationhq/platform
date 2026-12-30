@@ -126,10 +126,20 @@ def _pg_regex_to_python(pattern: str) -> str:
     )
 
 
+#: The rule as `store/envelope.py` writes it for a report's keys, whole: a list
+#: without '' or without one of the nameless spellings is not this rule.
+_KEYS_OF_THE_REPORTER = (
+    "d.person_ref = any (case "
+    "when r.reporter_ref is null or r.reporter_ref in ('', 'anonymous') "
+    "then array['anonymous', ''] else array[r.reporter_ref] end)"
+)
+
+
 def _sql_matches_legacy_empty_dek_person(low: str) -> bool:
     """True iff the emitted SQL normalizes or explicitly includes d.person_ref = ''."""
     return (
-        "d.person_ref = ''" in low
+        _KEYS_OF_THE_REPORTER in low
+        or "d.person_ref = ''" in low
         or "nullif(d.person_ref, '')" in low
         or "person_ref = ''" in low
         or "nullif(person_ref, '')" in low

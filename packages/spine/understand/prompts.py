@@ -62,6 +62,7 @@ import json
 
 from packages.spine.reasons import (
     SQL_INVISIBLE_CHARS_REGEX, has_visible_character)
+from packages.spine.store.envelope import _ERASED_KEY_OF_REPORT_SQL
 from packages.spine.tenancy import session_tenant
 from packages.spine.understand.runs import Prompt, _withhold_prose
 from packages.spine.understand.taxonomy import load_release
@@ -760,19 +761,7 @@ def _reports(conn, card_id: str) -> list[str]:
             "r.content_text FROM spine.reports r "
             "WHERE r.tenant_id = %s AND r.card_id = %s "
             "  AND regexp_replace(r.content_text, %s, '', 'g') <> '' "
-            "  AND NOT EXISTS ("
-            "    SELECT 1 FROM spine.dek_registry d "
-            "    WHERE d.tenant_id = r.tenant_id "
-            "      AND d.card_id = r.card_id "
-            "      AND d.data_class = 'report_content' "
-            "      AND ("
-            "        d.person_ref = COALESCE("
-            "            NULLIF(r.reporter_ref, ''), 'anonymous')"
-            "        OR (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = 'anonymous'"
-            "            AND d.person_ref = '')"
-            "      ) "
-            "      AND d.shredded_at IS NOT NULL"
-            "  ) "
+            f"  AND NOT EXISTS ({_ERASED_KEY_OF_REPORT_SQL}) "
             "ORDER BY r.received_at, r.report_id",
             (tenant, card_id, SQL_INVISIBLE_CHARS_REGEX))
         rows = cur.fetchall()
