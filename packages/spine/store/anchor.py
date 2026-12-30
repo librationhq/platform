@@ -41,6 +41,7 @@ from collections.abc import (
     ValuesView,
 )
 import contextlib
+import errno
 import gc
 import hashlib
 import itertools
@@ -261,6 +262,17 @@ def _der_sequence_refusal(
     return None
 
 
+def run_openssl(argv: list[str], **kw) -> subprocess.CompletedProcess:
+    """`subprocess.run` for every `openssl` here, and for the worker's check of
+    its own chain. One that never answered raises: it could not start (126, 127)
+    or was killed (negative, or 128 and up from a shell). Read as an answer, that
+    calls a good certificate invalid and a good token false."""
+    r = subprocess.run(argv, **kw)
+    if not 0 <= r.returncode < 126:
+        raise ChildProcessError("openssl could not run")
+    return r
+
+
 def _validate_ca_pem(ca_pem: object) -> bytes:
     """Strictly validate that `ca_pem` is `bytes` or `bytearray` containing one
     or more valid X.509 PEM `CERTIFICATE` blocks, with no bare CR, disallowed
@@ -326,7 +338,7 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
                     raise ValueError(
                         f"pinned CA contains invalid certificate DER ({der_refusal})"
                     )
-                r = subprocess.run(
+                r = run_openssl(
                     ["openssl", "x509", "-inform", "DER", "-outform", "PEM"],
                     input=cert_der,
                     capture_output=True,
@@ -361,7 +373,7 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
         bpath = os.path.join(d, "bundle.crt")
         with open(bpath, "wb") as f:
             f.write(canonical_pem)
-        st = subprocess.run(
+        st = run_openssl(
             ["openssl", "storeutl", "-noout", "-certs", bpath],
             capture_output=True,
             text=True,
@@ -431,7 +443,7 @@ def _validate_ca_file(ca_path: str | os.PathLike) -> bytes:
 def _imprint_algorithm_refusal_path(tpath: str) -> str | None:
     """Verify the verified token at `tpath` carries `Hash Algorithm: sha256`
     right before its first `Message data:` line (P-2c, door 4501 A1)."""
-    r = subprocess.run(
+    r = run_openssl(
         ["openssl", "ts", "-reply", "-in", tpath, "-token_out", "-text"],
         capture_output=True, text=True, timeout=_TIMEOUT)
     if (r.returncode != 0
@@ -488,10 +500,10 @@ def make_query(digest: bytes) -> bytes:
     digest_hex = bytes.hex(digest)
     with tempfile.TemporaryDirectory() as d:
         qpath = os.path.join(d, "req.tsq")
-        subprocess.run(
+        run_openssl(
             ["openssl", "ts", "-query", "-digest", digest_hex, "-sha256",
              "-cert", "-out", qpath],
-            check=True, capture_output=True, timeout=_TIMEOUT)
+            capture_output=True, timeout=_TIMEOUT).check_returncode()
         with open(qpath, "rb") as f:
             return f.read()
 
@@ -535,7 +547,7 @@ def token_refusal(token_der: bytes, digest: bytes,
             f.write(token_bytes)
         with open(cpath, "wb") as f:
             f.write(canonical_ca_pem)
-        r = subprocess.run(
+        r = run_openssl(
             ["openssl", "ts", "-verify", "-digest", digest_hex, "-in", tpath,
              "-CAfile", cpath],
             capture_output=True, timeout=_TIMEOUT)
@@ -569,7 +581,7 @@ def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
                           (cpath, canonical_ca_pem)):
             with open(path, "wb") as f:
                 f.write(raw)
-        r = subprocess.run(
+        r = run_openssl(
             ["openssl", "ts", "-verify", "-queryfile", qpath, "-in", rpath,
              "-CAfile", cpath],
             capture_output=True, timeout=_TIMEOUT)
@@ -602,10 +614,10 @@ def local_tsa_signer(tsa_dir: str, *, load_pin: bool = True):
                 f.write(query_der)
             # cwd=tsa_dir: tsa.cnf names its serial/cert/key by relative
             # path — the TSA's own working directory.
-            subprocess.run(
+            run_openssl(
                 ["openssl", "ts", "-reply", "-config", cnf, "-section",
                  "tsa", "-queryfile", qpath, "-out", rpath],
-                check=True, capture_output=True, timeout=_TIMEOUT, cwd=tsa_dir)
+                capture_output=True, timeout=_TIMEOUT, cwd=tsa_dir).check_returncode()
             with open(rpath, "rb") as f:
                 return f.read()
 
@@ -1053,12 +1065,43 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
                  for h in hashes])
 
 
+class TimestampOutage(ValueError):
+    """No timestamp could be made or checked now. Says nothing about the
+    database, the record or the token."""
+
+
+@contextlib.contextmanager
+def outage_as_refusal():
+    """Around the signer, `openssl` and their scratch files, NEVER around a
+    database call: an OSError here, wrapped or not, is the timestamp's outage.
+    Left as it is, the worker would read it as a lost database and end the beat."""
+    try:
+        yield
+    except Exception as exc:
+        cause, seen = exc, set()
+        while cause is not None and id(cause) not in seen:
+            if isinstance(cause, (OSError, subprocess.TimeoutExpired)):
+                # never the text, which may name a path or a host; the errno only
+                # of a built-in error: TLS and DNS errors number their own way
+                code = getattr(cause, "errno", None) if type(cause).__module__ == "builtins" else None
+                reason = errno.errorcode.get(code, type(cause).__name__)
+                log.warning("timestamp outage: %s", reason)
+                raise TimestampOutage("the timestamp could not be made or "
+                                      f"checked ({reason})") from None
+            seen.add(id(cause))
+            cause = cause.__cause__
+        raise
+
+
 @contextlib.contextmanager
 def _write_ca_file(pem_bytes: bytes):
-    """Write pre-validated PEM bytes into a scratch directory for OpenSSL."""
-    with tempfile.TemporaryDirectory() as d:
+    """Write pre-validated PEM bytes into a scratch directory for OpenSSL. The
+    caller's body reads the database, so only the writing is wrapped."""
+    with outage_as_refusal():
+        scratch = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    with scratch as d:
         ca_path = os.path.join(d, "pin.crt")
-        with open(ca_path, "wb") as f:
+        with outage_as_refusal(), open(ca_path, "wb") as f:
             f.write(pem_bytes)
         yield ca_path
 
@@ -1097,6 +1140,7 @@ def _decode_token(tsa1_ref) -> tuple[bytes | None, str | None]:
     return token_der, None
 
 
+@outage_as_refusal()
 def _verify_checkpoint_token(
     token_der: bytes, root_hash: bytes, seq_from: int, seq_to: int,
     ca_path: str | None,
@@ -1338,6 +1382,7 @@ def _has_verified_head_checkpoint(
     return False
 
 
+@outage_as_refusal()
 def _resolve_trusted_ca_pem(
     sign, trusted_ca_pem, *, caller: str = "checkpoint_tenant"
 ) -> bytes:
@@ -1360,6 +1405,7 @@ def _resolve_trusted_ca_pem(
     return _validate_ca_pem(trusted_ca_pem)
 
 
+@outage_as_refusal()
 def _sign_and_verify_checkpoint_token(sign, digest: bytes, ca_path: str) -> str:
     """Ask `sign` to timestamp `make_query(digest)`, strictly verify the
     returned RFC-3161 DER reply against the query, digest, sha256 imprint

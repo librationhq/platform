@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
@@ -744,6 +745,15 @@ class TestIssue3742VerifierSeqGap(unittest.TestCase):
         self.assertEqual(cli_mb_rc, 0, diag_mb)
         self.assertTrue(in_mb.detail.startswith("SCOPED proof"), diag_mb)
         self.assertTrue(st_mb_v.startswith("GREEN (SCOPED):"), diag_mb)
+
+        # 5. A caller's own `run` gets every openssl call and changes no answer.
+        real = subprocess.run
+        for bundle, answer in ((full_v2, in_f), (full_v1, in_v1), (b_scoped_mixed, in_sm)):
+            run = mock.Mock(side_effect=real)
+            with mock.patch.object(subprocess, "run", side_effect=AssertionError("not by `run`")):
+                self.assertEqual(answer, in_tree.verify_export(
+                    bundle, trusted_ca_pem=self.ca_pem, expected_head=_head_of(bundle), run=run))
+            run.assert_called()
 
 
 if __name__ == "__main__":
