@@ -50,6 +50,7 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.notify import compose  # noqa: E402
 from packages.spine.notify import correction  # noqa: E402
 from packages.spine.store import envelope  # noqa: E402
+from packages.spine.tests.staged_rows import staged_rows  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000000001"
 CARD_1 = "00000000-0000-4000-8000-000000000c01"
@@ -363,8 +364,12 @@ class _ScriptedCursor:
         self.executed.append((norm, params))
         for predicate, action in self.handlers:
             if predicate(norm, params):
-                res = action(norm, params) if callable(action) else action
-                self._result = list(res) if res is not None else []
+                if callable(action):  # once for each event it writes
+                    self._result = [
+                        row for one in staged_rows(norm, params)
+                        for row in action(norm, one) or ()]
+                else:
+                    self._result = list(action) if action is not None else []
                 return
         self._result = []
 

@@ -73,6 +73,7 @@ from packages.spine.notify.lifecycle import (  # noqa: E402
     withdraw_notice,
 )
 from packages.spine.notify.templates import RATIFIED  # noqa: E402
+from packages.spine.tests.staged_rows import staged_rows  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000002541"
 CARD_ID = "11111111-2222-4333-8444-555555555555"
@@ -273,9 +274,11 @@ class _LifecycleUuidStubCursor:
             self._rows = [(d,) for d in s["reached_deliveries"]]
         elif q.startswith("INSERT INTO spine.event_staging"):
             literal = q.split("'")[1] if "'" in q else params[2]
-            payload_raw = params[2] if "'" in q else params[3]
-            s["staged"].append((literal, json.loads(payload_raw)))
-            self.rowcount = 1
+            rows = staged_rows(q, params)
+            for row in rows:
+                payload_raw = row[2] if "'" in q else row[3]
+                s["staged"].append((literal, json.loads(payload_raw)))
+            self.rowcount = len(rows)
         else:
             raise AssertionError(f"unexpected SQL in lifecycle stub: {q}")
 

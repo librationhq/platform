@@ -497,12 +497,16 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                      tenant_id, canonical_notice_id))
                 ended = cur.fetchall()
                 withdrawn = len(ended)
-                for member_ref, channel in ended:
+                # One event a row, in one statement: the person who ends the
+                # notice waits for one answer, not for one a row.
+                if ended:
                     cur.execute(
                         "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES (%s,%s,"
-                        "'delivery.endpoint_suppressed',%s)",
-                        (tenant_id, card_id, json.dumps({
+                        "card_id, literal, payload) SELECT %s::uuid, "
+                        "%s::uuid, 'delivery.endpoint_suppressed', "
+                        "e.payload::jsonb FROM unnest(%s::text[]) "
+                        "WITH ORDINALITY AS e(payload, n) ORDER BY e.n",
+                        (tenant_id, card_id, [json.dumps({
                             "notice_id": canonical_notice_id,
                             "member_ref": member_ref,
                             "channel": channel,
@@ -512,7 +516,8 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                             # withdrawn rows are the system job's act, not a
                             # human's.
                             "_actor": {"type": actor_type,
-                                       "ref": actor_ref.strip()}})))
+                                       "ref": actor_ref.strip()}})
+                            for member_ref, channel in ended]))
             # ── THE AUDIENCE'S OWN END, AT LAST — the statespec's `_serve`,
             # performed (THE LAST MILE, 2026-08-30). `model.py::_serve` has
             # always said that a notice reaching its honest lifecycle end

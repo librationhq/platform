@@ -3157,12 +3157,16 @@ def place_legal_hold(
             # `visible_cards` so broad (`person`/`tenant`) holds protect
             # shielded cards in `spine.legal_holds` without polluting
             # caller-attributed events onto elevated cards implicating caller.
-            for cid in visible_cards:
+            # One event a card, in one statement: one wait, not one a card.
+            # Their text is the same and its reason may be long: sent once.
+            if visible_cards:
                 cur.execute(
                     "INSERT INTO spine.event_staging "
                     "(tenant_id, card_id, literal, payload, created_at) "
-                    "VALUES (%s, %s::uuid, 'retention.hold_placed', %s, clock_timestamp())",
-                    (tid, cid, json.dumps(payload)),
+                    "SELECT %s::uuid, c.card_id, 'retention.hold_placed', %s::jsonb, "
+                    "clock_timestamp() FROM unnest(%s::uuid[]) "
+                    "WITH ORDINALITY AS c(card_id, n) ORDER BY c.n",
+                    (tid, json.dumps(payload), visible_cards),
                 )
     return {
         "hold_id": hid,
@@ -3387,12 +3391,16 @@ def lift_legal_hold(
                 "lifted_at": at.isoformat(),
                 "_actor": _human_actor(actor),
             }
-            for cid in visible_cards:
+            # One event a card, in one statement: one wait, not one a card.
+            # Their text is the same and its reason may be long: sent once.
+            if visible_cards:
                 cur.execute(
                     "INSERT INTO spine.event_staging "
                     "(tenant_id, card_id, literal, payload, created_at) "
-                    "VALUES (%s, %s::uuid, 'retention.hold_lifted', %s, clock_timestamp())",
-                    (tid, cid, json.dumps(payload)),
+                    "SELECT %s::uuid, c.card_id, 'retention.hold_lifted', %s::jsonb, "
+                    "clock_timestamp() FROM unnest(%s::uuid[]) "
+                    "WITH ORDINALITY AS c(card_id, n) ORDER BY c.n",
+                    (tid, json.dumps(payload), visible_cards),
                 )
     return {
         "hold_id": hid,
