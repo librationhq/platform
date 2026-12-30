@@ -294,19 +294,19 @@ def verdict(tier_result, needed, results):
 PARTS = 6             # of the fast checks, wherever the work is not known to be less; both workflows declare as many receipts
 PARTS_GROUP = 1       # a merge group whose modules the suite's jobs run: they last longer than one part, and each part more
                       # costs its own start. Raise it when the suite's own shape brings a full run near 5 minutes
-PARTS_PULL = 3        # a pull request without the road's tests. Six would end a minute sooner by the same seconds, and use 240
-                      # more of runner time: one module, test_suite_integrity (215), holds its part however many there are
+PARTS_PULL = 3        # a pull request without the road's tests. Six would end about a minute sooner by the same seconds, and use
+                      # 200 more of runner time, most of it for the set-up of three more runners
 
 
 def how_many_parts(event, changes, tree):
     """In how many parts this run's fast checks run -> (N, why). It bears on the time alone: whatever N is, the parts
     hold every unit once (road/fast_parts.py). `changes` is tier.read_changes_git's list, None when it could not be read;
-    what is asked of it is asked by check-fast's own functions. By the two files of seconds (2026-12-27), the longest
+    what is asked of it is asked by check-fast's own functions. By the two files of seconds (2026-12-30), the longest
     part and all parts together, before each runner's own set-up:
-        the road's tests and the modules        6 parts: 366 of 2192
-        a merge group, its modules left out     1 part:  656 of  656   (the road's tests: check-fast always runs them there)
-        a pull request without road tests       3 parts: 518 of 1552
-    A merge group that keeps its modules has the first line's 6."""
+        the road's tests and the modules        6 parts: 341 of 2048
+        a merge group, its modules left out     1 part:  742 of  742   (the road's tests: check-fast always runs them there)
+        a pull request without road tests       3 parts: 440 of 1319
+    A merge group that keeps its modules, and a push to main, have the first line's 6."""
     try:
         loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
         check_fast = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
