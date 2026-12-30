@@ -1590,6 +1590,24 @@ class WaitingAlarm(unittest.TestCase):
                 reason="the power is back on")
             return nothing_new + one_page
 
+        # Nobody else looks at the tables while this test counts. A look by
+        # autovacuum between two measurements changes what is read: the planner
+        # learns that a small table is small and reads it whole, or a statement
+        # loads the definition of its table again.
+        for table, in self.admin.execute(
+                "SELECT tablename FROM pg_tables "
+                "WHERE schemaname = 'spine'").fetchall():
+            self.admin.execute(f"ALTER TABLE spine.{table} "
+                               "SET (autovacuum_enabled = false)")
+        # Each card has its report, as on a campus. Were the history's the only
+        # ones, all on one card, the planner would expect as many on any card
+        # and read them all.
+        self.admin.execute(
+            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+            "  verification_tier, content_text, provenance, intake_priority) "
+            "SELECT tenant_id, card_id, 'member_web', 'unverified', "
+            "  'the hall is dark', '{}', 'normal' FROM spine.cards "
+            "WHERE tenant_id = %s", (self.t,))
         self._history(1000)
         passes()    # the first of each kind also reads the catalogue
         before = passes()
