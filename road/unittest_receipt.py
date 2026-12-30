@@ -847,7 +847,15 @@ def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None
         unittest.main(module=None, testLoader=Loader(), testRunner=Runner)
 
 
+def own_order_for_children():
+    """A worker's first act: it has its order of sets, and forgets the PYTHONHASHSEED that gave it. A process that a test
+    starts would take the value over and be the twin of the first one; a server that starts again is not, so a product that
+    keeps a `hash()` or the order of a set would pass here and fail after a restart."""
+    os.environ.pop("PYTHONHASHSEED", None)
+
+
 if __name__ == "__main__":
+    own_order_for_children()
     path, *args = sys.argv[1:]
     active_fd = timing_fd = None
     while len(args) >= 2 and args[0] in ("--active-test-fd", "--timing-fd"):

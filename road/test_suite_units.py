@@ -253,8 +253,8 @@ class ASplitThatNoLongerFitsIsRed(Tree):
 
     def test_the_processes_of_one_run_order_a_set_alike_and_the_job_says_how(self):
         words = {"alpha", "beta", "gamma", "delta", "epsilon", "zeta"}
-        self.put(test_long="import os, unittest\nWORDS = list(" + repr(sorted(words)).replace("[", "{").replace("]", "}") + ")\n" + "".join(
-            f"class C{k}(unittest.TestCase):\n    def test_it(self): print('WALKED', WORDS[{k}], 'SEED', os.environ.get('PYTHONHASHSEED'))\n" for k in range(6)))
+        self.put(test_long="import unittest\nWORDS = list(" + repr(sorted(words)).replace("[", "{").replace("]", "}") + ")\n" + "".join(
+            f"class C{k}(unittest.TestCase):\n    def test_it(self): print('WALKED', WORDS[{k}], 'ORDER', hash('fictional'))\n" for k in range(6)))
         self.weights(**{"test_long": 9, "test_plain": 1, "test_other": 1, "test_long:remaining": 1, **{f"test_long.C{k}": 1 for k in range(5)}})
 
         def job(**env):
@@ -262,31 +262,63 @@ class ASplitThatNoLongerFitsIsRed(Tree):
             with patch.dict(os.environ, kept, clear=True):
                 code, said = self.run_job(workers=8, **env)
             self.assertEqual(code, 0, said)
-            rows = re.findall(r"WALKED (\w+) SEED (\w+)", said)
+            rows = re.findall(r"WALKED (\w+) ORDER (\S+)", said)
             self.assertEqual(len(rows), 6)
-            return said.splitlines()[0], [word for word, _ in rows], {seed for _, seed in rows}
+            return said.splitlines()[0], [word for word, _ in rows], {order for _, order in rows}
+
+        def order(seed):
+            return subprocess.run([sys.executable, "-c", "print(hash('fictional'))"], env={**os.environ, "PYTHONHASHSEED": seed},
+                                  capture_output=True, text=True, check=True).stdout.strip()
         for env, seed in (({"GITHUB_RUN_ID": "51938608971"}, "399001419"), ({"GITHUB_RUN_ID": "51938608971", "GITHUB_RUN_ATTEMPT": "2"}, "399001419"),
                           ({"GITHUB_RUN_ID": "51938608972"}, "399001420"), ({"GITHUB_RUN_ID": "51938608971", "PYTHONHASHSEED": "7"}, "7")):
             with self.subTest(env):
-                first, walked, seeds = job(**env)
-                self.assertEqual((sorted(walked), seeds), (sorted(words), {seed}))
+                first, walked, orders = job(**env)
+                self.assertEqual((sorted(walked), orders), (sorted(words), {order(seed)}))
                 self.assertEqual(first, f"suite: order of sets in job 1 of 1: PYTHONHASHSEED={seed}")
         for env in ({}, {"GITHUB_RUN_ID": "no number"}):  # nobody asked for an order: each process keeps its own
-            first, _walked, seeds = job(**env)
-            self.assertEqual(seeds, {"None"})
+            first, _walked, orders = job(**env)
+            self.assertEqual(len(orders), 6)
             self.assertIn("process 1 of ", first)
+
+    def test_a_process_that_a_test_starts_orders_a_set_anew_as_a_restarted_server_does(self):
+        """Else what the product keeps by `hash()`, or by the order of a set, is found again in the test and lost by a real restart."""
+        kept = Path(self.dir, "kept.txt")
+        self.put(test_long="import subprocess, sys, unittest\nKEY = \"print(hash('fictional'))\"\n" + "".join(
+            f"class C{k}(unittest.TestCase):\n    def test_it(self):\n"
+            "        again = subprocess.run([sys.executable, '-c', KEY], capture_output=True, text=True, check=True).stdout.strip()\n"
+            f"        with open({str(kept)!r}, 'a') as fh: fh.write(f\"{{hash('fictional')}} {{again}}\\n\")\n" for k in range(3)))
+        self.weights(**{"test_long": 9, "test_plain": 1, "test_other": 1, "test_long:remaining": 1, "test_long.C0": 1, "test_long.C1": 1})
+        for workers in (1, 4):  # the module whole, and in its units
+            for receipts in (None, os.path.join(self.dir, f"receipts-{workers}")):  # each way in which a worker starts
+                with self.subTest(workers=workers, receipts=bool(receipts)), patch.dict(os.environ, {"GITHUB_RUN_ID": "51938608971"}):
+                    os.environ.pop("PYTHONHASHSEED", None)
+                    kept.write_text("", encoding="utf-8")
+                    code, said = self.run_job(workers=workers, receipts=receipts)
+                    self.assertEqual(code, 0, said)
+                    first, again = zip(*(line.split() for line in kept.read_text(encoding="utf-8").splitlines()))
+                    self.assertEqual((len(first), len(set(first))), (3, 1), first)  # the run's one order
+                    self.assertEqual(set(first) & set(again), set(), "a process that a test starts is the twin of the first one")
 
     def test_a_part_is_a_statement_of_the_modules_own_source_and_nothing_made_or_replaced_at_import(self):
         case = "class {}(unittest.TestCase):\n    def test_a(self): pass\n    def test_b(self): pass\n"
         made = "import unittest\n" + case.format("Rest")
+        twice = "def twice(test):\n    def run(self): test(self); test(self)\n    return run\n"  # no functools.wraps
         loop = "for i in range(2):\n    X = type('Made' + str(i), (unittest.TestCase,), {'test_a': lambda self: None}); globals()[X.__name__] = X\n"
         for label, part, text, by_source in (
                 ("a class", "X", case.format("X"), None),
                 ("a method", "X.test_a", case.format("X"), None),
-                ("decorated ones", "X.test_a", "from unittest.mock import patch\ndef same(c): return c\n@same\n" + case.format("X").replace(
+                ("ones that unittest decorates", "X.test_a", "from unittest.mock import patch\n" "@patch.dict('os.environ', {})\n" + case.format("X").replace(
                     "    def test_a(self)", "    @unittest.skipIf(False, 'no')\n    @patch('os.sep', '/')\n    def test_a(self, _sep=None)"), None),
+                ("a method with a decorator of its own", "X.test_a", twice + case.format("X").replace("    def test_a", "    @twice\n    def test_a"), True),
+                ("a class with a decorator of its own", "X", "def again(c): return type('X', (c,), {})\n@again\n" + case.format("X"), True),
+                ("a method wrapped later", "X.test_a", twice + case.format("X") + "X.test_a = twice(X.test_a)\n", True),
+                ("a method wrapped in its class", "X.test_a", twice + case.format("X") + "    test_a = twice(test_a)\n", True),
                 ("a coroutine", "X.test_a", "class X(unittest.IsolatedAsyncioTestCase):\n    async def test_a(self): pass\n", None),
-                ("a class with inherited tests only", "X", "class X(Rest): pass\n", None),
+                ("a class with inherited tests only", "X", "class X(Rest): pass\n", True),
+                ("a class that only its heirs run", "X", case.format("X").replace("(unittest.TestCase)", "") + "class Y(X, unittest.TestCase): pass\n", True),
+                ("a method of such a class", "X.test_a", "class Z: pass\n" + case.format("X").replace("unittest.TestCase", "Z")
+                 + "class Y(X, unittest.TestCase): pass\n", True),
+                ("a class taken away after its heirs", "X", case.format("X") + "class Y(X): pass\ndel X\n", True),
                 ("a class made in a loop", "Made0", loop, True),
                 ("a class under an if", "X", "if True:\n" + "".join("    " + row + "\n" for row in case.format("X").splitlines()), True),
                 ("a method under an if", "X.test_a", "class X(unittest.TestCase):\n    if True:\n        def test_a(self): pass\n", True),
@@ -296,7 +328,8 @@ class ASplitThatNoLongerFitsIsRed(Tree):
                 ("a method written twice", "X.test_a", case.format("X") + "    def test_a(self): pass\n", True),
                 ("a method of a class written twice", "X.test_a", "class X(unittest.TestCase): pass\n" + case.format("X"), True),
                 ("a method replaced at import", "X.test_a", case.format("X") + "def t(self): pass\nsetattr(X, 'test_a', t)\n", False),
-                ("a class replaced at import", "X", case.format("X") + "X = type('X', (Rest,), {})\n", False)):
+                ("a class replaced at import", "X", case.format("X") + "globals()['X'] = type('X', (Rest,), {})\n", False),
+                ("a class replaced where the source shows it", "X", case.format("X") + "X = type('X', (Rest,), {})\n", True)):
             with self.subTest(label):
                 self.put(test_long=made + text)
                 self.weights(**{"test_long": 9, f"test_long.{part}": 5, "test_long:remaining": 4, "test_plain": 1, "test_other": 1})
@@ -342,6 +375,11 @@ class WhoRenamesATestGetsNoRedForTheTable(Tree):
                 ("a test moved to a new class", LONG.replace(two, "") + "\n    class Brand(Slow):\n" + two, ["test_long.Slow.test_two"], 3),
                 ("a class emptied", LONG.replace("class Heir(Common):\n        def test_own", "class Heir(unittest.TestCase):\n        def helper"),
                  ["test_long.Heir"], 3),
+                ("a class made the base of two", LONG.replace("def test_own(self): pass", "def own(self): pass") + "".join(
+                    f"\n    class {name}(Heir):\n        def test_{name}(self): self.own()\n" for name in ("First", "Second")), ["test_long.Heir"], 3),
+                ("a test decorated", LONG.replace("    class Slow(", "    def twice(test):\n        def run(self): test(self)\n        return run\n\n"
+                                                  "    class Slow(").replace("        def test_two", "        @twice\n        def test_two"),
+                 ["test_long.Slow.test_two"], 3),
                 ("all of them renamed", LONG.replace("Heir", "Heiress").replace("class Slow(", "class Slower(").replace("(Slow)", "(Slower)"),
                  ["test_long.Heir", "test_long.Slow.test_one", "test_long.Slow.test_two"], 1),
                 ("the module renamed", None, ["test_long"], 0)):

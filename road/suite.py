@@ -34,10 +34,10 @@ weights declares one part, and `module:remaining` is every other test of the mod
 first (`discover`, or a shorter list); only then does `units` cut them, and `deal` keeps the units of one module in
 different processes. A worker loads the module's whole discovery and keeps its own unit's tests, so a new test lands
 in the rest and nothing is listed by hand. A part stands in the module's own source, as a class at its top level or a
-test in the body of one. One that was renamed, moved or removed is no part any more (`fitting`): its tests run in the rest,
-nothing is red, and a line of road/check-fast and of the job says so. A part that, once imported, holds no test, or a test
-twice, or a test of another part turns its own unit and the rest red. With fewer processes than units the module is
-dealt whole.
+test in the body of one. One that was renamed, moved or removed, or that the source alone does not settle (`own_parts`), is
+no part any more (`fitting`): its tests run in the rest, nothing is red, and a line of road/check-fast and of the job says
+so. A part that, once imported, holds no test, or a test twice, or a test of another part turns its own unit and the rest
+red. With fewer processes than units the module is dealt whole.
 
 `run` prints one ROAD-SECONDS line per unit that ran to its end (elapsed seconds, tests), names the others on one
 line (a job is green only when there are none), and prints one ROAD-TESTS line per class: unit, class, the seconds
@@ -48,7 +48,8 @@ of its units when a run measured them all. `--split` declares parts with compute
 units until a run has measured them; the rest takes what its module's seconds leave, unless it is given too.
 Runs from before a split changed, or that dealt its module whole, no longer count for it: give `weights` later ones.
 Tests that lean on each other must not be cut: who declares a part has to read the module for that, no check does.
-On GitHub all processes of a run order their sets alike, and the job prints that PYTHONHASHSEED first (`hash_seed`).
+On GitHub all processes of a run order their sets alike, and the job prints that PYTHONHASHSEED first (`hash_seed`). A
+process that a test starts orders them anew, as a restarted server does.
 A line that only informs begins with none of `suite: job `, ROAD-SECONDS, ROAD-SUITE and a process's `[1] `: a reader of
 a job's output, road/runner/host-job/evidence.py, claims these and refuses a job with such a line that it does not know.
 `--whole` ends a module's split, or one part of it, whose tests are then in the rest; it goes before the `--split`s of
@@ -172,27 +173,37 @@ def declared(weights):
     return splits
 
 
+# The decorators of unittest hand back the function or the class that they were given, or point to it.
+UNITTESTS = re.compile(r"(unittest\.)?(skip|skipIf|skipUnless|expectedFailure|(mock\.)?patch(\.\w+)*)(\(.*\))?", re.S)
+
+
 def own_parts(source):
     """{`X` or `X.test_y`: its statement} for what a module's source can declare as a part: `class X` at the top level,
     once, and `def test_y` in the body of that class, once. A test or a class that is made at import can have another
-    name in another process: as a part it would run twice there, or never."""
-    found = collections.defaultdict(list)
-    for cls in ast.parse(source).body:
+    name in another process: as a part it would run twice there, or never. For the same reason nothing is a part that its
+    statement alone does not settle: a class or a test with a decorator that is not unittest's, or with a name that is bound
+    or deleted in a second place, and a class with no test in its own body, or that is no test case, only a base for some."""
+    tree, found, plain = ast.parse(source), collections.defaultdict(list), set()  # plain: the classes that are no test case
+    doubt = {getattr(n, "id", None) or getattr(n, "attr", None) for n in ast.walk(tree)
+             if isinstance(getattr(n, "ctx", None), (ast.Store, ast.Del))}
+    for cls in tree.body:
         if isinstance(cls, ast.ClassDef):
-            found[cls.name].append(cls)
-            for test in cls.body:
-                if isinstance(test, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    found[f"{cls.name}.{test.name}"].append(test)
-    return {name: nodes[0] for name, nodes in found.items() if len(nodes) == len(found[name.partition(".")[0]]) == 1}
+            tests = [n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+            for name, node in ((cls.name, cls), *((f"{cls.name}.{test.name}", test) for test in tests)):
+                found[name].append(node)
+            if all(isinstance(base, ast.Name) and base.id in plain for base in cls.bases):
+                plain.add(cls.name)
+            if not any(test.name.startswith("test") for test in tests):
+                doubt.add(cls.name)
+
+    def settled(nodes):
+        return len(nodes) == 1 and nodes[0].name not in doubt | plain and all(
+            UNITTESTS.fullmatch(ast.unparse(each)) for each in nodes[0].decorator_list)
+    return {name: nodes[0] for name, nodes in found.items() if settled(nodes) and settled(found[name.partition(".")[0]])}
 
 
-NOT_OWN = "does not stand in the module's source, once, as a class at its top level or a test in the body of one"
-
-
-def _no_test(node):
-    """Whether a class shows by its statement alone that it holds no test: none in its body, and no base but unittest's."""
-    return isinstance(node, ast.ClassDef) and not any(getattr(n, "name", "").startswith("test") for n in node.body) and all(
-        ast.unparse(base).rpartition(".")[2] in ("TestCase", "IsolatedAsyncioTestCase") for base in node.bases)
+NOT_OWN = ("does not stand in the module's source, once, as a class with a test in its body or as such a test, with nothing "
+           "beside it that decides at import what it is")
 
 
 def _unfit(tree, weights):
@@ -207,10 +218,9 @@ def _unfit(tree, weights):
             continue
         own = own_parts(Path(path).read_bytes())
         for part in parts:
-            if part not in own or _no_test(own[part]):
-                why = NOT_OWN if part not in own else "holds no test in the module's source"
+            if part not in own:
                 found.append(([f"{module}.{part}"],
-                              f"{module}.{part} {why}: suite.py weights --whole {module}.{part} ends this part, and "
+                              f"{module}.{part} {NOT_OWN}: suite.py weights --whole {module}.{part} ends this part, and "
                               f"--split {module}.NEW=SECONDS in the same call declares its new name"))
             elif part.partition(".")[0] in set(parts) - {part}:
                 found.append(([], f"{module}.{part} is in two parts of the split: its class is one too"))
@@ -385,6 +395,7 @@ def _clean_worker_sys_path():
 
 def _run_worker(names):
     """Run selected unittest targets in a worker process with optional receipt and per-target timing FD."""
+    unittest_receipt.own_order_for_children()
     receipt_path = None
     splits = {}
     active_fd = timing_fd = None
@@ -477,7 +488,8 @@ def hash_seed(env):
     """The order of sets that the processes of a run share, as PYTHONHASHSEED, or None to leave each its own. A test
     may take its case by its place in a set; with one order the units of its module still take each case once. It is
     another order in each run, so a fault that hangs on the order is not hidden for ever, and the same one for every
-    job of a run and for a job that is run again (GITHUB_RUN_ID, not the attempt). A value that is set stays."""
+    job of a run and for a job that is run again (GITHUB_RUN_ID, not the attempt). A value that is set stays.
+    It is the order of these processes and of none that a test starts (`unittest_receipt.own_order_for_children`)."""
     run = env.get("GITHUB_RUN_ID", "")
     return env.get("PYTHONHASHSEED") or (str(int(run) % 2**32) if re.fullmatch("[0-9]+", run) else None)
 
