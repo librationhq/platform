@@ -29,7 +29,7 @@ FORCE ROW LEVEL SECURITY (`db_util.start_db()`):
      rows unaffected.
    - Concurrent exclusive `pg_advisory_xact_lock(hashtext(f"{T1}:member_web"))`
      held on a second PG connection causes `askable()` -> `(False, "door_busy")`
-     without blocking, refuses `approve()` and `answer(word="yes")`, and
+     without blocking, refuses `approve()`, and
      defers `send_due()` (`{"door_busy": 1}`) and `housekeep()` without
      permanently withdrawing the approved ask; once released, `send_due()`
      dispatches cleanly.
@@ -40,17 +40,21 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import os
 import pathlib
 import sys
 import unittest
+from unittest import mock
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine import ride_back  # noqa: E402
+from packages.spine.api.app import app  # noqa: E402
 from packages.spine.criteria import expand as expand_mod  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -748,6 +752,46 @@ class Batch54YCorePgTest(unittest.TestCase):
                 with self.assertRaises(ValueError) as wrong_ctx:
                     ride_back.askable(wcur, T1, card_g, at="approve")
                 self.assertIn("session's tenant", str(wrong_ctx.exception))
+
+    def test_a_yes_waits_for_a_report_that_is_being_saved(self):
+        """POST /n/{token}/yes while the web door holds its lock: refused as an
+        unknown link if the door never comes free, taken if it does."""
+        with _app_conn(T1) as conn, _app_conn(T1, autocommit=False) as door:
+            card, _report = self._seed_ride_back_card(conn, phone="+12015550169")
+            ask = ride_back.approve(
+                conn, tenant_id=T1, card_id=card, approver_ref="dean-rivera",
+                reason="fictional busy-door witness")["ask_id"]
+            adapter = _CapturingSmsAdapter()
+            ride_back.send_due(conn, tenant_id=T1, adapter=adapter,
+                               claimant="worker-54y", limit=10)
+            [token] = [m["body"].rsplit("/n/", 1)[1] for m in adapter.sent
+                       if m["client_ref"] == ask]
+            answer = ride_back.answer
+
+            def door_frees_after_one_try(*args, **kwargs):
+                taken = answer(*args, **kwargs)
+                door.rollback()
+                return taken
+
+            client = TestClient(app)
+            self.addCleanup(client.close)
+            with mock.patch.dict(os.environ, {
+                    "SPINE_TENANT_ID": T1,
+                    "SPINE_DATABASE_URL": make_conninfo(
+                        db_util.DSN, options="-c role=spine_app")}):
+                unknown = client.post(f"/n/{uuid.uuid4()}/yes")
+                door.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                             (f"{T1}:member_web",))
+                held = client.post(f"/n/{token}/yes")
+                self.assertEqual((held.status_code, held.content, held.headers),
+                                 (unknown.status_code, unknown.content, unknown.headers))
+                with mock.patch.object(ride_back, "answer", door_frees_after_one_try):
+                    freed = client.post(f"/n/{token}/yes")
+            self.assertEqual(freed.status_code, 200, freed.text)
+            self.assertEqual(
+                conn.execute("SELECT state, answer FROM spine.ride_back_asks WHERE "
+                             "tenant_id = %s AND ask_id = %s", (T1, ask)).fetchone(),
+                ("answered", "yes"))
 
 
 if __name__ == "__main__":

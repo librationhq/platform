@@ -40,10 +40,12 @@ Fictional data only (`example.edu`, `555-01xx`, synthetic UUIDs/handles).
 from __future__ import annotations
 
 import ast
+import asyncio
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import os
 import pathlib
 import re
 import socket
@@ -55,11 +57,13 @@ import unittest
 from unittest import mock
 import uuid
 
+import httpx
 from psycopg.pq import TransactionStatus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import ride_back  # noqa: E402
+from packages.spine.api import app as api  # noqa: E402
 from packages.spine.criteria import expand as expand_mod  # noqa: E402
 from packages.spine.operations import alert_port  # noqa: E402
 from packages.spine.route import apply as route_apply  # noqa: E402
@@ -1236,6 +1240,72 @@ class RideBack3387OfflineTests(unittest.TestCase):
                 ride_back.answer(conn, tenant_id=TENANT_A, token=TOKEN_A, word="no")
             )
             commit_no.assert_called_once()
+
+    def test_yes_answers_waiting_for_the_door_hold_no_thread_and_no_connection(self):
+        """More people wait than the server has threads (40); every try has
+        given its connection back, and another door still answers."""
+        waiting = 60
+        opened, closed = [], []
+
+        @contextmanager
+        def counted_conn():
+            opened.append(1)
+            try:
+                yield mock.MagicMock()
+            finally:
+                closed.append(1)
+
+        async def crowd():
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=api.app),
+                base_url="http://example.edu",
+            ) as client:
+                presses = [asyncio.create_task(client.post(f"/n/{TOKEN_A}/yes"))
+                           for _ in range(waiting)]
+                try:
+                    async with asyncio.timeout(10):
+                        while len(closed) < waiting:
+                            await asyncio.sleep(0.01)
+                        return (await client.get("/healthz")).status_code
+                except TimeoutError:
+                    return "no answer"
+                finally:
+                    for press in presses:
+                        press.cancel()
+                    await asyncio.gather(*presses, return_exceptions=True)
+
+        with (
+            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
+            mock.patch.object(api, "_conn", counted_conn),
+            mock.patch.object(api, "_RIDE_BACK_PAUSES", (0, 30)),
+            mock.patch.object(ride_back, "answer", return_value=None),
+        ):
+            health = asyncio.run(crowd())
+        self.assertEqual((health, len(opened), len(closed)), (200, waiting, waiting))
+
+    def test_a_yes_waits_a_second_for_the_door_not_only_a_few_tries(self):
+        """RED if the tries follow each other at once: all of them would meet
+        the same report being saved."""
+        waited = []
+
+        async def sleep(seconds):
+            waited.append(seconds)
+
+        async def press():
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=api.app),
+                base_url="http://example.edu",
+            ) as client:
+                return (await client.post(f"/n/{TOKEN_A}/yes")).status_code
+
+        with (
+            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
+            mock.patch.object(api, "_conn", lambda: nullcontext(mock.MagicMock())),
+            mock.patch.object(api, "asyncio", mock.Mock(sleep=sleep)),
+            mock.patch.object(ride_back, "answer",
+                              side_effect=lambda *_, **__: sum(waited) >= 1 or None),
+        ):
+            self.assertEqual(asyncio.run(press()), 200)
 
 
 # ═══════════════════════════════════════════════════════════════════════════

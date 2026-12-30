@@ -13,6 +13,7 @@
 # then the API accepts a SELF-ASSERTED reporter_ref and records the tier
 # it can actually witness — `unverified` — because §5.0's "a tier is
 # provenance, never a verdict" requires that provenance to be TRUE.
+import asyncio
 import contextvars
 import html
 import json
@@ -3325,8 +3326,23 @@ _NOTICE_PAGE_HEADERS = {
     "X-Robots-Tag": "noindex, nofollow, noarchive"}
 
 
+#: Seconds before each try of an answer. Only a Yes that met the web door
+#: saving a report is tried more than once.
+_RIDE_BACK_PAUSES = (0, 0.1, 0.2, 0.4, 0.6, 0.7)
+
+
+def _ride_back_try(token: str, word: str) -> bool | None:
+    tenant_id = _env_tenant_id()
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        return ride_back.answer(conn, tenant_id=tenant_id, token=token,
+                                word=word)
+
+
 @app.post("/n/{token}/{word}", response_class=HTMLResponse)
-def ride_back_answer(token: _CanonicalPageToken, word: str) -> HTMLResponse:
+async def ride_back_answer(token: _CanonicalPageToken, word: str) -> HTMLResponse:
     """THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
     founder's rulings 134–137; plan v3 §1.5d as the errata's revision 2
     replaces it): `yes`, `no` or `unsure`, by the page's three buttons.
@@ -3350,20 +3366,25 @@ def ride_back_answer(token: _CanonicalPageToken, word: str) -> HTMLResponse:
     bad word, a spent, expired, forged or other campus's token, a card that
     moved: no refusal tells a holder of a link which of those it is. (A
     token that is not a canonical lowercase hyphenated UUID is FastAPI's
-    validation 422, as on the page's GET.)"""
+    validation 422, as on the page's GET.)
+
+    A Yes that meets the web door saving a report is tried again for about
+    two seconds before it is refused. Only a link whose page the GET still
+    shows can wait, so the wait says no more about a link than the GET."""
     if word not in ride_back.BUTTONS:
         raise HTTPException(404, "no such notice page")
     canonical_token = ride_back._canonical_page_token(token)
     if canonical_token is None:
         raise HTTPException(404, "no such notice page")
-    tenant_id = _env_tenant_id()
-    with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-        if not ride_back.answer(conn, tenant_id=tenant_id,
-                                token=canonical_token, word=word):
-            raise HTTPException(404, "no such notice page")
+    for pause in _RIDE_BACK_PAUSES:
+        # Waits here, not in the try: every other door needs the threads and
+        # the database connections.
+        await asyncio.sleep(pause)
+        taken = await run_in_threadpool(_ride_back_try, canonical_token, word)
+        if taken is not None:
+            break
+    if not taken:
+        raise HTTPException(404, "no such notice page")
     return HTMLResponse(ride_back.thanks(), headers=dict(_PAGE_HEADERS))
 
 

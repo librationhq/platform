@@ -24,6 +24,7 @@ Zero-DB tests driving real public entry points (`TestClient(app_mod.app)` and
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import os
 import pathlib
@@ -267,7 +268,7 @@ class Issue2788CanonicalNoticeAndRideBackTokenTests(unittest.TestCase):
                         self.assertEqual(ctx.exception.status_code, 404)
                     with self.subTest(handler="ride_back_answer", case=label):
                         with self.assertRaises(HTTPException) as ctx:
-                            app_mod.ride_back_answer(bad, "yes")
+                            asyncio.run(app_mod.ride_back_answer(bad, "yes"))
                         self.assertEqual(ctx.exception.status_code, 404)
                 conn_mock.assert_not_called()
 

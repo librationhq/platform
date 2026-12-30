@@ -1611,9 +1611,10 @@ def thanks() -> str:
                  f"<p>{html.escape(THANKS)}</p>")
 
 
-def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
+def answer(conn, *, tenant_id: str, token: str, word: str) -> bool | None:
     """`POST /n/{token}/{word}` — True when the answer is taken, False for
-    every refusal (the route answers the unknown token's bytes).
+    every refusal (the route answers the unknown token's bytes), None when a
+    Yes met the web door saving a report: nothing is written, ask again.
 
     While the card's protect track is reopened, an emergency overlay is
     engaged or its audience has changed, this page offers three answers and
@@ -1671,9 +1672,10 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                     return False
                 if _hash(SMS.replace("{place}", place)) != expected_hash:
                     return False
-                if word == "yes" and not askable(cur, tenant_id, card_id,
-                                                 at="answer")[0]:
-                    return False
+                if word == "yes":
+                    ok, term = askable(cur, tenant_id, card_id, at="answer")
+                    if not ok:
+                        return None if term == "door_busy" else False
                 # #3192 + #3446: sample ONE live post-lock `clock_timestamp()`
                 # after `_lock()` and verify `post_lock_now < window_ends_at`,
                 # then stamp `post_lock_now` consistently across `unsure_at`,
