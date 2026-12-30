@@ -993,10 +993,10 @@ class Decide(Tmp):
         with patch.object(importlib.machinery.SourceFileLoader, "exec_module", loaded):
             return decide.how_many_parts(event, changes, ROOT)
 
-    def test_the_fast_checks_have_fewer_parts_only_where_the_work_is_known_to_be_less(self):
-        most, few, prose = decide.PARTS, decide.PARTS_PULL, [("M", "docs/x.md")]
-        self.assertEqual((most, few, decide.PARTS_GROUP), (6, 3, 1))
-        self.assertEqual(self.parts_of("pull_request", prose), (few, "a pull request without the road's own tests"))
+    def test_the_fast_checks_have_one_part_only_where_nobody_waits_for_them(self):
+        most, prose = decide.PARTS, [("M", "docs/x.md")]
+        self.assertEqual((most, decide.PARTS_GROUP), (6, 1))
+        self.assertEqual(self.parts_of("pull_request", prose), (most, "the modules without a database run here"))
         for event, changes in (("pull_request", [("M", "road/tier.py")]), ("pull_request", prose + [("A", ".github/x.yml")]),
                                ("pull_request", None), ("pull_request", []), ("pull_request", [("M",)]), ("pull_request", "docs/x.md"),
                                ("push", prose), ("merge_group", prose), ("merge_group", None), ("", prose), ("workflow_dispatch", prose)):
@@ -1004,21 +1004,22 @@ class Decide(Tmp):
         every = ["test_m1", "test_m2"]                                      # which modules a rule leaves out is no matter of the number
         self.assertEqual(fast.modules_for(prose, every, ROOT), (every, []))
         for answer in ((every[:1], every[1:]), (every, []), None):
-            self.assertEqual(self.parts_of("pull_request", prose, modules_for=answer)[0], few, answer)
+            self.assertEqual(self.parts_of("pull_request", prose, modules_for=answer)[0], most, answer)
         with patch.object(importlib.machinery.SourceFileLoader, "exec_module", side_effect=ImportError):
             self.assertEqual(decide.how_many_parts("pull_request", prose, ROOT), (most, "what it runs could not be told (ImportError)"))
         self.assertEqual(decide.how_many_parts("pull_request", prose, os.path.join(self.dir, "nothing here"))[0], most)
         # Nobody waits for the fast checks of a merge group whose modules the suite's jobs run: one part, its road tests too.
         for road in (True, False):
-            for left, event, want in ((True, "merge_group", decide.PARTS_GROUP), (False, "merge_group", most), (False, "push", most)):
+            for left, event, want in ((True, "merge_group", decide.PARTS_GROUP), (False, "merge_group", most), (False, "push", most),
+                                      (False, "pull_request", most)):
                 self.assertEqual(self.parts_of(event, prose, needs_road_tests=road, suite_runs_these_tests=left)[0], want, (road, left, event))
         asks = [("M", "packages/spine/spine/x.py")]                         # by check-fast's own answers: a path that asks for the suite
         self.assertEqual(self.parts_of("merge_group", asks), (1, "a merge group whose modules are left to the suite's jobs"))
         for event, changes in (("merge_group", prose), ("merge_group", None), ("merge_group", []), ("push", asks), ("", asks),
-                               ("MERGE_GROUP", asks)):                      # it keeps its modules, or cannot be told
+                               ("pull_request", asks), ("MERGE_GROUP", asks)):  # it keeps its modules, or cannot be told
             self.assertEqual(self.parts_of(event, changes)[0], most, (event, changes))
         for name in ("checks.yml", "soak-full-ci.yml"):                    # and there is a receipt for each part it can ask for
-            self.assertEqual(len(job_block(jobs_of(workflow(name))["fast"], "outputs")), max(most, few), name)
+            self.assertEqual(len(job_block(jobs_of(workflow(name))["fast"], "outputs")), most, name)
 
     def test_plan_lists_the_parts_of_the_fast_checks(self):
         repo = os.path.join(self.dir, "repo")
@@ -1187,7 +1188,7 @@ class Decide(Tmp):
             got = dict(line.rstrip("\n").split("=") for line in fh)
         self.assertEqual(got, dict(suite="true", attack="false", founder="false", approval="true", attack_after_merge="false",
                                    run_fast="true", run_suite="true", run_fixed="true", run_attack="false",
-                                   run_approval="false", fast_parts="[1, 2, 3]"))  # his words as implemented: an approver's, asked by road.yml
+                                   run_approval="false", fast_parts="[1, 2, 3, 4, 5, 6]"))  # his words as implemented: an approver's, asked by road.yml
         self.assertIn("approval | YES", said.getvalue()); self.assertIn("founder | no", said.getvalue())
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decide.main(["plan", "--event", "pull_request", "--mode", "BOTH", "--base", base,

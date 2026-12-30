@@ -291,21 +291,19 @@ def verdict(tier_result, needed, results):
     return ok, lines
 
 
-PARTS = 6             # of the fast checks, wherever the work is not known to be less; both workflows declare as many receipts
+PARTS = 6             # of the fast checks, for everybody who waits for them; both workflows declare as many receipts
 PARTS_GROUP = 1       # a merge group whose modules the suite's jobs run: they last longer than one part, and each part more
                       # costs its own start. Raise it when the suite's own shape brings a full run near 5 minutes
-PARTS_PULL = 3        # a pull request without the road's tests. Six would end about a minute sooner by the same seconds, and use
-                      # 200 more of runner time, most of it for the set-up of three more runners
 
 
 def how_many_parts(event, changes, tree):
     """In how many parts this run's fast checks run -> (N, why). It bears on the time alone: whatever N is, the parts
     hold every unit once (road/fast_parts.py). `changes` is tier.read_changes_git's list, None when it could not be read;
-    what is asked of it is asked by check-fast's own functions. By the two files of seconds (2026-12-30), the longest
+    what is asked of it is asked by check-fast's own function. By the two files of seconds (2026-12-30), the longest
     part and all parts together, before each runner's own set-up:
-        the road's tests and the modules        6 parts: 341 of 2048
+        the road's tests and the modules        6 parts: 342 of 2050
+        a pull request without road tests       6 parts: 220 of 1320   (in 3 parts 440, and the run ends after 5 minutes)
         a merge group, its modules left out     1 part:  742 of  742   (the road's tests: check-fast always runs them there)
-        a pull request without road tests       3 parts: 440 of 1319
     A merge group that keeps its modules, and a push to main, have the first line's 6."""
     try:
         loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
@@ -313,13 +311,9 @@ def how_many_parts(event, changes, tree):
         loader.exec_module(check_fast)
         if check_fast.suite_runs_these_tests(changes, event_name=event, tree=tree):
             return PARTS_GROUP, "a merge group whose modules are left to the suite's jobs"
-        if check_fast.needs_road_tests(changes, event_name=event, tree=tree):
-            return PARTS, "the road's own tests run"
-        if event == "pull_request":
-            return PARTS_PULL, "a pull request without the road's own tests"
     except Exception as e:
         return PARTS, f"what it runs could not be told ({type(e).__name__})"
-    return PARTS, "nothing says that it runs less"
+    return PARTS, "the modules without a database run here"
 
 
 def parts_wrong(outputs, due):
