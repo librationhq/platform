@@ -20,7 +20,8 @@ the moment the provider recovers — which is precisely the moment the
 queue still holds every card the outage produced, unsorted. So the
 question asked here is "was THIS card's understanding degraded by an
 open breaker", and the answer is the `understand.pipeline_degraded`
-event the pipeline already seals with its real cause list.
+event the pipeline already seals with its real cause list. (Live
+emergency holds and LEP cards nobody has read: migration 0177's header.)
 
 **AND THAT READ IS OPERATIONAL, NOT A PROOF CLAIM.** It queries
 `spine.event_staging`, not the hash-chained `spine.events`, and the
@@ -552,7 +553,8 @@ def triage_order(
     and tenant-scoped `spine.operators` `handle` <-> `operator_id` alias
     expansion (#2252).
 
-    Returns dicts carrying the tier and whether the floor applied, so a
+    Returns dicts carrying the tier (`tripwire_lexicon` for a live emergency
+    hold too) and whether the floor applied, so a
     caller (and an operator) can see WHY a card sits where it does. A
     queue that reorders itself without saying why is not something a
     person can trust at 2 AM.

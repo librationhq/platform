@@ -23,14 +23,10 @@ class VisiblePageObligation(unittest.TestCase):
                                      {r.intake_id: r.priority for r in rows})
 
     def test_all_possible_provider_states_determine_the_owed_rank_on_either_page(self):
-        # Pre-landing non-actionable polls owe rank_before_floor on pending;
-        # Ruling 264 owes LEP rank 2 from its first actionable landing onward
-        # (1 once a native refusal commits).
-        phase_lanes = {
-            "poll": {"ordinary": (3, 3, 1), "tripwire": (1, 1, 1), "lep": (3, 2, 1)},
-            "actionable": {"ordinary": (3, 3, 1), "tripwire": (1, 1, 1), "lep": (2, 2, 1)},
-        }
-        for phase, lanes in phase_lanes.items():
+        # Ruling 264 owes an unread LEP card rank 2 from its arrival (1 once a
+        # native refusal commits), so a waiting page and an actionable one agree.
+        lanes = {"ordinary": (3, 3, 1), "tripwire": (1, 1, 1), "lep": (2, 2, 1)}
+        for phase in ("poll", "actionable"):
             for lane, ranks in lanes.items():
                 run = self.runs[lane]
                 target = run.observations[-1]

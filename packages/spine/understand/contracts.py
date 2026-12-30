@@ -167,10 +167,11 @@ class Abstained(BaseModel):
     and not `breaker_open`, because a human triaging a budget-stopped card
     — "raise the ceiling, or wait for the month to reset" — must tell it
     from an unhealthy provider, the exact conflation the `not_dispatched`
-    and `refusal` doors were built to forbid. It carries NO §5.1a floor: a
-    budget stop is an operational task, never a signal about a report's
-    content, so the card lands in ordinary triage at its own submit-time
-    rank, never ahead of a real incident. The word and the $200/mo ceiling were RATIFIED by the founder (card 7,
+    and `refusal` doors were built to forbid. It is not one of §5.1a's outage
+    causes: a budget stop is an operational task, never a signal about a
+    report's content, so an ordinary card lands in triage at its own
+    submit-time rank, never ahead of a real incident. (An unread report in a
+    low-confidence language: migration 0177.) The word and the $200/mo ceiling were RATIFIED by the founder (card 7,
     2026-08-08); the per-MTok rates remain per-route facts from published
     vendor prices.
     """

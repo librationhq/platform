@@ -71,10 +71,19 @@ class TriageFloorTest(unittest.TestCase):
     def _to_triage(self, card_id, *, degraded_cause=None, steps=4,
                    gated=False):
         """Park a card in `triage_review`, optionally with a sealed
-        degradation carrying a specific cause."""
+        degradation carrying a specific cause. As the pipeline records it,
+        U1 is among the failed steps when `gated`; otherwise U1 answered, and
+        with a cause the `steps` after it failed."""
+        first = 1 if gated else 2
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.cards SET base = 'triage_review' "
                         "WHERE tenant_id = %s AND card_id = %s", (T, card_id))
+            if not gated:
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, "
+                    "'understand.step_completed', %s)",
+                    (T, card_id, json.dumps({"step": "u1"})))
             if degraded_cause:
                 cur.execute(
                     "INSERT INTO spine.event_staging (tenant_id, card_id, "
@@ -83,7 +92,7 @@ class TriageFloorTest(unittest.TestCase):
                     (T, card_id,
                      json.dumps({"cause": [degraded_cause],
                                  "steps_degraded":
-                                     [f"u{i}" for i in range(1, steps + 1)],
+                                     [f"u{i}" for i in range(first, first + steps)],
                                  "gated_at_u1": gated,
                                  "_actor": {"type": "system_job",
                                             "ref": "understand.pipeline"}})))
@@ -151,7 +160,8 @@ class TriageFloorTest(unittest.TestCase):
         """The law puts the floor UNDER the open-breaker clause. Sorting
         by tier unconditionally would put a genuinely urgent English
         report behind an ordinary LEP one — inventing extra safety is
-        still inventing."""
+        still inventing. Both cards here were read by U1; ruling 264 lifts
+        the LEP card that was not."""
         first = self._submit(EN, ref="n1@example.edu")["card_id"]
         second = self._submit(LEP, ref="n2@example.edu")["card_id"]
         for c in (first, second):
@@ -173,7 +183,8 @@ class TriageFloorTest(unittest.TestCase):
         that this silently ruled against §5.1a(iii), which floors on a
         REFUSAL with no breaker required. Refusals now floor — see
         `test_a_model_REFUSAL_floors_the_queue_too`. This witnesses that
-        a malformed answer does not."""
+        a malformed answer does not, on a card whose U1 answered. (With no
+        usable U1 answer the report is unread, and ruling 264 lifts it.)"""
         early = self._submit(EN, ref="b1@example.edu")["card_id"]
         later = self._submit(LEP, ref="b2@example.edu")["card_id"]
         self._to_triage(early)
@@ -418,6 +429,14 @@ class TriageFloorTest(unittest.TestCase):
             "outage: the first four LEP cards of a dead-provider run "
             "seal `transport_error` before the breaker's sample floor "
             "is reached, and sorted behind the later ones")
+        # The events the signal reads. The landing, and U1's own answer, count
+        # for a card in an uncertain language only (ruling 264,
+        # `test_triage_lep_landing_pg.py`).
+        self.assertEqual(
+            set(re.findall(r"literal = '([a-z_.]+)'::text", sql)),
+            {"understand.pipeline_degraded", "understand.abstained",
+             "understand.card_landed", "understand.step_completed"},
+            "the floor reads another event than the four it is ruled to read")
 
     # ── 0014's two halves, each witnessed ─────────────────────────────
     def test_a_report_with_NO_TIER_is_refused_BY_NAME(self):

@@ -1,0 +1,10 @@
+# ONE replaced view, `spine.card_triage_signals`: 0171's text but for `tier_rank`
+# and `degraded`. The rule is in the migration's header. Same columns, owner and
+# grants; the replacement drops the two view options, so they are set again.
+# It changes the order of rows a reader already sees, and shows no new row.
+# Witnessed in test_triage_lep_landing_pg.py; 0171's shield by
+# test_triage_2252_w6_3_pg.py.
+# Adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["CREATE OR REPLACE VIEW"]
+always_triggers = 0
+enable_rls = 0
