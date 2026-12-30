@@ -277,7 +277,7 @@ class Tripwire2853UnicodeMarksTest(unittest.TestCase):
                 self.assertFalse(intake.engages(body, "member_sms"))
 
         # Version pins, em/en-dash clause barriers, Cn fold survival, and Ruling 127.
-        self.assertEqual(tripwire.TRIPWIRE_VERSION, "v1.20")
+        self.assertEqual(tripwire.TRIPWIRE_VERSION, "v1.21")
         self.assertEqual(tripwire.RESERVED_WORD_VERSION, "v1.16")
         self.assertEqual(tripwire._fold("\u2014"), "\u2014")
         self.assertEqual(tripwire._fold("\u2013"), "\u2013")
