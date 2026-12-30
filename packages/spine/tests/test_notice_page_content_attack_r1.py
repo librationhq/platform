@@ -184,7 +184,7 @@ class ReadFails(_Attack, unittest.TestCase):
         self.addCleanup(self.conn.execute, "GRANT SELECT ON "
                         "spine.event_staging TO spine_app")
         with self.assertLogs(APP_LOG, "ERROR") as logged:
-            r, page = self._page(token)
+            r, page = self._page(token, approval_withheld=True)
         self._withheld(r, page, CANNOT)
         self.assertIn(EMERGENCY, page.said)
         self.assertNotIn(said, r.text)
@@ -211,7 +211,7 @@ class ReadFails(_Attack, unittest.TestCase):
             return real(cur, query, *a, **k)
         with mock.patch.object(psycopg.Cursor, "execute", cancelled), \
                 self.assertLogs(APP_LOG, "ERROR") as logged:
-            r, page = self._page(token)
+            r, page = self._page(token, approval_withheld=True)
         self._withheld(r, page, CANNOT)
         self.assertIn(EMERGENCY, page.said)
         [line] = [m for m in logged.output if "withheld" in m]
@@ -549,10 +549,10 @@ class SealRefusedAttack(_Attack, unittest.TestCase):
             with self.subTest(page=cls):
                 token = self._tokens(notice)[OKAFOR][0]
                 with self.assertLogs(APP_LOG, "ERROR"):
-                    r, page = self._page(token)
+                    r, page = self._page(token, approval_withheld=True)
                 self._withheld(r, page, CANNOT)
                 self.assertEqual([k for k, _, _, _ in page.units],
-                                 ["h1", "p", "p", "p", "p", "p"])
+                                 ["h1", "p", "p", "p", "p"])
 
 
 class HandSetStates(_Attack, unittest.TestCase):

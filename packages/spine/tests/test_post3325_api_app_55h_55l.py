@@ -890,8 +890,13 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
     def test_notice_page_hides_approver_when_seal_verification_fails(self):
         future = datetime.now(timezone.utc) + timedelta(days=2)
         approved_at = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
-        for exc_cls in (BrokenSeal, ForeignSeal, LegacySeal, MalformedSeal):
-            with self.subTest(seal_error=exc_cls.__name__):
+        for exc_cls, state, validity in [
+            (e, s, v)
+            for e in (BrokenSeal, ForeignSeal, LegacySeal, MalformedSeal)
+            for s, v in (("notice_active", "This notice is valid until"),
+                         ("notice_resolved", "Its recorded expiry was"))
+        ]:
+            with self.subTest(seal_error=exc_cls.__name__, state=state):
                 cur = mock.MagicMock()
                 cur.__enter__.return_value = cur
                 last_sql = [""]
@@ -909,7 +914,7 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                             DELIV_A,
                             "safety-desk@example.edu",
                             future,
-                            "notice_active",
+                            state,
                             "chief-approver@example.edu",
                             approved_at,
                             CARD_A,
@@ -949,7 +954,9 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                 self.assertEqual(resp.status_code, 200, resp.text)
                 self.assertNotIn("Approved by", resp.text)
                 self.assertNotIn("chief-approver@example.edu", resp.text)
-                self.assertIn("carries no recorded approval", resp.text)
+                # The approval is neither shown nor denied.
+                self.assertIn("<p>Owner: safety-desk@example.edu.</p>"
+                              f"<p>{validity} ", resp.text)
 
     def test_notice_page_hides_approver_on_withdrawn_rejected_and_unknown_states(self):
         future = datetime.now(timezone.utc) + timedelta(days=2)
@@ -1107,7 +1114,8 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                 self.assertIn(api.NOTICE_DRAFTS["corrected"], body)
                 self.assertNotIn("Approved by", body)
                 self.assertNotIn("chief-approver@example.edu", body)
-                self.assertIn("carries no recorded approval", body)
+                self.assertIn("<p>Owner: safety-desk@example.edu.</p>"
+                              "<p>This notice is valid until ", body)
 
         # Positive control: valid seal on corrected notice preserves approver attribution.
         with (

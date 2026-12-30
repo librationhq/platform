@@ -21,8 +21,8 @@ triggers, FKs, and FORCE RLS policies):
      - Under restricted `spine_app`, `GET /n/{token}` for same-card non-`ride_back`
        approvals that fail `verified_signed_words()` (`BrokenSeal`, `ForeignSeal`,
        `LegacySeal`, `MalformedSeal`) and for `rejected`/`withdrawn` notices
-       carrying a same-card `approval_id` NEVER displays `"Approved by ..."`,
-       showing the no-approval sentence instead.
+       carrying a same-card `approval_id` NEVER displays `"Approved by ..."`.
+       A failed seal's page does not say that no approval is recorded either.
      - Valid approved live notices and corrected approved notices continue
        rendering `"Approved by ..."`.
   3. #3457 (`email_events`, anchored `_appeal`):
@@ -381,7 +381,7 @@ class Post3325ApiApp55H55LLivePg(npc._Witness, unittest.TestCase):
                     body = html.unescape(resp.text)
                     self.assertNotIn("Approved by", body)
                     self.assertNotIn(APPROVER, body)
-                    self.assertIn(NO_APPROVAL_LINE, body)
+                    self.assertNotIn(NO_APPROVAL_LINE, body)
                     self.assertIn(CANNOT_DRAFT, body)
 
             for label, tok in terminal_tokens:
@@ -444,7 +444,7 @@ class Post3325ApiApp55H55LLivePg(npc._Witness, unittest.TestCase):
                     self.assertIn(CORRECTED_DRAFT, body)
                     self.assertNotIn("Approved by", body)
                     self.assertNotIn(APPROVER, body)
-                    self.assertIn(NO_APPROVAL_LINE, body)
+                    self.assertNotIn(NO_APPROVAL_LINE, body)
 
     def test_3457_bad_spine_tenant_id_fails_closed_500_against_live_pg(self):
         """#3457: empty/malformed/urn:uuid/padded SPINE_TENANT_ID fails closed

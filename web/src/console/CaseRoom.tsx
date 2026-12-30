@@ -145,13 +145,16 @@ export type CardNotices = { card_id: string; notices: CardNotice[] }
  *  down rather than re-fetched: the masthead already asked. */
 export type Seat = { handle: string; display_name: string }
 
-/** 24-hour local clock — the same shape `Ledger.tsx` uses, kept local rather
- *  than imported: a component reaching into another component's private
- *  helper is the coupling the house declines (`ConsoleShell.test.tsx`). */
+/** The local day, time and UTC offset of that moment. A notice lives for
+ *  days, and when the clocks go back one hour comes twice. */
 function clock(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : d.toTimeString().slice(0, 5)
+  if (Number.isNaN(d.getTime())) return ''
+  const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+    .map((part) => String(part).padStart(2, '0')).join('-')
+  const time = d.toTimeString() // '16:14:41 GMT-0400 (...)'
+  return `${day} ${time.slice(0, 5)} ${time.slice(12, 15)}:${time.slice(15, 17)}`
 }
 
 /** The kicker names the state and — when the state earns it — takes amber

@@ -2825,14 +2825,14 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
         # approved_at)` nulled by the SQL approvals-join `AND n.state IN (...)`
         # predicate above (keeping FLOOR-TEST `test_member_words_python.py`
         # green while enforcing #3484 on PostgreSQL).
-        if (
-            (notice_state in LIVE_STATES or notice_state in SHOWN_WHEN_OVER)
+        approval_withheld = (
+            approver_ref is not None
+            and (notice_state in LIVE_STATES or notice_state in SHOWN_WHEN_OVER)
             and (
                 not said.seal_verified
                 or said.withheld not in (None, "corrected")
             )
-        ):
-            approver_ref, approved_at = None, None
+        )
         counted = False
         if not over:
             # **THE RECORD NEVER COSTS THE READER THE PAGE.** Everything
@@ -2860,7 +2860,8 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
                     "the page was served anyway", delivery_id)
     return HTMLResponse(
         _notice_html(owner_ref, expiry, approver_ref, approved_at,
-                     over_by_state, expired_by_clock, counted, said=said),
+                     over_by_state, expired_by_clock, counted, said=said,
+                     approval_withheld=approval_withheld),
         # The capability rides in the URL path, so the day anyone adds an
         # outbound link it would walk out in the Referer; since #833 the
         # page carries a notice's words, so it also refuses framing, is not
@@ -3175,7 +3176,8 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
 
 def _notice_html(owner_ref, expiry, approver_ref, approved_at,
                  over_by_state, expired_by_clock: bool,
-                 counted: bool, *, said: "_Said | None" = None) -> str:
+                 counted: bool, *, said: "_Said | None" = None,
+                 approval_withheld: bool = False) -> str:
     """The honest pilot page. **The DESIGNED page is the founder's design
     loop** (the PULSE surface); this is server-rendered, dependency-free,
     and says only what the record supports."""
@@ -3204,10 +3206,17 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
                   f"on {esc(expiry)}.{kept}</p>")
     else:
         banner = ""
-    approval = (f"Approved by {esc(approver_ref)} on {esc(approved_at)}."
-                if approver_ref else
-                "This page's notice carries no recorded approval, which "
-                "should not happen; nothing was sent on its authority.")
+    if approval_withheld:
+        # An approval that could not be read or verified is neither shown
+        # nor denied.
+        approval = ""
+    elif approver_ref:
+        approval = (f"<p>Approved by {esc(approver_ref)} on "
+                    f"{esc(approved_at)}.</p>")
+    else:
+        approval = ("<p>This page's notice carries no recorded approval, "
+                    "which should not happen; nothing was sent on its "
+                    "authority.</p>")
     # `expiry` is nullable on `spine.notices` (the NOT-NULL law is a CHECK
     # that binds only at `notice_active`), and "valid until None" is an
     # affirmative claim of validity with a Python sentinel where the date
@@ -3235,7 +3244,7 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         # or, where they cannot be shown, a true sentence in their place.
         f"{_said_html(said)}"
         f"<p>Owner: {esc(owner_ref)}.</p>"
-        f"<p>{approval}</p>"
+        f"{approval}"
         f"<p>{validity}</p>"
         # The fetch is filed against this delivery, so the person it is
         # filed against gets told.
