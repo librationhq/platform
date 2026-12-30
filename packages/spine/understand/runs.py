@@ -90,6 +90,7 @@ _PROSE_FIELDS = frozenset({
     "issue_description", "location_or_asset", "source_and_timestamp",
     "recommended_first_action", "evidence", "missing", "affected",
     "missing_information", "submitted_proof", "policy_flags",
+    "suggested_recipient_groups",
 })
 
 
