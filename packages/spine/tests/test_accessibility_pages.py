@@ -1,4 +1,5 @@
 """Accessibility inputs from the served member routes, with fictional storage."""
+import functools
 import hashlib
 import html
 import json
@@ -10,7 +11,8 @@ import signal
 import subprocess
 import time
 import unittest
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
@@ -78,6 +80,170 @@ KNOWN_MEMBER_PAGES = {
 
 AUDIT_DEADLINE_SECONDS = 150
 TERMINATION_GRACE_SECONDS = 4
+
+_UNKNOWN_STEP = "unknown"
+_MEMBER_AUDIT_FAILURE_SUFFIXES = frozenset({
+    "no_failures",
+    "timeout",
+    "browser_error",
+    "accessibility_finding",
+    "sha256_mismatch",
+    "collect_failed",
+    "node_required",
+    "report_json_decode",
+    "pages_mismatch",
+    "multiple_failures",
+    "unknown_failure",
+})
+_MOUNTED_CONSOLE_AUDIT_STEPS = frozenset({
+    "mounted_console_setup",
+    "console_route_mounted",
+    "member_routes_exclude_console",
+    "spa_request",
+    "spa_status",
+    "spa_html_content_type",
+    "spa_shell_bytes",
+    "fake_browser_setup",
+    "html_audit_run",
+    "html_audit_no_errors",
+    "html_audit_no_failures",
+    "html_audit_known_pages",
+    "browser_audit_run",
+    "browser_audit_not_skipped",
+    "browser_audit_no_errors",
+    *(f"browser_audit_{suffix}" for suffix in _MEMBER_AUDIT_FAILURE_SUFFIXES),
+    "tempdir_cleanup",
+})
+_MEMBER_AUDIT_STEPS = frozenset({
+    "collect_member_pages",
+    "node_required",
+    "driver_run",
+    "report_json_decode",
+    "pages_match",
+})
+_NOT_RENDERED_CHECK_STEPS = frozenset({
+    "visible_audit_run",
+    "visible_no_errors",
+    *(f"visible_{suffix}" for suffix in _MEMBER_AUDIT_FAILURE_SUFFIXES),
+    "hidden_audit_run",
+    "hidden_no_errors",
+    "hidden_failed",
+    "hidden_not_rendered_message",
+    "blank_audit_run",
+    "blank_no_errors",
+    "blank_failed",
+    "blank_not_rendered_message",
+})
+_OUTER_TIMEOUT_STEPS = frozenset({
+    "node_required",
+    "sigterm_fixture_setup",
+    "sigterm_audit_run",
+    "sigterm_audit_no_errors",
+    "sigterm_audit_single_failure",
+    "sigterm_audit_deadline_message",
+    "sigterm_browser_pid_file_exists",
+    "sigterm_browser_pid_read",
+    "sigterm_browser_reaped",
+    "sigterm_browser_fallback_kill",
+    "sigterm_profile_dir_removed",
+    "sigkill_driver_timeout_raised",
+    "sigkill_helper_pid_file_exists",
+    "sigkill_helper_pid_read",
+    "sigkill_helper_reaped",
+    "sigkill_helper_fallback_kill",
+    "tempdir_cleanup",
+})
+
+
+class _StepFailed(Exception):
+    """Internal control-flow sentinel to stop fail-fast after a recorded subTest step failure."""
+
+
+@contextmanager
+def _browser_test_step(case: unittest.TestCase, step: str, allowed: frozenset[str]):
+    token = step if isinstance(step, str) and step in allowed else _UNKNOWN_STEP
+    failed = False
+    skipped = None
+    with case.subTest(step=token):
+        try:
+            yield
+        except unittest.SkipTest as exc:
+            skipped = exc
+        except Exception:
+            failed = True
+            raise
+    if skipped is not None:
+        raise skipped
+    if failed:
+        raise _StepFailed()
+
+
+@contextmanager
+def _step_tempdir(case: unittest.TestCase, prefix: str, setup_step: str, allowed: frozenset[str]):
+    with _browser_test_step(case, setup_step, allowed):
+        tmpdir = TemporaryDirectory(prefix=prefix)
+    try:
+        yield pathlib.Path(tmpdir.name)
+    finally:
+        try:
+            with _browser_test_step(case, "tempdir_cleanup", allowed):
+                tmpdir.cleanup()
+        except _StepFailed:
+            pass
+
+
+def _with_fail_fast_steps(method):
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        except _StepFailed:
+            return None
+        except unittest.SkipTest:
+            raise
+        except Exception:
+            with self.subTest(step=_UNKNOWN_STEP):
+                raise
+
+    return wrapper
+
+
+def _classify_single_member_audit_failure(test: object) -> str:
+    params = getattr(test, "params", None)
+    if not isinstance(params, Mapping):
+        return "unknown_failure"
+    if params.get("stage") == "native member audit":
+        return "timeout"
+    if "browser_error" in params:
+        return "browser_error"
+    if "member_accessibility" in params:
+        return "accessibility_finding"
+    evidence = params.get("evidence")
+    if evidence == "served body SHA-256 at each width":
+        return "sha256_mismatch"
+    if evidence == "member finding belongs to a requested page and width":
+        return "accessibility_finding"
+    step = params.get("step")
+    if step == "collect_member_pages":
+        return "collect_failed"
+    if step == "node_required":
+        return "node_required"
+    if step == "report_json_decode":
+        return "report_json_decode"
+    if step == "pages_match":
+        return "pages_mismatch"
+    return "unknown_failure"
+
+
+def _member_audit_failure_step(prefix: str, failures) -> str:
+    if not failures:
+        return f"{prefix}_no_failures"
+    try:
+        categories = {_classify_single_member_audit_failure(test) for test, _trace in failures}
+    except (TypeError, ValueError):
+        return f"{prefix}_unknown_failure"
+    suffix = next(iter(categories)) if len(categories) == 1 else "multiple_failures"
+    return f"{prefix}_{suffix}"
 
 
 def _signal_process_group(pid: int, sig: int) -> None:
@@ -692,8 +858,10 @@ class ServerAccessibilityPages(unittest.TestCase):
                           and method in (entry.methods or ()) and entry.path_regex.fullmatch(path)), None)
             self.assertIsNotNone(route, f"{name}: no registered {method} route for the served body")
 
+    @_with_fail_fast_steps
     def test_served_page_audit_works_when_console_build_is_mounted(self):
-        shell = (WEB / "index.html").read_bytes()
+        with _browser_test_step(self, "mounted_console_setup", _MOUNTED_CONSOLE_AUDIT_STEPS):
+            shell = (WEB / "index.html").read_bytes()
         fake_browser = (
             "#!/usr/bin/env node\n"
             "const { createReadStream, readFileSync, writeSync } = require('node:fs')\n"
@@ -726,40 +894,56 @@ class ServerAccessibilityPages(unittest.TestCase):
             "  }\n"
             "})\n"
         )
-        with TemporaryDirectory(prefix="libration-built-dist-") as folder:
-            root = pathlib.Path(folder)
-            dist = root / "dist"
-            (dist / "assets").mkdir(parents=True)
-            (dist / "index.html").write_bytes(shell)
-            (dist / "assets" / "fictional.js").write_text("export {}\n", encoding="utf-8")
+        with _step_tempdir(self, "libration-built-dist-", "mounted_console_setup", _MOUNTED_CONSOLE_AUDIT_STEPS) as root:
+            with _browser_test_step(self, "mounted_console_setup", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                dist = root / "dist"
+                (dist / "assets").mkdir(parents=True)
+                (dist / "index.html").write_bytes(shell)
+                (dist / "assets" / "fictional.js").write_text("export {}\n", encoding="utf-8")
 
-            mounted = FastAPI()
-            mounted.router.routes.extend(campus_member_routes())
-            api.mount_console(mounted, dist)
-            self.assertTrue(any(_is_console_build_route(route) for route in mounted.routes))
-            self.assertFalse(any(_is_console_build_route(route) for route in campus_member_routes(mounted)))
-            with TestClient(mounted, base_url="https://example.edu") as client:
-                spa = client.get("/console")
+                mounted = FastAPI()
+                mounted.router.routes.extend(campus_member_routes())
+                api.mount_console(mounted, dist)
+            with _browser_test_step(self, "console_route_mounted", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                self.assertTrue(any(_is_console_build_route(route) for route in mounted.routes))
+            with _browser_test_step(self, "member_routes_exclude_console", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                self.assertFalse(any(_is_console_build_route(route) for route in campus_member_routes(mounted)))
+            with _browser_test_step(self, "spa_request", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                with TestClient(mounted, base_url="https://example.edu") as client:
+                    spa = client.get("/console")
+            with _browser_test_step(self, "spa_status", _MOUNTED_CONSOLE_AUDIT_STEPS):
                 self.assertEqual(spa.status_code, 200)
+            with _browser_test_step(self, "spa_html_content_type", _MOUNTED_CONSOLE_AUDIT_STEPS):
                 self.assertTrue(is_html(spa.headers["content-type"]))
+            with _browser_test_step(self, "spa_shell_bytes", _MOUNTED_CONSOLE_AUDIT_STEPS):
                 self.assertEqual(spa.content, shell)
 
-            browser = root / "fictional-chromium"
-            browser.write_text(fake_browser, encoding="utf-8")
-            browser.chmod(0o700)
-            env = {"LIBRATION_BROWSER_SHELL": str(browser), "LIBRATION_REQUIRE_BROWSER": "1"}
+            with _browser_test_step(self, "fake_browser_setup", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                browser = root / "fictional-chromium"
+                browser.write_text(fake_browser, encoding="utf-8")
+                browser.chmod(0o700)
+                env = {"LIBRATION_BROWSER_SHELL": str(browser), "LIBRATION_REQUIRE_BROWSER": "1"}
             with patch.object(api, "app", mounted), patch.dict(os.environ, env):
-                html_case = ServerAccessibilityPages("test_member_routes_serve_the_html_used_in_the_accessibility_audit")
-                html_result = html_case.run()
-                self.assertEqual(html_result.errors, [])
-                self.assertEqual(html_result.failures, [])
-                self.assertTrue(KNOWN_MEMBER_PAGES.issubset(html_case.responses))
+                with _browser_test_step(self, "html_audit_run", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    html_case = ServerAccessibilityPages("test_member_routes_serve_the_html_used_in_the_accessibility_audit")
+                    html_result = html_case.run()
+                with _browser_test_step(self, "html_audit_no_errors", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    self.assertEqual(html_result.errors, [])
+                with _browser_test_step(self, "html_audit_no_failures", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    self.assertEqual(html_result.failures, [])
+                with _browser_test_step(self, "html_audit_known_pages", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    self.assertTrue(KNOWN_MEMBER_PAGES.issubset(html_case.responses))
 
-                browser_case = ServerAccessibilityPages("test_member_route_accessibility_in_chromium")
-                browser_result = browser_case.run()
-                self.assertEqual(browser_result.skipped, [])
-                self.assertEqual(browser_result.errors, [])
-                self.assertEqual(browser_result.failures, [])
+                with _browser_test_step(self, "browser_audit_run", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    browser_case = ServerAccessibilityPages("test_member_route_accessibility_in_chromium")
+                    browser_result = browser_case.run()
+                with _browser_test_step(self, "browser_audit_not_skipped", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    self.assertEqual(browser_result.skipped, [])
+                with _browser_test_step(self, "browser_audit_no_errors", _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    self.assertEqual(browser_result.errors, [])
+                browser_failure_step = _member_audit_failure_step("browser_audit", browser_result.failures)
+                with _browser_test_step(self, browser_failure_step, _MOUNTED_CONSOLE_AUDIT_STEPS):
+                    self.assertEqual(browser_result.failures, [])
 
     def test_server_mount_serves_the_same_shell_for_every_spa_entry(self):
         shell = (WEB / "index.html").read_bytes()
@@ -852,31 +1036,39 @@ class ServerAccessibilityPages(unittest.TestCase):
     def test_member_routes_serve_the_html_used_in_the_accessibility_audit(self):
         self.collect()
 
+    @_with_fail_fast_steps
     def test_member_route_accessibility_in_chromium(self):
-        self.collect()
-        node = shutil.which("node")
-        self.assertIsNotNone(node, "Node is required to run the accessibility audit")
+        with _browser_test_step(self, "collect_member_pages", _MEMBER_AUDIT_STEPS):
+            self.collect()
+        with _browser_test_step(self, "node_required", _MEMBER_AUDIT_STEPS):
+            node = shutil.which("node")
+            self.assertIsNotNone(node, "Node is required to run the accessibility audit")
         # 80 real document audits (40 pages at two widths) share a browser. Leave
         # room for them on the two-core hosted fast runner, while bounding both
         # the process and CDP calls.
         deadline = AUDIT_DEADLINE_SECONDS
-        try:
-            run = _run_member_audit_driver(
-                [node, "src/a11y.chromium.mjs", "--server", "--member-report"],
-                payload=json.dumps(self.pages),
-                env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES},
-                timeout=deadline,
-            )
-        except subprocess.TimeoutExpired:
+        timed_out = False
+        with _browser_test_step(self, "driver_run", _MEMBER_AUDIT_STEPS):
+            try:
+                run = _run_member_audit_driver(
+                    [node, "src/a11y.chromium.mjs", "--server", "--member-report"],
+                    payload=json.dumps(self.pages),
+                    env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES},
+                    timeout=deadline,
+                )
+            except subprocess.TimeoutExpired:
+                timed_out = True
+        if timed_out:
             with self.subTest(stage="native member audit", deadline_seconds=deadline):
                 self.fail("The complete native member audit exceeded its deadline")
             return
         # The native reporter screens rule IDs, runtime failures and cleanup separately.
         # Keep one subtest per finding; neither browser stderr nor DOM selectors belong here.
-        try:
-            result = json.loads(run.stdout)
-        except json.JSONDecodeError:
-            self.fail(f"Native member audit returned no readable report (exit {run.returncode})")
+        with _browser_test_step(self, "report_json_decode", _MEMBER_AUDIT_STEPS):
+            try:
+                result = json.loads(run.stdout)
+            except json.JSONDecodeError:
+                self.fail(f"Native member audit returned no readable report (exit {run.returncode})")
         if "unavailable" in result and not run.returncode:
             self.skipTest(result["unavailable"])
         if run.returncode:
@@ -901,7 +1093,8 @@ class ServerAccessibilityPages(unittest.TestCase):
                 self.fail(issue)
         if run.returncode:
             return
-        self.assertEqual(list(result["pages"]), list(self.responses))
+        with _browser_test_step(self, "pages_match", _MEMBER_AUDIT_STEPS):
+            self.assertEqual(list(result["pages"]), list(self.responses))
         expected = [(name, width, hashlib.sha256(response.content).hexdigest())
                     for name, response in self.responses.items() for width in (1280, 320)]
         observed = [(row["surface"], row["width"], row["sha256"]) for row in result["observations"]]
@@ -911,6 +1104,7 @@ class ServerAccessibilityPages(unittest.TestCase):
 
 
 class MemberAuditRegressionChecks(unittest.TestCase):
+    @_with_fail_fast_steps
     def test_hidden_body_and_style_only_blank_pages_fail_as_not_rendered(self):
         def run_page(name: str, html_body: str):
             routes = FastAPI()
@@ -934,9 +1128,13 @@ class MemberAuditRegressionChecks(unittest.TestCase):
             "<title>Fictional campus notice</title>"
             "<main><h1>Fictional campus notice</h1><p>This notice is visible.</p></main></html>"
         )
-        visible = run_page("fictional visible notice", visible_html)
-        self.assertEqual(visible.errors, [])
-        self.assertEqual(visible.failures, [])
+        with _browser_test_step(self, "visible_audit_run", _NOT_RENDERED_CHECK_STEPS):
+            visible = run_page("fictional visible notice", visible_html)
+        with _browser_test_step(self, "visible_no_errors", _NOT_RENDERED_CHECK_STEPS):
+            self.assertEqual(visible.errors, [])
+        visible_failure_step = _member_audit_failure_step("visible", visible.failures)
+        with _browser_test_step(self, visible_failure_step, _NOT_RENDERED_CHECK_STEPS):
+            self.assertEqual(visible.failures, [])
 
         hidden_narrow_html = (
             '<!doctype html><html lang="en"><meta charset="utf-8">'
@@ -944,118 +1142,146 @@ class MemberAuditRegressionChecks(unittest.TestCase):
             "<title>Fictional campus notice</title>"
             "<main><h1>Fictional campus notice</h1><p>Hidden at 320px.</p></main></html>"
         )
-        hidden = run_page("fictional hidden body", hidden_narrow_html)
-        self.assertEqual(hidden.errors, [])
-        self.assertTrue(hidden.failures, "body { display: none } at 320px must fail as page-not-rendered")
-        hidden_params = [getattr(test, "params", {}) for test, _ in hidden.failures]
-        self.assertIn(
-            {"browser_error": "fictional hidden body at 320: The server page did not render at the requested width."},
-            hidden_params,
-        )
+        with _browser_test_step(self, "hidden_audit_run", _NOT_RENDERED_CHECK_STEPS):
+            hidden = run_page("fictional hidden body", hidden_narrow_html)
+        with _browser_test_step(self, "hidden_no_errors", _NOT_RENDERED_CHECK_STEPS):
+            self.assertEqual(hidden.errors, [])
+        with _browser_test_step(self, "hidden_failed", _NOT_RENDERED_CHECK_STEPS):
+            self.assertTrue(hidden.failures, "body { display: none } at 320px must fail as page-not-rendered")
+        with _browser_test_step(self, "hidden_not_rendered_message", _NOT_RENDERED_CHECK_STEPS):
+            hidden_params = [getattr(test, "params", {}) for test, _ in hidden.failures]
+            self.assertIn(
+                {"browser_error": "fictional hidden body at 320: The server page did not render at the requested width."},
+                hidden_params,
+            )
 
         style_only_html = (
             '<!doctype html><html lang="en"><meta charset="utf-8">'
             "<title>Fictional blank notice</title>"
             "<body><style>body { min-height: 120px; color: #111 }</style></body></html>"
         )
-        blank = run_page("fictional blank body", style_only_html)
-        self.assertEqual(blank.errors, [])
-        self.assertTrue(blank.failures, "<style>-only blank body must fail as page-not-rendered")
-        blank_params = [getattr(test, "params", {}) for test, _ in blank.failures]
-        self.assertIn(
-            {"browser_error": "fictional blank body at 1280: The server page did not render at the requested width."},
-            blank_params,
-        )
-
-    def test_outer_timeout_sends_sigterm_so_driver_cleans_up_browser_and_profile(self):
-        node = shutil.which("node")
-        self.assertIsNotNone(node, "Node is required to run the accessibility audit")
-        with TemporaryDirectory(prefix="libration-outer-timeout-") as folder:
-            root = pathlib.Path(folder)
-            browser = root / "hanging-chromium"
-            pid_file = root / "browser.pid"
-            browser.write_text(
-                "#!/usr/bin/env node\n"
-                "const { createReadStream, writeFileSync } = require('node:fs')\n"
-                "if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }\n"
-                "process.on('SIGTERM', () => {})\n"
-                f"writeFileSync({json.dumps(str(pid_file))}, String(process.pid))\n"
-                "createReadStream(null, { fd: 3, encoding: 'utf8' }).resume()\n"
-                "setInterval(() => {}, 1000)\n",
-                encoding="utf-8",
+        with _browser_test_step(self, "blank_audit_run", _NOT_RENDERED_CHECK_STEPS):
+            blank = run_page("fictional blank body", style_only_html)
+        with _browser_test_step(self, "blank_no_errors", _NOT_RENDERED_CHECK_STEPS):
+            self.assertEqual(blank.errors, [])
+        with _browser_test_step(self, "blank_failed", _NOT_RENDERED_CHECK_STEPS):
+            self.assertTrue(blank.failures, "<style>-only blank body must fail as page-not-rendered")
+        with _browser_test_step(self, "blank_not_rendered_message", _NOT_RENDERED_CHECK_STEPS):
+            blank_params = [getattr(test, "params", {}) for test, _ in blank.failures]
+            self.assertIn(
+                {"browser_error": "fictional blank body at 1280: The server page did not render at the requested width."},
+                blank_params,
             )
-            browser.chmod(0o700)
 
-            routes = FastAPI()
-
-            @routes.get("/fictional/slow", response_class=HTMLResponse)
-            def slow():
-                return (
-                    '<!doctype html><html lang="en"><title>Fictional slow</title>'
-                    "<main><h1>Fictional slow</h1></main></html>"
+    @_with_fail_fast_steps
+    def test_outer_timeout_sends_sigterm_so_driver_cleans_up_browser_and_profile(self):
+        with _browser_test_step(self, "node_required", _OUTER_TIMEOUT_STEPS):
+            node = shutil.which("node")
+            self.assertIsNotNone(node, "Node is required to run the accessibility audit")
+        with _step_tempdir(self, "libration-outer-timeout-", "sigterm_fixture_setup", _OUTER_TIMEOUT_STEPS) as root:
+            with _browser_test_step(self, "sigterm_fixture_setup", _OUTER_TIMEOUT_STEPS):
+                browser = root / "hanging-chromium"
+                pid_file = root / "browser.pid"
+                browser.write_text(
+                    "#!/usr/bin/env node\n"
+                    "const { createReadStream, writeFileSync } = require('node:fs')\n"
+                    "if (process.argv.includes('--version')) { console.log('Chromium 159.0.0.0'); process.exit(0) }\n"
+                    "process.on('SIGTERM', () => {})\n"
+                    f"writeFileSync({json.dumps(str(pid_file))}, String(process.pid))\n"
+                    "createReadStream(null, { fd: 3, encoding: 'utf8' }).resume()\n"
+                    "setInterval(() => {}, 1000)\n",
+                    encoding="utf-8",
                 )
+                browser.chmod(0o700)
 
-            class HangingAudit(ServerAccessibilityPages):
-                def collect(self):
-                    with TestClient(routes) as client:
-                        self.capture("fictional slow", client.get("/fictional/slow"), 200, "<h1>")
+                routes = FastAPI()
 
-            env = {
-                "TMPDIR": str(root),
-                "LIBRATION_BROWSER_SHELL": str(browser),
-                "LIBRATION_REQUIRE_BROWSER": "1",
-            }
-            with (patch.dict(os.environ, env),
-                  patch.object(
-                      __import__(__name__, fromlist=["AUDIT_DEADLINE_SECONDS"]),
-                      "AUDIT_DEADLINE_SECONDS",
-                      2,
-                  )):
-                result = HangingAudit("test_member_route_accessibility_in_chromium").run()
+                @routes.get("/fictional/slow", response_class=HTMLResponse)
+                def slow():
+                    return (
+                        '<!doctype html><html lang="en"><title>Fictional slow</title>'
+                        "<main><h1>Fictional slow</h1></main></html>"
+                    )
 
-            self.assertEqual(result.errors, [])
-            self.assertEqual(len(result.failures), 1)
-            self.assertIn("exceeded its deadline", result.failures[0][1])
-            self.assertTrue(pid_file.exists(), "hanging browser should have started before outer timeout")
-            browser_pid = int(pid_file.read_text(encoding="utf-8"))
-            deadline = time.monotonic() + 2.0
-            while alive(browser_pid) and time.monotonic() < deadline:
-                time.sleep(0.02)
+                class HangingAudit(ServerAccessibilityPages):
+                    def collect(self):
+                        with TestClient(routes) as client:
+                            self.capture("fictional slow", client.get("/fictional/slow"), 200, "<h1>")
+
+                env = {
+                    "TMPDIR": str(root),
+                    "LIBRATION_BROWSER_SHELL": str(browser),
+                    "LIBRATION_REQUIRE_BROWSER": "1",
+                }
+            with _browser_test_step(self, "sigterm_audit_run", _OUTER_TIMEOUT_STEPS):
+                with (patch.dict(os.environ, env),
+                      patch.object(
+                          __import__(__name__, fromlist=["AUDIT_DEADLINE_SECONDS"]),
+                          "AUDIT_DEADLINE_SECONDS",
+                          2,
+                      )):
+                    result = HangingAudit("test_member_route_accessibility_in_chromium").run()
+
+            with _browser_test_step(self, "sigterm_audit_no_errors", _OUTER_TIMEOUT_STEPS):
+                self.assertEqual(result.errors, [])
+            with _browser_test_step(self, "sigterm_audit_single_failure", _OUTER_TIMEOUT_STEPS):
+                self.assertEqual(len(result.failures), 1)
+            with _browser_test_step(self, "sigterm_audit_deadline_message", _OUTER_TIMEOUT_STEPS):
+                self.assertIn("exceeded its deadline", result.failures[0][1])
+            with _browser_test_step(self, "sigterm_browser_pid_file_exists", _OUTER_TIMEOUT_STEPS):
+                self.assertTrue(pid_file.exists(), "hanging browser should have started before outer timeout")
+            browser_pid = None
             try:
-                self.assertFalse(alive(browser_pid), "SIGTERM cleanup must reap hanging browser process")
+                with _browser_test_step(self, "sigterm_browser_pid_read", _OUTER_TIMEOUT_STEPS):
+                    browser_pid = int(pid_file.read_text(encoding="utf-8"))
+                    deadline = time.monotonic() + 2.0
+                    while alive(browser_pid) and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                with _browser_test_step(self, "sigterm_browser_reaped", _OUTER_TIMEOUT_STEPS):
+                    self.assertFalse(alive(browser_pid), "SIGTERM cleanup must reap hanging browser process")
             finally:
-                if alive(browser_pid):
-                    os.kill(browser_pid, signal.SIGKILL)
-            self.assertEqual(list(root.glob("libration-wcag-*")), [], "SIGTERM cleanup must remove profile dir")
+                if browser_pid is not None:
+                    with _browser_test_step(self, "sigterm_browser_fallback_kill", _OUTER_TIMEOUT_STEPS):
+                        if alive(browser_pid):
+                            os.kill(browser_pid, signal.SIGKILL)
+            with _browser_test_step(self, "sigterm_profile_dir_removed", _OUTER_TIMEOUT_STEPS):
+                self.assertEqual(list(root.glob("libration-wcag-*")), [], "SIGTERM cleanup must remove profile dir")
 
             # Also verify escalation to SIGKILL if a driver ignores SIGTERM and leaves a helper in its PGID.
-            stubborn_pid_file = root / "stubborn-helper.pid"
-            stubborn_script = (
-                "const { spawn } = require('node:child_process');\n"
-                "const { writeFileSync } = require('node:fs');\n"
-                "process.on('SIGTERM', () => {});\n"
-                "const helper = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)\"], { stdio: 'ignore' });\n"
-                f"writeFileSync({json.dumps(str(stubborn_pid_file))}, String(helper.pid));\n"
-                "setInterval(() => {}, 1000);\n"
-            )
-            with self.assertRaises(subprocess.TimeoutExpired):
-                _run_member_audit_driver(
-                    [node, "-e", stubborn_script],
-                    payload="",
-                    env={**os.environ, "TMPDIR": str(root)},
-                    timeout=0.5,
-                    grace_seconds=0.3,
+            with _browser_test_step(self, "sigkill_driver_timeout_raised", _OUTER_TIMEOUT_STEPS):
+                stubborn_pid_file = root / "stubborn-helper.pid"
+                stubborn_script = (
+                    "const { spawn } = require('node:child_process');\n"
+                    "const { writeFileSync } = require('node:fs');\n"
+                    "process.on('SIGTERM', () => {});\n"
+                    "const helper = spawn(process.execPath, ['-e', \"process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)\"], { stdio: 'ignore' });\n"
+                    f"writeFileSync({json.dumps(str(stubborn_pid_file))}, String(helper.pid));\n"
+                    "setInterval(() => {}, 1000);\n"
                 )
-            self.assertTrue(stubborn_pid_file.exists(), "stubborn helper should have started")
-            helper_pid = int(stubborn_pid_file.read_text(encoding="utf-8"))
-            deadline = time.monotonic() + 2.0
-            while alive(helper_pid) and time.monotonic() < deadline:
-                time.sleep(0.02)
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    _run_member_audit_driver(
+                        [node, "-e", stubborn_script],
+                        payload="",
+                        env={**os.environ, "TMPDIR": str(root)},
+                        timeout=0.5,
+                        grace_seconds=0.3,
+                    )
+            with _browser_test_step(self, "sigkill_helper_pid_file_exists", _OUTER_TIMEOUT_STEPS):
+                self.assertTrue(stubborn_pid_file.exists(), "stubborn helper should have started")
+            helper_pid = None
             try:
-                self.assertFalse(alive(helper_pid), "SIGKILL escalation must reap stubborn process-group helper")
+                with _browser_test_step(self, "sigkill_helper_pid_read", _OUTER_TIMEOUT_STEPS):
+                    helper_pid = int(stubborn_pid_file.read_text(encoding="utf-8"))
+                    deadline = time.monotonic() + 2.0
+                    while alive(helper_pid) and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                with _browser_test_step(self, "sigkill_helper_reaped", _OUTER_TIMEOUT_STEPS):
+                    self.assertFalse(alive(helper_pid), "SIGKILL escalation must reap stubborn process-group helper")
             finally:
-                if alive(helper_pid):
-                    os.kill(helper_pid, signal.SIGKILL)
+                if helper_pid is not None:
+                    with _browser_test_step(self, "sigkill_helper_fallback_kill", _OUTER_TIMEOUT_STEPS):
+                        if alive(helper_pid):
+                            os.kill(helper_pid, signal.SIGKILL)
 
 
 if __name__ == "__main__":
