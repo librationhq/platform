@@ -20,22 +20,31 @@ Plus the export route's bundle round-tripping through `verify_export`
 against a CA pinned OUT OF BAND — the whole point of the file being served.
 """
 import base64
+import http.client
 import json
 import os
 import pathlib
 import shutil
+import socket
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from functools import partial
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+import uvicorn  # noqa: E402
 
+from packages.spine.api import console_api  # noqa: E402
 from packages.spine.console.ledger import read_ledger  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.proof import export as proof_export  # noqa: E402
 from packages.spine.proof.export import export_card  # noqa: E402
 from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
@@ -73,6 +82,14 @@ LEAK_TENANT = "00000000-0000-4000-8000-0000000000d4"
 #: the REAL intake path, and a card count is load-bearing for `verify_export`'s
 #: coverage rule two witnesses up.
 OPEN_TENANT = "00000000-0000-4000-8000-0000000000d5"
+#: A campus whose record names more people than one export may carry.
+WIDE_TENANT = "00000000-0000-4000-8000-0000000000d6"
+#: The same record, and no checkpoint yet.
+UNSEALED_TENANT = "00000000-0000-4000-8000-0000000000d7"
+WIDE_REFUSAL = (
+    "bulk person-data export (160 subjects exceeds threshold 150) requires "
+    "two-person dual-control authorization (pass dual_control_request_id)")
+ABSENT_CARD = "00000000-0000-4000-8000-00000000ab5e"
 #: The reporter's own contact, in the fictional register (`555-01xx`), which is
 #: what `intake.py` writes into the sealed chain as the `report.received`
 #: actor — refused (naming nobody) to a cookieless caller since the ledger was
@@ -115,7 +132,23 @@ def _seat(cur, tenant_id):
     seed_approver_cur(cur, tenant_id, APPROVER)
 
 
+class _WeighedCursor(psycopg.Cursor):
+    """Adds up the bytes of every result the database sends the program."""
+    received = 0
+
+    def execute(self, *args, **kwargs):
+        super().execute(*args, **kwargs)
+        rows = self.pgresult
+        _WeighedCursor.received += sum(
+            len(rows.get_value(i, j) or b"")
+            for i in range(rows.ntuples) for j in range(rows.nfields))
+        return self
+
+
 class ConsoleLedgerTest(unittest.TestCase):
+    #: The card of each wide campus made so far.
+    wide_cards: dict[str, str] = {}
+
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
@@ -735,6 +768,219 @@ class ConsoleLedgerTest(unittest.TestCase):
                          "a witnessed seat cannot read the sealed payloads it "
                          "is entitled to — the gate closed the export instead "
                          "of guarding it")
+
+    def _wide_campus(self, tenant_id=WIDE_TENANT) -> str:
+        """One card of a campus whose record names 160 people, its seat
+        signed in."""
+        cards = ConsoleLedgerTest.wide_cards
+        if tenant_id not in cards:
+            cards[tenant_id] = self._make_wide_campus(tenant_id)
+        os.environ["SPINE_TENANT_ID"] = tenant_id
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", TENANT)
+        self.addCleanup(self.client.cookies.clear)
+        self._sign_in()
+        return cards[tenant_id]
+
+    def _make_wide_campus(self, tenant_id) -> str:
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,%s,'Console Wide College',true)",
+                (tenant_id, f"console-wide-{tenant_id[-2:]}"))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (tenant_id,))
+            _seat(cur, tenant_id)
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (tenant_id,))
+            card = str(cur.fetchone()[0])
+            cur.executemany(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES "
+                "(%s,%s,'delivery.endpoint_suppressed',%s)",
+                [(tenant_id, card, json.dumps(
+                    {"notice_id": "n-wide", "member_ref": f"wide-{n}",
+                     "channel": "sms", "why": "opted out " * 200,
+                     "_actor": {"type": "system_job", "ref": "notify.send"}}))
+                 for n in range(160)])
+        fold_staging(conn, tenant_id=tenant_id)
+        if tenant_id == WIDE_TENANT:
+            checkpoint_card(conn, tenant_id=tenant_id, card_id=card,
+                            sign=local_tsa_signer(self.tsa_dir))
+        return card
+
+    def _export(self, card: str):
+        return self.client.get(f"/api/console/cards/{card}/export")
+
+    def test_a_REFUSED_export_never_fetches_the_record(self):
+        """Every refusal is decided in the database: the program is sent what
+        the count needs, not the record, and the refusal over
+        `blast_radius_cap` still names the exact number, also when that is
+        the snapshots'."""
+        unsealed = self._wide_campus(UNSEALED_TENANT)
+        card = self._wide_campus()
+        record = 160 * len("opted out " * 200)
+        plain = {"read_snapshot_subject_sum":
+                 proof_export.read_snapshot_subject_sum}
+        for name, tenant_id, asked, change, status, words in (
+                ("too many", WIDE_TENANT, card, plain, 403, WIDE_REFUSAL),
+                ("too many in the snapshots", WIDE_TENANT, card,
+                 {"read_bulk_export_threshold": lambda cur: 160,
+                  "read_snapshot_subject_sum": lambda cur, **_: 170}, 403,
+                 WIDE_REFUSAL.replace("160", "170").replace("150", "160")),
+                ("no such card", WIDE_TENANT, ABSENT_CARD, plain, 404, None),
+                ("no checkpoint", UNSEALED_TENANT, unsealed, plain, 404, None)):
+            os.environ["SPINE_TENANT_ID"] = tenant_id
+            self._sign_in()
+            _WeighedCursor.received = 0
+            with self.subTest(name), patch.object(psycopg, "connect", partial(
+                    psycopg.connect, cursor_factory=_WeighedCursor)), \
+                    patch.multiple(proof_export, **change):
+                r = self._export(asked)
+                self.assertEqual(r.status_code, status, r.text[:400])
+                if words:
+                    self.assertEqual(r.json()["detail"], words)
+                self.assertGreater(_WeighedCursor.received, 0)
+                self.assertLess(
+                    _WeighedCursor.received, record / 10,
+                    "a refusal fetched the record it refuses")
+
+    def test_the_place_is_asked_AFTER_the_right_and_before_a_connection(self):
+        """Who may not have the file is told so, also while the place is
+        taken; who finds it taken costs the database nothing."""
+        card = self._wide_campus()
+        with console_api._the_one_export(), patch.object(
+                console_api, "_open_conn",
+                side_effect=AssertionError("a connection")):
+            self.assertEqual(self._export(card).status_code, 429)
+        with console_api._the_one_export():
+            self.client.cookies.clear()
+            self.assertEqual(self._export(card).status_code, 401)
+
+    def test_a_record_the_early_count_MISSES_is_still_refused(self):
+        """What leaves is counted once more, from the record itself."""
+        card = self._wide_campus()
+        with patch.object(proof_export, "read_events_naming_people",
+                          return_value=[]) as early:
+            r = self._export(card)
+        early.assert_called_once()
+        self.assertEqual((r.status_code, r.json().get("detail")),
+                         (403, WIDE_REFUSAL))
+
+    def test_ONE_export_counts_and_everybody_else_is_answered(self):
+        """Forty ask while the first is still counting. The others neither
+        count nor wait, and their answer is the same for a card that is not
+        there."""
+        card = self._wide_campus()
+        count = proof_export.read_events_naming_people
+        counting, answers = [], []
+        settled, go_on = threading.Event(), threading.Event()
+
+        def held(cur, **asked):
+            counting.append(cur)
+            if len(counting) == 40:
+                settled.set()
+            go_on.wait(60)
+            return count(cur, **asked)
+
+        def ask():
+            answers.append(self._export(card))
+            if len(answers) >= 39:
+                settled.set()
+
+        crowd = [threading.Thread(target=ask) for _ in range(40)]
+        with patch.object(proof_export, "read_events_naming_people", held):
+            try:
+                for one in crowd:
+                    one.start()
+                self.assertTrue(settled.wait(60), "the others wait")
+                absent = self._export(ABSENT_CARD)
+            finally:
+                go_on.set()
+                for one in crowd:
+                    one.join()
+        self.assertEqual(len(counting), 1, "exports counted at the same time")
+        self.assertEqual(sorted(r.status_code for r in answers),
+                         [403] + [429] * 39)
+        self.assertEqual(
+            {(r.status_code, r.text, r.headers.get("retry-after"))
+             for r in [*answers, absent] if r.status_code != 403},
+            {(429, '{"detail":"This page cannot be shown right now. Please '
+                   'try again later."}', "5")})
+
+    def test_the_place_is_FREE_after_every_way_out(self):
+        """An export that ends in any way lets the next one in."""
+        card = self._wide_campus()
+        count = proof_export.read_events_naming_people
+
+        def broken(cur, **_):
+            raise RuntimeError("a fictional fault")
+
+        def lost(cur, **_):
+            cur.execute("SELECT pg_terminate_backend(pg_backend_pid())")
+
+        def cancelled(cur, **_):
+            cur.execute("SET LOCAL statement_timeout = '20ms'")
+            cur.execute("SELECT pg_sleep(30)")
+
+        def next_one():
+            return self._export(ABSENT_CARD).status_code
+
+        for way, change, ends in (
+                ("refused", {"read_events_naming_people": count}, 403),
+                ("served", {"read_bulk_export_threshold": lambda cur: 999},
+                 200),
+                ("a fault", {"read_events_naming_people": broken},
+                 RuntimeError),
+                ("the connection lost", {"read_events_naming_people": lost},
+                 psycopg.OperationalError),
+                ("the statement cancelled",
+                 {"read_events_naming_people": cancelled},
+                 psycopg.errors.QueryCanceled)):
+            with self.subTest(way), patch.multiple(proof_export, **change):
+                if isinstance(ends, int):
+                    self.assertEqual(self._export(card).status_code, ends)
+                else:
+                    with self.assertRaises(ends):
+                        self._export(card)
+                self.assertEqual(next_one(), 404)
+
+        with self.subTest("the caller hangs up"):
+            started, go_on = threading.Event(), threading.Event()
+
+            def held(cur, **asked):
+                started.set()
+                go_on.wait(60)
+                return count(cur, **asked)
+
+            listener = socket.create_server(("127.0.0.1", 0))
+            server = uvicorn.Server(uvicorn.Config(
+                self.client.app, lifespan="off", log_level="error"))
+            serving = threading.Thread(
+                target=server.run, kwargs={"sockets": [listener]})
+            serving.start()
+            with patch.object(proof_export, "read_events_naming_people",
+                              held):
+                try:
+                    caller = http.client.HTTPConnection(
+                        *listener.getsockname(), timeout=60)
+                    caller.request(
+                        "GET", f"/api/console/cards/{card}/export",
+                        headers={"Cookie": "; ".join(
+                            f"{k}={v}" for k, v in
+                            self.client.cookies.items())})
+                    self.assertTrue(started.wait(60))
+                    caller.close()
+                    self.assertEqual(next_one(), 429)
+                finally:
+                    go_on.set()
+                    server.should_exit = True
+                    serving.join(60)
+            until = time.monotonic() + 30
+            while (said := next_one()) == 429 and time.monotonic() < until:
+                time.sleep(0.05)
+            self.assertEqual(said, 404)
 
 
 if __name__ == "__main__":

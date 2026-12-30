@@ -337,14 +337,17 @@ class StopsEarly(unittest.TestCase):
                 self.assertEqual((seen, conn.prepare_threshold), ([None], 5))
 
     def test_only_the_worker_s_check_reads_in_pages(self):
-        """An export reads the events in the one statement it always did."""
+        """An export asks whether the card has events, then reads them all in
+        the one statement it always did."""
         rows = _campus(12)
         proof_export._read_chain_rows(
             pages._Conn(lambda: rows).cursor(), tenant_id=TENANT,
             card_id=CARDS[1])
         self.assertEqual(
             [sql for sql, _p, _n in self.log if "spine.events" in sql],
-            ["SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
+            ["SELECT 1 FROM spine.events WHERE tenant_id = %s "
+             "AND card_id = %s LIMIT 1",
+             "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
              "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
              "FROM spine.events WHERE tenant_id = %s ORDER BY seq"])
         in_pages = mock.Mock(side_effect=AssertionError("in pages"))

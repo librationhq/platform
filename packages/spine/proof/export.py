@@ -92,6 +92,7 @@ from packages.spine.proof.export_subjects import (
     estimate_exported_subjects,
     export_scope_for_card,
     read_bulk_export_threshold,
+    read_events_naming_people,
     read_snapshot_notice_links,
     read_snapshot_subject_sum,
 )
@@ -399,6 +400,18 @@ def _read_newest_events(cur, tenant_id: str) -> tuple[list[dict], bool]:
     return events, not last
 
 
+def _no_events(card_id: str, tenant_id: str) -> ValueError:
+    return ValueError(
+        f"card {card_id} has no events in tenant {tenant_id} — "
+        "there is nothing to export")
+
+
+def _no_checkpoint(tenant_id: str) -> ValueError:
+    return ValueError(
+        f"tenant {tenant_id} has no checkpoint — the export would anchor "
+        "nothing; refusing to mint a proof that proves nothing")
+
+
 def _read_chain_rows(
     cur,
     *,
@@ -408,6 +421,7 @@ def _read_chain_rows(
     stop_when_refused: bool = False,
     before_card_id_check: Callable[[], None] | None = None,
     after_card_id_check: Callable[[], None] | None = None,
+    before_reading: Callable[[str], None] | None = None,
 ) -> tuple[str, list[dict], list[dict], list[dict]]:
     """Read `(canon_card_id, events, card_merkle, checkpoints)` on an open
     cursor after enforcing `assert_session_tenant(cur, tenant_id)` and
@@ -424,6 +438,10 @@ def _read_chain_rows(
     `_read_chain_snapshot`, and nobody else) raises `_SureRefusal` as soon as
     the newest events alone make the verifier refuse. The two refusals above
     still come first.
+
+    An export asks the database for both first, in that order; then
+    `before_reading` (given the canonical card id) may refuse as well. The
+    record is read for an export that none of them refused.
     """
     # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
     # GUC unset RLS empties every read below, and an empty chain would be
@@ -452,6 +470,16 @@ def _read_chain_rows(
     if stop_when_refused:
         events, older_unread = _read_newest_events(cur, tenant_id)
     else:
+        cur.execute("SELECT 1 FROM spine.events WHERE tenant_id = %s "
+                    "AND card_id = %s LIMIT 1", (tenant_id, card_str))
+        if cur.fetchone() is None:
+            raise _no_events(card_str, tenant_id)
+        cur.execute("SELECT 1 FROM spine.checkpoints WHERE tenant_id = %s "
+                    "LIMIT 1", (tenant_id,))
+        if cur.fetchone() is None:
+            raise _no_checkpoint(tenant_id)
+        if before_reading is not None:
+            before_reading(card_str)
         cur.execute(f"{_READ_EVENTS}ORDER BY seq", (tenant_id,))
         events, older_unread = [_event(row) for row in cur.fetchall()], False
     has_events = any(e["card_id"] == card_str for e in events)
@@ -468,9 +496,7 @@ def _read_chain_rows(
                         "AND card_id = %s LIMIT 1", (tenant_id, card_str))
             has_events = cur.fetchone() is not None
     if not has_events:
-        raise ValueError(
-            f"card {card_str} has no events in tenant {tenant_id} — "
-            "there is nothing to export")
+        raise _no_events(card_str, tenant_id)
     # beside events left unread these two only say whether there is a row:
     # one, by the order an index has, or the server would sort them all
     cur.execute(
@@ -500,9 +526,7 @@ def _read_chain_rows(
                     "tsa1_ref": t, "seq_from": sf, "seq_to": st}
                    for k, r, t, sf, st in cur.fetchall()]
     if not checkpoints:
-        raise ValueError(
-            f"tenant {tenant_id} has no checkpoint — the export would anchor "
-            "nothing; refusing to mint a proof that proves nothing")
+        raise _no_checkpoint(tenant_id)
     if older_unread:
         refusal = _refused_already(events)
         if refusal is not None:
@@ -680,6 +704,7 @@ def _read_export_snapshot(
     card_id: Any,
     scoped: Any,
     validate_dc_args: Callable[[], tuple[str | None, datetime | None, str]] | None = None,
+    refuse_unread: bool = False,
 ) -> tuple[
     str,
     tuple[str | None, datetime | None, str] | None,
@@ -698,6 +723,12 @@ def _read_export_snapshot(
     tenancy (`assert_session_tenant`) STRICTLY BEFORE validating `scoped`,
     `card_id`, or optional dual-control arguments, and validates all secondary
     arguments strictly BEFORE reading any table rows.
+
+    `refuse_unread` (the full export): when no approval is named, the
+    threshold is asked first of the database's own cut of the record
+    (`read_events_naming_people`), by the same count and with the same words.
+    An export that passes is counted from the record itself, so what is
+    served is decided on what is served.
     """
 
     def _run_reads(
@@ -722,6 +753,32 @@ def _read_export_snapshot(
             if validate_dc_args is not None:
                 dc_args_box[0] = validate_dc_args()
 
+        def _refuse_unread(card: str) -> None:
+            if dc_args_box[0] is None or dc_args_box[0][0] is not None:
+                return
+            threshold = read_bulk_export_threshold(cur)
+            snapshot_sum = read_snapshot_subject_sum(
+                cur, tenant_id=tenant_id, card_id=None)
+            events = read_events_naming_people(cur, tenant_id=tenant_id)
+            _enforce_bulk_export_dual_control(
+                conn,
+                tenant_id=tenant_id,
+                card_id=card,
+                scoped=False,
+                subject_count=estimate_exported_subjects(
+                    events,
+                    snapshot_subject_sum=snapshot_sum,
+                    snapshot_notice_links=read_snapshot_notice_links(
+                        cur, tenant_id=tenant_id, card_id=None)
+                    if any(e["literal"] == "impact.assessed" for e in events)
+                    else [],
+                ),
+                threshold=threshold,
+                dual_control_request_id=None,
+                dual_control_now=None,
+                executed_by_ref=dc_args_box[0][2],
+            )
+
         canon_card, events, card_merkle, checkpoints = _read_chain_rows(
             cur,
             tenant_id=tenant_id,
@@ -729,6 +786,7 @@ def _read_export_snapshot(
             strict_card_id=True,
             before_card_id_check=_validate_scoped,
             after_card_id_check=_validate_dc,
+            before_reading=_refuse_unread if refuse_unread else None,
         )
         threshold = read_bulk_export_threshold(cur)
         snapshot_sum = read_snapshot_subject_sum(
@@ -965,6 +1023,7 @@ def export_card(
             dual_control_zone=dual_control_zone,
             executed_by_ref=executed_by_ref,
         ),
+        refuse_unread=True,
     )
     assert dc_args is not None
     req_id, dc_now, executor = dc_args

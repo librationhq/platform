@@ -128,6 +128,12 @@ class _FakeCursor:
         if q.startswith("SELECT count(*) FROM spine.events"):
             self._rows = [(len(self._conn.event_rows),)]
             return
+        if q.startswith("SELECT seq FROM ("):
+            self._rows = [(1,)]  # one stretch, all of them
+            return
+        if "FROM spine.events e CROSS JOIN LATERAL" in q:  # nothing cut away
+            self._rows = [(r[3], *r[4:8], 1) for r in self._conn.event_rows]
+            return
         if "FROM spine.events" in q:
             self._rows = list(self._conn.event_rows)
             return

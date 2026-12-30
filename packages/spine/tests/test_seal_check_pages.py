@@ -124,7 +124,11 @@ class _Cursor:
         self._rows = list(self._make_rows()[table])
         if table == 0:
             self._rows.sort(key=lambda row: (row[2], row[0]))
-        if "SELECT count(*)" in sql:
+        if "CROSS JOIN LATERAL" in sql:  # what an export counts, nothing cut away
+            self._rows = [(r[3], *r[4:8], 1) for r in self._rows]
+        elif "row_number() OVER" in sql:
+            self._rows = [(1,)]  # one stretch, all of them
+        elif "SELECT count(*)" in sql:
             self._rows = [(len(self._rows),)]
         elif "ORDER BY seq DESC" in sql:  # a page, from the newest back
             if "(seq, event_id) < (%s, %s)" in sql:

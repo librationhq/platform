@@ -224,6 +224,23 @@ class _StubCursor:
                 if e["tenant_id"] == tid
             ]
             return
+        if q.startswith("SELECT 1 FROM spine.events WHERE tenant_id"):
+            self._rows = [(1,) for e in self._conn.events
+                          if (e["tenant_id"], e["card_id"]) == params][:1]
+            return
+        if q.startswith("SELECT 1 FROM spine.checkpoints WHERE tenant_id"):
+            self._rows = [(1,) for cp in self._conn.checkpoints
+                          if cp["tenant_id"] == params[0]][:1]
+            return
+        if q.startswith("SELECT seq FROM ("):
+            self._rows = [(1,)]  # one stretch, all of them
+            return
+        if "FROM spine.events e CROSS JOIN LATERAL" in q:  # nothing cut away
+            self._rows = [
+                (e["card_id"], e["literal"], e["actor_type"], e["actor_ref"],
+                 e["payload"], 1)
+                for e in self._conn.events if e["tenant_id"] == params["tenant"]]
+            return
         if q.startswith("SELECT count(*) FROM spine.events"):
             self._rows = [(sum(
                 e["tenant_id"] == params[0] for e in self._conn.events),)]
