@@ -675,6 +675,11 @@ _TERMINAL_CARD_BASES = frozenset(b.value for b in TERMINALS)
 # read them from it then.
 HANDOFF_MINUTES_PER_CONTACT = 2
 HANDOFF_ATTEMPTS_PER_RUNG = 3
+#: The task for an emergency whose page can reach nobody. A kind of its own:
+#: one open task per card and kind (0115), so under `handoff_unconfirmed` it
+#: would silence the clock on a claimer who then falls silent. `paging` leaves
+#: it out: the handoff's own page goes out as soon as a contact exists.
+UNPAGED_KIND = "handoff_unpaged"
 
 
 def _clock_minutes(cur, key: str) -> dict:
@@ -690,6 +695,54 @@ def _clock_minutes(cur, key: str) -> dict:
             f"send_policy carries no {key!r} row — the floor-4 clock is "
             "unconfigured and this sweep refuses to guess a number")
     return row[0]
+
+
+def _untold_handoffs(cur, tenant_id: str, card_id=None) -> list:
+    """The emergencies whose page is owed and can reach nobody: no page, no
+    on-call contact, no named human's claim, and the handoff's own clock run
+    out. One row each: card, episode, when it began, when it was due.
+
+    "Owed" is the handoff organ's own condition (`_PAGE_OWED`). The clock is
+    the callback's 60-second deadline, or ruling 189's cadence where the
+    handoff has no callback; it runs from discovery when the callback's own
+    moment is later than that. A start ahead of the clock can only mean that
+    the clock has stepped back since, so that handoff is due now, not after
+    the size of the step. A claim is an `owner_claimed` fact, never
+    `owner_operator_id`: an artifact's owner is written there with no act of
+    theirs. One handoff per card (0127), so one task of this kind on the card,
+    open or answered, means this campus was already told. The hold is read
+    beside the phase: a handoff written just after its confirmation reads
+    unconfirmed for good, and `_discover` keeps out new ones only."""
+    # local: the handoff module's import chain reaches this one
+    from packages.spine.triage.handoff import _PAGE_OWED
+    cur.execute(
+        "SELECT h.card_id, h.episode_id, d.began, d.due "
+        "FROM spine.emergency_handoffs h "
+        "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
+        "  AND c.card_id = h.card_id "
+        "CROSS JOIN LATERAL (SELECT min(s.created_at) AS seen, "
+        "    count(*) FILTER (WHERE s.payload->>'operation' = 'owner_claimed') "
+        "      AS claims "
+        "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+        "  AND s.card_id = h.card_id "
+        "  AND s.literal = 'redirect.handoff_progress' "
+        "  AND s.payload->>'episode_id' = h.episode_id::text) k "
+        "CROSS JOIN LATERAL (SELECT least(h.origin_at, k.seen) AS began, "
+        "    least(h.first_due_at, least(h.origin_at, k.seen) "
+        "      + make_interval(mins => %s)) AS due) d "
+        "WHERE h.tenant_id = %s AND (%s::uuid IS NULL OR h.card_id = %s::uuid) "
+        "  AND " + _PAGE_OWED + " "
+        "  AND c.overlay IN ('engaged', 'contact_attempted') AND k.claims = 0 "
+        "  AND (d.due < clock_timestamp() OR d.began > clock_timestamp()) "
+        "  AND NOT EXISTS (SELECT 1 FROM spine.oncall_contacts o "
+        "    WHERE o.tenant_id = h.tenant_id) "
+        "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
+        "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
+        "    AND t.kind = %s) "
+        "ORDER BY d.due, h.episode_id",
+        (HANDOFF_MINUTES_PER_CONTACT, tenant_id, card_id, card_id,
+         UNPAGED_KIND))
+    return cur.fetchall()
 
 
 def sweep_stale(conn, *, tenant_id: str, now=None, stop=None) -> dict:
@@ -961,7 +1014,8 @@ def sweep_stale(conn, *, tenant_id: str, now=None, stop=None) -> dict:
     # owner has let the cadence run out: two minutes since the claim or the
     # latest of the first three human-recorded attempts after it. The claim
     # is the episode's newest `owner_claimed` fact (a re-claim restarts the
-    # rung). An unclaimed manual episode is pass 5's page, not this clock.
+    # rung). An unclaimed episode is pass 5's page, or, where no on-call
+    # contact can receive one, the clock below.
     # (J6 round 2, door 4993's A5: a task this clock opened — open, or
     # answered by a named human — after the claim and after every recorded
     # attempt since stands; the clock opens another only once a new attempt
@@ -1021,11 +1075,45 @@ def sweep_stale(conn, *, tenant_id: str, now=None, stop=None) -> dict:
                      "attempts_per_rung": HANDOFF_ATTEMPTS_PER_RUNG})
 
     handoffs = walk(unconfirmed, escalate_unconfirmed)
+    # ── the HANDOFF-UNPAGED clock: an emergency whose page can reach nobody ──
+    # With no on-call contact and no claim, no page goes out and the clock above
+    # never starts, so the console is the only place left to say it.
+    def untold():
+        with _read_snapshot(conn), conn.cursor() as cur:
+            return _untold_handoffs(cur, tenant_id)
+
+    def escalate_untold(row):
+        card_id = str(row[0])
+
+        def _still_untold(cur):
+            # A claim and a confirmation both lock the card first: read again
+            # behind that lock, so neither is answered with a late task. A
+            # card somebody holds is left to the next beat: the pages of this
+            # beat are still to come and must not wait here.
+            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s FOR NO KEY UPDATE SKIP LOCKED",
+                        (tenant_id, card_id))
+            if cur.fetchone() is None:
+                return None
+            rows = _untold_handoffs(cur, tenant_id, card_id)
+            if not rows:
+                return None
+            _card, episode_id, began, due = rows[0]
+            return {"episode_id": str(episode_id),
+                    "handoff_from": began.isoformat(),
+                    "deadline": due.isoformat()}
+
+        return _open(
+            conn, tenant_id=tenant_id, card_id=card_id,
+            kind=UNPAGED_KIND, literal="report.stale_escalated",
+            payload=None, before_open=_still_untold)
+
+    unpaged = walk(untold, escalate_untold)
     return raise_first(
         {"notice_tasks": drafts.moved, "card_tasks": cards.moved,
          "ack_tasks": acks.moved, "routed_tasks": routed.moved,
-         "handoff_tasks": handoffs.moved},
-        drafts, cards, acks, routed, handoffs)
+         "handoff_tasks": handoffs.moved + unpaged.moved},
+        drafts, cards, acks, routed, handoffs, unpaged)
 
 
 def open_task(cur, *, tenant_id: str, card_id: str, kind: str,

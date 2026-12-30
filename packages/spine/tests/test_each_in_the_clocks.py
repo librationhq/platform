@@ -38,13 +38,18 @@ from packages.spine.tenancy import TenancyContextError
 from packages.spine.tests import db_util
 from packages.spine.triage import handoff
 
-#: The five clocks of the stale sweep, in the order it asks them, each with
+#: The six clocks of the stale sweep, in the order it asks them, each with
 #: its count in the sweep's report.
 CLOCKS = {"notice_draft": "notice_tasks",
           "card_waiting_triage_review": "card_tasks",
           "assignment_ack": "ack_tasks",
           "card_waiting_owner_assigned": "routed_tasks",
-          "handoff_unconfirmed": "handoff_tasks"}
+          "handoff_unconfirmed": "handoff_tasks",
+          "handoff_unpaged": "handoff_tasks"}
+#: Those with a part in it where somebody is on call: the last clock opens a
+#: task only where nobody can be paged.
+ON_CALL_CLOCKS = {clock: count for clock, count in CLOCKS.items()
+                  if clock != "handoff_unpaged"}
 SEAT = "dean-okonkwo"
 
 #: Raises, for the card a session names in `test.refuse`, the SQLSTATE it
@@ -209,7 +214,11 @@ class EachInTheClocks(unittest.TestCase):
     def _card_waiting_owner_assigned(self):
         return self._card(minutes=300)
 
-    def _handoff_unconfirmed(self):
+    def _handoff_unpaged(self):
+        """The same emergency, found ten minutes ago and claimed by nobody."""
+        return self._handoff_unconfirmed(claimed=False)
+
+    def _handoff_unconfirmed(self, claimed=True):
         """An emergency the seat claimed ten minutes ago, by the product's own
         two moves and past every guard. A claim cannot be dated back, so it is
         the database's clock that moves."""
@@ -217,13 +226,14 @@ class EachInTheClocks(unittest.TestCase):
         try:
             card = self._card("triage_review", "engaged")
             handoff._discover(self.admin, self.campus, card, {"discovered": 0})
-            [episode] = self.admin.execute(
-                "SELECT episode_id::text FROM spine.emergency_handoffs "
-                "WHERE card_id = %s", (card,)).fetchone()
-            handoff.claim_handoff(
-                self.admin, tenant_id=self.campus, operator=self.seat,
-                episode_id=episode, body={"request_id": str(uuid.uuid4()),
-                                          "reason": "A fictional claim."})
+            if claimed:
+                [episode] = self.admin.execute(
+                    "SELECT episode_id::text FROM spine.emergency_handoffs "
+                    "WHERE card_id = %s", (card,)).fetchone()
+                handoff.claim_handoff(
+                    self.admin, tenant_id=self.campus, operator=self.seat,
+                    episode_id=episode, body={"request_id": str(uuid.uuid4()),
+                                              "reason": "A fictional claim."})
         finally:
             db_util.step_clock(600)
         return card
@@ -434,7 +444,7 @@ class EachInTheClocks(unittest.TestCase):
         """The whole beat, page lane included, with one card of the first
         clock refused: one page for each of the others, none twice, and none
         for the refused one until it is escalated."""
-        cards = {card: clock for clock in CLOCKS
+        cards = {card: clock for clock in ON_CALL_CLOCKS
                  for card in self._overdue(clock, 2)}
         self._on_call()
         bad, *others = cards
@@ -549,7 +559,7 @@ class EachInTheClocks(unittest.TestCase):
         self.conn.then = lambda: later.update(
             (self._overdue(clock, 1)[0], clock) for clock in list(CLOCKS)[1:])
         self.assertIsNone(self._sweep()[1])
-        self.assertEqual(len(later), 4)
+        self.assertEqual(len(later), 5)
         self.assertEqual(self._not_told(later), [])
 
     def test_another_campus_s_session_moves_nothing(self):
@@ -576,7 +586,8 @@ class EachInTheClocks(unittest.TestCase):
             with self.subTest(code=code):
                 self.conn = self._new_campus()
                 self._on_call()
-                cards = {self._overdue(clock, 1)[0]: clock for clock in CLOCKS}
+                cards = {self._overdue(clock, 1)[0]: clock
+                         for clock in ON_CALL_CLOCKS}
                 _, bad, *_ = cards
                 self._refuse(self.conn, {bad: code})
                 out = self._beat_after_hours()
@@ -584,7 +595,7 @@ class EachInTheClocks(unittest.TestCase):
                 self.assertIn(f"{psycopg.errors.lookup(code).__name__}: "
                               "a fictional refusal", out["errors"]["stale"])
                 self.assertEqual(out["stale"], {
-                    n: int(c != cards[bad]) for c, n in CLOCKS.items()})
+                    n: int(c != cards[bad]) for c, n in ON_CALL_CLOCKS.items()})
                 self.assertEqual(self._not_told(cards), [bad])
                 self.assertCountEqual(self._paged(), set(cards) - {bad})
                 self.assertLessEqual(
@@ -659,14 +670,15 @@ class EachInTheClocks(unittest.TestCase):
     # ── E6 · what a good pass asks for ───────────────────────────────────
     def test_a_good_pass_asks_exactly_what_its_cards_need(self):
         """As counted before the walk was guarded (26 December 2026): 14 for
-        the sweep's own reads and 3 a card."""
+        the sweep's own reads and 3 a card. Since then the sweep has a sixth
+        clock, whose list takes two statements."""
         for n in (0, 3, 30):
             with self.subTest(n=n):
                 self.conn = self._new_campus()
                 self._overdue("card_waiting_triage_review", n)
                 self.conn.seen = []
                 self.assertIsNone(self._sweep()[1])
-                self.assertEqual(len(self.conn.seen), 14 + 3 * n)
+                self.assertEqual(len(self.conn.seen), 16 + 3 * n)
 
 
 if __name__ == "__main__":

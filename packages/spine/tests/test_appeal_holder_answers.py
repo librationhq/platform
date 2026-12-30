@@ -57,11 +57,11 @@ VERIFIER = str(pathlib.Path(__file__).resolve().parents[3]
 BOUND = 60
 HELD = "You said this was wrong. A named human holds that."
 UNHELD = "You said this was wrong."
-#: every kind of escalation task opened on a card (`escalation.py`'s four
+#: every kind of escalation task opened on a card (`escalation.py`'s five
 #: sweep arms and `ride_back.ESCALATION_KIND`, her second No), each answered
 #: through `POST /api/console/stale/{task_id}/resolve`
 TASK_KINDS = ("notice_draft", "assignment_ack", "card_waiting_owner_assigned",
-              "handoff_unconfirmed", "ride_back_negatives")
+              "handoff_unconfirmed", "handoff_unpaged", "ride_back_negatives")
 
 
 def _client():
