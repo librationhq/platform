@@ -164,6 +164,25 @@ class _FakeCursor:
             self._rows = [(None,)]
             return
 
+        if ql.startswith("select (select count(*) from spine.reports"):
+            # An emergency's two numbers come from one statement (#2060).
+            self.execute("select count(*) from spine.reports", params[:3])
+            landed = self._rows[0][0]
+            if "from spine.appeals" in ql:
+                self.execute("select count(*) from spine.appeals", params[3:5])
+                landed += self._rows[0][0]
+            tenant_id, source_channel, cap = params[-3:]
+            n = sum(
+                1 for r in self.store.overflow
+                if self._tid_eq(r["tenant_id"], tenant_id)
+                and self._rls_ok(r["tenant_id"])
+                and r["source_channel"] == source_channel
+                and r["priority"] == "tripwire_lexicon"
+                and r["drained_at"] is None
+            )
+            self._rows = [(landed, min(n, cap))]
+            return
+
         if ql.startswith("select count(*) from spine.reports"):
             tenant_id, source_channel, secs = params
             cutoff = self.store.now - timedelta(seconds=secs)
