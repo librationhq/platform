@@ -2863,3 +2863,145 @@ describe('Local Brutal Pre-Attack cures (P1-1..P1-4 & P2-5..P2-7)', () => {
 })
 
 
+
+describe('a hold goes on while it is held, and stops when it is let go or interrupted', () => {
+  const LONG = 'Facilities took the work order and will replace the third-floor valve before the evening shift.'
+  const pid = { mouse: 1, touch: 2 } as const
+  const pointer = (btn: HTMLElement, by: 'mouse' | 'touch', type: 'pointerdown' | 'pointerup') =>
+    dispatchPointer(btn, type, { button: 0, pointerId: pid[by], isPrimary: true, pointerType: by })
+  const finger = (btn: HTMLElement, type: 'touchstart' | 'touchend') => {
+    const at = { identifier: 7, clientX: 0, clientY: 0 }
+    const ev = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, 'changedTouches', { value: [at] })
+    Object.defineProperty(ev, 'touches', { value: type === 'touchstart' ? [at] : [] })
+    act(() => { btn.dispatchEvent(ev) })
+  }
+  const press = {
+    mouse: (btn: HTMLElement) => { pointer(btn, 'mouse', 'pointerdown') },
+    touch: (btn: HTMLElement) => { pointer(btn, 'touch', 'pointerdown'); finger(btn, 'touchstart') },
+    Space: (btn: HTMLElement) => { act(() => { btn.focus() }); fireEvent.keyDown(btn, { key: ' ', code: 'Space' }) },
+  }
+  const lift = {
+    mouse: (btn: HTMLElement) => { pointer(btn, 'mouse', 'pointerup'); fireEvent.click(btn) },
+    touch: (btn: HTMLElement) => { pointer(btn, 'touch', 'pointerup'); finger(btn, 'touchend'); fireEvent.click(btn) },
+    Space: (btn: HTMLElement) => { fireEvent.keyUp(btn, { key: ' ', code: 'Space' }); fireEvent.click(btn) },
+  }
+  const longPressMenu = (on: Element, bubbles = true) => {
+    const ev = new MouseEvent('contextmenu', { bubbles, cancelable: true })
+    act(() => { on.dispatchEvent(ev) })
+    expect(ev.defaultPrevented).toBe(true)
+  }
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const step = () => screen.queryByRole('group', { name: /Confirm:/i })
+
+  async function staleRow() {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return json({ detail: 'a colleague already closed it' }, 409)
+      }
+      return json({ tasks: [MIXED_TASKS[0]] })
+    })
+    const { container } = render(
+      <MemoryHost><main className="console"><StaleTasks seat={SEAT} /></main></MemoryHost>,
+    )
+    expandDetails(container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const btn = screen.getByRole('button', { name: new RegExp(TASK_1) })
+    fireEvent.change(input, { target: { value: LONG } })
+    act(() => { input.focus() })
+
+    const standing: string[] = []
+    for (const [name, target] of [['window', window], ['document', document]] as Array<[string, EventTarget]>) {
+      const add = target.addEventListener.bind(target)
+      const remove = target.removeEventListener.bind(target)
+      vi.spyOn(target, 'addEventListener').mockImplementation((type, fn, opts) => {
+        standing.push(`${name} ${type}`)
+        add(type, fn, opts)
+      })
+      vi.spyOn(target, 'removeEventListener').mockImplementation((type, fn, opts) => {
+        const at = standing.indexOf(`${name} ${type}`)
+        if (at >= 0) standing.splice(at, 1)
+        remove(type, fn, opts)
+      })
+    }
+    vi.useFakeTimers()
+    return { posts, input, btn, standing }
+  }
+  type Row = Awaited<ReturnType<typeof staleRow>>
+
+  // The other reasons to stop have their tests elsewhere. A scrolled container of
+  // the button: 'F4: cancels armed 900ms hold' above. A menu on the button under a
+  // mouse: 'enforces contextmenu cancel' above. In HoldToSign.test.tsx: a menu in a
+  // Space hold or outside the button ('Side-Kick P1 #3', 3b and 3c), and a button
+  // or pointer that moved more than 4 px ('F1', 'Item 3', 'pointMoved').
+  it.each<[string, keyof typeof press, 'goes on' | 'stops', (row: Row) => void]>([
+    ['the reason box scrolls its own text back', 'mouse', 'goes on', ({ input }) => {
+      act(() => { input.blur() })
+      fireEvent.scroll(input)
+    }],
+    ["the finger's own long-press menu fires on the button", 'touch', 'goes on', ({ btn }) => { longPressMenu(btn) }],
+    ["the finger's own long-press menu fires on the words in the button", 'touch', 'goes on',
+      ({ btn }) => { longPressMenu(btn.querySelector('small')!, false) }],
+    ['the page scrolls', 'mouse', 'stops', () => { fireEvent.scroll(document) }],
+    ['the window is left, the button without the focus', 'mouse', 'stops', () => { fireEvent.blur(window) }],
+    ['Command goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Meta', metaKey: true }) }],
+    ['Option goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Alt', altKey: true }) }],
+    ['Control goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Control', ctrlKey: true }) }],
+    ['Shift goes down', 'Space', 'goes on', ({ btn }) => { fireEvent.keyDown(btn, { key: 'Shift', shiftKey: true }) }],
+  ])('%s: a %s hold %s', async (_what, by, then, interrupt) => {
+    const row = await staleRow()
+    press[by](row.btn)
+    await wait(500)
+    expect(row.btn.className).toContain('holding')
+    interrupt(row)
+    expect(row.btn.className.includes('holding')).toBe(then === 'goes on')
+    await wait(HOLD_MS)
+    expect(row.posts).toHaveLength(then === 'goes on' ? 1 : 0)
+    // The late release and the click after it commit nothing, open no confirm
+    // step and leave no listener.
+    lift[by](row.btn)
+    expect(step()).toBeNull()
+    await wait(HOLD_MS)
+    expect(row.posts).toHaveLength(then === 'goes on' ? 1 : 0)
+    expect(row.standing).toEqual([])
+  })
+
+  it.each([
+    ['Alt', '\u00a0', { altKey: true }],
+    ['Control', ' ', { ctrlKey: true }],
+    ['Shift', ' ', { shiftKey: true }],
+  ])('Space let go early with %s down commits nothing and opens nothing', async (modifier, key, down) => {
+    const { posts, btn, standing } = await staleRow()
+    press.Space(btn)
+    await wait(300)
+    fireEvent.keyDown(btn, { key: modifier, ...down })
+    await wait(300)
+    fireEvent.keyUp(btn, { key, code: 'Space', ...down })
+    expect(btn.className).not.toContain('holding')
+    await wait(HOLD_MS)
+    expect(posts).toEqual([])
+    expect(step()).toBeNull()
+    expect(standing).toEqual([])
+  })
+
+  it('a finger lifted at 700 ms, after its long-press menu, commits nothing and opens nothing', async () => {
+    const { posts, btn, standing } = await staleRow()
+    press.touch(btn)
+    await wait(500)
+    longPressMenu(btn)
+    await wait(200)
+    lift.touch(btn)
+    expect(btn.className).not.toContain('holding')
+    expect(step()).toBeNull()
+    await wait(HOLD_MS)
+    expect(posts).toEqual([])
+    expect(standing).toEqual([])
+    // The short press then opens the confirm step as always.
+    press.touch(btn)
+    await wait(80)
+    lift.touch(btn)
+    expect(step()).not.toBeNull()
+  })
+})

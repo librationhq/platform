@@ -195,7 +195,6 @@ export type HoldToSignCeremonyResult = {
     onKeyDown: (ev: ReactKeyboardEvent<HTMLButtonElement>) => void
     onKeyUp: (ev: ReactKeyboardEvent<HTMLButtonElement>) => void
     onBlur: (ev: ReactFocusEvent<HTMLButtonElement>) => void
-    onContextMenu: (ev: ReactMouseEvent<HTMLButtonElement>) => void
     onClick: (ev: ReactMouseEvent<HTMLButtonElement>) => void
   }
   confirmStepProps: {
@@ -1507,10 +1506,13 @@ export function useHoldToSignCeremony(
       const wasTouch = activePointerTypeRef.current === 'touch'
       if (onControl) {
         ev.preventDefault()
+        // A long press sends this menu while the finger is still down, and with
+        // the menu prevented its release is still reported.
+        if (wasTouch) return
         if (wasPointer) {
           transferActivePointerToStore()
           stopHold()
-          armSuppression(wasTouch)
+          armSuppression(false)
           return
         }
         if (wasKey) {
@@ -1537,8 +1539,11 @@ export function useHoldToSignCeremony(
         if (wasPointer) armSuppression(wasTouch)
       }
     }
-    const onScrollOrResize = () => {
+    const onScrollOrResize = (ev: Event) => {
       if (!holdActiveRef.current) return
+      // A scroll inside something that does not hold the button cannot move it:
+      // the reason box scrolls its own text back when the press takes its focus.
+      if (ev.target instanceof Element && !ev.target.contains(controlRef.current)) return
       const wasPointer = holdSourceRef.current === 'pointer'
       const wasKey = holdSourceRef.current === 'key'
       const wasTouch = activePointerTypeRef.current === 'touch'
@@ -1569,6 +1574,9 @@ export function useHoldToSignCeremony(
     window.addEventListener('contextmenu', onWindowContextMenu, true)
     window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
     window.addEventListener('resize', onScrollOrResize, { passive: true })
+    // Safari gives a pressed button no focus, so no blur of the button reports
+    // that the window was left.
+    window.addEventListener('blur', abortHold, false)
     window.addEventListener('pagehide', onPageHideOrPopState, false)
     window.addEventListener('popstate', onPageHideOrPopState, false)
     document.addEventListener('visibilitychange', onVisibilityChange, false)
@@ -1605,6 +1613,7 @@ export function useHoldToSignCeremony(
       window.removeEventListener('contextmenu', onWindowContextMenu, true)
       window.removeEventListener('scroll', onScrollOrResize, { capture: true })
       window.removeEventListener('resize', onScrollOrResize, false)
+      window.removeEventListener('blur', abortHold, false)
       window.removeEventListener('pagehide', onPageHideOrPopState, false)
       window.removeEventListener('popstate', onPageHideOrPopState, false)
       document.removeEventListener('visibilitychange', onVisibilityChange, false)
@@ -1616,6 +1625,7 @@ export function useHoldToSignCeremony(
       if (po !== null) po.disconnect()
     }
   }, [
+    abortHold,
     armSuppression,
     getEntry,
     handlePointerCancelDuringHold,
@@ -2257,29 +2267,6 @@ export function useHoldToSignCeremony(
       if (wasPointer && (elapsed >= abortedHoldClickMsRef.current || shifted)) {
         armSuppression(wasTouch)
       }
-    },
-    onContextMenu: (ev) => {
-      if (!holdActiveRef.current) return
-      ev.preventDefault()
-      const wasPointer = holdSourceRef.current === 'pointer'
-      const wasKey = holdSourceRef.current === 'key'
-      const wasTouch = activePointerTypeRef.current === 'touch'
-      if (wasPointer) {
-        transferActivePointerToStore()
-        stopHold()
-        armSuppression(wasTouch)
-        return
-      }
-      if (wasKey) {
-        activeStoreRef.current._watchSpaceRelease(getEntry())
-        stopHold()
-        return
-      }
-      const entry = getEntry()
-      stopHold()
-      activeStoreRef.current._clearPointerReleaseWatch(entry)
-      activeStoreRef.current._clearSpaceReleaseWatch(entry)
-      activeStoreRef.current._clearTransientSuppression(entry)
     },
     onClick: (ev) => {
       if (hasModifierKey(ev)) {

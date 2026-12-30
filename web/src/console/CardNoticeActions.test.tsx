@@ -1057,8 +1057,8 @@ describe('HoldToSign ceremony hardening — R1, R2, R3, and issue 3834 R1 parity
     expect(activeWin.size).toBe(0)
 
     // 2. Prevented on-button contextmenu during active touch hold (PR 3847 R2 physics):
-    //    OS menu is prevented so finger remains down -> watch tracks finger lift,
-    //    clears every window listener on pointerup, swallows trailing touch click,
+    //    OS menu is prevented so finger remains down -> the hold goes on; a lift
+    //    before HOLD_MS clears every window listener, swallows trailing touch click,
     //    and allows subsequent intentional click to open .confirmstep cleanly.
     const onBtnCtx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
     act(() => {
@@ -1070,10 +1070,9 @@ describe('HoldToSign ceremony hardening — R1, R2, R3, and issue 3834 R1 parity
     })
     expect(onBtnCtx.defaultPrevented).toBe(true)
     await act(async () => {
-      vi.advanceTimersByTime(HOLD_MS)
+      vi.advanceTimersByTime(400)
       await Promise.resolve()
     })
-    expect(postCount).toBe(0)
 
     // Lifting the finger clears all window listeners and suppresses the single trailing touch click
     act(() => {
@@ -1082,6 +1081,11 @@ describe('HoldToSign ceremony hardening — R1, R2, R3, and issue 3834 R1 parity
     expect(activeWin.size).toBe(0)
     fireEvent.click(holdBtn)
     expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
 
     // Subsequent intentional bare click opens .confirmstep cleanly
     fireEvent.click(holdBtn)

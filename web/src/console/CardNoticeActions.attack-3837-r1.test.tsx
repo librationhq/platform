@@ -198,10 +198,11 @@ describe('PR 3837 R1 [F1] — active 900ms hold & post-commit watcher window con
     })
     expect(activeWin.size).toBe(0)
 
-    // Non-bubbling contextmenu on nested <small> inside button must also abort via capture-phase listener
+    // Non-bubbling contextmenu on nested <small> inside button must also abort a mouse hold via capture-phase
+    // listener (a finger's own long press sends the same menu, and that hold goes on)
     const smallEl = holdBtn.querySelector('small') as HTMLElement
     act(() => {
-      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 150, clientY: 120 }))
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 2, pointerType: 'mouse', clientX: 150, clientY: 120 }))
     })
     await act(async () => { vi.advanceTimersByTime(300) })
     act(() => {
@@ -214,7 +215,7 @@ describe('PR 3837 R1 [F1] — active 900ms hold & post-commit watcher window con
     })
     expect(postCount).toBe(0)
     act(() => {
-      document.body.dispatchEvent(makePointerEvent('pointerup', { pointerId: 2, pointerType: 'touch' }))
+      document.body.dispatchEvent(makePointerEvent('pointerup', { pointerId: 2, pointerType: 'mouse' }))
     })
     expect(activeWin.size).toBe(0)
 
