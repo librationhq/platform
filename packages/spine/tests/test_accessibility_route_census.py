@@ -347,6 +347,8 @@ _ALLOWED_STOCK_CONVERTOR_TYPES: tuple[type, ...] = (
 _ALLOWED_SAFE_THIRD_PARTY_DECORATORS: tuple[object, ...] = tuple(
     obj for obj in (getattr(_pydantic_dataclasses, "dataclass", None),) if obj is not None
 )
+# It serves the files of the `/assets` mount and nothing else, and hands every other request on.
+ALLOWED_MIDDLEWARE_CLASSES += (api.PageFiles,)
 _PYDANTIC_GENERIC_SYNTH_ATTRS: frozenset[str] = frozenset({
     "__module__",
     "__doc__",
