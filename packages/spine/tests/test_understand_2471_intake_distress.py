@@ -294,8 +294,10 @@ def _run_pipeline_fake(
     card_id: str = CARD_1,
     call=None,
     leaves=None,
+    on_seal=lambda step: None,
 ):
     def fake_record_step(c, *, step, response, leaves, **kwargs):
+        on_seal(step)
         return f"fictional-run-{step}", P.parse_response(step, response, leaves)
 
     with ExitStack() as stack:
@@ -721,6 +723,30 @@ class IntakeDistressFloorContract(unittest.TestCase):
         landed_no_u6 = P._land_for_a_human(conn_no_u6, TENANT_A, CARD_1, "RuntimeError")
         self.assertEqual(landed_no_u6, {"intake_distress": True})
         self.assertNotIn("clarify_responder_only", _pipeline_event(conn_no_u6))
+
+    def test_a_hold_released_during_the_pass_still_keeps_the_question_from_the_reporter(self):
+        """The seal reads the distress again and finds none, so only what the pass saw at its start
+        marks the question: at the last seal, and when U7 dies and the card lands for a human."""
+        for u7_dies in (False, True):
+            with self.subTest(u7_dies=u7_dies):
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
+                    reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "normal"}],
+                )
+
+                def on_seal(step):
+                    if step == "u6":
+                        conn.cards[(TENANT_A, CARD_1)]["overlay"] = "none"
+                    if step == "u7" and u7_dies:
+                        raise RuntimeError("fictional u7 seal failure")
+
+                with self.assertRaises(RuntimeError) if u7_dies else nullcontext():
+                    _run_pipeline_fake(
+                        conn,
+                        call=_prompt_injected_call(drafted_question="Which floor are you on?"),
+                        on_seal=on_seal,
+                    )
+                self.assertIs(_pipeline_event(conn).get("clarify_responder_only"), True)
 
     def test_land_for_a_human_respects_model_danger_and_omits_when_u6_absent_or_empty(self):
         """Round 2 Finding #2 (P1):
