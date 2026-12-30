@@ -358,6 +358,10 @@ class _SendLockStore:
         elif sql.startswith("SELECT notice_id::text FROM spine.delivery_projections"):
             row = self.deliveries.get(str(args[1]))
             self.rows = [(row["notice_id"],)] if row else []
+        elif sql.startswith("SELECT 1 FROM spine.delivery_projections") and "FOR NO KEY UPDATE" in sql:
+            assert in_tx, "the row lock must run inside a transaction"
+            row = self.deliveries.get(str(args["d"]))
+            self.rows = [(1,)] if row and row["state"] == args["expect"] else []
         elif sql.startswith("UPDATE spine.delivery_projections SET state = %(to)s"):
             assert in_tx, "_move UPDATE must run inside a transaction"
             did = str(args["d"])
@@ -451,6 +455,8 @@ class _SendLockStore:
             self.rows = [(CARD, self.traces, "urgent", True, False)]
         elif sql.startswith("SELECT DISTINCT member_ref FROM spine.memberships"):
             self.rows = [(m,) for m in self.members]
+        elif sql.startswith("SELECT member_ref, membership_id::text FROM spine.memberships"):
+            self.rows = [(m, t["reason_refs"][0]) for m, t in zip(self.members, self.traces)]
         elif sql.startswith("SELECT policy_key, value FROM spine.send_policy"):
             self.rows = [
                 ("fallback_cascade_window", {"minutes": 15}),

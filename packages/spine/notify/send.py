@@ -336,7 +336,7 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
           detail=None, provider_ref=None, wire=None, channel=None,
           observed_attempt: tuple[datetime, int] | None = None, send_clock=None,
-          notice_id=None, fictional_only: bool = False):
+          notice_id=None, fictional_only: bool = False, withhold=None):
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
 
@@ -394,7 +394,17 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     (`dispatch.NOTICE_OPEN_FOR_HANDOFF`). So the expiry sweeper and a wire
     handoff are serialized: either the handoff lands first and its row is
     `sending` when the notice ends, or the end lands first and nothing more
-    is handed to a wire."""
+    is handed to a wire.
+
+    **HER ANSWER BELONGS TO THE HANDOFF.** `withhold(cur)`, given with a move
+    into `sending`, withholds the row and returns True when a STOP or a
+    revocation is on the record, or the roster holds no contact for her on
+    that channel any more (`no_endpoint`, ruling 7 of 2026-09-02); then
+    nothing moves and this returns True. It is asked here, after every lock
+    this move can wait for, so that nothing fits between the answer and the
+    UPDATE, and only of a row the UPDATE would move, so that a freeze or an
+    ended notice still answers first. It reads
+    without a lock: a STOP never waits for a send."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     card_id = require_canonical_uuid(card_id, field="card_id")
     delivery_id = require_canonical_uuid(delivery_id, field="delivery_id")
@@ -405,7 +415,7 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
         send_clock = _validate_exact_clock(send_clock, label="send_clock")
     stamp = "%(clock)s" if send_clock is not None else "now()"
     since, read_attempts = observed_attempt or (None, None)
-    freeze_legs = ""
+    freeze_legs = handoff_legs = ""
     if to == "sending":
         freeze_legs = (
             " AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
@@ -414,6 +424,15 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
             "AND NOT COALESCE((SELECT f.frozen "
             "FROM spine.tenant_send_freeze f "
             "WHERE f.tenant_id = %(t)s), false)")
+        # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the parent
+        # lock taken below, the row moves to `sending` only while its own
+        # notice has not ended and its expiry has not reached the
+        # database's clock, so a notice the sweeper ended hands nothing
+        # more to a wire.
+        handoff_legs = freeze_legs + (
+            " AND notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
+            "spine.notices n WHERE n.tenant_id = %(t)s "
+            "AND n.notice_id = %(n)s AND " + NOTICE_OPEN_FOR_HANDOFF + ")")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -443,37 +462,42 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 # fictional_only wire into `sending`, wire dispatch, or
                 # ambiguity reconciliation.
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
-            cur.execute(
-                # kept one literal so the tenancy census sees tenant_id in it
-                ("UPDATE spine.delivery_projections SET state = %(to)s, "
-                 "detail = COALESCE(%(detail)s, detail), "
-                 "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
-                 "accepted_at = COALESCE(accepted_at, CASE WHEN "
-                 "%(to)s = ANY(%(accept)s) THEN {stamp} END), "
-                 "attempt_count = attempt_count + CASE WHEN "
-                 "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = {stamp}"
-                 " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
-                 "AND state = %(expect)s").replace("{stamp}", stamp)
-                + freeze_legs
-                # THE HANDOFF IS FENCED BY ITS NOTICE (#483): under the
-                # parent lock taken above, the row moves to `sending` only
-                # while its own notice has not ended and its expiry has not
-                # reached the database's clock, so a notice the sweeper
-                # ended hands nothing more to a wire.
-                + (" AND notice_id = %(n)s AND EXISTS (SELECT 1 FROM "
-                   "spine.notices n WHERE n.tenant_id = %(t)s "
-                   "AND n.notice_id = %(n)s AND " + NOTICE_OPEN_FOR_HANDOFF
-                   + ")" if to == "sending" else "")
-                # A sweep must still see the attempt it read, even when a
-                # later attempt has the same send timestamp.
-                + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
-                   if observed_attempt is not None else ""),
-                {"to": to, "detail": detail, "ref": provider_ref,
-                 "accept": list(_ACCEPT_STAMPED),
-                 "t": tenant_id, "d": delivery_id, "expect": expect,
-                 "since": since, "read_attempts": read_attempts, "clock": send_clock,
-                 "n": notice_id})
-            if cur.rowcount != 1:
+            args = {"to": to, "detail": detail, "ref": provider_ref,
+                    "accept": list(_ACCEPT_STAMPED),
+                    "t": tenant_id, "d": delivery_id, "expect": expect,
+                    "since": since, "read_attempts": read_attempts,
+                    "clock": send_clock, "n": notice_id}
+            # The lock and the UPDATE see two snapshots. A row the lock did
+            # not find was not asked, so it does not move, even if the freeze
+            # that hid it has been lifted since.
+            may_move = True
+            if withhold is not None:
+                cur.execute(
+                    "SELECT 1 FROM spine.delivery_projections WHERE "
+                    "tenant_id = %(t)s AND delivery_id = %(d)s "
+                    "AND state = %(expect)s" + handoff_legs
+                    + " FOR NO KEY UPDATE", args)
+                may_move = cur.fetchone() is not None
+                if may_move and withhold(cur):
+                    return True
+            if may_move:
+                cur.execute(
+                    # kept one literal so the tenancy census sees tenant_id in it
+                    ("UPDATE spine.delivery_projections SET state = %(to)s, "
+                     "detail = COALESCE(%(detail)s, detail), "
+                     "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
+                     "accepted_at = COALESCE(accepted_at, CASE WHEN "
+                     "%(to)s = ANY(%(accept)s) THEN {stamp} END), "
+                     "attempt_count = attempt_count + CASE WHEN "
+                     "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = {stamp}"
+                     " WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
+                     "AND state = %(expect)s").replace("{stamp}", stamp)
+                    + handoff_legs
+                    # A sweep must still see the attempt it read, even when a
+                    # later attempt has the same send timestamp.
+                    + (" AND updated_at = %(since)s AND attempt_count = %(read_attempts)s"
+                       if observed_attempt is not None else ""), args)
+            if not may_move or cur.rowcount != 1:
                 if to == "sending":
                     cur.execute(
                         "SELECT state FROM spine.delivery_projections "
@@ -513,6 +537,35 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                    "to": to, "detail": detail,
                    **({"wire": wire, "channel": channel} if wire else {}),
                    **({"attempted_at": attempted_at} if attempted_at else {})})
+
+
+def _withhold(cur, *, tenant_id, card_id, notice_id, delivery_id, member_ref,
+              channel, why, send_clock) -> None:
+    """WITHHELD AT THE DRIVE: `queued → endpoint_suppressed` (the edge D6's
+    ending and the sibling cancel already walk; 0089's trigger refuses any
+    other), `detail` = EXACTLY the why — the word
+    `restore_reach.py::_OBLIGATION_SURVIVES` reads — and the ratified seal, in
+    the caller's ONE transaction (§5.7). The CAS is `state = 'queued'`: a row
+    at the wire is never touched, and a row something else moved refuses as
+    `_move` does, which `release_deferred` records per notice."""
+    cur.execute(
+        "UPDATE spine.delivery_projections SET "
+        "state = 'endpoint_suppressed', detail = %s, "
+        "updated_at = %s WHERE tenant_id = %s "
+        "AND delivery_id = %s AND state = 'queued'",
+        (why, send_clock, tenant_id, delivery_id))
+    if cur.rowcount != 1:
+        raise EpochStale(
+            f"delivery {delivery_id!r} was not 'queued' — "
+            "something else moved it (a concurrent resumer "
+            "or sweeper), and this worker must not write "
+            "over whatever that was")
+    _seal(cur, tenant_id, card_id, "delivery.endpoint_suppressed",
+          {"notice_id": str(notice_id), "member_ref": member_ref,
+           "channel": channel, "why": why,
+           # #488: the withheld row itself, beside the mint's four keys
+           # (which already are its unique key).
+           "delivery_id": str(delivery_id)})
 
 
 def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
@@ -565,11 +618,10 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     never meets a held row; but the same loop drives the NULL-clock rows
     of ANY class on a resume, an emergency's included, and canon exempts
     those from consent — so the rule at the drive is THIS rule, classed
-    off the notice row, never a blanket withhold. The read precedes the
-    loop that drives the rows, at the drive exactly as at the mint: a
-    STOP that lands between this read and a later row's send is the same
-    window the mint has always had, and the next pass that meets the row
-    — there is none for a sent row — is not a cure for it.
+    off the notice row, never a blanket withhold. The drive asks it for
+    the whole list before its loop, and for each row again as that row
+    moves to `sending`: a STOP heard while the people before her were
+    being sent stops hers.
 
     THE EMERGENCY CARVE-OUT'S BAND (Q-38, RATIFIED 2026-08-08 EXACTLY AS
     BUILT — five classes, no code change): a consent opt-out is
@@ -772,6 +824,28 @@ def _signed_audience(cur, *, tenant_id, traces):
     members = [m for (m,) in cur.fetchall()]
     withdrawn = [m for m in signed_people if m not in set(members)]
     return signed_people, members, withdrawn
+
+
+def _traces_by_member(cur, *, tenant_id: str, traces) -> dict[str, list]:
+    """`{member_ref: traces that name only that member}`, so the drive can ask
+    `_signed_audience` about one person at a cost that does not grow with the
+    list. Whom a reference names never changes; whether it is revoked does,
+    and that is not read here."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    refs = sorted({ref for t in traces for ref in t.get("reason_refs", ())})
+    if not refs:
+        return {}
+    cur.execute(
+        "SELECT member_ref, membership_id::text FROM spine.memberships "
+        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+        "UNION ALL "
+        "SELECT member_ref, dep_id::text FROM spine.declared_dependencies "
+        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+        (tenant_id, refs, tenant_id, refs))
+    named: dict[str, list] = {}
+    for member_ref, ref in cur.fetchall():
+        named.setdefault(member_ref, []).append({"reason_refs": [ref]})
+    return named
 
 
 def _high_need_members(cur, *, tenant_id: str, traces) -> frozenset[str]:
@@ -1827,6 +1901,13 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     with the others but never withheld — it is not driven, and the pass
     that drives it decides.
 
+    **ASKED TWICE, BECAUSE THE TWO READS SEE DIFFERENT THINGS.** The read
+    before the loop withholds rows on a pass that hands nothing over (the
+    wire unreachable, the budget spent) and opens no wire for a person who
+    had already stopped. The read inside each row's own move to `sending`
+    sees what was recorded since, while the people before her were being
+    sent. Both are `_consent_why`, and both end the row through `_withhold`.
+
     **AND THE WITHDRAWAL IS ASKED AGAIN TOO (arc 5b — arc 5's door,
     F-1).** `_consent_why` has taken a `withdrawn` set since arc 5 and
     this loop handed it none, so a member who revoked their declaration
@@ -1948,17 +2029,33 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             ))
         # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
         # signed artifact names (read at the head, `_signed_head`).
-        _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
-                                           traces=traces)
         # D-24 / F-22: the consent read, again, for the rows about to be
         # driven — the ROW'S address, the NOTICE ROW'S class, and (arc
         # 5b) the member's own withdrawal.
-        consent = _consent_why(
-            cur, tenant_id=tenant_id,
-            legs=[(m, ch, e) for _, m, e, _, ch, _, _ in queued],
-            urgency=urgency, safety_adjacent=safety_adjacent,
-            harm_correction=harm_correction, withdrawn=set(withdrawn),
-            at_drive=True)
+        def consent_of(cur, legs, signed):
+            _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
+                                               traces=signed)
+            return _consent_why(
+                cur, tenant_id=tenant_id, legs=legs,
+                urgency=urgency, safety_adjacent=safety_adjacent,
+                harm_correction=harm_correction, withdrawn=set(withdrawn),
+                at_drive=True)
+        consent = consent_of(
+            cur, [(m, ch, e) for _, m, e, _, ch, _, _ in queued], traces)
+        her_traces = _traces_by_member(cur, tenant_id=tenant_id,
+                                       traces=traces)
+
+    def withhold(cur, delivery_id, member_ref, channel, endpoint) -> bool:
+        """This one row, asked again as it moves (`_move`)."""
+        _, why = consent_of(cur, [(member_ref, channel, endpoint)],
+                            her_traces.get(member_ref, []))[
+                                (member_ref, channel)]
+        if why is not None:
+            _withhold(cur, tenant_id=tenant_id, card_id=card_id,
+                      notice_id=notice_id, delivery_id=delivery_id,
+                      member_ref=member_ref, channel=channel, why=why,
+                      send_clock=send_clock)
+        return why is not None
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
               "withheld": 0}
     # F-A45-7 FORK (a), the ruled composition: the SIGNED body is
@@ -2002,14 +2099,6 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             continue
         _, why = consent[(recipient_ref, channel)]
         if why is not None:
-            # WITHHELD AT THE DRIVE: `queued → endpoint_suppressed` (the
-            # edge D6's ending and the sibling cancel already walk;
-            # 0089's trigger refuses any other), `detail` = EXACTLY the
-            # why — the word `restore_reach.py::_OBLIGATION_SURVIVES`
-            # reads — and the ratified seal in the SAME transaction
-            # (§5.7). The CAS is `state = 'queued'`: a row at the wire is
-            # never touched, and a row something else moved refuses as
-            # `_move` does, which `release_deferred` records per notice.
             with conn.transaction(), conn.cursor() as cur:
                 if fictional_only:
                     parent = lock_notice_parent(
@@ -2018,26 +2107,10 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                         raise ValueError(
                             "delivery and locked notice disagree on card")
                     _require_fictional(cur, tenant_id=tenant_id, lock=True)
-                cur.execute(
-                    "UPDATE spine.delivery_projections SET "
-                    "state = 'endpoint_suppressed', detail = %s, "
-                    "updated_at = %s WHERE tenant_id = %s "
-                    "AND delivery_id = %s AND state = 'queued'",
-                    (why, send_clock, tenant_id, delivery_id))
-                if cur.rowcount != 1:
-                    raise EpochStale(
-                        f"delivery {delivery_id!r} was not 'queued' — "
-                        "something else moved it (a concurrent resumer "
-                        "or sweeper), and this worker must not write "
-                        "over whatever that was")
-                _seal(cur, tenant_id, card_id,
-                      "delivery.endpoint_suppressed",
-                      {"notice_id": str(notice_id),
-                       "member_ref": recipient_ref, "channel": channel,
-                       "why": why,
-                       # #488: the withheld row itself, beside the mint's
-                       # four keys (which already are its unique key).
-                       "delivery_id": str(delivery_id)})
+                _withhold(cur, tenant_id=tenant_id, card_id=card_id,
+                          notice_id=notice_id, delivery_id=delivery_id,
+                          member_ref=recipient_ref, channel=channel, why=why,
+                          send_clock=send_clock)
             counts["withheld"] += 1
             continue
         body = f"{rendered}\n{base}/n/{page_token}"
@@ -2177,15 +2250,22 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     (unreachable, tenant_id, delivery_id))
             counts["not_attempted"] = counts.get("not_attempted", 0) + 1
             continue
+        stays = True  # until the move lands
         try:
-            _move(conn, tenant_id=tenant_id, card_id=card_id,
-                  delivery_id=delivery_id, expect="queued", to="sending",
-                  notice_id=notice_id, send_clock=send_clock,
-                  fictional_only=fictional_only, **said)
-        except BaseException:
-            if wire_open is not None:
-                wire_open.close()  # the row could not move: nothing is written
-            raise
+            stays = _move(
+                conn, tenant_id=tenant_id, card_id=card_id,
+                delivery_id=delivery_id, expect="queued", to="sending",
+                notice_id=notice_id, send_clock=send_clock,
+                fictional_only=fictional_only,
+                withhold=lambda cur: withhold(
+                    cur, delivery_id, recipient_ref, channel, endpoint),
+                **said)
+        finally:
+            if stays and wire_open is not None:
+                wire_open.close()  # refused or withheld: nothing is written
+        if stays:
+            counts["withheld"] += 1
+            continue
         try:
             if refused is not None:
                 raise SendRefused(refused)

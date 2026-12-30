@@ -386,6 +386,7 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
                 return_value=("Fictional alert: stay clear.", "urgent", False, False, traces),
             ),
             mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_traces_by_member", return_value={}),
             mock.patch.object(send_mod, "_consent_why", return_value=consent),
             mock.patch.object(send_mod, "_turn_is_open"),
             mock.patch.object(send_mod, "_move", side_effect=fake_move),
@@ -1940,9 +1941,10 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
                 return_value=("Fictional alert.", "urgent", False, False, traces),
             ),
             mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_traces_by_member", return_value={}),
             mock.patch.object(send_mod, "_consent_why", return_value=jb_consent),
             mock.patch.object(send_mod, "_turn_is_open", side_effect=_turn_open),
-            mock.patch.object(send_mod, "_move"),
+            mock.patch.object(send_mod, "_move", return_value=False),
         ):
             with self.assertRaises(EpochStale):
                 send_mod._drive_queued(
@@ -1996,9 +1998,10 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
                 return_value=("Fictional alert.", "elevated", False, False, traces),
             ),
             mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_traces_by_member", return_value={}),
             mock.patch.object(send_mod, "_consent_why", return_value=r6_consent),
             mock.patch.object(send_mod, "_turn_is_open"),
-            mock.patch.object(send_mod, "_move"),
+            mock.patch.object(send_mod, "_move", return_value=False),
         ):
             send_mod._drive_queued(
                 r6_conn,
