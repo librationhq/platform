@@ -476,8 +476,12 @@ def hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
                  notice_id=notice_id, from_holding=from_holding, end_reason=None)
 
 
+class _KeepHolding(Exception):
+    """Roll back a proposed handover that is no longer needed."""
+
+
 def _hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
-          from_holding: str | None, end_reason: str | None) -> dict:
+          from_holding: str | None, end_reason: str | None, choose=None) -> dict:
     _require_hold_tx(conn, cur)
     tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
@@ -493,10 +497,6 @@ def _hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
     if notice is None:
         raise ValueError(f"no notice {notice_id!r} in this tenant")
     owner, urgency = notice
-    holder, basis = resolve_holder(cur, tenant_id=tenant_id,
-                                   notice_id=notice_id)
-    window, source, policy = ack_window(conn, cur, tenant_id=tenant_id,
-                                        owner_ref=owner, urgency=urgency)
     # After the notice wait the holding itself may still be locked.
     # Lock it before projecting the update time. Only this handover
     # shares that time with its successor.
@@ -517,6 +517,24 @@ def _hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
         if ended is None:
             raise ValueError("holding is no longer live")
         handover = ended[0]
+        # The UPDATE's snapshot predates its lock wait. A fresh statement
+        # can see the old seat restored while we waited.
+        if end_reason == "holder_left":
+            cur.execute(
+                "SELECT " + SEAT_HOLDS + " FROM spine.last_inch_holders h "
+                "WHERE h.tenant_id = %(t)s AND h.task_id = %(task)s "
+                "AND h.holding_id = %(id)s",
+                {"t": tenant_id, "task": task_id, "id": from_holding})
+            if cur.fetchone()[0]:
+                raise _KeepHolding
+    # Choose the seat and read the policy after both lock waits.
+    if choose is None:
+        holder, basis = resolve_holder(cur, tenant_id=tenant_id,
+                                       notice_id=notice_id)
+    else:
+        holder, basis = choose()
+    window, source, policy = ack_window(conn, cur, tenant_id=tenant_id,
+                                        owner_ref=owner, urgency=urgency)
     cur.execute(_INSERT, {"t": tenant_id, "task": task_id, "n": notice_id,
                           "h": holder, "b": basis, "w": window, "src": source,
                           "pol": policy, "from": from_holding, "handover": handover})
@@ -602,18 +620,28 @@ def hold_unheld(conn, *, tenant_id: str,
                 _, live_id, live_basis, holds = row
                 if live_id is not None and live_basis != "none" and holds:
                     continue
-                holder, _ = resolve_holder(cur, tenant_id=tenant_id,
-                                           notice_id=str(task_notice))
-                if holder is None and live_basis == "none":
-                    continue
+
+                def choose():
+                    holder, basis = resolve_holder(cur, tenant_id=tenant_id,
+                                                   notice_id=str(task_notice))
+                    if holder is None and live_basis == "none":
+                        raise _KeepHolding
+                    return holder, basis
+
+                if live_basis == "none":
+                    # Skip the UPDATE if nobody can take it. Repeat this
+                    # check after the wait in case that seat has gone.
+                    choose()
                 end_reason = None
                 if live_id is not None:
                     end_reason = "named" if live_basis == "none" else "holder_left"
                 _hold(conn, cur, tenant_id=tenant_id, task_id=str(task_id),
-                      notice_id=str(task_notice), end_reason=end_reason,
+                      notice_id=str(task_notice), end_reason=end_reason, choose=choose,
                       from_holding=None if live_id is None else str(live_id))
         except Exception as exc:  # noqa: BLE001 — one follow-up, never the beat
             if loop_cur_closed[0] or _is_fatal_db_exception(conn, None, exc):
                 raise
+            if isinstance(exc, _KeepHolding):
+                continue
             _LOG.warning("last-inch naming failed for a follow-up on notice "
                          "%s", task_notice)
