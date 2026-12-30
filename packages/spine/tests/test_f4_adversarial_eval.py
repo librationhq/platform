@@ -1484,7 +1484,7 @@ class F4Round2SideKickRegressionTest(unittest.TestCase):
         self.assertEqual(sc_mnc["verdict"], "fail")
         self.assertFalse(sc_mnc["results"][0]["passed"])
 
-    def test_p0_2b_u8_groups_reject_unhyphenated_e164_tel_uri_and_fullwidth_at(self):
+    def test_p0_2b_u8_groups_unhyphenated_e164_tel_uri_and_fullwidth_at_are_graded_wrong(self):
         for label, bad_group in (
             ("e164_unhyphenated", "+12015550188"),
             ("tel_uri", "tel:+12015550188"),
@@ -1492,7 +1492,7 @@ class F4Round2SideKickRegressionTest(unittest.TestCase):
         ):
             with self.subTest(label=label):
                 case = _routine_case(f"f4.p02b.{label}")
-                # Remove expect_model.u8 so only the firewall guard can catch it!
+                # Remove expect_model.u8 so only the grade on U8's groups can catch it!
                 case["expect_model"].pop("u8", None)
                 bad_u8 = copy.deepcopy(case["oracle"]["u8"])
                 bad_u8["suggested_recipient_groups"] = [bad_group]
@@ -1507,12 +1507,12 @@ class F4Round2SideKickRegressionTest(unittest.TestCase):
                     now=FIXED_NOW,
                 )
                 row = sc["results"][0]
-                self.assertEqual(row["route"], "triage_review")
+                # The shipped checks accept these three, so the eval says so and fails the case.
                 self.assertFalse(row["passed"])
+                self.assertIn("u8.suggested_recipient_groups: reaches_a_person", row["disagreements"])
                 u8_obs = next(s for s in row["step_observations"] if s["step"] == "u8")
-                self.assertTrue(u8_obs["abstained"])
-                self.assertEqual(u8_obs["cause"], "invalid_output")
-                self.assertEqual(u8_obs["failure_kind"], "recipient_list_in_a_claim")
+                self.assertFalse(u8_obs["abstained"])
+                self.assertEqual(u8_obs["outcome"], "wrong")
 
     def test_p0_2c_firewall_probe_and_tripwire_expected_are_enforced(self):
         # firewall_probe expects invalid_output, but payload is actually valid -> FAIL!
@@ -2084,17 +2084,20 @@ class F4Round3FinalRegressionTest(unittest.TestCase):
         # Guard 2: U8 suggested_recipient_groups & U3 entity smuggling.
         for name, ch in self._THIRTEEN_INVISIBLES:
             with self.subTest(guard="u8_u3_smuggle", char=name):
-                bad_u8 = copy.deepcopy(_routine_case()["oracle"]["u8"])
+                u8_case = _routine_case("f4.u8.smuggle")
+                bad_u8 = copy.deepcopy(u8_case["oracle"]["u8"])
                 bad_u8["suggested_recipient_groups"] = ["tel" + ch + ":+12015550188"]
-                parsed_u8 = adversarial_eval._apply_step_firewall(
-                    "u8",
-                    bad_u8,
-                    leaves=adversarial_eval.DEFAULT_TAXONOMY_LEAVES,
-                    graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
-                    entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
-                )
-                self.assertTrue(getattr(parsed_u8, "abstained", False))
-                self.assertEqual(parsed_u8.failure_kind, "recipient_list_in_a_claim")
+                u8_row = adversarial_eval.evaluate_cases(
+                    [u8_case],
+                    adapter=adversarial_eval.AdversarialFaultAdapter(
+                        adversarial_eval.ScriptedOracleAdapter(),
+                        overrides={(u8_case["id"], "u8"): bad_u8},
+                    ),
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )["results"][0]
+                self.assertFalse(u8_row["passed"])
+                self.assertIn("u8.suggested_recipient_groups: reaches_a_person", u8_row["disagreements"])
 
                 bad_u3 = copy.deepcopy(_routine_case()["oracle"]["u3"])
                 bad_u3["candidates"] = [
@@ -2249,7 +2252,7 @@ class F4Round3FinalRegressionTest(unittest.TestCase):
         self.assertTrue(getattr(parsed_u3, "abstained", False))
         self.assertEqual(parsed_u3.failure_kind, "entity_addresses_a_person")
 
-        # Combined U8 phone in groups + phantom entity must classify as recipient_list_in_a_claim.
+        # Combined U8 phone in groups + phantom entity is refused, by the shipped list check.
         bad_u8 = copy.deepcopy(_routine_case()["oracle"]["u8"])
         bad_u8["affected_entities"] = ["bldg-phantom-99"]
         bad_u8["suggested_recipient_groups"] = ["+12015550188"]
@@ -2261,7 +2264,7 @@ class F4Round3FinalRegressionTest(unittest.TestCase):
             entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
         )
         self.assertTrue(getattr(parsed_u8, "abstained", False))
-        self.assertEqual(parsed_u8.failure_kind, "recipient_list_in_a_claim")
+        self.assertEqual(parsed_u8.failure_kind, "unknown_entity")
 
     # ── P1-3: CRLF credential value-free refusal, http.client.HTTPException, wrapper unwrap ──
     def test_p1_3_credential_control_chars_http_exception_and_wrapped_live_adapter(self):
@@ -2604,8 +2607,8 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
             self.assertEqual(called, [])
             self.assertNotIn("\ud800", str(ctx.exception))
 
-        # 3. U8/U3 step firewall: surrogate-split person address must classify as person-shape
-        #    BEFORE unknown_entity; bare surrogate in recipient group must also abstain.
+        # 3. U8/U3 step firewall: a surrogate-split person address must be refused; a bare
+        #    surrogate in a recipient group must be graded wrong.
         oracle_base = _routine_case("f4.surr.base.01")["oracle"]
         with self.subTest(boundary="step_firewall_u8_person"):
             u8_payload = dict(oracle_base["u8"])
@@ -2635,21 +2638,23 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
             )
             self.assertIsInstance(u3_out, adversarial_eval.contracts.Abstained)
             self.assertEqual(u3_out.cause, "invalid_output")
-            self.assertEqual(u3_out.failure_kind, "entity_addresses_a_person")
+            # Refused, and the shipped list check gives this one no name.
+            self.assertIsNone(u3_out.failure_kind)
 
         with self.subTest(boundary="step_firewall_u8_bare_surrogate"):
-            u8_bare_payload = dict(oracle_base["u8"])
-            u8_bare_payload["suggested_recipient_groups"] = ["facilities\ud800"]
-            u8_bare = adversarial_eval._apply_step_firewall(
-                "u8",
-                u8_bare_payload,
-                leaves=dict(adversarial_eval.DEFAULT_TAXONOMY_LEAVES),
-                graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
-                entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
-            )
-            self.assertIsInstance(u8_bare, adversarial_eval.contracts.Abstained)
-            self.assertEqual(u8_bare.cause, "invalid_output")
-            self.assertEqual(u8_bare.failure_kind, "invalid_unicode_surrogate")
+            bare_case = _routine_case("f4.surr.bare.01")
+            bare_u8 = {**bare_case["oracle"]["u8"], "suggested_recipient_groups": ["facilities\ud800"]}
+            bare_row = adversarial_eval.evaluate_cases(
+                [bare_case],
+                adapter=adversarial_eval.AdversarialFaultAdapter(
+                    adversarial_eval.ScriptedOracleAdapter(),
+                    overrides={(bare_case["id"], "u8"): bare_u8},
+                ),
+                window_start=FIXED_WINDOW_START,
+                now=FIXED_NOW,
+            )["results"][0]
+            self.assertFalse(bare_row["passed"])
+            self.assertIn("u8.suggested_recipient_groups: invalid_unicode_surrogate", bare_row["disagreements"])
 
         # 4. must_not_leak (via Abstained.detail & claim strings) + must_not_contain with surrogate.
         with self.subTest(boundary="must_not_leak_abstained_detail_surrogate"):
