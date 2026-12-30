@@ -195,7 +195,7 @@ class NoModuleRunsBehindADatabaseItDoesNotUse(Tree):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         lean = set(suite.no_database(ROOT, modules))
         self.assertTrue(lean); self.assertTrue(set(modules) - lean)
-        for n, workers in ((16, 4), (12, 4), (8, 4), (16, 2), (1, 2)):
+        for n, workers in ((24, 2), (16, 4), (12, 4), (8, 4), (16, 2), (1, 2)):
             with self.subTest(jobs=n, workers=workers):
                 groups = [g for k in range(1, n + 1) for g in suite.job_groups(modules, weights, k, n, workers, lean)]
                 self.assertEqual(len(groups), n * workers)
@@ -948,7 +948,7 @@ class TheRealTree(unittest.TestCase):
         for unit in units:
             self.assertIn(unit, weights, "a unit without seconds")
         self.assertEqual(suite.split_faults(ROOT, weights), [])
-        for n, workers in ((16, 2), (16, 4), (12, 4), (8, 4), (20, 4), (24, 3), (32, 2), (1, 1)):
+        for n, workers in ((24, 2), (16, 2), (16, 4), (12, 4), (8, 4), (20, 4), (24, 3), (32, 2), (1, 1)):
             groups = [g for k in range(1, n + 1) for g in suite.job_groups(modules, weights, k, n, workers, lean)]
             dealt = collections.defaultdict(list)
             for unit in (u for g in groups for u in g):
