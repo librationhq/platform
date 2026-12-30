@@ -5978,7 +5978,7 @@ class Sample(unittest.TestCase):
         self.assertEqual((checks["tests"], code), ("FAIL", 1), checks)
         self.assertIsNone(fast.planned_changes("no-such-commit", tree))
 
-    def test_who_renames_or_removes_a_part_of_a_split_module_sees_it_on_the_pull_request(self):
+    def test_who_renames_or_removes_a_part_of_a_split_module_reads_it_on_the_pull_request_and_is_not_red(self):
         self.enterContext(patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}))
         tree, module, rows = self.made_tree(), f"{suite.TESTS}/test_plain.py", "tools/suite_weights.tsv"
         plain = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n    def test_two(self): pass\n"
@@ -5997,10 +5997,13 @@ class Sample(unittest.TestCase):
             with self.subTest(label):
                 put(tree, module, text) if text else os.remove(os.path.join(tree, module))
                 code, checks, lines = self.run_fast_lines(tree)
-                self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["splits"]), lines)
+                self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"], checks["splits"]), (0, [], "note"), lines)
                 self.assertEqual(checks.get("road tests"), "note" if text else None)  # a file that goes away asks for them
-                self.assertTrue(any(line.startswith("FAIL") and words in line for line in lines), lines)
+                self.assertIn(words, fast.check_splits(tree)[1])
+                self.assertTrue(any(line.startswith("note") and "splits: nothing to do for this change" in line for line in lines), lines)
         put(tree, module, plain)
+        put(tree, rows, split + "test_plain.T\t1.0\n")  # a test in two parts is the file's own fault: nobody renamed it
+        self.assertEqual((fast.check_splits(tree)[0], "in two parts" in fast.check_splits(tree)[1]), ("FAIL", True))
         for row in ("test_plain.T.more", "test_plain"):  # no part, and no number: it cannot be read, so it has not passed
             put(tree, rows, f"{split}{row}\n" if row == "test_plain" else f"{split}{row}\t1.0\n")
             self.assertEqual(fast.check_splits(tree)[0] if "." in row else self.run_fast(tree)[1]["splits"], "FAIL")
@@ -6164,7 +6167,7 @@ class FastInParts(Tmp):
         units = fast_parts.units(ROOT, modules, road)
         self.assertEqual([u for u in units if u in modules], modules)     # each module is one unit
         self.assertEqual({u.split(" ")[0] for u in units} - set(modules) - {fast_parts.SHORT.split(" ")[0]}, set(road))
-        for name in fast_parts.SPLIT:                                    # and each long file is cut
+        for name in set(fast_parts.SPLIT) & set(road):                   # and each long file is cut
             self.assertGreater(len([u for u in units if u.startswith(name + " ")]), 1, name)
         for name in ("SharedDiscovery", "SuiteAnnotations", "FastInParts"):  # what the file's last block adds, too
             self.assertIn(f"{self.SPLIT_FILE} {name}", units)

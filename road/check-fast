@@ -15,7 +15,8 @@ One line per check with its seconds; exit 0 when none failed, else 1.
 
   object inventory  compare local object IDs with the restricted inventory when provisioned
   twin canary     optional SHA-256 watch for a held-out canary GUID in changed names, bytes, and commit messages
-  splits          each part that tools/suite_weights.tsv declares stands in its test module's source (road/suite.py)
+  splits          the parts that tools/suite_weights.tsv declares of long test modules (road/suite.py): red when the file
+                  cannot be read or puts a test in two parts, a note when a part was renamed, moved or removed
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
                   file cannot see, for two names in the tree after it that a file system folding letter case
@@ -697,12 +698,16 @@ def check_splits(tree):
     if not os.path.exists(path):
         return "note", "the tree has no tools/suite_weights.tsv, so no module is split"
     try:
-        weights = suite.read_weights(path)
+        weights, gone = suite.fitting(tree, suite.read_weights(path))
         splits, faults = suite.declared(weights), suite.split_faults(tree, weights)
     except SystemExit as e:  # a row that is neither a module nor a part
         return "FAIL", str(e)
     if faults:
         return "FAIL", "\n      ".join(faults)
+    if gone:
+        return "note", ("nothing to do for this change: the file names parts that this tree does not have, and every test that is "
+                        "there runs once, with the rest of its module. For whoever refreshes the file next:\n      "
+                        + "\n      ".join(gone))
     return "ok", f"{sum(map(len, splits.values()))} parts of {len(splits)} modules stand in their sources"
 
 

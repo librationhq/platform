@@ -34,9 +34,10 @@ weights declares one part, and `module:remaining` is every other test of the mod
 first (`discover`, or a shorter list); only then does `units` cut them, and `deal` keeps the units of one module in
 different processes. A worker loads the module's whole discovery and keeps its own unit's tests, so a new test lands
 in the rest and nothing is listed by hand. A part stands in the module's own source, as a class at its top level or a
-test in the body of one. One that does not, or holds no test, or a test twice, or a test of another part turns its own
-unit and the rest red; road/check-fast says it on the pull request, from the source. With fewer processes than units
-the module is dealt whole.
+test in the body of one. One that was renamed, moved or removed is no part any more (`fitting`): its tests run in the rest,
+nothing is red, and a line of road/check-fast and of the job says so. A part that, once imported, holds no test, or a test
+twice, or a test of another part turns its own unit and the rest red. With fewer processes than units the module is
+dealt whole.
 
 `run` prints one ROAD-SECONDS line per unit that ran to its end (elapsed seconds, tests), names the others on one
 line (a job is green only when there are none), and prints one ROAD-TESTS line per class: unit, class, the seconds
@@ -188,22 +189,52 @@ def own_parts(source):
 NOT_OWN = "does not stand in the module's source, once, as a class at its top level or a test in the body of one"
 
 
-def split_faults(tree, weights):
-    """What no longer fits of the declared splits, one line each, read from the sources: nothing is imported."""
-    faults = []
+def _no_test(node):
+    """Whether a class shows by its statement alone that it holds no test: none in its body, and no base but unittest's."""
+    return isinstance(node, ast.ClassDef) and not any(getattr(n, "name", "").startswith("test") for n in node.body) and all(
+        ast.unparse(base).rpartition(".")[2] in ("TestCase", "IsolatedAsyncioTestCase") for base in node.bases)
+
+
+def _unfit(tree, weights):
+    """[(the units that are no parts of this tree, what no longer fits)], read from the sources: nothing is imported. A
+    part that its own class claims too is a fault of the file alone, whatever the tree holds: it brings no unit."""
+    found = []
     for module, parts in declared(weights).items():
         path = os.path.join(tree, TESTS, module + ".py")
         if not os.path.isfile(path):
-            faults.append(f"{module} is split and the tree has no such module: suite.py weights --tree . drops it")
+            found.append(([f"{module}.{part}" for part in parts],
+                          f"{module} is split and the tree has no such module: suite.py weights --tree . drops it"))
             continue
         own = own_parts(Path(path).read_bytes())
         for part in parts:
-            if part not in own:
-                faults.append(f"{module}.{part} {NOT_OWN}: suite.py weights --whole {module}.{part} ends this part, and "
-                              f"--split {module}.NEW=SECONDS in the same call declares its new name")
+            if part not in own or _no_test(own[part]):
+                why = NOT_OWN if part not in own else "holds no test in the module's source"
+                found.append(([f"{module}.{part}"],
+                              f"{module}.{part} {why}: suite.py weights --whole {module}.{part} ends this part, and "
+                              f"--split {module}.NEW=SECONDS in the same call declares its new name"))
             elif part.partition(".")[0] in set(parts) - {part}:
-                faults.append(f"{module}.{part} is in two parts of the split: its class is one too")
-    return faults
+                found.append(([], f"{module}.{part} is in two parts of the split: its class is one too"))
+    return found
+
+
+def split_faults(tree, weights):
+    """What no longer fits of the declared splits, one line each."""
+    return [line for _units, line in _unfit(tree, weights)]
+
+
+def fitting(tree, weights):
+    """-> (the weights by which this tree is dealt, a line for each part they leave out). Who renames, moves or removes a
+    test need not know that a table names it: a part that the tree does not have is dealt as what it now is, tests of the
+    module's rest, which holds every test that no part holds. Its seconds go to the rest too. Every job and every worker
+    of a run must go by the same answer; it hangs on the tree and the file alone."""
+    fit, gone = dict(weights), []
+    for names, line in _unfit(tree, weights):
+        for unit in names:
+            rest = unit_module(unit) + REST
+            fit[rest] = round(fit.get(rest, 0.0) + fit.pop(unit), 1)
+        if names:
+            gone.append(line)
+    return fit, gone
 
 
 def units(modules, weights, n):
@@ -634,7 +665,8 @@ def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
         raise ValueError("a receipt covers every module of its job: it does not go with fail_early")
     started_at = int(time.time())
     k, n = job(text)
-    modules, weights = discover(tree), read_weights()  # the list is settled here, before any unit is made
+    modules = discover(tree)  # the list is settled here, before any unit is made
+    weights, gone = fitting(tree, read_weights())
     lean = set(no_database(tree, modules))
     mine, splits = [g for g in job_groups(modules, weights, k, n, workers, lean) if g], declared(weights)
     if fail_early:
@@ -650,6 +682,8 @@ def cmd_run(tree, text, workers=1, receipt_dir=None, fail_early=False):
             pinned_receipts = resources.enter_context(unittest_receipt.prepare(receipt_path, lanes, started_at))
         if seed := hash_seed(os.environ):  # first, so that a red job can be run again in the same order
             print(f"suite: order of sets in job {k} of {n}: PYTHONHASHSEED={seed}", flush=True)
+        for line in gone:
+            print(f"suite: no part in this tree: {line}", flush=True)
         for w, g in enumerate(mine, 1):
             label = "units" if any(m != unit_module(m) for m in g) else "modules"
             print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} {label}: {' '.join(g)}", flush=True)

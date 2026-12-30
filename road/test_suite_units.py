@@ -1,5 +1,5 @@
-"""road/suite.py deals a long module as several units: every test runs in exactly one of them, and a split that no
-longer fits its module is red.
+"""road/suite.py deals a long module as several units: every test runs in exactly one of them. Who renames, moves or
+removes a test of a split module gets no red for the table's sake; a part that is not what its source says is red.
 
 The cases: a part renamed or gone, a part matched twice, a new class, an inherited test, a module that cannot be
 imported, a module left out of the settled list, a unit that fails, crashes or never starts. The truth to compare with
@@ -211,8 +211,8 @@ class ASplitThatNoLongerFitsIsRed(Tree):
             self.assertIn(words, said)
         return said
 
-    def test_a_renamed_part_turns_its_own_unit_and_the_rest_red_and_no_other(self):
-        self.put(test_long=LONG.replace("Heir", "Heiress"))
+    def test_a_part_that_holds_no_test_turns_its_own_unit_and_the_rest_red_and_no_other(self):
+        self.put(test_long=LONG + "\n    del Heir.test_own, Common.test_common\n")  # the source shows a test, the import takes it away
         said = self.red("test_long.Heir holds no test")
         self.assertEqual(said.count("test_long.Heir holds no test"), 2, said)
         self.assertRegex(said, r"exits=(?=.*1)(?=.*0)[01](,[01]){3} FAIL")
@@ -226,9 +226,9 @@ class ASplitThatNoLongerFitsIsRed(Tree):
         self.assertIn("in two parts", self.red())
 
     def test_a_split_module_that_cannot_be_imported_is_red_in_every_unit(self):
-        self.put(test_long="import fictional_missing_module\n")
+        self.put(test_long="import fictional_missing_module\n" + textwrap.dedent(LONG))
         self.assertEqual(self.red().count("ERROR: test_long ("), 4)  # each of its four units has its own process here
-        self.put(test_long="raise RuntimeError('fictional')\n")  # any other error ends the process, as for a whole module
+        self.put(test_long="raise RuntimeError('fictional')\n" + textwrap.dedent(LONG))  # any other error ends the process, as for a whole module
         self.assertRegex(self.red(), r"exits=1,1,1,1 FAIL")
 
     def test_a_split_module_whose_load_tests_makes_its_own_suite_is_red(self):
@@ -302,7 +302,11 @@ class ASplitThatNoLongerFitsIsRed(Tree):
                 self.weights(**{"test_long": 9, f"test_long.{part}": 5, "test_long:remaining": 4, "test_plain": 1, "test_other": 1})
                 code, said = self.run_job(workers=2)
                 refused = f"ValueError: test_long.{part} {suite.NOT_OWN}"
-                self.assertEqual((code, said.count(refused)), (0, 0) if by_source is None else (1, 2), said)  # its unit and the rest
+                self.assertEqual((code, said.count(refused)), (1, 2) if by_source is False else (0, 0), said)  # its unit and the rest
+                if by_source:  # no part from the start: each test of the module runs once, in the rest
+                    names = [i for each in listed(self.tree, ["test_long"]).values() for i in each]
+                    self.assertEqual(sorted(re.findall(r"(?m)^\[\d\] \w+ \((\S+test_long\.\S+)\)", said)), sorted(names))
+                    self.assertRegex(said, rf"(?m)^suite: no part in this tree: test_long\.{re.escape(part)} ")
                 faults = suite.split_faults(self.tree, suite.read_weights())  # the same without an import, but for what is replaced
                 self.assertEqual([f.partition(":")[0] for f in faults], [f"test_long.{part} {suite.NOT_OWN}"] if by_source else [])
 
@@ -322,6 +326,48 @@ class ASplitThatNoLongerFitsIsRed(Tree):
             self.weights(**{"test_long": 9, row: 5})
             with self.assertRaises(SystemExit, msg=row):
                 suite.job_groups(["test_long"], suite.read_weights(), 1, 1, 4, {"test_long"})
+
+
+class WhoRenamesATestGetsNoRedForTheTable(Tree):
+    """The table names parts of long modules. A change that renames, moves or removes a test, a class or a whole module does
+    not touch the table: every test that is there runs once, the job is green, and a line says what the table still names."""
+    def names(self, said):
+        return sorted(re.findall(r"(?m)^\[\d\] \w+ \((\S+)\)", said))
+
+    def test_every_test_of_the_changed_module_runs_once_and_a_red_one_is_red(self):
+        two = "        def test_two(self): self.assertTrue(self.ready)\n"
+        for label, text, gone, units in (
+                ("a class renamed", LONG.replace("Heir", "Heiress"), ["test_long.Heir"], 3),
+                ("a test renamed", LONG.replace("test_two", "test_too"), ["test_long.Slow.test_two"], 3),
+                ("a test moved to a new class", LONG.replace(two, "") + "\n    class Brand(Slow):\n" + two, ["test_long.Slow.test_two"], 3),
+                ("a class emptied", LONG.replace("class Heir(Common):\n        def test_own", "class Heir(unittest.TestCase):\n        def helper"),
+                 ["test_long.Heir"], 3),
+                ("all of them renamed", LONG.replace("Heir", "Heiress").replace("class Slow(", "class Slower(").replace("(Slow)", "(Slower)"),
+                 ["test_long.Heir", "test_long.Slow.test_one", "test_long.Slow.test_two"], 1),
+                ("the module renamed", None, ["test_long"], 0)):
+            with self.subTest(label):
+                self.put(test_long=text or "")
+                if text is None:
+                    os.rename(Path(self.tree, suite.TESTS, "test_long.py"), Path(self.tree, suite.TESTS, "test_longer.py"))
+                    self.put(test_longer=LONG)
+                want = sorted(i for each in listed(self.tree, suite.discover(self.tree)).values() for i in each)
+                for workers in (1, 2, 4):
+                    code, said = self.run_job(workers=workers)
+                    self.assertEqual((code, self.names(said)), (0, want), said)
+                    self.assertEqual(re.findall(r"(?m)^suite: no part in this tree: (\S+)", said), gone)
+                plan = [u for g in re.findall(r"(?m)^suite: job 1 of 1, process \d of \d: \d+ \w+: (.*)$", said) for u in g.split()]
+                self.assertEqual(sum(suite.unit_module(u) == "test_long" for u in plan), units, plan)
+                self.assertEqual(self.run_job(FAIL="test_three")[0], 1)  # the rest, or the whole module, is still judged
+
+    def test_the_seconds_of_a_part_that_is_gone_count_for_the_rest(self):
+        self.put(test_long=LONG.replace("Heir", "Heiress").replace("test_two", "test_too"))
+        before = suite.read_weights()
+        fit, gone = suite.fitting(self.tree, before)
+        self.assertEqual(len(gone), 2)
+        self.assertEqual(fit, {"test_long": 100.0, "test_long.Slow.test_one": 30.0, "test_long:remaining": 70.0, "test_plain": 9.0, "test_other": 5.0})
+        self.assertEqual(before, suite.read_weights())
+        self.put(test_long=LONG)
+        self.assertEqual(suite.fitting(self.tree, before), (before, []))
 
 
 class WhatIsReported(Tree):
@@ -370,13 +416,13 @@ class WhatIsReported(Tree):
                 self.assertEqual(self.lane(lanes, "test_long.Slow.test_one")["state"], "completed")
 
     def test_a_unit_that_never_starts_is_red(self):
-        self.put(test_long="import os\nos._exit(0)\n")
+        self.put(test_long="import os\nos._exit(0)\n" + textwrap.dedent(LONG))
         code, said, lanes = self.lanes("never")
         self.assertEqual(code, 1, said)
         self.assertEqual({self.lane(lanes, u)["state"] for u in lanes for u in u if u.startswith("test_long")}, {"no_result"})
 
     def test_a_split_that_no_longer_fits_is_a_failure_of_its_module(self):
-        self.put(test_long=LONG.replace("Heir", "Heiress"))
+        self.put(test_long=LONG + "\n    Again = Heir\n")
         code, _said, lanes = self.lanes("drift")
         self.assertEqual(code, 1)
         for unit in ("test_long.Heir", "test_long:remaining"):
@@ -850,7 +896,8 @@ class TheStartOfTheDatabase(Tree):
 
 class TheRealTree(unittest.TestCase):
     def test_every_declared_split_holds_and_the_units_are_the_suites_own_discovery(self):
-        weights, modules = suite.read_weights(), suite.discover(ROOT)
+        modules = suite.discover(ROOT)
+        weights, _gone = suite.fitting(ROOT, suite.read_weights())  # as `run` deals: a renamed test is no fault of the tree
         splits, lean = suite.declared(weights), set(suite.no_database(ROOT, modules))
         self.assertTrue(splits)
         self.assertEqual(sorted(set(splits) - set(modules)), [], "a split of a module the tree no longer has")
