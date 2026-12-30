@@ -3626,7 +3626,10 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                 raise fatal
             report, error = exc.report, str(exc)
         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
-            fatal = _find_fatal_world_error(exc)
+            # what moved before and after an item's error (`work.raise_first`);
+            # one about the world never brings it (`work._about_the_world`)
+            report = getattr(exc, "walked", None)
+            fatal = _find_fatal_world_error(exc) if report is None else None
             if fatal is not None:
                 if fatal is exc:
                     raise
@@ -3805,7 +3808,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # No seam: 0115 seeds its two policy rows, and a missing row raises
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
-    organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
+    organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now,
+                                       stop=_stop_requested))
     # ── the appeal's own clock (issue #634, 2026-11-22) ── its OWN organ,
     # after the stale organ and BEFORE the page lane, deliberately: a
     # missing `appeal_answer_escalation` row refuses loudly HERE alone and
