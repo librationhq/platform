@@ -61,6 +61,9 @@ TIE_2 = "hmac-sha256-v1:" + "2" * 64
 SEAT = "dean-rivera"
 SESSION_SECRET = "fictional-secret-1433-restraint"
 T0 = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+#: The window's cutoff and the link's key, both read after the lock.
+WINDOW_SQL = ("SELECT clock_timestamp() - make_interval(secs => %s), "
+              "md5(%s || '|' || (%s::jsonb)::text)")
 
 _PUBLIC_ROUTES = frozenset({
     "GET /r/{receipt}",
@@ -278,17 +281,13 @@ class _FakeCursor:
             self._result = [("",)]
             return self
 
-        if norm == "SELECT clock_timestamp() - make_interval(secs => %s)":
-            (window_secs,) = p_tuple
+        if norm == WINDOW_SQL:
+            window_secs, route, subjects_json = p_tuple
             with self._conn.store._meta_lock:
                 cutoff = self._conn.store.now - timedelta(seconds=window_secs)
-            self._result = [(cutoff,)]
-            return self
-
-        if norm == "SELECT md5(%s || '|' || (%s::jsonb)::text)":
-            route, subjects_json = p_tuple
             subjects_obj = json.loads(subjects_json)
-            self._result = [(_pg_public_door_seal_key(route, subjects_obj),)]
+            self._result = [
+                (cutoff, _pg_public_door_seal_key(route, subjects_obj))]
             return self
 
         if norm.startswith("SELECT 1 FROM spine.event_staging"):
@@ -923,13 +922,12 @@ class PublicDoorSealRestraint1433Test(unittest.TestCase):
             1,
             f"expected 1 tenancy check via _VERIFIED_TENANT_CHECK handoff, got: {sqls}",
         )
-        # [P1-1] Exact statement order: set_config -> current_tenant -> lock -> cutoff -> key -> indexed SELECT -> clock INSERT.
+        # [P1-1] Exact statement order: set_config -> current_tenant -> lock -> cutoff and key -> indexed SELECT -> clock INSERT.
         lock_i = next(i for i, s in enumerate(sqls) if s.startswith("SELECT pg_advisory_xact_lock("))
-        cutoff_i = next(i for i, s in enumerate(sqls) if s == "SELECT clock_timestamp() - make_interval(secs => %s)")
-        key_i = next(i for i, s in enumerate(sqls) if s == "SELECT md5(%s || '|' || (%s::jsonb)::text)")
+        [window_i] = [i for i, s in enumerate(sqls) if s == WINDOW_SQL]
         select_i = next(i for i, s in enumerate(sqls) if s.startswith("SELECT 1 FROM spine.event_staging"))
         insert_i = next(i for i, s in enumerate(sqls) if s.startswith("INSERT INTO spine.event_staging"))
-        self.assertTrue(lock_i < cutoff_i < key_i < select_i < insert_i, sqls)
+        self.assertTrue(lock_i < window_i < select_i < insert_i, sqls)
 
         # Lookup WHERE clause must carry zero non-leakproof operators or volatile clock calls.
         lookup_sql = sqls[select_i]

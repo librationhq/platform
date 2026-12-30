@@ -55,6 +55,7 @@ unwitnessed reader (a receipt link's holder, an `/ask/{token}` holder) seals
 MD-4's reasoning for its own `access.member_view` (the member-record access
 convention), whose `scope` convention this keeps.
 """
+import contextlib
 import contextvars
 import hashlib
 import json
@@ -62,11 +63,14 @@ import logging
 import math
 import os
 import re
+import time
 from datetime import datetime, timezone
 from types import MappingProxyType
 from uuid import UUID
 
 import psycopg
+from psycopg import Connection, Error as PgError, OperationalError
+from psycopg.pq import TransactionStatus
 from pydantic import BaseModel
 
 from packages.spine.pii import non_fictional_pii
@@ -757,7 +761,7 @@ def _public_door_seal_allowed(
     Serializes concurrent workers per `(tenant_id, route, subjects_json)` with
     a transaction-scoped `pg_advisory_xact_lock` on an opaque SHA-256 key,
     pre-computes a leakproof post-lock cutoff (`clock_timestamp() - interval`)
-    and `0168`'s canonical `md5` key in PostgreSQL, then runs an O(1) bounded
+    and `0168`'s canonical `md5` key in one statement, then runs an O(1) bounded
     index lookup over `spine.event_staging` (`event_staging_public_door_window`,
     folded and unfolded rows alike — `0131` guarantees staged rows are never
     deleted). Returns the PostgreSQL-computed `seal_key` when staging is
@@ -785,26 +789,16 @@ def _public_door_seal_allowed(
         (f"access.seal_page:{digest}",),
     )
     cur.execute(
-        "SELECT clock_timestamp() - make_interval(secs => %s)",
-        (window_seconds,),
+        "SELECT clock_timestamp() - make_interval(secs => %s), "
+        "md5(%s || '|' || (%s::jsonb)::text)",
+        (window_seconds, route, subjects_json),
     )
-    cutoff_row = cur.fetchone()
-    if cutoff_row is None or len(cutoff_row) != 1 or cutoff_row[0] is None:
+    window_row = cur.fetchone()
+    if window_row is None or len(window_row) != 2 or window_row[0] is None:
         raise Refused("public door seal window cutoff could not be read")
-    (cutoff_ts,) = cutoff_row
-    cur.execute(
-        "SELECT md5(%s || '|' || (%s::jsonb)::text)",
-        (route, subjects_json),
-    )
-    key_row = cur.fetchone()
-    if (
-        key_row is None
-        or len(key_row) != 1
-        or type(key_row[0]) is not str
-        or not key_row[0]
-    ):
+    cutoff_ts, seal_key = window_row
+    if type(seal_key) is not str or not seal_key:
         raise Refused("public door seal key could not be derived")
-    (seal_key,) = key_row
     cur.execute(
         "SELECT 1 FROM spine.event_staging "
         "WHERE tenant_id = %s "
@@ -872,59 +866,131 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
         _VERIFIED_TENANT_CHECK.reset(tok)
 
 
-def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
-    """A member page's seal, on its own connection, FAIL-OPEN (D4): the page
+def _stage_page(cur, route: str, *, tenant_id: str, subjects: dict) -> None:
+    """What `seal_page` writes, inside the transaction it opened."""
+    if (type(route) is str
+            and route in _PUBLIC_DOOR_SEAL_ROUTES):
+        _assert_bound_tenant(cur, tenant_id)
+        norm_subjects = _normalize_subjects(subjects)
+        subjects_json = json.dumps(
+            norm_subjects,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        if (_has_pii_in_materialized(norm_subjects)
+                or non_fictional_pii(subjects_json)):
+            raise Refused(
+                "the seal carries non-fictional person-data"
+            )
+        seal_key = _public_door_seal_allowed(
+            cur,
+            tenant_id=tenant_id,
+            route=route,
+            subjects_json=subjects_json,
+        )
+        if seal_key is None:
+            return
+        tenant_tok = _VERIFIED_TENANT_CHECK.set((cur, tenant_id))
+        seal_tok = _STAGE_PUBLIC_DOOR_SEAL.set(
+            (cur, tenant_id, seal_key)
+        )
+        try:
+            seal(cur, route, tenant_id=tenant_id, seat=None,
+                 subjects=norm_subjects)
+        finally:
+            _STAGE_PUBLIC_DOOR_SEAL.reset(seal_tok)
+            _VERIFIED_TENANT_CHECK.reset(tenant_tok)
+    else:
+        seal(cur, route, tenant_id=tenant_id, seat=None,
+             subjects=subjects)
+
+
+#: Seconds a connection that has done its first work has to answer the next
+#: question. A line can fall silent without closing, and then the operating
+#: system waits for many minutes. Far above a healthy server's answer; under a
+#: slower one it costs this wait, once, and the connect that was to be saved.
+LENT_ANSWER_SECONDS = 1.0
+
+
+@contextlib.contextmanager
+def answers_in_time(conn):
+    """In this block `conn` has `LENT_ANSWER_SECONDS` in all to answer; after
+    that it is closed and the wait raises, as for a connection that has ended.
+    Counted on our side: a limit in the database ends nothing when its answer
+    never arrives. Only for what may be asked again on another connection."""
+    end = time.monotonic() + LENT_ANSWER_SECONDS
+
+    def wait(answer, **kw):
+        def until_the_end():
+            try:
+                ready = next(answer)
+                while time.monotonic() < end:
+                    ready = answer.send((yield ready))
+            except StopIteration as done:
+                return done.value
+            conn.close()
+            raise OperationalError("a lent connection did not answer in time")
+        return type(conn).wait(conn, until_the_end(), **kw)
+    conn.wait = wait
+    try:
+        yield
+    finally:
+        del conn.wait
+
+
+def _at_rest(conn) -> bool:
+    """Whether `conn` can carry a page's seal: a real autocommit connection,
+    alive as far as it knows, with no transaction open. In a caller's open
+    transaction the seal would live and die with it."""
+    return (isinstance(conn, Connection) and not conn.closed
+            and conn.autocommit
+            and conn.info.transaction_status is TransactionStatus.IDLE)
+
+
+def seal_page(route: str, *, tenant_id: str, subjects: dict,
+              conn=None) -> None:
+    """A member page's seal, in its own transaction, FAIL-OPEN (D4): the page
     renders whatever happens here, and a failure is logged by exception
     class and route template only. Public-door routes are restrained per
-    `(tenant_id, route, canonical_subjects)` in PostgreSQL (#1433)."""
+    `(tenant_id, route, canonical_subjects)` in PostgreSQL (#1433).
+
+    `conn` is the page's own connection, lent once the page is made and its
+    read is over, with this campus already named on it. The seal opens a
+    connection of its own when none is lent, when the lent one is not at rest
+    (`_at_rest`), and when the lent one has ended or fallen silent and does
+    not begin the seal's transaction (`answers_in_time`). Once that
+    transaction has begun it may take its time, and a lost connection loses
+    the seal, as it always did, and it is logged: a second try could write it
+    twice, or make the page wait for the first one's lock."""
     try:
         try:
             tenant_id = _canonical_tenant_id(tenant_id)
         except Refused:
             raise ValueError("the access record requires its bound tenant") from None
+        if _at_rest(conn):
+            begun = False
+            try:
+                with contextlib.ExitStack() as seals:
+                    with answers_in_time(conn):
+                        seals.enter_context(conn.transaction())
+                    begun = True
+                    with conn.cursor() as cur:
+                        _stage_page(cur, route, tenant_id=tenant_id,
+                                    subjects=subjects)
+                return
+            except PgError:
+                if begun:
+                    raise
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
-                             autocommit=True) as conn:
-            with conn.transaction():
-                with conn.cursor() as cur:
+                             autocommit=True) as own:
+            with own.transaction():
+                with own.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                                 (tenant_id,))
-                    if (type(route) is str
-                            and route in _PUBLIC_DOOR_SEAL_ROUTES):
-                        _assert_bound_tenant(cur, tenant_id)
-                        norm_subjects = _normalize_subjects(subjects)
-                        subjects_json = json.dumps(
-                            norm_subjects,
-                            sort_keys=True,
-                            separators=(",", ":"),
-                            ensure_ascii=False,
-                            allow_nan=False,
-                        )
-                        if (_has_pii_in_materialized(norm_subjects)
-                                or non_fictional_pii(subjects_json)):
-                            raise Refused(
-                                "the seal carries non-fictional person-data"
-                            )
-                        seal_key = _public_door_seal_allowed(
-                            cur,
-                            tenant_id=tenant_id,
-                            route=route,
-                            subjects_json=subjects_json,
-                        )
-                        if seal_key is None:
-                            return
-                        tenant_tok = _VERIFIED_TENANT_CHECK.set((cur, tenant_id))
-                        seal_tok = _STAGE_PUBLIC_DOOR_SEAL.set(
-                            (cur, tenant_id, seal_key)
-                        )
-                        try:
-                            seal(cur, route, tenant_id=tenant_id, seat=None,
-                                 subjects=norm_subjects)
-                        finally:
-                            _STAGE_PUBLIC_DOOR_SEAL.reset(seal_tok)
-                            _VERIFIED_TENANT_CHECK.reset(tenant_tok)
-                    else:
-                        seal(cur, route, tenant_id=tenant_id, seat=None,
-                             subjects=subjects)
+                    _stage_page(cur, route, tenant_id=tenant_id,
+                                subjects=subjects)
     except Exception as exc:  # noqa: BLE001 — the page is never withheld
         safe_route = (
             route if type(route) is str and route in ROUTES
