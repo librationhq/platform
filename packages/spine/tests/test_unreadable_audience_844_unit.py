@@ -440,6 +440,15 @@ class _FakeCursor:
 
         # ── derive_unreached _high_need query (check BEFORE generic memberships/deps match!) ──
         if "FROM spine.notices n" in norm and "jsonb_array_elements(s.inclusion_traces)" in norm:
+            if isinstance(params["n"], list):
+                # every notice of a sweep in one statement: each one's rows, led by its id
+                # (each is recorded by itself too, for the assertions that look for one notice)
+                together = []
+                for one in params["n"]:
+                    self.execute(sql, {**params, "n": one})
+                    together += [(one, *row) for row in self._rows]
+                self._rows = together
+                return
             t = _check_pg_uuid(params["t"], label="t")
             nid = _check_pg_uuid(params["n"], label="n")
             notice = next(

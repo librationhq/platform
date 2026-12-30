@@ -208,6 +208,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 
 import psycopg
 from psycopg import Cursor
@@ -283,6 +284,15 @@ def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
         return True
     return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
+
+
+def _ends_the_sweep(conn, exc: BaseException) -> bool:
+    """`_is_fatal_world_error`, but for a MemoryError on a live connection:
+    the needs or the tasks of a whole campus can be too large for one read
+    where each notice by itself is not, and one that is refuses its own people,
+    not a campus."""
+    return conn.closed or (not isinstance(exc, MemoryError)
+                           and _is_fatal_world_error(conn, exc))
 
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
@@ -1468,6 +1478,10 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             refused[nid] = (
                 f"notice {nid} has an unknown suppression reason; "
                 "no task was opened")
+        # a call that names one notice asks that notice, as it always has
+        ask = sorted(set(owed) - set(refused) - terminal_high_need_unreadable)
+        need = (dict.fromkeys(ask) if notice_id is not None else
+                _needs_at_once(conn, cur, tenant_id, ask))
         for nid, refs in sorted(owed.items()):
             if nid in refused:
                 continue
@@ -1492,7 +1506,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     "(non-boolean or missing high_need); no task was opened")
                 continue
             try:
-                high[nid] = _high_need(cur, tenant_id, nid, refs)
+                # `_needs_at_once` left this notice over: its own read may not
+                # fail a caller's open transaction for the next one either
+                left_over = notice_id is None and need[nid] is None
+                with conn.transaction() if left_over else nullcontext():
+                    high[nid] = _high_need(cur, tenant_id, nid, refs,
+                                           need[nid])
             except UnclassifiablePerson as exc:
                 if notice_id is not None:
                     raise
@@ -1529,7 +1548,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                     "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
             except Exception as exc:
-                if notice_id is not None or conn.closed:
+                if notice_id is not None or _ends_the_sweep(conn, exc):
                     raise
                 # Invalid trace booleans/UUIDs can raise inside SQL before
                 # `_high_need` can construct its typed person refusal. Keep
@@ -1609,8 +1628,103 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     return unreached
 
 
-def _high_need(cur, tenant_id: str, notice_id: str,
-               owed: set[str]) -> set[str]:
+#: The need of every signed person of a notice: one text for the read of one
+#: notice (`_high_need`) and of a sweep's (`_needs_at_once`). The MATERIALIZED
+#: steps are not for speed: they take the notices asked for before anything
+#: else is read, so that the answer does not depend on the plan the server
+#: chooses (`test_the_notices_asked_for_are_taken_before_anything_else`).
+_NEED = (
+    "WITH g AS MATERIALIZED ("
+    "  SELECT n.tenant_id, n.notice_id, "
+    "    a.artifact->>'snapshot_id' AS snapshot_id "
+    "  FROM spine.notices n "
+    "  JOIN spine.approvals a ON a.approval_id = n.approval_id "
+    "  WHERE n.tenant_id = %(t)s AND n.notice_id {asked}), "
+    "s AS MATERIALIZED ("
+    "  SELECT g.notice_id, i.inclusion_traces "
+    "  FROM g JOIN spine.impact_snapshots i "
+    # census R6: the approvals join above is held by a composite
+    # FK (0006); this one was not — the tenant leg is the belt
+    # that FK would be.
+    "    ON i.tenant_id = g.tenant_id "
+    "    AND i.snapshot_id = g.snapshot_id::uuid) "
+    "SELECT {lead}m.member_ref, "
+    "  bool_or(CASE WHEN jsonb_typeof(t->'high_need') = 'boolean' "
+    "               THEN (t->>'high_need')::boolean "
+    "               ELSE false END), "
+    "  bool_and(coalesce(jsonb_typeof(t->'high_need') = 'boolean', false)) "
+    "FROM s "
+    "CROSS JOIN LATERAL jsonb_array_elements(s.inclusion_traces) t "
+    "CROSS JOIN LATERAL jsonb_array_elements_text("
+    "  coalesce(t->'reason_refs','[]'::jsonb)) r(ref) "
+    "JOIN (SELECT membership_id AS ref_id, member_ref "
+    "        FROM spine.memberships WHERE tenant_id = %(t)s "
+    "      UNION ALL "
+    "      SELECT dep_id, member_ref "
+    "        FROM spine.declared_dependencies WHERE tenant_id = %(t)s"
+    "     ) m ON m.ref_id = r.ref::uuid "
+    "GROUP BY s.notice_id, m.member_ref")
+_NEED_OF_ONE = _NEED.format(asked="= %(n)s::uuid", lead="")
+_NEED_OF_ALL = _NEED.format(asked="= ANY(%(n)s::uuid[])",
+                            lead="s.notice_id, ")
+
+
+#: How many failed statements `_needs_at_once` spends on finding the broken
+#: records before it leaves the rest to the read of each notice by itself. One
+#: broken record among a thousand notices takes eleven.
+_NEED_FAILURES = 24
+
+
+def _needs_at_once(conn, cur, tenant_id: str,
+                   notice_ids: list[str]) -> dict[str, list[tuple] | None]:
+    """`_high_need`'s rows for every notice of a sweep, in ONE statement.
+
+    A notice whose value is None is asked BY ITSELF, the only place a broken
+    record can be told from a clean one. One malformed reference fails the
+    whole statement, and it may refuse nobody but its own notice (P2-2): so a
+    statement that fails on its data is asked again in halves, until the
+    notice that fails it is alone. Any other failure (a cancelled statement)
+    says nothing about a record: every notice of it is asked by itself. Only
+    what `_ends_the_sweep` names raises. Nothing is refused here. The savepoint
+    keeps an error from failing a caller's open transaction.
+
+    Every signed person of a notice comes back, not only the unreached: a
+    missing `high_need` on ANY of them refuses the notice."""
+    need: dict[str, list[tuple] | None] = {}
+    parts, failed = [notice_ids] if notice_ids else [], 0
+    while parts:
+        part = parts.pop()
+        if failed >= _NEED_FAILURES:
+            need.update(dict.fromkeys(part))
+            continue
+        found: dict[str, list[tuple]] = {nid: [] for nid in part}
+        try:
+            with conn.transaction():
+                cur.execute(_NEED_OF_ALL, {"t": tenant_id, "n": part})
+                for nid, *row in cur.fetchall():
+                    found[str(nid)].append(tuple(row))
+            need.update(found)
+        except Exception as exc:  # noqa: BLE001 — one record never denies a campus
+            if _ends_the_sweep(conn, exc):
+                raise
+            failed += 1
+            if isinstance(exc, psycopg.DataError) and len(part) > 1:
+                half = len(part) // 2
+                parts += [part[half:], part[:half]]
+                continue
+            need.update(dict.fromkeys(part))
+            if not isinstance(exc, psycopg.DataError):
+                # a broken record is logged where its notice is refused; this
+                # is not one. The class only: SQL error text can carry trace
+                # data
+                _LOG.warning("restore-reach need could not be read for %d "
+                             "notice(s) at once (error_type=%s); asking each "
+                             "by itself", len(part), type(exc).__name__)
+    return need
+
+
+def _high_need(cur, tenant_id: str, notice_id: str, owed: set[str],
+               rows: list[tuple] | None = None) -> set[str]:
     """§5.5's most-at-risk class, recovered from the SIGNED snapshot.
 
     `high_need` is sealed per person inside `impact_snapshots.
@@ -1645,34 +1759,13 @@ def _high_need(cur, tenant_id: str, notice_id: str,
     person's task opened carrying `high_need = false` and no witness in
     the suite noticed — until
     `test_a_GHOST_recipient_REFUSES_rather_than_marking_them_ORDINARY`,
-    which went RED against exactly that.)"""
-    cur.execute(
-        "SELECT m.member_ref, "
-        "  bool_or(CASE WHEN jsonb_typeof(t->'high_need') = 'boolean' "
-        "               THEN (t->>'high_need')::boolean "
-        "               ELSE false END), "
-        "  bool_and(coalesce(jsonb_typeof(t->'high_need') = 'boolean', false)) "
-        "FROM spine.notices n "
-        "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-        "JOIN spine.impact_snapshots s "
-        # census R6: the approvals join above is held by a composite
-        # FK (0006); this one was not — the tenant leg is the belt
-        # that FK would be.
-        "  ON s.tenant_id = n.tenant_id "
-        "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
-        "CROSS JOIN LATERAL jsonb_array_elements(s.inclusion_traces) t "
-        "CROSS JOIN LATERAL jsonb_array_elements_text("
-        "  coalesce(t->'reason_refs','[]'::jsonb)) r(ref) "
-        "JOIN (SELECT membership_id AS ref_id, member_ref "
-        "        FROM spine.memberships WHERE tenant_id = %(t)s "
-        "      UNION ALL "
-        "      SELECT dep_id, member_ref "
-        "        FROM spine.declared_dependencies WHERE tenant_id = %(t)s"
-        "     ) m ON m.ref_id = r.ref::uuid "
-        "WHERE n.tenant_id = %(t)s AND n.notice_id = %(n)s::uuid "
-        "GROUP BY m.member_ref",
-        {"t": tenant_id, "n": notice_id})
-    rows = cur.fetchall()
+    which went RED against exactly that.)
+
+    `rows` is this notice's part of `_needs_at_once`; without it the notice
+    is read here. Both refusals judge the two alike."""
+    if rows is None:
+        cur.execute(_NEED_OF_ONE, {"t": tenant_id, "n": notice_id})
+        rows = cur.fetchall()
     blind = sorted(ref for ref, _, keyed in rows if not keyed)
     if blind:
         raise UnclassifiablePerson(
@@ -1723,6 +1816,15 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     READ COMMITTED statement sees a resolution that committed while we waited.
     Idle AUTOCOMMIT is required; each transaction explicitly selects READ
     COMMITTED even if the connection's default isolation is stronger.
+
+    **A SWEEP LOCKS ONLY FOR A PERSON WITH NO TASK (2026-12-25).** Whoever an
+    old notice never reached stays unreached on it, so a quiet sweep used to
+    take the lock once for each of them, for ever. One read before the loop
+    now says who already has a task on the notice. A RESOLVED one never
+    reopens, so that person is omitted as above; an OPEN one is standing. If
+    a human resolves it between that read and the return, it is counted
+    standing for this one sweep, and nothing is written. Everyone else goes
+    through the lock and the fresh read, whatever that first read said.
 
     **AND IT SEALS WHAT IT OPENS (R6, flag 3).** The task row and its
     `restore_reach.opened` event stage in ONE transaction, per task: a
@@ -1790,6 +1892,21 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                     "WHERE tenant_id = %s AND notice_id = ANY(%s::uuid[])",
                     (tenant_id, sorted({u["notice_id"] for u in unreached})))
         cards = {str(n): str(c) for n, c in cur.fetchall()}
+        tasked: dict[tuple[str, str], bool] = {}  # True once any is resolved
+        if notice_id is None:
+            try:
+                cur.execute("SELECT notice_id, member_ref, "
+                            "  bool_or(resolved_at IS NOT NULL) "
+                            "FROM spine.restore_reach_tasks "
+                            "WHERE tenant_id = %s "
+                            "GROUP BY notice_id, member_ref", (tenant_id,))
+                tasked = {(str(n), m): done for n, m, done in cur.fetchall()}
+            except Exception as exc:  # noqa: BLE001 — it only saves locks
+                if _ends_the_sweep(conn, exc):
+                    raise
+                _LOG.warning("restore-reach tasks could not be read at once "
+                             "(error_type=%s); asking for each person under "
+                             "the notice's lock", type(exc).__name__)
         for u in unreached:
             if u["refused"]:
                 # **A REFUSED PERSON IS REPORTED, NEVER WRITTEN (P2-2).**
@@ -1802,6 +1919,11 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                 # the return with `opened=False` and their refusal intact,
                 # and the human who reads a sweep's result meets them.
                 opened.append({**u, "opened": False, "task_id": None})
+                continue
+            done = tasked.get((u["notice_id"], u["member_ref"]))
+            if done is not None:
+                if not done:
+                    opened.append({**u, "opened": False, "task_id": None})
                 continue
             try:
                 with conn.transaction():
