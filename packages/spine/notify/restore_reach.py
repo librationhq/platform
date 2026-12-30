@@ -209,6 +209,7 @@ import logging
 import uuid
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
+from datetime import datetime, timezone
 
 import psycopg
 from psycopg import Cursor
@@ -2051,9 +2052,21 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     return opened
 
 
+_CLOSE_TIME_CONFLICT = (
+    "This attempt didn’t close the follow-up. The closing time "
+    "would be earlier than activity already recorded.")
+
+
+def _close_utc(stamp: datetime) -> datetime:
+    # Compare instants even across a repeated hour in the database zone.
+    if not isinstance(stamp, datetime) or stamp.utcoffset() is None:
+        raise RuntimeError("missing database time for follow-up")
+    return stamp.astimezone(timezone.utc)
+
+
 def resolve_restore_reach_task(
         conn, *, tenant_id: str, task_id: str, resolver_ref: str, reason: str,
-        record_read: Callable[[Cursor, dict], None] | None = None) -> dict:
+        record_read: Callable[[Cursor, dict], datetime] | None = None) -> dict:
     """**THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder
     ruling R4a, frontier council 2026-08-12: *"the RESOLVE act behind
     require_operator — named human closes the last inch, reasoned,
@@ -2086,7 +2099,7 @@ def resolve_restore_reach_task(
     this seat has no business knowing about.
 
     **THE RESIDUAL IN THAT SPLIT, NAMED (the approve route's own):** the
-    CAS and the read that tells the two refusals apart are separate
+    task lock and the read that tells the two refusals apart are separate
     statements inside one transaction, so a task DELETED in that window
     would answer the flat `LookupError` — which is true (it is not
     there). Nothing in the schema deletes a task; the arm is honest if
@@ -2151,35 +2164,16 @@ def resolve_restore_reach_task(
                 "ON r.tenant_id = n.tenant_id AND r.notice_id = n.notice_id "
                 "WHERE r.tenant_id = %s AND r.task_id = %s "
                 "FOR NO KEY UPDATE OF n", (tenant_id, task_id))
-            cur.fetchone()
-            # THE CAS. The three columns move TOGETHER — 0095's
-            # `restore_reach_resolved_together` refuses any other shape,
-            # so this statement is the only spelling the schema admits.
-            # The notice wait can include a handover. Check the stored time
-            # against the opening and the live holding only. A former holder
-            # may have been recorded before a clock correction.
-            # The task can also be locked. Get its key under lock before
-            # computing the time for the update.
+            # A READ COMMITTED statement keeps its snapshot across lock
+            # waits. Lock the task separately so the closing UPDATE sees
+            # an acknowledgement committed while we waited for that task.
             cur.execute(
-                "UPDATE spine.restore_reach_tasks SET resolved_at = clock_timestamp(), "
-                "resolved_by = %s, resolved_reason = %s "
-                "WHERE (tenant_id, task_id) = ("
-                "  SELECT tenant_id, task_id FROM spine.restore_reach_tasks "
-                "  WHERE tenant_id = %s AND task_id = %s "
-                "    AND resolved_at IS NULL FOR NO KEY UPDATE"
-                ") AND resolved_at IS NULL "
-                "RETURNING notice_id, member_ref, reason, high_need, "
-                "CASE WHEN resolved_at >= opened_at AND NOT EXISTS ("
-                "  SELECT 1 FROM spine.last_inch_holders h "
-                "  WHERE h.tenant_id = restore_reach_tasks.tenant_id "
-                "    AND h.task_id = restore_reach_tasks.task_id "
-                "    AND h.ended_at IS NULL "
-                "    AND (h.assigned_at > restore_reach_tasks.resolved_at "
-                "      OR h.acked_at > restore_reach_tasks.resolved_at)"
-                ") THEN resolved_at END AS resolved_at",
-                (resolver_ref.strip(), reason.strip(), tenant_id, task_id))
-            row = cur.fetchone()
-            if row is None:
+                "SELECT notice_id FROM spine.restore_reach_tasks "
+                "WHERE tenant_id = %s AND task_id = %s "
+                "AND resolved_at IS NULL FOR NO KEY UPDATE",
+                (tenant_id, task_id))
+            task = cur.fetchone()
+            if task is None:
                 cur.execute(
                     "SELECT resolved_at, resolved_by FROM "
                     "spine.restore_reach_tasks "
@@ -2195,19 +2189,25 @@ def resolve_restore_reach_task(
                     f"{got[0].isoformat()} by {got[1]!r} — the last inch is "
                     "walked once, and a second closing would record a walk "
                     "that did not happen")
-            notice_id, member_ref, opened_reason, high_need, resolved_at = row
-            if resolved_at is None:
-                raise ValueError(
-                    "This attempt didn’t close the follow-up. The closing time "
-                    "would be earlier than activity already recorded.")
+            # Acknowledgement writes the live holding itself. Wait for any
+            # writer and keep that row stable through the time check. The
+            # notice lock already serializes changes of holder.
+            cur.execute(
+                "SELECT 1 FROM spine.last_inch_holders "
+                "WHERE tenant_id = %s AND task_id = %s AND ended_at IS NULL "
+                "FOR SHARE", (tenant_id, task_id))
             # THE SEAL'S CARD, read from the notice rather than invented —
             # the opener's own line, one act over: `restore_reach.*` is not
             # a system-scoped namespace, so 0002's `card_scope` CHECK
             # requires a card, and it is the card the opening sealed
             # against.
-            cur.execute("SELECT card_id FROM spine.notices "
-                        "WHERE tenant_id = %s AND notice_id = %s",
-                        (tenant_id, notice_id))
+            # Wait here for any appeal answer, before sampling the close.
+            # 0169 takes this same shared lock again on the claim INSERT.
+            cur.execute(
+                "SELECT card_id, pg_advisory_xact_lock_shared(hashtextextended("
+                "'appeal.card_fence:' || tenant_id::text || ':' || card_id::text, 0)) "
+                "FROM spine.notices WHERE tenant_id = %s AND notice_id = %s",
+                (tenant_id, task[0]))
             card = cur.fetchone()
             if card is None:
                 # DEFENSIVE AND UNREACHABLE TODAY — 0091's
@@ -2225,9 +2225,40 @@ def resolve_restore_reach_task(
                     "tenant cannot read, so the closing has no card to seal "
                     "against — refusing to close a task whose act cannot be "
                     "recorded")
+            # THE CAS. The three columns move TOGETHER — 0095's
+            # `restore_reach_resolved_together` refuses any other shape,
+            # so this statement is the only spelling the schema admits.
+            # The notice wait can include a handover. Check the stored time
+            # against the opening and the live holding only. A former holder
+            # may have been recorded before a clock correction.
+            cur.execute(
+                "UPDATE spine.restore_reach_tasks SET resolved_at = clock_timestamp(), "
+                "resolved_by = %s, resolved_reason = %s "
+                # Both staging inserts need the tenant foreign key. Wait
+                # for handoff's FOR UPDATE before computing resolved_at.
+                "WHERE tenant_id = ("
+                "  SELECT tenant_id FROM spine.tenants WHERE tenant_id = %s FOR KEY SHARE"
+                ") AND task_id = %s AND resolved_at IS NULL "
+                "RETURNING notice_id, member_ref, reason, high_need, "
+                "CASE WHEN resolved_at >= opened_at AND NOT EXISTS ("
+                "  SELECT 1 FROM spine.last_inch_holders h "
+                "  WHERE h.tenant_id = restore_reach_tasks.tenant_id "
+                "    AND h.task_id = restore_reach_tasks.task_id "
+                "    AND h.ended_at IS NULL "
+                "    AND (h.assigned_at > restore_reach_tasks.resolved_at "
+                "      OR h.acked_at > restore_reach_tasks.resolved_at)"
+                ") THEN resolved_at END AS resolved_at",
+                (resolver_ref.strip(), reason.strip(), tenant_id, task_id))
+            row = cur.fetchone()
+            notice_id, member_ref, opened_reason, high_need, resolved_at = row
+            if resolved_at is None:
+                raise ValueError(_CLOSE_TIME_CONFLICT)
+            # The transaction began before the lock waits. Stage the claim
+            # at the stored closing time, which the caller also receives.
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s,%s,'restore_reach.resolved',%s)",
+                "literal, payload, created_at) "
+                "VALUES (%s,%s,'restore_reach.resolved',%s,%s) RETURNING created_at",
                 (tenant_id, str(card[0]), json.dumps({
                     "task_id": str(task_id),
                     "notice_id": str(notice_id),
@@ -2242,11 +2273,19 @@ def resolve_restore_reach_task(
                     # a HUMAN, and the handle the session witnessed — not
                     # `system_job` and not a string a client supplied.
                     "_actor": {"type": "human", "ref": resolver_ref.strip()},
-                })))
+                }), resolved_at))
+            # RETURNING sees the final timestamp after 0169. A backwards
+            # clock step must roll back the whole act. Ties use 0096's
+            # staging sequence, with the claim inserted first.
+            claim_at = _close_utc(cur.fetchone()[0])
+            if claim_at < _close_utc(resolved_at):
+                raise ValueError(_CLOSE_TIME_CONFLICT)
             served = {"task_id": str(task_id), "notice_id": str(notice_id),
                       "member_ref": member_ref, "reason": opened_reason,
                       "high_need": high_need, "resolved_by": resolver_ref.strip(),
                       "resolved_at": resolved_at.isoformat()}
             if record_read is not None:
-                record_read(cur, served)
+                access_at = _close_utc(record_read(cur, served))
+                if access_at < claim_at:
+                    raise ValueError(_CLOSE_TIME_CONFLICT)
     return served

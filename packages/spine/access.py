@@ -101,6 +101,7 @@ _HANDLE = re.compile(r"[!-~]{1,64}")
 PERSON_DATA = "person_data"
 OWN_RATIFIED_SEAL = "own_ratified_seal"
 NO_PERSON_DATA = "no_person_data"
+_RESOLVE_ROUTE = "POST /api/console/escalations/{task_id}/resolve"
 
 #: **EVERY ROUTE THE APP SERVES, CLASSIFIED (D5).** person_data:
 #: (literal, scope, purpose). own_ratified_seal and no_person_data: the
@@ -126,7 +127,7 @@ _SEAL = MappingProxyType({
         "export the sealed proof for offline verification"),
     "GET /api/console/appeals": (
         MEMBER_VIEW, "console.appeals", "answer open appeals"),
-    "POST /api/console/escalations/{task_id}/resolve": (
+    _RESOLVE_ROUTE: (
         MEMBER_VIEW, "console.resolve_escalation",
         "resolve a restore-reach task"),
     "GET /api/console/queue": (
@@ -376,8 +377,8 @@ _VERIFIED_TENANT_CHECK: contextvars.ContextVar[tuple[object, str] | None] = (
 #: post-lock `clock_timestamp()` (preventing pre-lock `now()` backdating and
 #: `store/fold.py` causal inversion after advisory-lock waits) and supplies the
 #: PostgreSQL-computed `0168` `public_door_seal_key` (plain CHECK-constrained
-#: column preserving `0131` `BEFORE UPDATE` fold parity), while console `seal()`
-#: keeps `DEFAULT now()` for `0096` same-transaction ordering and `NULL` key.
+#: column preserving `0131` `BEFORE UPDATE` fold parity). Console seals keep a
+#: NULL key and use transaction start except for the response to a Close.
 _STAGE_PUBLIC_DOOR_SEAL: contextvars.ContextVar[tuple[object, str, str] | None] = (
     contextvars.ContextVar("_STAGE_PUBLIC_DOOR_SEAL", default=None)
 )
@@ -619,7 +620,7 @@ def _has_pii_in_materialized(node: object) -> bool:
 
 
 def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
-          payload: dict, actor: dict) -> None:
+          payload: dict, actor: dict) -> datetime | None:
     """Validate, then stage exactly one access row on `cur` (the house form,
     `appeal.py::_stage`)."""
     tenant_id = _canonical_tenant_id(tenant_id)
@@ -703,11 +704,21 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
             "payload, created_at, public_door_seal_key) "
             "VALUES (%s, %s, %s, %s, clock_timestamp(), %s)",
             (tenant_id, card_id, literal, body, public_seal[2]))
+    elif literal == MEMBER_VIEW and payload["route"] == _RESOLVE_ROUTE:
+        # Only this answer follows a Close timed after lock waits. Return
+        # the stored instant so the same transaction can check both rows.
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at) VALUES (%s, %s, %s, %s, clock_timestamp()) "
+            "RETURNING created_at",
+            (tenant_id, card_id, literal, body))
+        return cur.fetchone()[0]
     else:
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, %s, %s)",
             (tenant_id, card_id, literal, body))
+    return None
 
 
 def _normalize_subjects(
@@ -820,10 +831,11 @@ def _public_door_seal_allowed(
 
 def seal(cur, route: str, *, tenant_id: str, seat, served=None,
          subjects: dict | None = None, card_id: str | None = None,
-         extra: dict | None = None) -> None:
+         extra: dict | None = None) -> datetime | None:
     """Stage `route`'s one access row. `seat` is the `WitnessedOperator`
     from `require_operator`, or None where no person is proven (D7).
-    `subjects` adds ids the response does not itself carry."""
+    `subjects` adds ids the response does not itself carry.
+    Only the resolve POST returns the access row's database timestamp."""
     tenant_id = _canonical_tenant_id(tenant_id)
     verified = _VERIFIED_TENANT_CHECK.get()
     if verified is not None and verified[0] is cur and verified[1] == tenant_id:
@@ -861,13 +873,13 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
              else {"type": "system_job", "ref": scope})
     tok = _VERIFIED_TENANT_CHECK.set((cur, tenant_id))
     try:
-        stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,
-              actor=actor, payload={
-                  "scope": scope, "route": route, "purpose": purpose,
-                  "seat": handle, "subjects": found,
-                  "count": sum(len(ids) for ids in found.values()),
-                  "at": datetime.now(timezone.utc).isoformat(),
-                  **extra_clean})
+        return stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,
+                     actor=actor, payload={
+                         "scope": scope, "route": route, "purpose": purpose,
+                         "seat": handle, "subjects": found,
+                         "count": sum(len(ids) for ids in found.values()),
+                         "at": datetime.now(timezone.utc).isoformat(),
+                         **extra_clean})
     finally:
         _VERIFIED_TENANT_CHECK.reset(tok)
 

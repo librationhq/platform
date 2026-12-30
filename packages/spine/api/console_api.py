@@ -3151,8 +3151,8 @@ def console_resolve_escalation(
                    "the queue on somebody's word alone")
     def record_read(cur, served):
         # The answer carries the task's member reference.
-        access.seal(cur, "POST /api/console/escalations/{task_id}/resolve",
-                    tenant_id=tenant_id, seat=operator, served=served)
+        return access.seal(cur, "POST /api/console/escalations/{task_id}/resolve",
+                           tenant_id=tenant_id, seat=operator, served=served)
 
     with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
