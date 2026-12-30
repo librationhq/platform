@@ -38,7 +38,10 @@ joined 2026-08-28 under his "Both, staged" ruling on the lane's ⚑):
     ran out on a card nobody moved, a draft nobody signed, or an
     assignment nobody acknowledged. At 2 AM there is no other watcher,
     so every breach the floor made visible is page-worthy; narrowing
-    that set is his call, disclosed on the lane's sheet (⚑).
+    that set is his call, disclosed on the lane's sheet (⚑). A
+    `handoff_unpaged` task never joins it: it opens only where nobody can
+    be paged, and its emergency has a page of its own, sent at any hour
+    as soon as a contact exists (`triage/handoff.py`, pass 5).
   * every un-reconciled `spine.staging_quarantine` row — the fold's own
     docstring has owed this pager since F5 ("`paged_at` stays NULL — no
     pager is wired to this process"): a quarantined seal is the record
@@ -120,7 +123,8 @@ def _tx_status_label(status: object) -> str:
     return "invalid"
 
 from packages.spine.appeal import _SQL_STRIP_SEAT_RE
-from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
+from packages.spine.escalation import (
+    APPEAL_KIND, UNPAGED_KIND, appeal_unanswered_sql)
 from packages.spine.record_requests import (
     FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read,
     live_counted_page_counts, page_subject)
@@ -1040,8 +1044,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     "  AND p.subject_kind = 'escalation_task' "
                     "  AND p.subject_id = t.task_id "
                     "WHERE t.tenant_id = %s AND t.resolved_at IS NULL "
-                    "  AND p.page_id IS NULL",
-                    (tenant_id,))
+                    "  AND t.kind <> %s AND p.page_id IS NULL",
+                    (tenant_id, UNPAGED_KIND))
                 breaches = cur.fetchall()
         for task_id, card_id, kind in breaches:
             out["pages_sent"] += _page(
