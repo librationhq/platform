@@ -347,9 +347,8 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: would close the ceiling at its root but move the guard text the
 #: delivery-receipt matrix pins; the seal is the fact the bound already
 #: reads, so the task reads it too.)
-#: ponytail: two correlated EXISTS per ambiguous row, narrowed by the
-#: notice's card; an index on the seal's `delivery_id` lands if a campus's
-#: ambiguous rows ever make the sweep slow.
+#: Asked for each row by itself, narrowed by the notice's card. The sweep asks
+#: it once for the whole campus instead (`_SWEEP_OPENS`).
 _RESEND_SEALED = ("(EXISTS (SELECT 1 FROM spine.event_staging s "
                   "  JOIN spine.notices n ON n.tenant_id = s.tenant_id "
                   "  AND n.card_id = s.card_id "
@@ -1077,6 +1076,46 @@ def _suppression_opens_task(*, survives: bool, high_need: bool, live: bool,
     return survives and (high_need or not live) and not withdrawn_unsent
 
 
+#: THE SWEEP ASKS A NAMED NOTICE'S QUESTION OF THE WHOLE CAMPUS, between these
+#: two halves, and what it costs must not rest on a guess of the server. Two
+#: things in the question did:
+#:   * which rows were sent a second time. Asked row by row (`_RESEND_SEALED`),
+#:     it is the server's guess how often it reads the seals. So `resent` reads
+#:     them in a step of its own, and `_WAS_RESENT` looks each row up there:
+#:     the server cannot see how long the two lists are, and then it never
+#:     walks them. A seal without a card or a delivery belongs to no row and
+#:     stays out, for a NULL in the list turns "no" into NULL;
+#:   * the campus. One the statistics do not know yet is taken for a single
+#:     row, and the plan is made for that. Handed in from `asked`, its value is
+#:     not seen.
+#: The notice, always absent here, stays in the question all the same: it keeps
+#: the guess behind a kept plan low, and that plan reads far fewer pages (750
+#: instead of 9,135 on a campus of 2,000 people whom everything reached).
+#: Each read of the seals is a string of its own, so that the tenancy test
+#: judges each.
+_SWEEP_OPENS = (
+    "WITH asked (tenant_id) AS MATERIALIZED (SELECT %(t)s::uuid), "
+    "resent (cards, deliveries) AS MATERIALIZED ("
+    "  SELECT array_agg(z.card_id), array_agg(z.delivery) FROM ("
+    + "    SELECT s.card_id, s.payload->>'delivery_id' "
+    "    FROM asked JOIN spine.event_staging s "
+    "    ON s.tenant_id = asked.tenant_id "
+    "    WHERE s.literal = 'delivery.resent_on_ambiguity' "
+    + "    UNION ALL SELECT e.card_id, e.payload->>'delivery_id' "
+    "    FROM asked JOIN spine.events e ON e.tenant_id = asked.tenant_id "
+    "    WHERE e.literal = 'delivery.resent_on_ambiguity'"
+    + ") AS z (card_id, delivery) "
+    "  WHERE z.card_id IS NOT NULL AND z.delivery IS NOT NULL) "
+    "SELECT w.* FROM asked CROSS JOIN LATERAL (")
+_SWEEP_CLOSES = (
+    ") AS w (notice_id, recipient_ref, reached, any_closed, all_closed, "
+    "  any_dead, any_unknown, suppressions, unknown, live, no_phone, "
+    "  withdrawn_unsent) ORDER BY w.notice_id, w.recipient_ref")
+_WAS_RESENT = (
+    "((cn.card_id, d.delivery_id::text) IN (SELECT * FROM unnest("
+    "(SELECT cards FROM resent), (SELECT deliveries FROM resent))))")
+
+
 def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                      errors: list[dict] | None = None
                      ) -> list[dict]:
@@ -1137,7 +1176,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         timeouts = _policy(cur)
-        cur.execute(
+        campus = "asked.tenant_id" if notice_id is None else "%(t)s"
+        question = (
             "SELECT d.notice_id, d.recipient_ref, "
             # the bar, asked of the PERSON — on an expired dispatch, the
             # bar its end proved (#483, `_REACH_PROVEN`)
@@ -1171,10 +1211,15 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             "FROM spine.delivery_projections d "
             "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
             "  AND cn.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %(t)s "
+            f"WHERE d.tenant_id = {campus} "
             "  AND (%(n)s::uuid IS NULL OR d.notice_id = %(n)s::uuid) "
             "GROUP BY d.notice_id, d.recipient_ref "
-            "ORDER BY d.notice_id, d.recipient_ref",
+            "ORDER BY d.notice_id, d.recipient_ref")
+        if notice_id is None:
+            question = (_SWEEP_OPENS + question.replace(
+                _RESEND_SEALED, _WAS_RESENT) + _SWEEP_CLOSES)
+        cur.execute(
+            question,
             {"reached": list(_REACHED), "known": list(_TIMEOUT_ROW),
              "sms": timeouts["sms"], "email": timeouts["email"],
              "resends": RESENDS_ON_AMBIGUITY,

@@ -1,0 +1,7 @@
+# One plain B-tree index on spine.events, (tenant_id, card_id, literal), so the
+# reads that ask for one card's sealed events stop reading the whole chain.
+# Additive only: drops, replaces, widens and grants nothing; adds no ENABLE
+# ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = []
+always_triggers = 0
+enable_rls = 0
