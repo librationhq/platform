@@ -3105,6 +3105,11 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     concurrent second fetch sees the first's value and re-dates nothing,
     and no increment is lost — and `RETURNING` tells THIS caller whether
     it was the one that filled the moment.
+
+    **NO WAIT FOR A ROW HERE IS LONG.** Each wait for a locked row in this
+    transaction ends after 250 ms: the page is served, and this one look
+    is not counted. (A lock on the whole table, as a migration takes, comes
+    before the limit is set and is waited for as ever.)
     """
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     delivery_id = _require_canonical_uuid(delivery_id, field="delivery_id")
@@ -3132,6 +3137,9 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
             "  AND n.notice_id = d.notice_id AND n.card_id = %s "
             "WHERE d.tenant_id = %s AND d.delivery_id = %s "
             "  AND d.page_token IS NOT NULL "
+            # This transaction's limit, in the statement that needs it first:
+            # a row is locked only after its WHERE has been read.
+            "  AND set_config('lock_timeout', '250ms', true) IS NOT NULL "
             "FOR UPDATE OF d",
             (card_id, tenant_id, delivery_id))
         if cur.fetchone() is None:
