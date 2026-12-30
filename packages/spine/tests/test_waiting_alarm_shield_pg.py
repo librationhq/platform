@@ -45,6 +45,7 @@ class _Shield(held._Held):
     _A = alarm.WaitingAlarm       # its helpers, not its tests
     _drafted, _approve, _approved, _worker = _A._drafted, _A._approve, _A._approved, _A._worker
     _set, _unguarded, _history = _A._set, _A._unguarded, _A._history
+    _waits_again = _A._waits_again
 
     @classmethod
     def setUpClass(cls):
@@ -60,14 +61,14 @@ class _Shield(held._Held):
         cls.client = c4e.TestClient(c4e.app)
         cls.addClassCleanup(cls.client.close)
 
-    def _waiting(self, backup=BACKUP):
+    def _waiting(self, backup=BACKUP, **how):
         """(campus, notice, its card): approved six minutes ago, and nobody sends it."""
         t = self._new_campus(backup)
         self.owner.execute("INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
                            "VALUES (%s, %s, %s, '{\"source\":\"synthetic fixture\",\"ingestion_run\":\"wa\"}')",
                            (t, alarm.RELEASE, self.ontology))
         seed_approver(self.owner, t, alarm.SEAT)
-        return (t, *self._approved(t=t))
+        return (t, *self._approved(t=t, **how))
 
     def _shield(self, conn, t, card, refs):
         """An elevated report on the card, and whom it implicates."""
@@ -224,6 +225,23 @@ class TheShield(_Shield):
         self.assertEqual(self._pass(t, wire), [])
         self.assertEqual(self._tries(t, page), [("primary", 1, "unknown", PRIMARY)])
 
+    def test_5b_no_line_is_opened_for_a_second_text_to_whom_the_report_names_by_now(self):
+        """The first text got no answer, and then the report names the person who got it. RED if the list of second
+        tries asks only the card in the page's row, which has none: the statement that writes the row refuses the try,
+        and every pass opens the line again, for ever."""
+        for named in (PRIMARY, BACKUP):
+            with self.subTest(named=named):
+                t, _notice, card, page = self._written_under_a_lock(BACKUP if named == BACKUP else None)
+                if named == BACKUP:
+                    self.assertEqual(self._pass(t, Wire()), [page])      # the person on call has had theirs
+                    self._time_is_up(t, page)
+                self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+                had, wire = self._tries(t, page), Wire()
+                self.assertEqual(had[-1][1:], (1, "unknown", named))
+                self._shield(self.owner, t, card, [named])
+                self.assertEqual([self._pass(t, wire) for _ in range(3)], [[]] * 3)
+                self.assertEqual((wire.opened, self._tries(t, page)), ([], had))
+
     def test_6_a_backup_who_is_implicated_is_neither_bound_nor_texted(self):
         """RED before the cure, both when the page's time runs out after the shield and when it did before it."""
         for bound_first in (False, True):
@@ -352,6 +370,29 @@ class TheLock(_Shield):
         self.assertTrue(all(self._sees(t, DESK, page) for page in pages))
         self.assertCountEqual(self._pass(t, Wire()), pages)
         self.assertEqual({self._act(t, PRIMARY, page) for page in pages}, {200})
+
+    def test_5_a_notice_under_way_that_left_one_person_out(self):
+        """It reached one of two and nobody tries the other: the person on call is told as soon as the card is free,
+        in time or late. RED if a notice no longer counts as waiting once its sending has begun: then no telephone
+        ever rings for whoever was left out."""
+        for state, late in itertools.product(("dispatching", "notice_active"), (False, True)):
+            with self.subTest(state=state, late=late):
+                t, notice, card = self._waiting(None, people=2, minutes=0)
+                sent = _Lines()
+                self._worker_beat(t, sent)
+                self.assertEqual((sent.notices, sent.asked), (2, []), "the fixture: both had their text, no alarm yet")
+                self._waits_again(notice, "sms", 6, people=1)
+                with self._unguarded("notices"):
+                    self.owner.execute("UPDATE spine.notices SET state = %s WHERE notice_id = %s", (state, notice))
+                wire = Wire()
+                with self._somebody_holds(t, card):
+                    page, _contact = self._page(t)
+                    if late:
+                        self._time_is_up(t, page)
+                    self.assertEqual([self._report(t, wire) for _ in range(2)][-1]["failed"], {"CardHeld": 1})
+                    self.assertEqual(wire.opened, [])
+                self.assertEqual([self._pass(t, wire) for _ in range(3)], [[page], [], []])
+                self.assertEqual(wire.numbers(), [EP_PRIMARY])
 
 
 class _Lines(Wire):
@@ -601,6 +642,17 @@ class TheEnd(_Shield):
                 had, wire = self._tries(t, page), Wire(during=lambda: self._withdrawn(t, page))
                 self.assertEqual([self._pass(t, wire) for _ in range(3)], [[]] * 3)
                 self.assertEqual((len(wire.opened), self._tries(t, page)), (1, had))
+
+    def test_5_the_page_of_an_earlier_approval(self):
+        """The notice was sent back and approved again a moment ago, and nobody has looked again: the old clock still
+        runs. RED if any approval of the notice will do: a text about a stop that is over."""
+        t, notice, _card, page = self._written_under_a_lock()
+        with self._unguarded("notices"):   # `reassess_notice`'s own move
+            self.owner.execute("UPDATE spine.notices SET state = 'pending_approval', approval_id = NULL "
+                               "WHERE notice_id = %s", (notice,))
+        self._approve(notice, t=t, minutes=0)
+        wire = Wire()
+        self.assertEqual((self._pass(t, wire), wire.opened, self._open(page)), ([], [], True))
 
 
 class TheCost(_Shield):
