@@ -28,6 +28,19 @@ from types import MappingProxyType, ModuleType
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 # Stable, database-local, two-int advisory key; every release uses this key.
 LOCK = '1279873618, 1296648018'
+# How long a release may hold a campus up without working. Whoever comes after a session that waits for a table waits
+# behind it, so the server ends the wait, also when nobody is left at the other end. 3 s: longer than PostgreSQL's
+# deadlock_timeout (1 s), after which an automatic vacuum in the way gives way. The second limit ends a release that
+# falls silent inside a migration and keeps its tables; psql sends the next statement within milliseconds. Neither ends
+# a statement that works, however long. A value named in the address stands. The sentence (DRAFT wording) is said
+# before the first wait, because psql runs nothing more of its script after an error.
+BRIEFLY = """DO $release$ BEGIN
+ PERFORM set_config(name, value, false)
+ FROM (VALUES ('lock_timeout', '3s'), ('idle_in_transaction_session_timeout', '10s')) AS brief(name, value)
+ JOIN pg_catalog.pg_settings USING (name) WHERE source <> 'client';
+END $release$;
+\\echo 'migrate: if this release stops with "lock timeout", another database session stood in its way. The migration that waited changed nothing, those reported as applied are complete and stay, and nobody waits behind this release any more. The same command may be run again.'
+"""
 # Outside reviewed routine bodies, these controls belong to the runner.
 PARSING_CONTROLS = frozenset({
     b'STANDARD_CONFORMING_STRINGS', b'CLIENT_ENCODING',
@@ -612,7 +625,7 @@ DO $release$ BEGIN
  END IF;
 END $release$;
 -- RELEASE_LOCKED
-CREATE TEMP TABLE release_manifest (ordinal int PRIMARY KEY, version text UNIQUE NOT NULL, sha text NOT NULL);
+{BRIEFLY}CREATE TEMP TABLE release_manifest (ordinal int PRIMARY KEY, version text UNIQUE NOT NULL, sha text NOT NULL);
 INSERT INTO pg_temp.release_manifest VALUES {rows};
 CREATE TEMP TABLE release_state (applied int NOT NULL);
 DO $release$ DECLARE n int; BEGIN
