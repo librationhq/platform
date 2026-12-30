@@ -266,6 +266,18 @@ class _Campus(unittest.TestCase):
         r = self._as(DEAN, "PUT", "/api/console/oncall/roster", body)
         self.assertEqual(r.status_code, 200, r.text)
 
+    def _on_call_shielded_later(self, primary, backup=None):
+        """`_on_call` with shield seats. The door refuses one (DD-017), so
+        SHIELDS get their roles back only after the save."""
+        self._q("UPDATE spine.operator_roles SET role = 'on_call' WHERE "
+                "tenant_id = %s AND handle = ANY(%s)", T1, list(SHIELDS))
+        try:
+            self._on_call(primary, backup)
+        finally:
+            self._q("UPDATE spine.operator_roles SET role = "
+                    "replace(handle, '-', '_') WHERE tenant_id = %s "
+                    "AND handle = ANY(%s)", T1, list(SHIELDS))
+
     def _not_campus(self, handle, card_id):
         r = self._as(handle, "POST", f"/api/console/cards/{card_id}/not-campus",
                      {"reason": "Fictional: the lights are the city's."})
@@ -412,7 +424,7 @@ class Routing(_Campus):
                          [], "a route was sealed to nobody")
         self.assertEqual(contest["words"], UNHELD)
         # a shield seat is a sign-in seat (0137), never her contest's holder
-        self._on_call("shield-officer", "shield-backup")
+        self._on_call_shielded_later(*SHIELDS)
         mine = self._report("b1-shield")
         contest = self._contest(mine)
         self.assertEqual(self._row(contest["appeal_id"])[:2],

@@ -581,7 +581,8 @@ main.console:focus-visible {
    `.escact` and `.freezebox` share the rule rather than restating it: the
    resolve act (R4a) is the SAME ceremony on a queue row and the freeze switch
    (R2) is the same ceremony on the rail, and a refusal that looked different
-   in any of the three would be a second contract to keep in sync. */
+   in any of the three would be a second contract to keep in sync. A sentence's
+   own line breaks are kept, and a long name wraps instead of running out. */
 .console .theact .refused,
 .console .escact .refused,
 .console .freezebox .refused,
@@ -590,6 +591,8 @@ main.console:focus-visible {
   color: var(--warn-text);
   font-size: var(--fs-caption);
   margin: 12px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 /* no session, no act (DON'T 11 / §5.9's "asking is free; acting signs your
    name") — a calm sentence, not a disabled button teasing an act. */

@@ -22,6 +22,17 @@ sent again. The check sits after the campus is read, so a campus that is
 not fictional is answered exactly as before (409, or 422 for a shape
 outside the register). Staff endpoints have no ruled retention class, so no real one
 may be written here.
+A SEAT A PAGE CAN REACH (DD-017; issues #1096, #1206, #1473): each seat must
+pass the one rule paging texts by (`paging._operational_seat_eligible_sql`,
+never a copy): an active operator of this campus, exactly that handle, no
+shield seat. Any other is refused (422 `ROSTER_SEAT_NOT_PAGEABLE`, nothing
+written): once saved, nobody at it would ever be texted. One sentence serves
+every cause. It never says why, nor that a shield seat is one of the causes
+(the founder's answer of 2 December 2026, issue #1277). One number for both
+seats is refused too (422 `ROSTER_SAME_NUMBER`, #1078). The seats are looked
+at last, just before COMMIT, and nobody is kept waiting for it: a seat
+switched off, or given a shield role, in that instant or AFTER the save is
+not caught here.
 A seat ref is refused too (422, nothing written) when it is a way to
 reach a person, by `pii.addresses_a_person` (an address, a telephone
 shape or a dialling URI), or when it holds five or more digits: every
@@ -76,6 +87,7 @@ from packages.spine.paging import (
     APPEAL_KIND,
     _cards_implicate_seat_sql,
     _emergency_card_uuid_sql,
+    _operational_seat_eligible_sql,
     _page_implicates_seat_cur,
     _require_read_committed,
 )
@@ -106,6 +118,18 @@ DIALABLE_HOWTO = ("write it as +1, then an admitted area code such as "
                   "spaces or other marks")
 ROSTER_ENDPOINT_NOT_DIALABLE = ("A pager number must be in the dialable "
                                 "fictional form: " + DIALABLE_HOWTO + ".")
+# DRAFT (A6): operator words, unseated. Both lead with the outcome, then name
+# each seat meant on a line of its own (`_seat_lines`), then give the rule
+# (the founder's answer of 26 December 2026, issue #563).
+ROSTER_SEAT_NOT_PAGEABLE = ("Nothing was saved.\n{seats}\n"
+                            "A seat listed here cannot be on call on this "
+                            "campus. Each seat needs an active operator's "
+                            "sign-in name, typed exactly, capital letters "
+                            "included.")
+# DRAFT (A6): operator words, unseated.
+ROSTER_SAME_NUMBER = ("Nothing was saved.\n{seats}\n"
+                      "The two seats need different pager numbers, so that a "
+                      "page the primary does not answer rings another phone.")
 
 _REF = re.compile(r"^[!-~]{1,64}\Z")
 
@@ -285,6 +309,30 @@ def _require_non_shield_roster_operator(
     return clean_operator
 
 
+def _seat_lines(seats) -> str:
+    """Each seat by its place and the handle exactly as sent, a line each."""
+    return "\n".join(f"{slot.capitalize()}: {ref}" for slot, ref, _ in seats)
+
+
+def _require_pageable_seats(cur, tenant_id: str, seats) -> None:
+    """Refuse (422) every seat no page would be texted to, by paging's own
+    rule, all of them in one statement. It only reads, never locks: nobody who
+    switches a seat off, gives a role, takes over an emergency or sends a page
+    waits for a save."""
+    cur.execute(
+        "SELECT " + ", ".join(
+            "(" + _operational_seat_eligible_sql(f"%({slot})s::text") + ")"
+            for slot, _, _ in seats),
+        {"t": tenant_id, **{slot: ref for slot, ref, _ in seats}})
+    refused = [seat for seat, reached in zip(seats, cur.fetchone())
+               if reached is not True]
+    if refused:
+        raise HTTPException(422, detail={
+            "code": "ROSTER_SEAT_NOT_PAGEABLE",
+            "message": ROSTER_SEAT_NOT_PAGEABLE.format(
+                seats=_seat_lines(refused))})
+
+
 @router.put("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])
 def put_roster(body: RosterIn,
                operator: WitnessedOperator = Depends(require_operator)):
@@ -308,15 +356,20 @@ def put_roster(body: RosterIn,
             raise HTTPException(422, detail={
                 "code": "ROSTER_ENDPOINT_NOT_DIALABLE",
                 "message": ROSTER_ENDPOINT_NOT_DIALABLE})
+        seats = [("primary", body.primary_ref, body.primary_endpoint)]
+        if body.backup_ref is not None:
+            seats.append(("backup", body.backup_ref, body.backup_endpoint))
+        if body.backup_endpoint == body.primary_endpoint:
+            raise HTTPException(422, detail={
+                "code": "ROSTER_SAME_NUMBER",
+                "message": ROSTER_SAME_NUMBER.format(
+                    seats=_seat_lines(seats))})
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended("
                     "'spine.oncall_roster|' || %s, 0))", (tenant_id,))
         cur.execute("SELECT coalesce(max(r.revision), 0) + 1 "
                     "FROM spine.oncall_roster r WHERE r.tenant_id = %s",
                     (tenant_id,))
         revision = cur.fetchone()[0]
-        seats = [("primary", body.primary_ref, body.primary_endpoint)]
-        if body.backup_ref is not None:
-            seats.append(("backup", body.backup_ref, body.backup_endpoint))
         for slot, seat_ref, endpoint in seats:
             cur.execute(
                 "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, "
@@ -329,7 +382,14 @@ def put_roster(body: RosterIn,
             "SET contact_ref = EXCLUDED.contact_ref "
             "WHERE oncall_contacts.tenant_id = %s",
             (tenant_id, body.primary_ref, tenant_id))
-        return _current(cur, tenant_id)
+        saved = _current(cur, tenant_id)
+        # Last, so that a change that landed while this save waited its turn
+        # or wrote is seen; a refusal rolls every row above back. What lands
+        # between here and COMMIT leaves the roster that the same change
+        # leaves one moment after the save, and paging skips such a seat.
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
+        _require_pageable_seats(cur, tenant_id, seats)
+        return saved
 
 
 @router.get("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])

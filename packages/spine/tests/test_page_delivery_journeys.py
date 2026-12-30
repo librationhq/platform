@@ -68,12 +68,9 @@ class _Journey(unittest.TestCase):
         r = cls.client.post("/api/console/session/login",
                             json={"handle": loop.SEAT, "password": loop.PW})
         assert r.status_code == 200, r.text
-        r = cls.client.put("/api/console/oncall/roster",
-                           json={"primary_ref": ONCALL,
-                                 "primary_endpoint": EP_ONCALL})
-        assert r.status_code == 200, r.text
         # The roster's seats can sign in and answer the pages sent to
-        # them (#547: a page answers only to a seat it addressed).
+        # them (#547: a page answers only to a seat it addressed), and the
+        # door saves no other seat (DD-017).
         with cls.conn.cursor() as cur:
             for handle in (ONCALL, BACKUP):
                 cur.execute(
@@ -81,6 +78,10 @@ class _Journey(unittest.TestCase):
                     "display_name, password_hash) VALUES (%s, %s, %s, "
                     "crypt(%s, gen_salt('bf')))",
                     (T1, handle, f"Seat {handle}", loop.PW))
+        r = cls.client.put("/api/console/oncall/roster",
+                           json={"primary_ref": ONCALL,
+                                 "primary_endpoint": EP_ONCALL})
+        assert r.status_code == 200, r.text
 
     @classmethod
     def tearDownClass(cls):

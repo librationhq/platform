@@ -1295,6 +1295,8 @@ class Test3310OperatorTenantAndSubclassGate(unittest.TestCase):
                 return (True,)
             if "coalesce(max" in sql:
                 return (1,)
+            if "o.handle = %(primary)s" in sql:  # the seat can be paged
+                return (True,)
             return None
 
         conn = _TxTrackingConn(

@@ -365,7 +365,8 @@ class Split3360BLivePgWitness(unittest.TestCase):
             t1,
             "s3360b-3310-c1",
             synthetic=True,
-            role_map=(("shield-c1", "shield_officer"), ("ops-c1", "approver")),
+            role_map=(("shield-c1", "shield_officer"), ("ops-c1", "approver"),
+                      ("duty-desk", "on_call")),
         )
         ops2 = self._seed_campus(
             t2,

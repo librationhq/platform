@@ -698,6 +698,63 @@ describe('OnCallRoster — PUT /api/console/oncall/roster (validation, HoldToSig
     fireEvent.click(screen.getByRole('button', { name: /confirm: save on-call roster/i }))
     await screen.findByText(/could not reach the server/i)
   })
+
+  it('leads a refused roster with "Nothing was saved.", names each seat on its own line, once, and keeps what was typed', async () => {
+    // The server's two messages, whole (`ROSTER_SEAT_NOT_PAGEABLE`, `ROSTER_SAME_NUMBER` in api/oncall_roster.py),
+    // with the longest names a seat may have.
+    const primary = 'P'.repeat(64)
+    const backup = 'b'.repeat(64)
+    const seats = `Nothing was saved.\nPrimary: ${primary}\nBackup: ${backup}\n`
+    const refusals = [
+      {
+        code: 'ROSTER_SEAT_NOT_PAGEABLE',
+        message: seats + "A seat listed here cannot be on call on this campus. Each seat needs an active operator's sign-in "
+          + 'name, typed exactly, capital letters included.',
+      },
+      {
+        code: 'ROSTER_SAME_NUMBER',
+        message: seats + 'The two seats need different pager numbers, so that a page the primary does not answer rings '
+          + 'another phone.',
+      },
+    ]
+    const answers = refusals.map((detail) => json({ detail }, 422))
+    mockStandardReads({
+      roster: CONFIGURED_ROSTER,
+      manual: EMPTY_MANUAL,
+      onWrite: () => Promise.resolve(answers.shift()!),
+    })
+
+    renderPanel()
+    await openRosterForm()
+    // Both hints give the rule, and neither offers a roster without a backup.
+    for (const [field, hint] of [
+      [/primary seat ref/i, /^The primary seat needs an active operator who can be on call on this campus\./],
+      [/backup seat ref/i, /^The backup seat needs a different active operator .* with a different pager number\./],
+    ] as const) {
+      const described = document.getElementById(screen.getByLabelText(field).getAttribute('aria-describedby')!)!
+      expect(described.textContent).toMatch(hint)
+      expect(described.textContent).not.toMatch(/empty|shield/i)
+    }
+    fillValidRoster({
+      primaryRef: primary,
+      primaryEndpoint: '+12015550142',
+      backupRef: backup,
+      backupEndpoint: '+12015550142',
+    })
+    for (const { message } of refusals) {
+      fireEvent.keyDown(screen.getByRole('button', { name: /hold to save on-call roster/i }), { key: 'Enter' })
+      fireEvent.click(screen.getByRole('button', { name: /confirm: save on-call roster/i }))
+      // One announcement: a single status holds the whole message, line breaks included.
+      await waitFor(() => {
+        expect(screen.getAllByRole('status').filter((el) => el.textContent!.includes('Nothing was saved.'))
+          .map((el) => el.textContent)).toEqual([message])
+      })
+      expect(screen.queryByText(/on-call roster saved/i)).toBeNull()
+      expect(screen.getByText(/revision 3/i)).toBeTruthy()
+      expect((screen.getByLabelText(/primary seat ref/i) as HTMLInputElement).value).toBe(primary)
+      expect((screen.getByLabelText(/backup sms endpoint/i) as HTMLInputElement).value).toBe('+12015550142')
+    }
+  })
 })
 
 describe('OnCallRoster — GET /api/console/pages/manual-required & POST manual-fallback', () => {

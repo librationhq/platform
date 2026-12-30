@@ -559,7 +559,7 @@ function RosterUpdateForm({
         onChange={(ev) => { setRefused(null); setPrimaryRef(ev.target.value) }}
       />
       <p className="escmeta" id={primaryRefHintId}>
-        {primaryRefErr || '1 to 64 visible ASCII characters, no spaces, email addresses, or more than four digits.'}
+        {primaryRefErr || 'The primary seat needs an active operator who can be on call on this campus. Type the sign-in name exactly, capital letters included.'}
       </p>
 
       <label className="reasonlabel" htmlFor={primaryEpId}>
@@ -596,7 +596,7 @@ function RosterUpdateForm({
         onChange={(ev) => { setRefused(null); setBackupRef(ev.target.value) }}
       />
       <p className="escmeta" id={backupRefHintId}>
-        {backupRefErr || 'Leave both backup fields empty, or provide both a distinct backup seat ref and SMS endpoint.'}
+        {backupRefErr || 'The backup seat needs a different active operator who can be on call on this campus, with a different pager number. Type the sign-in name exactly, capital letters included.'}
       </p>
 
       <label className="reasonlabel" htmlFor={backupEpId}>

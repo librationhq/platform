@@ -1509,11 +1509,17 @@ class WaveC4EPagingW63LivePGTest(unittest.TestCase):
             with self.subTest(mode=mode):
                 t, _ops = self._campus(
                     (SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK, SEAT_SHIELD, SEAT_INACTIVE),
-                    shield_seats=(SEAT_SHIELD,),
-                    inactive_seats=(SEAT_INACTIVE,),
                 )
                 primary_handle = SEAT_SHIELD if mode == "shield_primary" else SEAT_INACTIVE
                 self._set_roster(t, SEAT_DESK, primary_handle, SEAT_BACKUP)
+                # The door refuses both (DD-017): they become so after the save.
+                self.owner.execute(
+                    "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                    "zone, granted_by) VALUES (%s, %s, 'shield_officer', NULL, "
+                    "'fixture-c4e')", (t, SEAT_SHIELD))
+                self.owner.execute(
+                    "UPDATE spine.operators SET active = false "
+                    "WHERE tenant_id = %s AND handle = %s", (t, SEAT_INACTIVE))
                 machine = self._app_conn(t)
 
                 # Elevated card implicating only SEAT_OTHER (neither primary nor backup)
