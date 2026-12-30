@@ -1248,10 +1248,6 @@ def _gated(claims: dict) -> bool:
                 and u1.campus_relevant)
 
 
-class PassRunning(Exception):
-    """The cause of `_card_lease`'s refusal when another pass holds the lease."""
-
-
 @contextlib.contextmanager
 def _card_lease(conn, tenant_id: str, card_id: str):
     """§5.3's create LEASE, applied to the understand pass: **one writer
@@ -1365,7 +1361,7 @@ def _card_lease(conn, tenant_id: str, card_id: str):
                 f"an understand pass is already running on card {card_id!r} "
                 "— §5.3's create LEASE is one writer per card, ever; a "
                 "second concurrent pass would seal a second outcome into a "
-                "store that cannot repair it") from PassRunning()
+                "store that cannot repair it")
     try:
         yield
     finally:
@@ -1635,11 +1631,17 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str,
     return {"intake_distress": distress}
 
 
-#: Card `c` is HALF READ (#3981): its reading put it in front of staff, at the
-#: card deadline or by a refusal, and left no conclusion, and no person has
-#: closed it. Scalar subqueries and not EXISTS, on purpose: each stays a look
-#: into `event_staging_card_literal` for this one card, and never becomes a
-#: walk over every conclusion of the campus.
+#: What `conclude_half_read` writes in the place of an exception's type: there
+#: was none to catch. By this word it knows its own conclusions.
+NOT_CONCLUDED = "ReadingNotConcluded"
+#: Card `c` is HALF READ (#3981): a reading put it in front of staff, at the
+#: card deadline or by a refusal; no reading left a conclusion of its own, and
+#: no person has closed it. `conclude_half_read`'s own conclusion counts until
+#: a later reading seals anything after it. By `staging_seq`, never by a clock:
+#: whatever the conclusion saw has a lower one, so nothing is concluded twice.
+#: Scalar subqueries and not EXISTS, on purpose: each stays a look into
+#: `event_staging_card_literal` for this one card, and never becomes a walk
+#: over every conclusion of the campus.
 HALF_READ = (
     "c.base <> ALL (ARRAY["
     + ", ".join(f"'{b.value}'" for b in sorted(
@@ -1648,12 +1650,22 @@ HALF_READ = (
     + "]) AND (SELECT 1 FROM spine.event_staging f "
     "WHERE f.tenant_id = c.tenant_id AND f.card_id = c.card_id "
     "AND f.literal IN ('understand.pipeline_completed', "
-    "'understand.pipeline_degraded') LIMIT 1) IS NULL "
+    "'understand.pipeline_degraded') AND f.payload->>'build_failed' "
+    f"IS DISTINCT FROM '{NOT_CONCLUDED}' LIMIT 1) IS NULL "
     "AND (SELECT 1 FROM spine.event_staging l "
     "WHERE l.tenant_id = c.tenant_id AND l.card_id = c.card_id "
     "AND l.literal IN ('understand.card_landed', 'understand.abstained') "
     "AND (l.literal = 'understand.card_landed' "
-    "OR l.payload->>'cause' = 'refusal') LIMIT 1) IS NOT NULL")
+    "OR l.payload->>'cause' = 'refusal') LIMIT 1) IS NOT NULL "
+    "AND (SELECT 1 FROM spine.event_staging n "
+    "WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id "
+    "AND n.literal IN ('understand.card_landed', "
+    "'understand.step_completed', 'understand.abstained') "
+    "AND n.staging_seq > COALESCE((SELECT max(o.staging_seq) "
+    "FROM spine.event_staging o WHERE o.tenant_id = c.tenant_id "
+    "AND o.card_id = c.card_id "
+    "AND o.literal = 'understand.pipeline_degraded'), 0) "
+    "LIMIT 1) IS NOT NULL")
 
 
 def conclude_half_read(conn, *, tenant_id: str, card_id: str) -> bool:
@@ -1665,56 +1677,70 @@ def conclude_half_read(conn, *, tenant_id: str, card_id: str) -> bool:
     named. No model is asked, and the card stays where the landing or a person
     put it.
 
-    **THE LEASE SAYS WHETHER THE READING IS OVER, NEVER A CLOCK.** A pass holds
+    **THE LEASE SAYS WHETHER A READING IS OVER, NEVER A CLOCK.** A pass holds
     it from before its first step until after its conclusion, however slow the
-    model is, and the server frees it when that pass's connection ends. So the
-    lease is taken first, and only under it is the card asked: what another
-    worker concluded, or a person closed, since the caller looked is seen.
+    model is, and the server frees it when that pass's connection ends. Here it
+    is only looked at, never kept, so a reading that begins now is not refused.
 
-    **AND IT WAITS FOR NOBODY.** A card whose reading still runs, or whose row
-    somebody is writing at this moment, is left for a later look."""
-    try:
-        with (_card_lease(conn, tenant_id, card_id), conn.transaction(),
-              conn.cursor() as cur):
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
-                "AND c.card_id = %s AND " + HALF_READ
-                + " FOR UPDATE OF c SKIP LOCKED", (tenant_id, card_id))
-            if cur.fetchone() is None:
-                return False
-            # What the steps that did answer left on record, for one fact: a
-            # question drafted for a person who may be in danger is the
-            # responder's, and never goes back. A run only ever adds to either
-            # half, so what an earlier pass left stands. An `output` may have
-            # any form (the database picks the fields), and a U6 answer whose
-            # words were erased or never kept counts as a question.
-            cur.execute(
-                "SELECT a.step, a.output->>'emergency_like' = 'true', "
-                "a.output->>'urgency', COALESCE((SELECT "
-                "COALESCE(p.prose->>'drafted_question', '') <> '' FROM "
-                "spine.ai_prose p WHERE p.tenant_id = a.tenant_id "
-                "AND p.run_id = a.run_id AND p.prose ? 'drafted_question'), "
-                "a.output->'_prose_withheld' ? 'drafted_question') "
-                "FROM spine.ai_runs a WHERE a.tenant_id = %s "
-                "AND a.card_id = %s", (tenant_id, card_id))
-            asks = danger = False
-            for step, emergency, urgency, drafted in cur.fetchall():
-                asks = asks or bool(drafted)
-                danger = danger or _may_be_in_danger({step: SimpleNamespace(
-                    emergency_like=emergency, urgency=urgency)})
-            _seal_pipeline(
-                conn, tenant_id, card_id, "understand.pipeline_degraded",
-                [], [], gated=False, route="triage_review", landed=True,
-                clarify_responder_only=asks and danger,
-                has_drafted_question=asks,
-                # In the place of an exception's type: there was none to catch.
-                build_failed="ReadingNotConcluded")
-            return True
-    except ValueError as refused:
-        if isinstance(refused.__cause__, PassRunning):
+    **THE CARD'S ROW IS TAKEN FIRST, AND THAT MAKES THE LOOK HOLD.** No pass
+    seals a step or a conclusion without this row. So what a pass concluded
+    before is seen by the question below, a pass that runs still has its lease,
+    and one that begins now waits these few statements and seals behind them.
+
+    **AND THIS WAITS FOR NO READING AND FOR NO PERSON.** A card whose reading
+    still runs, or whose row somebody is writing at this moment, is left for a
+    later look."""
+    tenant_id, card_id = map(_canonical_tenant_id, (tenant_id, card_id))
+    if not (conn.autocommit and conn.info.transaction_status
+            == pq.TransactionStatus.IDLE):
+        raise ValueError(
+            "a half-read card is concluded on an AUTOCOMMIT, IDLE connection: "
+            "its row is let go when this transaction ends, not the caller's")
+    key = f"understand:{tenant_id}:{card_id}"         # as `_card_lease` has it
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                    "AND card_id = %s FOR UPDATE SKIP LOCKED",
+                    (tenant_id, card_id))
+        if cur.fetchone() is None:
             return False
-        raise
+        cur.execute("SELECT CASE WHEN pg_try_advisory_lock(hashtextextended("
+                    "%s, 0)) THEN pg_advisory_unlock(hashtextextended(%s, 0)) "
+                    "END", (key, key))
+        if not cur.fetchone()[0]:
+            return False
+        cur.execute("SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
+                    "AND c.card_id = %s AND " + HALF_READ,
+                    (tenant_id, card_id))
+        if cur.fetchone() is None:
+            return False
+        # What the steps that did answer left on record, for one fact: a
+        # question drafted for a person who may be in danger is the
+        # responder's, and never goes back. A run only ever adds to either
+        # half, so what an earlier pass left stands. An `output` may have
+        # any form (the database picks the fields), and a U6 answer whose
+        # words were erased or never kept counts as a question.
+        cur.execute(
+            "SELECT a.step, a.output->>'emergency_like' = 'true', "
+            "a.output->>'urgency', COALESCE((SELECT "
+            "COALESCE(p.prose->>'drafted_question', '') <> '' FROM "
+            "spine.ai_prose p WHERE p.tenant_id = a.tenant_id "
+            "AND p.run_id = a.run_id AND p.prose ? 'drafted_question'), "
+            "a.output->'_prose_withheld' ? 'drafted_question') "
+            "FROM spine.ai_runs a WHERE a.tenant_id = %s "
+            "AND a.card_id = %s", (tenant_id, card_id))
+        asks = danger = False
+        for step, emergency, urgency, drafted in cur.fetchall():
+            asks = asks or bool(drafted)
+            danger = danger or _may_be_in_danger({step: SimpleNamespace(
+                emergency_like=emergency, urgency=urgency)})
+        _seal_pipeline(
+            conn, tenant_id, card_id, "understand.pipeline_degraded",
+            [], [], gated=False, route="triage_review", landed=True,
+            clarify_responder_only=asks and danger,
+            has_drafted_question=asks,
+            build_failed=NOT_CONCLUDED)
+        return True
 
 
 def _land_the_card(conn, tenant_id, card_id, deadline_s: float) -> None:

@@ -936,8 +936,9 @@ def _remember(tenant_id: str, cards: list[str]) -> None:
 def _half_read_cards(conn, *, tenant_id: str) -> list[str]:
     """The half-read cards this beat can see (`pipeline.HALF_READ`).
 
-    TWO LOOKS, AND NEITHER GROWS WITH THE CAMPUS'S RECORD OR WITH ITS QUEUE
-    (while the server has no statistics of `spine.cards`, both may walk it):
+    TWO LOOKS, AND NEITHER GROWS WITH THE CAMPUS'S RECORD (while the server has
+    no statistics of `spine.cards`, both may walk it). The first reads every
+    event that waits for the fold, so it grows while the chain stands still:
 
     1. **The newest landings that no fold has taken yet**, and `_SEEN`. A
        worker that ends in a reading ends before the fold of its own beat, so
@@ -945,7 +946,8 @@ def _half_read_cards(conn, *, tenant_id: str) -> list[str]:
        worker still reads it, a person is at its row, an error) is tried again
        on the next beat, though its landing is folded by then.
     2. **The next `CARDS_LOOKED_AT` cards by id**, round and round, for a
-       landing that was folded before this process saw it.
+       landing that was folded before this process saw it, and for a later
+       reading that ended before it landed the card again.
 
     The cards in triage are not listed: no index knows a card's `base`, and
     nearly all of them have their conclusion."""
