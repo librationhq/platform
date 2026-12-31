@@ -181,7 +181,11 @@ main.console:focus-visible {
   color: var(--ink-muted);
 }
 @media screen and (forced-colors: none) {
-  .console .lentry time.when > span[aria-hidden="true"]::selection {
+  .console .lentry time.when > span[aria-hidden="true"]::selection,
+  .console .lentry h4::selection,
+  .console .lentry .who::selection,
+  .console .lentry .who > b::selection,
+  .console .lentry .sealchip::selection {
     color: var(--on-acc);
     background-color: var(--acc);
   }
