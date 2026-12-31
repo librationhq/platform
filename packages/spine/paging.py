@@ -1312,6 +1312,22 @@ def _non_appeal_page_recipient(cur, *, tenant_id: str, card_id: str,
     return row[0] if row is not None else None
 
 
+#: Has a person closed what this page is about since the arm read its list?
+#: `_page` asks as its last read, and without a lock, so a row somebody holds
+#: delays no page: only a closing that has committed stops one.
+_CLOSED = {
+    "restore_reach_high_need": (
+        "SELECT 1 FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+        "AND task_id = %s AND resolved_at IS NOT NULL"),
+    "escalation_task": (
+        "SELECT 1 FROM spine.escalation_tasks WHERE tenant_id = %s "
+        "AND task_id = %s AND resolved_at IS NOT NULL"),
+    "fold_quarantine": (
+        "SELECT 1 FROM spine.staging_quarantine WHERE tenant_id = %s "
+        "AND quarantine_id = %s AND reconciled_at IS NOT NULL"),
+}
+
+
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
@@ -1459,6 +1475,10 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     direct_manual = True
                 else:
                     contact_ref = chosen
+            if subject_kind in _CLOSED:
+                cur.execute(_CLOSED[subject_kind], (tenant_id, subject_id))
+                if cur.fetchone() is not None:
+                    return 0
             cur.execute(
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, ack_deadline, "
