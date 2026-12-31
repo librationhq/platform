@@ -232,6 +232,15 @@ main.console:focus-visible {
   color: var(--ink-soft);
 }
 
+/* Keep a raw headline, the actor and the seal in the text column.
+   Leave the clock, cutoff controls and export action alone. */
+.console .lentry > div,
+.console .ledgrid > .who,
+.console .ledgrid .verify,
+.console .ledgrid .breakage {
+  overflow-wrap: anywhere;
+}
+
 /* THE BREAKAGE PANEL · L144–146 — the alarm register's one home.
    §2.3: "truth-of-breakage ONLY"; §7.3: a refusal is NOT breakage and takes
    ink, never alarm. The candidate ships this panel on the storm rail with
