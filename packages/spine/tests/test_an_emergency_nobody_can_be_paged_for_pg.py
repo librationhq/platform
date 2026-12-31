@@ -5,6 +5,8 @@ human has claimed the handoff either, only the four-hour clock on a waiting
 card would tell anybody, and not that it is an emergency handoff. The stale
 clock opens one `handoff_unpaged` task for it, once the handoff's own clock
 has run out, and every page and task that goes out without it still does.
+A colleague who claims it and falls silent is shown the same way until the
+handoff turns manual; from then on by the clock on a manual handoff's claimer.
 
 Every beat is `worker.beat` on a `spine_app` connection, and every human act is
 a console route served as `spine_app`, but for the one confirmation held
@@ -27,6 +29,7 @@ import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine import escalation, worker  # noqa: E402
+from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import governed_handoff_common as gh  # noqa: E402
 from packages.spine.tests import test_fold_seals_what_is_due as due  # noqa: E402
@@ -64,8 +67,8 @@ class AnEmergencyNobodyCanBePagedForPgTest(unittest.TestCase):
         conn.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tid,))
         return conn
 
-    def _beat(self, conn=None, **kw):
-        out = worker.beat(conn or self.app, tenant_id=self.tid, adapter=None,
+    def _beat(self, conn=None, adapter=None, **kw):
+        out = worker.beat(conn or self.app, tenant_id=self.tid, adapter=adapter,
                           claimant="fictional-untold-worker", **kw)
         self.assertEqual(out["errors"], {}, out["errors"])
         return out
@@ -368,6 +371,185 @@ class AnEmergencyNobodyCanBePagedForPgTest(unittest.TestCase):
         self.assertIsNotNone(gh.cutc_episode(self, card)["owner_operator_id"], "FIXTURE: no owner")
         self.assertEqual(self._kinds(card), [KIND])
 
+    def _chain_stands(self):
+        """An injected seam: the campus's chain takes nothing in, so her
+        callback is never sealed and her handoff goes on waiting for it."""
+        return mock.patch.object(worker, "_seal", return_value={"sealed": 0, "quarantined": 0})
+
+    def _later(self, seconds):
+        db_util.step_clock(seconds, self.conn, self.app)
+
+    def _claimed_while_waiting(self, **kw):
+        card = self._rendered_ago(5)
+        self.addCleanup(db_util.reset_clock, self.conn, self.app)
+        self._beat(**kw)
+        self.assertEqual(self._marked(card), ("waiting_proof", "not_due", None))
+        gh.handoff_login(self)
+        self._claim(card)
+        return card
+
+    def test_a_claimer_who_falls_silent_before_it_is_manual_is_shown(self):
+        """A colleague claims her while her callback waits to be sealed, and
+        does nothing more. Two minutes after the claim the console says so,
+        once, and the answer to it stands while she waits."""
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+            self._later(60)
+            self._beat()
+            self.assertEqual(self._tasks(card), [], "told before the claimer's two minutes were over")
+            self._later(61)
+            self._beat()
+            self.assertEqual(self._marked(card)[0], "waiting_proof", "FIXTURE: it turned manual")
+            self.assertEqual(self._kinds(card), [KIND], "her claimer fell silent and nothing says so")
+            [seal] = self._seals(card)
+            [(claimed_at,)] = self._q(
+                "SELECT created_at FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+                "AND payload->>'operation' = 'owner_claimed'", self.tid, card)
+            self.assertEqual(seal["cadence_from"], claimed_at.isoformat())
+            self._beat()
+            self.assertEqual(self._kinds(card), [KIND], "told twice")
+            self._answer(self._tasks(card)[0][0])
+            for _ in range(2):
+                self._beat()
+            self.assertEqual([(k, o) for _t, k, o in self._tasks(card)], [(KIND, False)])
+
+    def test_an_answer_given_before_it_is_manual_does_not_hide_her_afterwards(self):
+        """The silent claimer was shown and answered for while she waited. Her
+        handoff turns manual and still nobody acts: she is shown again, as on
+        the code before, and that answer stands."""
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+            self._later(121)
+            self._beat()
+            for task, _kind, _open in self._tasks(card):
+                self._answer(task)
+            self._beat()
+            self.assertEqual(self._marked(card)[0], "waiting_proof", "FIXTURE: it turned manual")
+        for _ in range(2):
+            self._beat()
+        self.assertEqual(self._marked(card)[0], "manual_required")
+        [task] = [task for task, kind, is_open in self._tasks(card) if kind == CLAIMED and is_open]
+        self._answer(task)
+        self._beat()
+        self.assertEqual([o for _t, k, o in self._tasks(card) if k == CLAIMED], [False])
+
+    def test_a_contact_saved_while_a_silent_claimer_is_shown_brings_one_page(self):
+        """After hours the on-call person gets the handoff's own page, as on
+        the code before, and none for the open task beside it."""
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+            self._later(121)
+            self._night_beat()
+            self._on_call()
+            for _ in range(2):
+                self._night_beat()
+        self.assertEqual(self._pages(card), ["emergency_handoff"])
+
+    def test_a_silent_claimer_who_was_confirmed_meanwhile_gets_no_late_task(self):
+        """The clock has read her silent claimer when a seat confirms her."""
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+            self._later(121)
+            self._between_the_read_and_the_task(lambda: self._confirm(card), 1, "_silent_claims")
+        self.assertEqual(self._tasks(card), [])
+
+    def test_one_of_two_confirmed_meanwhile_gets_nothing_of_the_other(self):
+        """The clock has read two silent claimers when a seat confirms the first."""
+        with self._chain_stands():
+            first, second = self._claimed_while_waiting(), self._claimed_while_waiting()
+            self._later(121)
+            self._between_the_read_and_the_task(lambda: self._confirm(first), 2, "_silent_claims")
+        self.assertEqual((self._tasks(first), self._kinds(second)), ([], [KIND]))
+        [seal] = self._seals(second)
+        self.assertEqual(seal["episode_id"], str(gh.cutc_episode(self, second)["episode_id"]))
+
+    def test_a_second_claimer_who_falls_silent_is_shown_too(self):
+        """The first is shown and answered for, then her account is closed.
+        A second seat takes over and does nothing more either."""
+        self._q("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
+                "SELECT tenant_id, 'fictional-second-seat', 'Fictional Second Seat', password_hash, true "
+                "FROM spine.operators WHERE tenant_id = %s AND handle = 'dean-rivera'", self.tid)
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+            self._later(121)
+            self._beat()
+            self._answer(self._tasks(card)[0][0])
+            self._owner_is(active=False)
+            login = self.client.post("/api/console/session/login", json={
+                "handle": "fictional-second-seat", "password": "meridian-sandbox"})
+            self.assertEqual(login.status_code, 200, login.text)
+            self._claim(card)
+            self._beat()
+            self.assertEqual(self._kinds(card), [KIND], "told before the second claimer's two minutes were over")
+            self._later(121)
+            for _ in range(2):
+                self._beat()
+            self.assertEqual([(k, o) for _t, k, o in self._tasks(card)], [(KIND, False), (KIND, True)])
+
+    def test_a_freeze_that_stops_the_automatic_contacts_does_not_hide_a_silent_claimer(self):
+        """The first of two contacts has gone out. Her owner leaves, a
+        colleague takes her over, the owner comes back before a beat has run,
+        and a send freeze holds the second contact."""
+        self._q("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
+                "SELECT tenant_id, 'fictional-second-seat', 'Fictional Second Seat', password_hash, true "
+                "FROM spine.operators WHERE tenant_id = %s AND handle = 'dean-rivera'", self.tid)
+        gh.cutc_ratify(self, contacts=(gh.CUTC_DESK, gh.CUTC_SECOND))
+        _path, fake = gh.cutc_fake(self)
+        card = self._rendered_ago(5)
+        self.addCleanup(db_util.reset_clock, self.conn, self.app)
+        for _ in range(2):
+            self._beat(adapter=fake)
+        self.assertEqual(self._marked(card)[0], "awaiting_human", "FIXTURE: no automatic contact went out")
+        set_freeze(self.conn, actor_ref="dean-rivera", reason="Fictional drill.", frozen=True, tenant_id=self.tid)
+        self._owner_is(active=False)
+        login = self.client.post("/api/console/session/login", json={
+            "handle": "fictional-second-seat", "password": "meridian-sandbox"})
+        self.assertEqual(login.status_code, 200, login.text)
+        self._claim(card)
+        self._owner_is(active=True)
+        self._beat(adapter=fake)
+        self.assertEqual(self._tasks(card), [])
+        self._later(121)
+        for _ in range(2):
+            self._beat(adapter=fake)
+        self.assertEqual(self._marked(card)[0], "queued", "FIXTURE: the freeze did not hold it")
+        self.assertEqual(self._kinds(card), [KIND], "her claimer fell silent and nothing says so")
+
+    def _owner_is(self, *, active):
+        self._q("UPDATE spine.operators SET active = %s WHERE tenant_id = %s AND handle = 'dean-rivera'",
+                active, self.tid)
+
+    def test_no_task_for_a_claimer_while_the_automatic_contacts_go_out(self):
+        """The same on the code before: three contacts, one a minute. At two
+        minutes the third has just gone out and no task opens; when the last
+        minute is over the handoff is manual, and one task says so."""
+        gh.cutc_ratify(self, contacts=(gh.CUTC_DESK, gh.CUTC_SECOND, {
+            "contact_ref": "fictional-third-desk", "endpoint": "555-0144"}))
+        _path, fake = gh.cutc_fake(self)
+        card = self._claimed_while_waiting(adapter=fake)
+        for sent in (1, 2, 3):
+            if sent > 1:
+                self._later(61)
+            for _ in range(2):
+                self._beat(adapter=fake)
+            self.assertEqual(len(gh.cutc_attempts(self, card)), sent, "FIXTURE: a contact did not go out")
+            self.assertEqual(self._tasks(card), [], "a task beside a contact that is still running")
+        self._later(61)
+        for _ in range(2):
+            self._beat(adapter=fake)
+        self.assertEqual(self._marked(card)[0], "manual_required")
+        self.assertEqual(self._kinds(card), [CLAIMED])
+
+    def test_a_silent_claimer_with_somebody_on_call_is_a_page_and_no_task(self):
+        """The same on the code before."""
+        self._on_call()
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+            self._later(121)
+            for _ in range(2):
+                self._night_beat()
+        self.assertEqual((self._pages(card), self._tasks(card)), (["emergency_handoff"], []))
+
     def test_two_workers_open_one_task(self):
         """A second worker's whole beat lands between the first one's read
         and its task."""
@@ -376,9 +558,9 @@ class AnEmergencyNobodyCanBePagedForPgTest(unittest.TestCase):
         self._between_the_read_and_the_task(lambda: self._beat(second), 1)
         self.assertEqual((self._kinds(card), len(self._seals(card))), ([KIND], 1))
 
-    def _between_the_read_and_the_task(self, act, expected):
+    def _between_the_read_and_the_task(self, act, expected, clock="_untold_handoffs"):
         """One beat, with `act` done just after its clock's first read."""
-        real, reads = escalation._untold_handoffs, []
+        real, reads = getattr(escalation, clock), []
 
         def read(*args, **kwargs):
             rows = real(*args, **kwargs)
@@ -386,7 +568,7 @@ class AnEmergencyNobodyCanBePagedForPgTest(unittest.TestCase):
             if len(reads) == 1:
                 act()
             return rows
-        with mock.patch.object(escalation, "_untold_handoffs", read):
+        with mock.patch.object(escalation, clock, read):
             self._beat()
         self.assertEqual(reads[0], expected, "FIXTURE: the clock did not read every overdue handoff")
 

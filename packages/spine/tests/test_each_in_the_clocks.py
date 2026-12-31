@@ -727,7 +727,7 @@ class EachInTheClocks(unittest.TestCase):
 
     # ── E6 · what a good pass asks for ───────────────────────────────────
     def test_a_good_pass_asks_exactly_what_its_cards_need(self):
-        """16 for the sweep's own reads. A card takes 5: the three writes,
+        """18 for the sweep's own reads. A card takes 5: the three writes,
         and between the first two its lock and whether it is overdue still."""
         for n in (0, 3, 30):
             with self.subTest(n=n):
@@ -735,7 +735,7 @@ class EachInTheClocks(unittest.TestCase):
                 self._overdue("card_waiting_triage_review", n)
                 self.conn.seen = []
                 self.assertIsNone(self._sweep()[1])
-                self.assertEqual(len(self.conn.seen), 16 + 5 * n)
+                self.assertEqual(len(self.conn.seen), 18 + 5 * n)
 
     def test_a_clock_that_is_open_already_costs_no_write(self):
         """It stays on its list until a person answers it, so it is asked for
