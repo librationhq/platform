@@ -2,8 +2,11 @@
 # from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.
 # A row `module.Class[.test_method]` declares a part of a split module, `module:remaining` is its rest.
 # The row `db_util` is what the first start of the test database costs a process; no other row holds it.
+# Computed from its module's seconds, not measured on GitHub yet: test_late_round_pg.TheClock test_late_round_pg.TheOrder.test_an_emergency_bound_to_the_backup_and_a_held_one_go_by_age test_late_round_pg.ThePlaces test_late_round_pg:remaining
 test_ac10_crash_replay	410.1
+test_late_round_pg	385.2
 test_stopped_beat_alarm_generation_acknowledged	256.3
+test_waiting_alarm_shield_pg	236.5
 test_stopped_beat_alarm_change_control	234.8
 test_stopped_beat_alarm_generation_standing	230.3
 test_completion_walk_attack_c	224.5
@@ -13,23 +16,24 @@ test_completion_walk_attack_i	218.6
 test_fold_seals_what_is_due_attack_part2	217.4
 test_completion_walk_attack_d	217.1
 test_completion_walk_attack_f	216.9
-test_waiting_alarm_shield_pg	203.9
 test_reason_visible	195.4
 test_overlay_release_part2	192.6
 test_fold_seals_what_is_due_matrix	181.2
 test_completion_walk_attack_b	180.6
 test_completion_walk_attack_j	176.4
+test_first_text_beside_backup_pg	173.8
 test_stopped_beat_alarm_db_down	167.0
 test_a_threat_against_the_sender_is_held	165.7
 test_stopped_beat_alarm_policy	156.3
 test_completion_walk_attack_h	154.0
 test_completion_walk_attack_e	150.3
-test_late_round_pg	143.6
+test_held_page_still_rings_pg	143.4
 test_stopped_beat_alarm_generation_standing.StoppedBeatAlarm.test_W_change_generation_a_later_stop_pages_with_stop_1_standing	138.8
 test_stopped_beat_alarm_change_control.StoppedBeatAlarm.test_W_change_control_no_change_one_page_per_stop_never_more	138.7
 test_stopped_beat_alarm_generation_acknowledged.StoppedBeatAlarm.test_W_change_generation_a_later_stop_pages_with_stop_1_acknowledged	138.0
+test_late_round_pg:remaining	137.2
 test_governed_handoff_part3	123.2
-test_held_page_still_rings_pg	122.1
+test_late_round_pg.TheOrder.test_an_emergency_bound_to_the_backup_and_a_held_one_go_by_age	121.5
 test_prelive_readiness	120.2
 test_stopped_beat_alarm_generation_acknowledged:remaining	118.3
 test_a_threat_against_the_sender_is_held:remaining	115.9
@@ -40,6 +44,7 @@ test_waiting_alarm_pg	96.4
 test_stopped_beat_alarm_change_control:remaining	96.0
 test_governed_handoff_races	95.0
 test_governed_handoff_part2	94.4
+test_no_fewer_texts_pg	94.3
 test_stopped_beat_alarm_generation_standing:remaining	91.5
 test_fold_seals_what_is_due_attack_part2.TheWitnessNeverBlamesACorrectProduct.test_F7_d7_calls_a_correct_product_on_a_run_held_before_beat_1_broken	91.2
 test_governed_handoff_races_part2	91.0
@@ -49,6 +54,7 @@ test_stopped_beat_alarm_attack_1240	83.9
 test_web_marks	81.2
 test_prelive_readiness.TestLiveRepoSmoke	75.9
 test_worker_seams	75.3
+test_wave_c4e_paging_w6_3_pg	75.1
 test_confession_told_first	75.0
 test_migration_release	73.7
 test_fold_seals_what_is_due_attack_part2.TheWitnessNeverBlamesACorrectProduct.test_F6_d6_calls_a_correct_product_on_a_run_held_before_beat_1_broken	71.2
@@ -56,15 +62,18 @@ test_reason_visible:remaining	69.5
 test_console_panel_sentences_attack_1175_r2	67.9
 test_no_silent_training_audit	66.7
 test_stopped_beat_alarm_console_and_export	65.6
+test_late_round_pg.ThePlaces	64.5
 test_journey_2_failure_unavailable_staff	63.4
+test_late_round_pg.TheClock	62.0
 test_verification	56.2
 test_stopped_beat_alarm	55.5
 test_fold_seals_what_is_due_attack_part2:remaining	55.0
 test_accessibility_route_census	52.8
-test_appeal_holder_answers	52.2
+test_appeal_holder_answers	50.7
 test_appeal_holder_answers_attack	49.9
 test_beat_watch	49.9
 test_no_person_location_schema_live.NoPersonLocationSchemaLiveTest.test_live_catches_identifiers_comments_json_ratchet_and_extensibility	49.2
+test_page_delivery	49.2
 test_ac10_crash_replay.CrashReplay.test_K3_killed_with_the_provider_call_IN_FLIGHT_email	47.4
 test_sms_stop_all_attack_1009	46.5
 test_ac10_crash_replay.CrashReplay.test_K2_killed_AFTER_the_claim_BEFORE_the_call_sms	45.5
@@ -77,7 +86,6 @@ test_notice_page_content_attack_r1	42.2
 test_a_threat_against_the_sender_is_held.AThreatRule	41.5
 test_ac10_crash_replay.CrashReplay.test_K5_killed_after_the_local_record_before_the_ACKNOWLEDGEMENT_email	40.5
 test_a_text_that_says_in_danger_is_held	39.5
-test_page_delivery	39.0
 test_suite_integrity	38.4
 test_owed_draft_is_found_again_pg	38.0
 test_ac10_crash_replay.CrashReplay.test_K3_killed_with_the_provider_call_IN_FLIGHT_sms	37.0
@@ -160,7 +168,6 @@ test_fictional_register	13.4
 test_reason_visible.ConsoleGateParser.test_r7_brutal_attack_cures_and_inflight_panel_compat	13.4
 test_started_worker_sends	13.4
 test_speed_proof_attack_r3	13.3
-test_each_in_the_clocks	13.1
 test_refused_seal_attack_r1	13.1
 test_accessibility_spa_browser	13.0
 test_prelive_readiness:remaining	12.7
@@ -170,7 +177,7 @@ test_journey_3_recipient_guided	12.3
 test_notify_gate6_2616_2620_2645_pg	12.3
 test_operator_commands	12.0
 test_appeal_act_keeper	11.8
-test_triage_lep_landing_pg	11.6
+test_each_in_the_clocks	11.7
 test_subject_access_text_keys_core	11.5
 test_session_secret_visible	11.3
 test_dispatch_tells_attempt_from_reach_attack_1011	11.1
@@ -180,6 +187,8 @@ test_tripwire_3720_floor1	11.0
 test_ask_a_named_human_attack_r2	10.8
 test_page_delivery_journeys	10.8
 test_receipt_every_contest	10.8
+test_triage_lep_landing_pg	10.8
+test_queue_next_cards_pg	10.4
 test_reason_visible.ConsoleGateParser.test_r9_local_context_provider_and_p2_polish	10.4
 test_pr3790_attack_r1_witness	10.3
 test_breaker_kept_connection	10.2
@@ -191,12 +200,12 @@ test_a_threat_against_the_sender_attack_r1	9.8
 test_offline_malformed_authoring_neighbours_attack	9.8
 test_reason_visible_attack_968	9.8
 test_confession_authorizer_sealed	9.7
-test_access_seal_attack_1105	9.6
 test_appeal_holder_answers_attack_r4	9.5
 test_product_rulings_runner_check	9.4
 test_notice_read_2369_approvable	9.3
 test_reason_visible.ConsoleGateParser.test_r6_freeze_switch_state_tuples_lifted_context_and_idiomatic_reads	9.3
 test_member_code_door	9.2
+test_report_door_asks_once	9.2
 test_journey_1_member_reports	9.0
 test_wired_worker	9.0
 test_accessibility_shared_router_app	8.9
@@ -209,11 +218,10 @@ test_ac5_provider_silence	8.6
 test_offline_malformed_authoring_attack	8.6
 test_timestamp_outage	8.6
 test_sms_stop_all	8.5
-db_util	8.4
 test_a_threat_against_the_sender_attack_r2	8.4
 test_confession_reaches_the_declared	8.4
+test_ledger_withholds_member_contact	8.2
 test_overflow_mark_and_scrub	8.2
-test_queue_next_cards_pg	8.2
 test_dispatch_tells_attempt_from_reach	8.1
 test_journey_2_operator_accepts	8.1
 test_living_audience_cure	8.1
@@ -224,10 +232,11 @@ test_receipt_key_rotation	8.0
 test_accessibility_census_attack_1351	7.9
 test_no_person_location_schema_live:remaining	7.9
 test_contest_answer_true_of_handling	7.8
-test_wave_c4e_paging_w6_3_pg	7.8
 test_retention_854_clock_pg	7.7
+db_util	7.5
 test_an_emergency_nobody_can_be_paged_for_pg	7.4
 test_console_panel_sentences	7.4
+test_receipt_page_one_connection	7.4
 test_drain_worker	7.3
 test_accessibility_slow_browser	7.2
 test_repeat_alarm_holds	7.1
@@ -242,6 +251,7 @@ test_reason_visible.ConsoleGateParser.test_sidekick_p1_3_taint_propagation_gaps_
 test_tranche_u7_source_metric	6.6
 test_ask_door_fictional_first	6.5
 test_console_holds	6.5
+test_f4_adversarial_eval	6.4
 test_last_inch_sweeps_once_pg	6.4
 test_walked_reach	6.4
 test_reason_visible.ConsoleGateParser.test_r14_destructuring_lhs_and_helper_context_subobject_mutations	6.3
@@ -261,6 +271,7 @@ test_accessibility_version_check_slow	5.7
 test_no_phone_paged_at_the_send	5.7
 test_send_clock	5.7
 test_stale_flag_follows_open_clocks	5.7
+test_access_seal_attack_1105	5.6
 test_batch55a_verify_3407_3410	5.6
 test_console_freeze	5.6
 test_notice_page_lock_limit_pg	5.6
@@ -274,7 +285,6 @@ test_handoff_claim_read_growth_pg	5.3
 test_process_export	5.3
 test_reason_visible.ConsoleGateParser.test_sidekick_r2_p1_2_idiomatic_react_ts_false_positives_pass	5.3
 test_api	5.2
-test_f4_adversarial_eval	5.2
 test_seal_check_sees_every_row_pg	5.2
 test_session_oidc	5.2
 test_export_rebuild_drill	5.1
@@ -328,7 +338,6 @@ test_rule_expiry_docket	3.9
 test_ask_a_named_human_attack_r1	3.8
 test_deletion_drill	3.8
 test_follow_up_names_a_human_attack_r2.B2TheApproverIsNotRecordedAsOnCall	3.8
-test_ledger_withholds_member_contact	3.8
 test_notice_words_tenancy_2351_pg	3.8
 test_ac10_crash_replay:remaining	3.7
 test_first_channel_she_has	3.7
@@ -418,6 +427,7 @@ test_route_properties	2.2
 test_stopped_beat_alarm_snapshot_cure	2.2
 test_subject_access_text_keys	2.2
 test_attestation_source_rollout	2.1
+test_batch53c_seats_guards_pg	2.1
 test_full_loop_rehearsal	2.1
 test_human_act_actor	2.1
 test_idle_beat_log	2.1
@@ -426,7 +436,6 @@ test_sms_transport_parse	2.1
 test_wave_verifier_56x_3702_3705	2.1
 test_a_text_that_says_in_danger_attack_r1	2.0
 test_anchor_2595_2600	2.0
-test_batch53c_seats_guards_pg	2.0
 test_cascade_cancel	2.0
 test_console_design	2.0
 test_ask_door_headings	1.9
@@ -504,7 +513,6 @@ test_sms_refusal_for_one_recipient	1.3
 test_web_marks_attack_r3	1.3
 test_a_threat_against_the_sender_is_held.AThreatIsHeldAndPaged.test_6_a_REPEAT_from_the_same_number_is_held_and_each_card_paged_once_as_a_repeated_fire_is	1.2
 test_ac5_source_chronology	1.2
-test_access_seal_restraint_1433	1.2
 test_appeal_answer_by_card_pg	1.2
 test_batch54i_aggregate_cap_3298_pg	1.2
 test_clock_held_attack_r1	1.2
@@ -565,10 +573,12 @@ test_batch54b_store_assign_wo_3266_3270_pg	0.9
 test_eh_artifact_2177_guards	0.9
 test_notify_compose	0.9
 test_p3_export_subjects_pg	0.9
+test_paging	0.9
 test_queued_web_reference_attack_999_record	0.9
 test_review_775_saved_enrollment	0.9
 test_revoked_during_hold	0.9
 test_tranche_confident_path	0.9
+test_access_seal_restraint_1433	0.8
 test_cards_reports_2176_triggers	0.8
 test_closed_lists_only_grow	0.8
 test_console_cursor_attack_772	0.8
@@ -581,7 +591,6 @@ test_gate_shards_attack_r1	0.8
 test_no_person_location_schema_inv3	0.8
 test_oidc_answer_closed_attack_r1	0.8
 test_oidc_expiry	0.8
-test_paging	0.8
 test_post3383_proof_export_3312_3313_3497_pg	0.8
 test_pr3787_attack_r1_witness	0.8
 test_proof_export	0.8
@@ -618,7 +627,6 @@ test_acceptance_coverage_attack_1284	0.6
 test_access_matrix	0.6
 test_accessibility_declared_html	0.6
 test_assignment	0.6
-test_batch53x_notify_3232_3236_pg	0.6
 test_batch54a_intake_3262_3265_pg	0.6
 test_batch54b_store_assign_wo_3266_3270	0.6
 test_batch54y_core_3386_3388	0.6
@@ -647,6 +655,7 @@ test_appeal_clock_default	0.5
 test_attack_1099_zero_tolerance_credit	0.5
 test_batch53e1_posture_holds_pg	0.5
 test_batch53e2_console_freeze_3167_3171_3135_pg	0.5
+test_batch53x_notify_3232_3236_pg	0.5
 test_batch54g_pii_protect_reply_access_3294_3295_pg	0.5
 test_batch55a_store_wo_3337_3408_3412_pg	0.5
 test_batch55e2_resolve_3431_3435_pg	0.5
@@ -693,7 +702,6 @@ test_continue_stop_diagnosis	0.4
 test_corpus_declines	0.4
 test_correction	0.4
 test_criteria_expand_levels_pg	0.4
-test_envelope_2500_empty_ref	0.4
 test_migrations_attack_992_floor	0.4
 test_model_routing	0.4
 test_p3_export_dual_control	0.4
@@ -721,7 +729,6 @@ test_wave_l2c_doors_resolve_2788_2789_2815	0.4
 test_wave_workorder_p0_3621_3694_3620_pg	0.4
 test_web_reports_name_nobody	0.4
 test_webhook_signatures_4d	0.4
-test_access_records_local	0.3
 test_accessibility_version_check_attack_1523	0.3
 test_app_role_jit_off_pg	0.3
 test_ask_door_2621_outage_seated	0.3
@@ -735,6 +742,7 @@ test_criteria_2528_memberships_digest_pg	0.3
 test_criteria_declared	0.3
 test_criteria_seal	0.3
 test_cure_945_891_unit	0.3
+test_envelope_2500_empty_ref	0.3
 test_freeze	0.3
 test_member_web_transaction	0.3
 test_notice_approval_493_636	0.3
@@ -742,6 +750,7 @@ test_notify_token	0.3
 test_operator_roles	0.3
 test_pii	0.3
 test_pii_address_scan_cost	0.3
+test_post3358_escalation_paging_55j_53q	0.3
 test_post3459_session_3625_3627	0.3
 test_projection_honesty	0.3
 test_review_759_stopped_summary	0.3
@@ -761,11 +770,13 @@ test_464_console_reader_grant_pg	0.2
 test_ac5_assigned_pass	0.2
 test_ac5_chronology_attack_1405	0.2
 test_acceptance_coverage_attack_1284_r2	0.2
+test_access_records_local	0.2
 test_api_2578_2579	0.2
 test_appeal_permanence	0.2
 test_batch52b2_beat_watch_3131	0.2
 test_batch54a_intake_3262_3265	0.2
 test_campus_window	0.2
+test_console_2529_2530_2531_ledger_queue	0.2
 test_criteria_people	0.2
 test_graph_release	0.2
 test_member_error_words	0.2
@@ -817,7 +828,6 @@ test_batch56t_body_webhook_3656_3658_3659	0.1
 test_confession_2370_postcommit	0.1
 test_confession_2860_pre_guiding_refusal	0.1
 test_confession_approval_route	0.1
-test_console_2529_2530_2531_ledger_queue	0.1
 test_console_posture_attack_995	0.1
 test_console_reads_refuse_signed_out_attack_r1	0.1
 test_cure_690_814_813_unit	0.1
@@ -953,7 +963,6 @@ test_p3_terminal_seal_verify	0.0
 test_paging_delivery_2518_2519_2521	0.0
 test_pii_2737_2738	0.0
 test_pipeline_observation	0.0
-test_post3358_escalation_paging_55j_53q	0.0
 test_post3366_member_signin_3597_3596	0.0
 test_post3383_proof_export_3312_3313_3497	0.0
 test_post3398_route_apply_3531_3532	0.0

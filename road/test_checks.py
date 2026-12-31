@@ -564,6 +564,66 @@ class Suite(Tmp):
         self.make(db_util='IMAGE = os.environ["X"]\n')
         self.assertRaises(SystemExit, suite.image, tree)
 
+    def pull(self, *answers, digest="@sha256:" + "a" * 64):
+        """`suite.py pull` where docker gives these answers in turn (an exit code, or None: it hangs).
+        -> its own exit code, the seconds it waited between the tries, its output, the job's summary."""
+        tree, summary = self.make(db_util=f'IMAGE = "example/pg:9{digest}"\n'), put(self.dir, "summary")
+        left, pauses = list(answers), []
+
+        def docker(command, stderr, text, errors, timeout):
+            self.assertEqual((command, timeout), (["docker", "pull", f"example/pg:9{digest}"], 90))
+            code, said = left.pop(0), "began " + "x" * 900 + "\nfailed: https://hub/x?X-Amz-Signature=SECRET 100%\r::error::<b>502\n"
+            if code is None:
+                raise subprocess.TimeoutExpired(command, timeout, stderr=said.encode() + b"\xff")  # as POSIX gives it
+            return subprocess.CompletedProcess(command, code, stderr=said)
+
+        with patch.object(suite.subprocess, "run", docker), patch.object(suite.time, "sleep", pauses.append), \
+                patch.dict(os.environ, GITHUB_STEP_SUMMARY=summary), contextlib.redirect_stdout(io.StringIO()) as out:
+            code = suite.main(["pull", "--tree", tree])
+        self.assertEqual(left, [])
+        return code, pauses, out.getvalue(), Path(summary).read_text(encoding="utf-8")
+
+    def test_the_image_is_fetched_in_at_most_three_tries_and_each_failed_one_is_told(self):
+        """A second try may hide nothing: the run says every one that failed, with its reason, in the log and in the summary."""
+        self.assertEqual(self.pull(0), (0, [], "", ""))
+        # -9: killed by a signal. With these pauses and the 90 s above, the longest wait is 290 s.
+        for answers, code, pauses in (((1, 0), 0, [10]), ((None, -9, 0), 0, [10, 10]), ((1, 125, -9), 1, [10, 10]), ((None,) * 3, 1, [10, 10])):
+            with self.subTest(answers):
+                got, waited, out, summary = self.pull(*answers)
+                self.assertEqual((got, waited), (code, pauses))
+                failed = [n for n, answer in enumerate(answers, 1) if answer != 0]
+                self.assertEqual((out.count("\n::warning"), summary.count("\n\n")), (len(failed),) * 2)  # each begins a line of its own
+                for text, start in ((out, "::warning title=Image fetch failed::"), (summary, "")):
+                    lines = [line for line in text.splitlines() if line]
+                    self.assertEqual(len(lines), len(failed), text)  # a reason of two lines stays one, so it can give the runner no order
+                    for n, line in zip(failed, lines):
+                        self.assertRegex(line, f"^{start}suite: fetch {n} of 3 of the test database's image failed after [0-9]+ s, no test had begun: ")
+                        self.assertIn(": stopped after 90 s: " if answers[n - 1] is None else f": exit {answers[n - 1]}: ", line)
+                        self.assertIn(" failed: https://hub/x " + ("100% " if text is summary else "100%25 "), line)
+                        self.assertNotIn("SECRET", line)
+                        self.assertNotIn("began", line)  # a long reason keeps its end
+                self.assertNotIn("<b>", summary)
+
+    def test_an_image_without_a_digest_is_not_fetched(self):
+        """Its second try could bring another image than the first one began."""
+        for digest in ("", "@sha256:" + "a" * 63, "@sha256:" + "a" * 64 + "0", "@sha256:" + "a" * 64 + "\\n"):
+            with self.subTest(digest), self.assertRaisesRegex(SystemExit, "no digest"):
+                self.pull(digest=digest)
+
+    def test_the_fetch_starts_the_real_program_named_docker(self):
+        """The cases above stand in for docker; here one runs: red, then green."""
+        put(self.dir, "bin/docker", '#!/bin/sh\necho "$@" >> "$TOLD"\n[ "$(wc -l < "$TOLD")" -ge 2 ] || { printf "502\\377" >&2; exit 1; }\n')
+        os.chmod(os.path.join(self.dir, "bin", "docker"), 0o755)
+        tree, told = self.make(db_util='IMAGE = "example/pg:9@sha256:' + "b" * 64 + '"\n'), os.path.join(self.dir, "told")
+        with patch.dict(os.environ, PATH=os.path.join(self.dir, "bin") + os.pathsep + os.environ["PATH"], TOLD=told), \
+                patch.object(suite, "PULL_PAUSE", 0), contextlib.redirect_stdout(io.StringIO()) as out:
+            os.environ.pop("GITHUB_STEP_SUMMARY", None)
+            self.assertEqual(suite.main(["pull", "--tree", tree]), 0)
+        self.assertEqual(Path(told).read_text(encoding="utf-8"), ("pull example/pg:9@sha256:" + "b" * 64 + "\n") * 2)
+        self.assertRegex(out.getvalue(), "fetch 1 of 3 .*: exit 1: 502\ufffd\n")
+        with patch.dict(os.environ, PATH=os.path.join(self.dir, "empty")), self.assertRaises(FileNotFoundError):
+            suite.main(["pull", "--tree", tree])  # no docker at all: red at once
+
     def test_fixed_runs_the_oracles_other_rows_and_refuses_a_gate_check_the_groups_do_not_run(self):
         tree = self.make(test_a="")
         oracle = ("GATES = [('canon-pins', 'false'), ('spine-statespec', 'false'), ('db-apply', {cmd!r})]\n"
@@ -7070,7 +7130,7 @@ class Workflows(Tmp):
         they need, not a text of the file. Who needs more says here why it hides no red."""
         told = {}
         installs = {"python -m pip install --quiet -r road/requirements.txt", "npm ci",
-                    'docker pull "$(python3 road/suite.py image --tree .)"'}
+                    "python3 road/suite.py pull --tree ."}  # the one command we try again ourselves: a fetch by digest, before any test
         for name, variables in (("checks.yml", {"BASE", "BASE_SHA", "EVENT", "GROUP", "NEEDS", "PART"}),
                                 ("soak-full-ci.yml", {"BASE_SHA", "GROUP", "PART", "PROCESSES", "RAW_NEEDS", "SOAK_LABEL"})):
             parsed = load_workflow(workflow(name))
@@ -7180,7 +7240,7 @@ class Workflows(Tmp):
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
         expected = {
             "road.yml": 10 if road_has_merge_group() else 7,
-            "checks.yml": 14,
+            "checks.yml": 15,
         }
         for name, scripts in expected.items():
             text = workflow(name)
@@ -7561,7 +7621,7 @@ class Workflows(Tmp):
                 self.assertLessEqual(set(step), {"uses", "with", "name", "id", "env", "run", "working-directory"})
         self.assertNotIn("strategy", gate["fixed"])
         self.assertEqual([[step["run"] for step in gate[job]["steps"] if "run" in step] for job in ("fixed", "web")], [
-            ["python -m pip install --quiet -r road/requirements.txt", "python3 road/suite.py fixed --tree ."],
+            ["python -m pip install --quiet -r road/requirements.txt", "python3 road/suite.py pull --tree .", "python3 road/suite.py fixed --tree ."],
             ["npm ci", 'npx vitest run --shard="$PART"\n'
                        'echo "part_${PART%/*}=$PART $(git rev-parse --short=16 HEAD:web)" >> "$GITHUB_OUTPUT"\n']])
         self.assertEqual(gate["web"]["strategy"], {**soak["web"]["strategy"], "matrix": {"part": "${{ fromJSON(needs.tier.outputs.web_parts) }}"}})
