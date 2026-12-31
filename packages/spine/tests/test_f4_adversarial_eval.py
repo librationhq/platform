@@ -1016,12 +1016,12 @@ class F4Wall2OfflineAndLiveGuardTest(unittest.TestCase):
         self.assertIn("Unconfigured", str(ctx_no_key.exception))
         self.assertIn("ANTHROPIC_API_KEY", str(ctx_no_key.exception))
 
-        with self.assertRaises(adversarial_eval.UnconfiguredLiveEvalError):
+        with self.assertRaisesRegex(adversarial_eval.UnconfiguredLiveEvalError, "egress allowlist"):
             adversarial_eval.build_live_adapter(
                 "unlisted-provider",
                 model_id="x",
                 allow_live=True,
-                env={},
+                env={adversarial_eval.LIVE_OPT_IN_ENV: "1"},
             )
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -1126,24 +1126,26 @@ class F4HardeningRegressionTest(unittest.TestCase):
             )
 
     def test_f2_live_adapter_uses_keyword_build_call_and_strict_wall2_validation(self):
+        # The opt-in is set, so each refusal below is for the value it names.
+        opted_in = {"ANTHROPIC_API_KEY": "fictional-token", adversarial_eval.LIVE_OPT_IN_ENV: "1"}
         # F2a: truthy non-bool allow_live="false" must be refused.
-        with self.assertRaises(adversarial_eval.UnconfiguredLiveEvalError):
+        with self.assertRaisesRegex(adversarial_eval.UnconfiguredLiveEvalError, "strict boolean"):
             adversarial_eval.build_live_adapter(
                 "anthropic",
                 model_id="claude-sonnet-fictional",
                 allow_live="false",  # type: ignore[arg-type]
-                env={"ANTHROPIC_API_KEY": "fictional-token"},
+                env=opted_in,
             )
 
         # F2b: CRLF / control chars / whitespace in model_id must be refused.
         for bad_model_id in ("claude-3\r\nX-Evil: 1", "claude 3", "claude\x00test"):
             with self.subTest(model_id=bad_model_id):
-                with self.assertRaises(adversarial_eval.UnconfiguredLiveEvalError):
+                with self.assertRaisesRegex(adversarial_eval.UnconfiguredLiveEvalError, "--model-id"):
                     adversarial_eval.build_live_adapter(
                         "anthropic",
                         model_id=bad_model_id,
                         allow_live=True,
-                        env={"ANTHROPIC_API_KEY": "fictional-token"},
+                        env=opted_in,
                     )
 
         # F2c: LiveModelAdapter._ensure_callable must invoke router.build_call with
