@@ -2732,6 +2732,7 @@ class Escalation(unittest.TestCase):
         wire = FakeWire()
         out = self._beat(wire)
         self.assertEqual([s[:2] for s in wire.sent], sends, why)
+        out.pop("late_seconds", None)  # the late round's, by the real clock
         self.assertEqual(out, answer)
         return [s[2] for s in wire.sent]
 
@@ -2819,19 +2820,23 @@ class Escalation(unittest.TestCase):
         self.assertIsNotNone(self._dispatch_manual_at(page))
         self._one_pass(QUIET, [], "a late backup was sent twice")
 
-    def test_w36d_a_page_whose_FIRST_try_went_to_the_BACKUP_never_pages_the_PRIMARY(self):  # noqa: E501
+    def test_w36d_a_page_whose_FIRST_try_went_to_the_BACKUP_pages_the_PRIMARY_once_beside_them(self):  # noqa: E501
+        # Until #502 was decided on 26 November 2026 this test held the
+        # opposite: the primary, never tried while the campus had no wire,
+        # was not paged once the backup was.
         self._roster(WITH_BACKUP)
         page, _, _ = _breach_page(self.conn, A)
         self._swept_past_the_deadline(page)
         self.assertEqual(self._beat(None), {**GATE, "escalated": 1,
                                             "manual": 0, "failed": {}})
         self._one_pass(
-            {**QUIET, "sent": 1, "accepted": 1},
-            [(EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=page))],
-            "the backup's first try goes alone")
-        self._one_pass(QUIET, [],
-                       "the primary was paged after the backup's first try")
-        self.assertEqual(self._tries(page, "primary"), [])
+            {**QUIET, "sent": 2, "accepted": 2},
+            [(EP_BACKUP, page_delivery.BACKUP_BODY.format(page_id=page)),
+             (EP, page_delivery.PAGE_BODY.format(page_id=page))],
+            "the backup's first try, then the primary's beside it")
+        self._one_pass(QUIET, [], "somebody was paged twice")
+        self.assertEqual([t[1:3] for t in self._tries(page, "primary")],
+                         [(1, "accepted")])
 
     def test_w37_a_BACKUP_FIRST_TRY_is_HELD_by_the_CAMPUS_SWITCH_until_lift(self):
         self._roster(WITH_BACKUP)
@@ -3044,10 +3049,16 @@ class Escalation(unittest.TestCase):
                 conn, tenant_id=tenant_id, wire=wire))
         self.assertTrue(waited, "primary admission did not wait for escalation")
         self.assertNotIn("exc", got)
-        self.assertEqual(got["out"], QUIET)
-        self.assertEqual(wire.sent, [])
-        self.assertEqual(self._tries(page, "primary"), [])
+        # The intent finds the page bound to the backup by then. It was
+        # refused until #502 was decided on 26 November 2026; the primary was
+        # never tried, so it stands beside the backup's, which is next.
+        self.assertEqual(got["out"], {**QUIET, "sent": 1, "accepted": 1})
+        self.assertEqual([e for e, _, _ in wire.sent], [EP])
         self.assertEqual(self._escalation(page)[0][2], "backup")
+        self._one_pass({**QUIET, "sent": 1, "accepted": 1},
+                       [(EP_BACKUP, page_delivery.BACKUP_BODY.format(
+                           page_id=page))], "the backup's first try")
+        self._one_pass(QUIET, [], "somebody was paged twice")
 
     def test_w40_MISSED_BEAT_shows_and_records_manual_due_at_its_deadline(self):
         self._roster(WITH_BACKUP)

@@ -351,7 +351,9 @@ class Batch53CSeatsGuardsPGTest(unittest.TestCase):
         self.assertEqual(w2.sent, [])
 
         # (b) Escalated to bound backup (wire=None) -> backup granted shield
-        # role before SMS beat -> zero SMS to backup.
+        # role before SMS beat -> zero SMS to backup. The primary, who was
+        # never tried without a wire, gets the one text: until #502 was
+        # decided on 26 November 2026 nobody did.
         conn2, tenant2 = self._fresh_campus(
             primary_active=True, backup_active=True
         )
@@ -376,7 +378,7 @@ class Batch53CSeatsGuardsPGTest(unittest.TestCase):
             )
         w3 = _Wire()
         page_delivery.beat(conn2, tenant_id=tenant2, wire=w3)
-        self.assertEqual(w3.sent, [])
+        self.assertEqual([s[0] for s in w3.sent], [EP_PRIMARY])
 
     # ── #3156 & #3157 ──────────────────────────────────────────────────
 

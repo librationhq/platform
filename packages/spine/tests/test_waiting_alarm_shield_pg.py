@@ -32,12 +32,13 @@ from packages.spine import page_delivery, paging, waiting_alarm, worker  # noqa:
 from packages.spine.console.dispatch_read import open_dispatch  # noqa: E402
 from packages.spine.notify import lifecycle  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import test_first_text_beside_backup_pg as beside  # noqa: E402
 from packages.spine.tests import test_held_page_still_rings_pg as held  # noqa: E402
 from packages.spine.tests import test_wave_c4e_paging_w6_3_pg as c4e  # noqa: E402
 from packages.spine.tests import test_waiting_alarm_pg as alarm  # noqa: E402
 from packages.spine.tests._approver_seed import seed_approver  # noqa: E402
 
-PRIMARY, BACKUP, DESK, Wire = held.PRIMARY, held.BACKUP, held.DESK, held.Wire
+PRIMARY, BACKUP, DESK, NEXT, Wire = held.PRIMARY, held.BACKUP, held.DESK, held.NEXT, held.Wire
 EP_PRIMARY, EP_BACKUP = held.EP_PRIMARY, held.EP_BACKUP
 
 
@@ -259,6 +260,22 @@ class TheShield(_Shield):
                 self.assertEqual(self._by_hand(t, DESK), [page])
                 self._kept_from(t, BACKUP, page)
 
+    def test_6b_a_backup_named_between_the_silence_and_the_binding_is_not_bound(self):
+        """The record of the silence says that a backup may be paged; then the report names them. RED if the binding
+        asks only the card the page names: they are bound to a page they may not know of."""
+        t, _notice, card, page = self._written_under_a_lock()
+        wire = Wire()
+        self.assertEqual(self._pass(t, wire), [page])
+        self._time_is_up(t, page)
+        self._shield(self.owner, t, card, [BACKUP])
+        out = page_delivery.escalate_due(self._app_conn(t), tenant_id=t)
+        self.assertEqual((out["escalated"], out["manual"]), (0, 1))
+        for _ in range(3):
+            self._pass(t, wire)
+        self.assertEqual(wire.numbers(), [EP_PRIMARY])
+        self.assertEqual(self._by_hand(t, DESK), [page])
+        self._kept_from(t, BACKUP, page)
+
 
 class TheLock(_Shield):
     def test_1_a_lock_that_does_not_end_leaves_a_sign_and_holds_nobody_else(self):
@@ -292,6 +309,7 @@ class TheLock(_Shield):
                 self.assertEqual(self._act(t, DESK, page, "manual-fallback", {"outcome": "attempted"}), 200)
 
     def test_2_a_backup_is_bound_under_the_lock_and_texted_after_it(self):
+        """And beside them the person on call, who was never tried (#502)."""
         t, _notice, card = self._waiting()
         wire = Wire()
         with self._somebody_holds(t, card):
@@ -299,7 +317,7 @@ class TheLock(_Shield):
             self._time_is_up(t, page)
             out = self._report(t, wire)
             self.assertEqual((out["escalated"], out["failed"], wire.pages()), (1, {"CardHeld": 1}, []))
-        self.assertEqual((self._pass(t, wire), wire.numbers()), ([page], [EP_BACKUP]))
+        self.assertEqual((self._pass(t, wire), wire.numbers()), ([page, page], [EP_PRIMARY, EP_BACKUP]))
 
     def test_2b_a_backup_bound_under_the_lock_whom_its_report_names(self):
         """RED before the cure: the page's time runs out under the lock and the backup is bound; then the lock's
@@ -332,9 +350,10 @@ class TheLock(_Shield):
                 if PRIMARY not in named:
                     self.assertEqual(self._act(t, PRIMARY, page), 200)
 
-    def test_2c_a_bound_backup_who_may_be_told_is_texted_alone(self):
-        """One worker has asked for bound backups; another binds one; the first goes on to the first texts. RED if any
-        bound backup lets the person on call be texted: two telephones ring for one late page."""
+    def test_2c_a_backup_bound_in_the_middle_of_a_pass_is_texted_once(self):
+        """One worker has asked for bound backups; another binds one; the first goes on to the first texts. The person
+        on call was never tried and is texted at once, beside the backup, who is texted in the next pass (#502). RED if
+        either telephone rings twice for one late page."""
         t, _notice, _card, page = self._written_under_a_lock()
         wire, roster, once = Wire(), page_delivery._roster, [1]
 
@@ -347,9 +366,63 @@ class TheLock(_Shield):
 
         with mock.patch.object(page_delivery, "_roster", another_binds_one):
             page_delivery.deliver_due(self._app_conn(t), tenant_id=t, wire=wire)
-        self.assertEqual((once, wire.numbers()), ([], []))
+        self.assertEqual((once, wire.numbers()), ([], [EP_PRIMARY]))
         self.assertEqual([self._pass(t, wire) for _ in range(3)], [[page], [], []])
-        self.assertEqual(wire.numbers(), [EP_BACKUP])
+        self.assertEqual(wire.numbers(), [EP_PRIMARY, EP_BACKUP])
+
+    def _both_are_owed(self):
+        """(campus, notice, card, page): the page's time ran out under the lock, and the lock has ended."""
+        t, notice, card = self._waiting()
+        with self._somebody_holds(t, card):
+            page, _contact = self._page(t)
+            self._time_is_up(t, page)
+            out = self._report(t, Wire())
+            self.assertEqual((out["escalated"], out["failed"]), (1, {"CardHeld": 1}))
+        return t, notice, card, page
+
+    def test_2d_whoever_is_named_while_either_text_is_open_is_not_texted(self):
+        """Both are owed their one text. A report that names one of them begins to be filed while the text to one of
+        them is open, before its row is written; it is committed at once, or after the pass. RED if the text to the
+        person on call beside a bound backup, or the backup's own, does not take the card's locks, or then asks only
+        the card its row names: it leaves to the person named. RED too if a later pass opens the text service for them."""
+        for at_once in (False, True):
+            for named, at, texted in ((PRIMARY, EP_PRIMARY, [EP_BACKUP]), (BACKUP, EP_PRIMARY, [EP_PRIMARY]),
+                                      (BACKUP, EP_BACKUP, [EP_PRIMARY]), (PRIMARY, EP_BACKUP, [EP_PRIMARY, EP_BACKUP])):
+                with self.subTest(at_once=at_once, named=named, while_open=at), contextlib.ExitStack() as later:
+                    t, _notice, card, page = self._both_are_owed()
+
+                    def filed():
+                        later.enter_context(self._somebody_holds(t, card, raising=[named]))
+                        if at_once:
+                            later.close()
+                    wire = beside._OneNumber(at, during=filed)
+                    out = self._report(t, wire)
+                    if not at_once:
+                        before = [] if at == EP_PRIMARY else [EP_PRIMARY]    # the text to the person on call goes first
+                        self.assertEqual((wire.numbers(), out["failed"]), (before, {"CardHeld": 2 - len(before)}))
+                    later.close()
+                    opened = len(wire.opened)
+                    for _ in range(3):
+                        self._pass(t, wire)
+                    self.assertEqual(wire.numbers(), texted)
+                    self.assertLessEqual(len(wire.opened) - opened, 1, "the text service was called for nothing")
+                    self._kept_from(t, named, page)
+                    self.assertEqual(self._act(t, BACKUP if named == PRIMARY else PRIMARY, page), 200)
+
+    def test_2e_the_report_names_both_and_the_next_backup_is_texted(self):
+        """The person on call and the bound backup are both named, so nobody is texted. A new roster replaces the backup
+        alone: they get the one text, and its second try. RED if a bound backup who may not be told still counts as one:
+        no telephone ever rings. RED if the list chooses the page and the text's row refuses it."""
+        t, _notice, card, page = self._both_are_owed()
+        self._shield(self.owner, t, card, [PRIMARY, BACKUP])
+        wire = Wire(lost=True)
+        self.assertEqual((self._pass(t, wire), wire.opened), ([], []))
+        self._set_roster(t, DESK, PRIMARY, NEXT)
+        self.assertEqual([self._pass(t, wire) for _ in range(4)], [[page], [page], [], []])
+        self.assertEqual((len(wire.opened), self._tries(t, page)),
+                         (2, [("backup", 1, "unknown", NEXT), ("backup", 2, "unknown", NEXT)]))
+        self._kept_from(t, BACKUP, page)
+        self.assertEqual(self._act(t, NEXT, page), 200)
 
     def test_3_a_page_whose_card_nobody_holds_is_answered_as_ever(self):
         t, _notice, _card, page = self._written_under_a_lock()
@@ -549,10 +622,6 @@ class TheEnd(_Shield):
         return self.owner.execute("SELECT count(*) FROM spine.page_delivery_attempts WHERE page_id = %s",
                                   (page,)).fetchone()[0]
 
-    def _bound(self, page):
-        return self.owner.execute("SELECT count(roster_revision) FROM spine.page_deliveries WHERE page_id = %s",
-                                  (page,)).fetchone()[0]
-
     def test_1_no_line_is_opened_for_a_try_that_is_then_refused(self):
         """Every kind of page, standing and in every way its matter can end, with and without a bound backup, before
         its first text and after one that got no answer. RED if a list says yes where the row's statement says no."""
@@ -580,21 +649,22 @@ class TheEnd(_Shield):
                 with self.subTest(matter, end=end, backup=backup, before=before):
                     lines, rows = wire.asked.count(page), self._rows(page) - had[page]
                     self.assertEqual((lines, wire.pages().count(page)), (rows, rows), "lines and texts, for its rows")
-                    # One more; the person on call's second and the backup's first, if one was bound since.
-                    most = 1 + (before.endswith("set back") and self._bound(page))
-                    self.assertLessEqual(rows, most)
+                    # A page in time: the one second text. A late one: one text to the person on call and one to the
+                    # bound backup (#502), each for the first or the second time; with none bound, one if it is seen
+                    # to stand.
                     late = before != "a text in time"
+                    each = 1 if not late else 2 if backup else int(matter in self.LATE_TOO)
+                    self.assertEqual(had[page], {"no text": 0, "a late text": each}.get(before, 1))
                     if over is not None and (late or matter in ("the alarm, without its card",
                                                                 "record_request_unanswered")):
                         self.assertEqual((lines, rows), (0, 0), "it is over")
-                    if over is None and matter in self.LATE_TOO and before != "no text":
-                        self.assertEqual((had[page], rows), (1, most), "its second text")
-                    if over is None and before == "no text":
-                        self.assertEqual(rows, int(backup is not None or matter in self.LATE_TOO), "its first text")
+                    else:
+                        self.assertEqual(rows, each, "what is still owed")
 
     def test_2_a_page_whose_notice_is_over_opens_no_line(self):
         """RED before the cure. The lock outlasted the page's time; its text got no answer, or none was sent yet; then
-        the notice was withdrawn. With no backup, with one, and with one whom the lock's own report names."""
+        the notice was withdrawn. With no backup, with one, and with one whom the lock's own report names. The person on
+        call is owed a text beside a bound backup (#502)."""
         for backup, named, tried in ((None, [], True), (BACKUP, [BACKUP], True), (BACKUP, [], True),
                                      (BACKUP, [], False), (BACKUP, [BACKUP], False), (None, [], False)):
             with self.subTest(backup=backup, named=named, tried=tried):
@@ -602,11 +672,13 @@ class TheEnd(_Shield):
                 with self._somebody_holds(t, card, raising=named or None):
                     page, _contact = self._page(t)
                     self._time_is_up(t, page)
-                    self.assertEqual([self._report(t, Wire()) for _ in range(2)][-1]["failed"], {"CardHeld": 1})
+                    self.assertEqual([self._report(t, Wire()) for _ in range(2)][-1]["failed"],
+                                     {"CardHeld": 2 if backup else 1})
+                may_be_told = 2 if backup and not named else 1
                 if tried:
-                    self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+                    self.assertEqual(self._pass(t, Wire(lost=True)), [page] * may_be_told)
                 had, wire = self._tries(t, page), Wire()
-                self.assertEqual([try_[1:3] for try_ in had], [(1, "unknown")] if tried else [])
+                self.assertEqual([try_[1:3] for try_ in had], [(1, "unknown")] * may_be_told if tried else [])
                 self._withdrawn(t, page)
                 waiting_alarm.notice_not_sent(self._app_conn(t), tenant_id=t)
                 self.assertEqual([self._pass(t, wire) for _ in range(4)], [[]] * 4)
@@ -623,7 +695,8 @@ class TheEnd(_Shield):
                     page, _contact = self._page(t)
                     if long:
                         self._time_is_up(t, page)
-                        self.assertEqual([self._report(t, Wire()) for _ in range(2)][-1]["failed"], {"CardHeld": 1})
+                        self.assertEqual([self._report(t, Wire()) for _ in range(2)][-1]["failed"],
+                                         {"CardHeld": 2 if backup else 1})
                 wire = _Lines()
                 worker._ENDED.add(t)      # as after any beat: the alarm's pages wait for the last pass
                 for _ in range(3):
@@ -702,9 +775,9 @@ class TheCost(_Shield):
     #: What leads from a page to its card, to that card's reports and to the end of what the page is about: each is
     #: read by its key, whatever the campus's age.
     KEYED = ("cards", "reports", "notices", "harm_risk_episodes", "delivery_projections", "approvals",
-             "escalation_tasks", "restore_reach_tasks", "appeals")
+             "escalation_tasks", "restore_reach_tasks", "appeals", "emergency_handoffs")
     #: The lists start from these; a list may read one of them whole, as before, but not once for each page.
-    LISTED = ("pages", "page_deliveries", "page_delivery_attempts")
+    LISTED = ("pages", "page_deliveries", "page_delivery_attempts", "oncall_roster")
 
     def test_the_card_is_found_by_its_keys_before_the_first_analyze_too(self):
         """Every statement that asks for a page's card, or whether a late page stands, on 1,000 and on 3,000 finished
@@ -725,6 +798,17 @@ class TheCost(_Shield):
                                    subject_id=self._seed_escalation_task(t, self._seed_card(t)), manual_required=True)
         self._time_is_up(t, page)
         self._seed_page_row(t, card_id=named_card, contact_ref=PRIMARY, subject_kind="escalation_task", overdue=True)
+        # Held past their time and bound to the backup: a text to each of two people (#502), so the late round asks the
+        # record for its order and for the telephones that just failed.
+        with self._unguarded("pages", "page_deliveries"):
+            for kind in ("escalation_task", "emergency_handoff"):
+                self.owner.execute(
+                    "INSERT INTO spine.page_deliveries (tenant_id, page_id, sealed_cascade, roster_revision, backup_slot, "
+                    "  phase, escalated_at, manual_required_at, backup_deadline, ack_minutes, ack_policy_version) "
+                    "SELECT tenant_id, %s, 'backup', max(revision), 'backup', 'manual_required', now(), now(), "
+                    "  now() + interval '1 minute', 1, 1 "
+                    "FROM spine.oncall_roster WHERE tenant_id = %s GROUP BY tenant_id",
+                    (self._seed_page_row(t, card_id=named_card, contact_ref=PRIMARY, subject_kind=kind), t))
         acts = {
             "whom a new page names": lambda: paging._non_appeal_page_recipient(
                 conn.cursor(), tenant_id=t, card_id=named_card, fallback=PRIMARY),
@@ -745,11 +829,19 @@ class TheCost(_Shield):
             conn, tenant_id=t, page_id=late, actor_ref=PRIMARY, outcome="attempted")
         for table in (*self.KEYED, *self.LISTED):
             self.owner.execute(f"ALTER TABLE spine.{table} SET (autovacuum_enabled = false)")
+        # A thousand changes of duty. RED if the late round reads every try of the campus once for each of them.
+        self.owner.execute(
+            "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, seat_ref, endpoint, set_by) SELECT tenant_id, "
+            "revision + n, slot, seat_ref, endpoint, set_by FROM spine.oncall_roster, generate_series(1, 1000) n "
+            "WHERE tenant_id = %s", (t,))
         most = {}
         for finished, more in ((1000, 1000), (3000, 2000)):
             self._cases(more)
             self._history(more, old)
             self._tried()
+            # What each of them holds, with the campuses of the tests before this one.
+            whole = {table: self.owner.execute(f"SELECT count(*) FROM spine.{table}").fetchone()[0]
+                     for table in self.LISTED}
             for analyzed in (False, True):
                 self._know(analyzed)
                 for generic, (name, act) in itertools.product((False, True), acts.items()):
@@ -758,7 +850,7 @@ class TheCost(_Shield):
                         keyed = sum(read.get(table, 0) for table in self.KEYED)
                         self.assertLessEqual(keyed, 60, f"{case}: {read}")
                         for table in self.LISTED:
-                            self.assertLessEqual(read.get(table, 0), 3 * (finished + 60), f"{case}: {read}")
+                            self.assertLessEqual(read.get(table, 0), 3 * (whole[table] + 60), f"{case}: {read}")
                         if name not in ("a pass", "the escalation", "the list", "the manual list", "the seal"):
                             self.assertLessEqual(sum(read.values()), 90, f"{case}: {read}")
                         most[name] = max(most.get(name, 0), keyed)
