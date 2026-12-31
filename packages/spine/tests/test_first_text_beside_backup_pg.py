@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import itertools
+import json
 import pathlib
 import re
 import sys
@@ -26,6 +27,7 @@ import psycopg
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import harm_risk_paging, page_delivery, paging, waiting_alarm  # noqa: E402
+from packages.spine.escalation import APPEAL_KIND  # noqa: E402
 from packages.spine.notify.provider import SendRefused  # noqa: E402
 from packages.spine.tests import test_held_page_still_rings_pg as held  # noqa: E402
 from packages.spine.tests import test_late_round_pg as rounds  # noqa: E402
@@ -478,7 +480,7 @@ class OtherPagesBesideTheBackup(_Beside):
 
     _O = held.OtherPagesThatCouldNotLeave
     _one, _of, _works_here, _lease_over = _O._one, _O._of, _O._works_here, _O._lease_over
-    _resolve, _close = _O._resolve, _O._close
+    _resolve, _close, _answer_the_appeal = _O._resolve, _O._close, _O._answer_the_appeal
 
     def _shield(self, t, who):
         self.owner.execute("INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
@@ -666,6 +668,116 @@ class OtherPagesBesideTheBackup(_Beside):
         with self.assertRaises(RuntimeError):
             self._pass(t, wire)
         self.assertEqual(wire.pages(), pages[LATE:])
+
+    def _appeal_against(self, t, who):
+        """The page of an unanswered appeal that contests what `who` did on its card."""
+        card = self._seed_card(t, shield_level="default")
+        self.owner.execute("INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                           "VALUES (%s, %s, 'claim.ratified', %s)",
+                           (t, card, json.dumps({"_actor": {"type": "human", "ref": who}})))
+        [appeal] = self.owner.execute(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) VALUES (%s, %s, "
+            "'member-fictional-beside', '{\"report_id\": \"none\"}') RETURNING appeal_id::text", (t, card)).fetchone()
+        return self._seed_page_row(t, card_id=card, contact_ref=PRIMARY, subject_kind=APPEAL_KIND, subject_id=appeal,
+                                   overdue=True)
+
+    def test_28_the_backups_telephone_is_somebody_elses_by_now_who_may_not_be_told(self):
+        """It belongs to the post, and the next backup has it: named in the report, no longer working there, or the one
+        whom the appeal is about. RED if a first or a second text to the bound backup rings with them, or if the text
+        service is called for it in vain, pass after pass; or, when the duty changes while it is being opened, if only
+        the choice of pages asks."""
+        self._app_conn = functools.cache(self._app_conn)     # one for each campus: the server has 150
+
+        def named(t):
+            self._name_in_the_report(t, NEXT)
+        for (kind, write, may_not), when in itertools.product((
+                ("a task", self._page_about, named),
+                ("a stopped beat", lambda t: self._page_about(t, "stopped_beat"),
+                 lambda t: self._works_here(t, NEXT, False)),
+                ("an appeal", lambda t: self._appeal_against(t, NEXT), lambda t: None),
+                ("an appeal, its report names them", lambda t: self._page_about(t, APPEAL_KIND), named)),
+                ("first", "second", "open")):
+            with self.subTest(kind, when=when):
+                t = self._new_campus(BACKUP)
+                page, first = write(t), Wire(lost=True)
+                self._list(t, [page])
+                self._freeze(t, False)
+                if when == "second":
+                    self._pass(t, first)
+
+                def duty_changes():
+                    self._set_roster(t, DESK, PRIMARY, NEXT)
+                    may_not(t)
+                wire = Wire(during=duty_changes if when == "open" else None)
+                if when != "open":
+                    duty_changes()
+                self.assertEqual([self._pass(t, wire) for _ in range(3)], [[page], [], []])
+                self.assertEqual((first.numbers(), wire.opened), ([SECOND, ON_CALL] * (when == "second"),
+                                                                  [SECOND] * (when == "open") + [ON_CALL]))
+                self._backups_time_over(page)
+                self.assertEqual((self._pass(t, wire), self._asked_for_by_hand(t)), ([], [page]))
+
+    def _in_both_places(self, t, *two):
+        """One telephone in both places, written straight into the table, for the console refuses it."""
+        for slot, who in zip(("primary", "backup"), two, strict=True):
+            self.owner.execute(
+                "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, seat_ref, endpoint, set_by) SELECT %(t)s, "
+                "max(revision) + (%(slot)s = 'primary')::int, %(slot)s, %(who)s, %(number)s, %(who)s "
+                "FROM spine.oncall_roster WHERE tenant_id = %(t)s", {"t": t, "slot": slot, "who": who, "number": SECOND})
+
+    def test_29_one_of_the_two_who_share_that_telephone_may_be_told(self):
+        """The report names one of the two. RED if the bound backup's first or second text is lost for that."""
+        t, page = self._one(backup=BACKUP)
+        self._in_both_places(t, NEXT, DESK)
+        self._name_in_the_report(t, NEXT)
+        wire = Wire(lost=True)
+        self.assertEqual([self._pass(t, wire) for _ in range(3)], [[page], [page], []])
+        self.assertEqual(wire.opened, [SECOND] * 2)
+
+    def test_30_a_later_holder_hears_only_of_what_still_stands(self):
+        """The person on call had their text in time and is silent. The backup's is owed, and that telephone changes
+        hands twice; the report names NEXT. RED if a later holder is rung about what is over; if the text is lost while
+        it stands, or where the end is not seen; if it is lost although the number is the bound backup's again, or
+        nobody's, for those it leaves whatever came of the matter; or if any but the holders of now are asked."""
+        self._app_conn = functools.cache(self._app_conn)     # one for each campus: the server has 150
+
+        def has(who):
+            return lambda t: self._set_roster(t, DESK, PRIMARY, who)
+
+        def nobody(t):
+            self._on_call(t, PRIMARY, ON_CALL, DESK, THIRD)
+
+        def on_call(t):
+            self._on_call(t, NEXT, SECOND, DESK, ON_CALL)
+        task, need, over = "escalation_task", "restore_reach_high_need", self._resolve
+        for (name, kind, ends, now, rings), tried in itertools.product((
+                ("stands", task, None, has(DESK), True),
+                ("its end is not seen", "stopped_beat", None, has(DESK), True),
+                ("a task is over", task, over, has(DESK), False),
+                ("a person in need was reached", need, over, has(DESK), False),
+                ("an appeal is answered", APPEAL_KIND, self._answer_the_appeal, has(DESK), False),
+                ("over, the bound backup's again", task, over, has(BACKUP), True),
+                ("over, theirs and another's", task, over, lambda t: self._in_both_places(t, DESK, BACKUP), True),
+                ("over, nobody's", task, over, nobody, True),
+                ("stands, the one named had it before", task, None, lambda t: (has(DESK)(t), has(NEXT)(t)), False),
+                ("stands, the one named is on call", task, None, on_call, False)), (False, True)):
+            with self.subTest(name, tried=tried):
+                t = self._new_campus(BACKUP)
+                page, first, wire = self._page_about(t, kind, overdue=False), Wire(lost=True), Wire()
+                self.assertEqual(self._pass(t, Wire()), [page])
+                self._time_over(page)
+                self._list(t, [page])
+                self._freeze(t, False)
+                if tried:
+                    self.assertEqual((self._pass(t, first), first.numbers()), ([page], [SECOND]))
+                has(NEXT)(t)
+                if kind != "stopped_beat":
+                    self._name_in_the_report(t, NEXT)
+                if ends:
+                    ends(t, page)
+                now(t)
+                self.assertEqual([self._pass(t, wire) for _ in range(2)], [[page] * rings, []])
+                self.assertEqual(wire.opened, [SECOND] * rings)
 
 
 if __name__ == "__main__":

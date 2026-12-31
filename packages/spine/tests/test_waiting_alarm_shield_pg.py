@@ -227,10 +227,10 @@ class TheShield(_Shield):
         self.assertEqual(self._tries(t, page), [("primary", 1, "unknown", PRIMARY)])
 
     def test_5b_no_line_is_opened_for_a_second_text_to_whom_the_report_names_by_now(self):
-        """The first text got no answer, and then the report names the person who got it. RED if the list of second
-        tries asks only the card in the page's row, which has none: the statement that writes the row refuses the try,
-        and every pass opens the line again, for ever."""
-        for named in (PRIMARY, BACKUP):
+        """The first text got no answer, and then the report names the person who got it, or whoever has that telephone by
+        now. RED if the list of second tries asks only the card in the page's row, which has none: the statement that
+        writes the row refuses the try, and every pass opens the line again, for ever."""
+        for named in (PRIMARY, BACKUP, NEXT):
             with self.subTest(named=named):
                 t, _notice, card, page = self._written_under_a_lock(BACKUP if named == BACKUP else None)
                 if named == BACKUP:
@@ -238,7 +238,9 @@ class TheShield(_Shield):
                     self._time_is_up(t, page)
                 self.assertEqual(self._pass(t, Wire(lost=True)), [page])
                 had, wire = self._tries(t, page), Wire()
-                self.assertEqual(had[-1][1:], (1, "unknown", named))
+                self.assertEqual(had[-1][1:], (1, "unknown", PRIMARY if named == NEXT else named))
+                if named == NEXT:
+                    self._set_roster(t, DESK, NEXT)
                 self._shield(self.owner, t, card, [named])
                 self.assertEqual([self._pass(t, wire) for _ in range(3)], [[]] * 3)
                 self.assertEqual((wire.opened, self._tries(t, page)), ([], had))

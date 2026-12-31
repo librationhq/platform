@@ -358,7 +358,7 @@ class AppealPageAckContractTest(unittest.TestCase):
           3. #1063 born emergency card (concerns->'emergency'->>'card_id') is
              included in _appeal_implicated_sql and _page_implicates_seat_cur.
           4. _appeal_page_recipient accepts card_id and page_delivery passes
-             card_id_expr='p.card_id' at all 6 _appeal_seat_eligible_sql call sites."""
+             card_id_expr='p.card_id' at all 7 _appeal_seat_eligible_sql call sites."""
         # (1) & (2): _cards_implicate_seat_sql fails closed on pre-routing and corrupted refs
         cards_sql = paging._cards_implicate_seat_sql(
             "%(seat)s", "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
@@ -403,7 +403,7 @@ class AppealPageAckContractTest(unittest.TestCase):
             and isinstance(node.func, ast.Name)
             and node.func.id == "_appeal_seat_eligible_sql"
         ]
-        self.assertEqual(len(calls), 6, f"expected 6 call sites in page_delivery.py, found {len(calls)}")
+        self.assertEqual(len(calls), 7, f"expected 7 call sites in page_delivery.py, found {len(calls)}")
         for idx, call in enumerate(calls, start=1):
             with self.subTest(page_delivery_call=idx):
                 kw = {k.arg: k.value for k in call.keywords}
