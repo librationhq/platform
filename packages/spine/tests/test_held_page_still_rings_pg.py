@@ -190,7 +190,8 @@ class EmergencyPagesThatCouldNotLeave(_Held):
              "confirmed at the last moment", "answered", "first in line", "backup left", "service down, backup left",
              "backup named too", "backup's number replaced", "backup off the roster",
              "backup's number replaced, on call free", "backup off the roster, on call free",
-             "backup's number replaced at the last moment", "backup off the roster at the last moment")
+             "backup's number replaced at the last moment", "backup off the roster at the last moment",
+             "backup's telephone is another's", "backup's telephone is another's at the last moment")
 
     def setUp(self):
         super().setUp()
@@ -381,6 +382,25 @@ class EmergencyPagesThatCouldNotLeave(_Held):
                 self.assertEqual([self._worker_beat(t, wire) for _ in range(3)], [[], [EP_NOW], []])
                 self.assertEqual((wire.opened, self._tries(t, page)),
                                  ([EP_BACKUP, EP_NOW], [("backup", 1, "accepted", now)]))
+
+    def test_10_a_telephone_that_somebody_else_holds_by_now_who_may_not_be_told(self):
+        """It belongs to the post: the bound backup is off duty, and the next one, whom the report names, has it. The
+        person on call has had their text. RED if the bound backup's rings with the one named, or if the text service is
+        called for it in vain, pass after pass; or, when they are named while it is being opened, if only the choice of
+        pages asks."""
+        for name, opened in (("backup's telephone is another's", []),
+                             ("backup's telephone is another's at the last moment", [EP_BACKUP])):
+            t, page = self._held(name)
+            with self.subTest(name):
+                self._set_roster(t, DESK, PRIMARY, NEXT)
+                self._freeze(t, False)
+                self.assertEqual(self._worker_beat(t, Wire()), [EP_PRIMARY])
+                wire = Wire(during=lambda: self._named(t, NEXT))
+                if not opened:
+                    self._named(t, NEXT)
+                self.assertEqual([self._worker_beat(t, wire) for _ in range(2)], [[], []])
+                self.assertEqual((wire.opened, self._tries(t, page)), (opened, [("primary", 1, "accepted", PRIMARY)]))
+                self.assertEqual(self._asked_for_by_hand(t), [page])
 
 
 class OtherPagesThatCouldNotLeave(_Held):

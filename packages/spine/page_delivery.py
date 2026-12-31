@@ -100,7 +100,14 @@ page's lock (#502, 26 November 2026):
      be the wrong one that was corrected since. A try without an answer keeps
      its one second try, at the number the first one went to. About an EMERGENCY
      no FIRST text goes to a number that the roster of now has replaced
-     (`_replaced_sql`): it may be a stranger's;
+     (`_replaced_sql`): it may be a stranger's. And no text about any page,
+     first or second, goes to a number that the roster of now gives only to
+     people who may not be told of it (`_rings_sql`): a telephone that belongs
+     to the post is theirs since the change of duty. That rule names nobody else
+     instead; the page's clock and the manual path run on, and the text leaves
+     once that number is given to somebody who may be told, however late, but to
+     anybody else than the person it was meant for only while the matter stands.
+     The second text to the person on call keeps its own end (`_AGAIN_SQL`);
   c. a page has one first try to the person on call, whoever that is, and one
      to the backup (0134). A LATE page (`_LATE_SQL`) was held until its time ran
      out, so that no person on call was tried: by a freeze, by a wire that could
@@ -2022,11 +2029,35 @@ def _still_sql(row: str) -> str:
         "      FROM spine.oncall_roster newest WHERE newest.tenant_id = %(t)s))")
 
 
+def _rings_sql(row: str) -> str:
+    """May the number in roster row `row` be texted about page `p`? Not while the
+    roster of now gives it only to people who may not be told of this page: a
+    telephone that belongs to the post rings with whoever holds the post by now.
+    One of them who may be told is enough, but only while what the page is about
+    still stands (`_stands_sql`), if the person in `row` is not one of them: the
+    text waits for no later holder about what is over. A number which that roster
+    gives to nobody is texted as before: with no row both `bool_or` are NULL. The
+    person in `row` is asked beside it."""
+    return (
+        "(SELECT bool_or(CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+        + _appeal_seat_eligible_sql("holder.seat_ref", "p.subject_id",
+                                    card_id_expr="p.card_id")
+        + ") ELSE ("
+        + _non_appeal_seat_eligible_sql("holder.seat_ref",
+                                        card_id_expr=waiting_alarm.PAGE_CARD)
+        + f") END) AND (bool_or(holder.seat_ref = {row}.seat_ref) OR "
+        + _stands_sql("TRUE") + ") FROM spine.oncall_roster holder "
+        f"  WHERE holder.tenant_id = %(t)s AND holder.endpoint = {row}.endpoint "
+        "    AND holder.revision = (SELECT max(newest.revision) "
+        "      FROM spine.oncall_roster newest WHERE newest.tenant_id = %(t)s)) "
+        "IS NOT FALSE")
+
+
 def _replaced_sql(row: str) -> str:
     """Is page `p` an emergency's, and the number in roster row `row` one that the
     roster of now has replaced? No first text about it goes there; a second try
     goes where the first one went. Whom that roster does not name at all keeps
-    the number they had."""
+    the number they had, unless it is somebody else's by now (`_rings_sql`)."""
     return ("(p.subject_kind = 'emergency_handoff' AND "
             + _still_sql(row) + " IS FALSE)")
 
@@ -2301,7 +2332,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             + ") ELSE ("
             + _non_appeal_seat_eligible_sql("r.seat_ref",
                                             card_id_expr=waiting_alarm.PAGE_CARD)
-            + ") END "
+            + ") END AND " + _rings_sql("r") + " "
             # The person on call's: before the page's time runs out, and then
             # `_AGAIN_SQL`. The backup's: always (DRAFT, ruling 339: manual phase
             # does not cancel it; issues #730 & #3159: also of a direct-to-backup
@@ -2387,7 +2418,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             + ") ELSE ("
             + _non_appeal_seat_eligible_sql("r.seat_ref",
                                             card_id_expr=waiting_alarm.PAGE_CARD)
-            + ") END AND NOT " + _replaced_sql("r") + " AND NOT " + _ALONE_SQL
+            + ") END AND " + _rings_sql("r")
+            + " AND NOT " + _replaced_sql("r") + " AND NOT " + _ALONE_SQL
             + " AND " + _free_sql("'backup'", "1", "d.roster_revision")
             + " AND " + _OWED_SQL + " "
             "ORDER BY d.escalated_at, d.page_id",
@@ -2841,7 +2873,8 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                         + ") ELSE ("
                         + _non_appeal_seat_eligible_sql("r.seat_ref",
                                                         card_id_expr=waiting_alarm.PAGE_CARD)
-                        + ") END) AND (%(try_no)s = 2 OR NOT "
+                        + ") END) AND " + _rings_sql("r")
+                        + " AND (%(try_no)s = 2 OR NOT "
                         + _replaced_sql("r") + ")) "
                         # WHO MAY BE TEXTED, asked again under the page's lock.
                         "  AND " + _OWED_SQL

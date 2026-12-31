@@ -189,6 +189,37 @@ class TheOrder(_Round):
                 exchanged(late)
             self.assertEqual(self._pass(late, Wire()), [])
 
+    def test_a_second_try_never_rings_with_somebody_the_report_names(self):
+        """The first text got no answer. Then the two change places, the telephones stay with the posts, and the report
+        names the one who has that telephone by now. RED if it rings, or if the text service is called for it in vain,
+        pass after pass; or, when they are named while it is being opened, if only the choice of pages asks."""
+        for opened in ([], [EP_PRIMARY]):
+            with self.subTest(opened=opened):
+                t = self._new_campus(BACKUP)
+                page = self._emergency(t)
+                self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+                self._set_roster(t, DESK, BACKUP, PRIMARY)
+                named = functools.partial(held.EmergencyPagesThatCouldNotLeave._named, self, t, BACKUP)
+                if not opened:
+                    named()
+                wire = Wire(during=named)
+                self.assertEqual([self._pass(t, wire) for _ in range(2)], [[], []])
+                self.assertEqual(wire.opened, opened)
+
+    def test_a_second_try_about_a_confirmed_emergency_rings_with_nobody_new(self):
+        """The first text got no answer, and a human confirmed the emergency in the answering time. RED if whoever has
+        that telephone by now is told of it, or if the second try is lost to the person whose telephone it still is."""
+        for now, texted in ((BACKUP, []), (PRIMARY, [EP_PRIMARY])):
+            with self.subTest(now=now):
+                t = self._new_campus(BACKUP)
+                page, wire = self._emergency(t), Wire()
+                self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+                held.EmergencyPagesThatCouldNotLeave._confirm(self, t, page)
+                self._set_roster(t, DESK, now)
+                for _ in range(2):
+                    self._pass(t, wire)
+                self.assertEqual((wire.opened, wire.numbers()), (texted, texted))
+
 
 class TheRound(_Round):
     def test_five_held_pages_are_the_limit_of_the_held_pages_alone(self):
