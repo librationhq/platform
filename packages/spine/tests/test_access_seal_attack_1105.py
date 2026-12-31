@@ -372,12 +372,12 @@ class AccessSealAttack(unittest.TestCase):
 
     # ── 5 · the deploy's restricted role ────────────────────────────────
     def test_6_the_member_doors_seal_as_the_DEPLOYS_RESTRICTED_ROLE(self):
-        """`seal_page` opens its own connection from SPINE_DATABASE_URL.
-        Where that, and each door's own read, is the deploy's restricted
-        role (`spine_app`, as `test_member_door` binds the receipt door's
-        read), both pages still render (the question door's read now also
-        takes her request's salt, for its tie) and each seal is written,
-        once."""
+        """The receipt page's seal takes the page's own connection; the
+        question door's opens one from SPINE_DATABASE_URL. Where each is the
+        deploy's restricted role (`spine_app`, as `test_member_door` binds
+        the receipt door's read), both pages still render (the question
+        door's read now also takes her request's salt, for its tie) and each
+        seal is written, once."""
         import contextlib
         import types
         from packages.spine.api import ask_door
@@ -423,8 +423,9 @@ class AccessSealAttack(unittest.TestCase):
                              200)
         self.assertEqual(sorted(s[2]["route"] for s in self._new(before)),
                          ["GET /ask/{token}", "GET /r/{receipt}"])
-        self.assertEqual(roles, ["spine_app"] * 4,
-                         "each door's read and each seal ran as spine_app")
+        self.assertEqual(roles, ["spine_app"] * 3,
+                         "the receipt page with its seal, the question "
+                         "door's read and its seal each ran as spine_app")
 
     # ── 6 · no read the change leaves unsealed serves her words ─────────
     def test_8_no_UNSEALED_get_route_serves_her_words_or_her_contact(self):

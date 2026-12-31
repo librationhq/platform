@@ -1294,11 +1294,14 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID | str) -> DeflectionSe
 
 
 def _served_receipt_page(html: str, *, route: str, tenant_id: str,
-                         subjects: dict, status_code: int = 200) -> HTMLResponse:
-    """Account for the status actually served, separately from the form result."""
+                         subjects: dict, status_code: int = 200,
+                         conn=None) -> HTMLResponse:
+    """Account for the status actually served, separately from the form result.
+    `conn` is the page's connection when its read is over and it is still
+    open: the access record takes it instead of opening one (`seal_page`)."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     page = HTMLResponse(html, status_code=status_code, headers=dict(_PAGE_HEADERS))
-    access.seal_page(route, tenant_id=tenant_id, subjects=subjects)
+    access.seal_page(route, tenant_id=tenant_id, subjects=subjects, conn=conn)
     return page
 
 
@@ -1335,25 +1338,29 @@ def report_read(receipt: str) -> HTMLResponse:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
+            # Her page is made first; its access record then takes the
+            # connection her answer came on. No page, no record.
+            page = None
             if report_id is not None:
                 st = receipt_door.status(conn, tenant_id, report_id)
+                if st is not None:
+                    page = _served_receipt_page(
+                        receipt_door.render(st), route="GET /r/{receipt}",
+                        tenant_id=tenant_id, subjects={"report": [report_id]},
+                        conn=conn)
             else:
                 said = receipt_door.appeal_said(conn, tenant_id, appeal_id)
+                if said is not None:
+                    page = _served_receipt_page(
+                        receipt_door.render_appeal(said),
+                        route="GET /r/{receipt}", tenant_id=tenant_id,
+                        subjects={"appeal": [appeal_id]}, conn=conn)
     except psycopg.Error as exc:
         logging.getLogger(__name__).warning(
             "receipt door: the status read failed (%s)", type(exc).__name__)
         return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
                             headers=dict(_PAGE_HEADERS))
-    if report_id is None:
-        if said is None:
-            return refused
-        return _served_receipt_page(receipt_door.render_appeal(said),
-                                    route="GET /r/{receipt}", tenant_id=tenant_id,
-                                    subjects={"appeal": [appeal_id]})
-    if st is None:
-        return refused
-    return _served_receipt_page(receipt_door.render(st), route="GET /r/{receipt}",
-                                tenant_id=tenant_id, subjects={"report": [report_id]})
+    return refused if page is None else page
 
 
 def _is_form_urlencoded_utf8(headers) -> bool:
@@ -1827,11 +1834,25 @@ def create_report(
         outcome = _receive_ordinary_web_report(
             conn, tenant_id=tenant_id,
             content_text=body.content_text, reporter_ref=body.reporter_ref,
-            occurred_at=body.occurred_at, safety_line_elevated=False)
-    # §5.1a(iii): read the durable breaker after the admission transaction
-    # commits so no secondary connection opens while holding the intake
-    # transaction or tenant advisory lock.
-    elevated = _safety_line_elevated()
+            occurred_at=body.occurred_at, safety_line_elevated=False,
+            campus_unnamed=True)
+        # §5.1a(iii): read the durable breaker only here, after the admission
+        # transaction has committed, so it never holds up the intake
+        # transaction or the channel's lock. It is asked on the connection
+        # her report came in on: a second one would only make her wait. It
+        # has a second for that, or a silent line would hold her answer.
+        token = _BORROWED_HEALTH_CONN.set(conn)
+        try:
+            with access.answers_in_time(conn):
+                elevated = _safety_line_elevated()
+        finally:
+            _BORROWED_HEALTH_CONN.reset(token)
+        lost = getattr(conn, "closed", False) is True
+    if elevated and lost:
+        # The connection ended after her report was saved, or fell silent
+        # and was closed, so that answer says nothing about the breaker. Ask
+        # again on a new one.
+        elevated = _safety_line_elevated()
     return outcome.response.model_copy(
         update={"safety_line_elevated": elevated})
 
@@ -1839,7 +1860,8 @@ def create_report(
 def _receive_ordinary_web_report(
         conn: psycopg.Connection, *, content_text: str, reporter_ref: str | None,
         occurred_at: datetime | None, tenant_id: str | None = None,
-        safety_line_elevated: bool | None = None) -> _OrdinaryWebOutcome:
+        safety_line_elevated: bool | None = None,
+        campus_unnamed: bool = False) -> _OrdinaryWebOutcome:
     """Admit validated ordinary web input on the caller's connection.
 
     A caller recording a reporting attempt can wrap this call and its record in
@@ -1848,6 +1870,10 @@ def _receive_ordinary_web_report(
     passing an `autocommit=False` IDLE connection is refused so writes are
     never left silently uncommitted. The public report route also handles
     appeals.
+
+    `campus_unnamed` is for a caller that has just opened the connection: no
+    campus is named on it yet, so it is named here without asking first which
+    one is. It is proved after that, as on every other path.
     """
     resolved_tenant = _require_canonical_uuid(
         os.environ["SPINE_TENANT_ID"] if tenant_id is None else tenant_id,
@@ -1883,11 +1909,12 @@ def _receive_ordinary_web_report(
     def _run() -> _OrdinaryWebOutcome:
         # Read the session tenant through the single tenancy guard inside a
         # savepoint so a malformed GUC never aborts the caller's transaction.
-        unset = False
+        unset = campus_unnamed
         try:
-            with conn.transaction():
-                with conn.cursor() as cur:
-                    session_tenant(cur)
+            if not unset:
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        session_tenant(cur)
         except ValueError as exc:
             if "no tenant context" in str(exc):
                 unset = True

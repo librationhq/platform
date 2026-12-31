@@ -49,6 +49,9 @@ class AccessRecords(unittest.TestCase):
             else ("escalation_task", PAGE, None, None, None)
             if (self.cursor.execute.call_args
                 and self.cursor.execute.call_args.args[0].startswith("SELECT p.subject_kind, p.subject_id, p.card_id"))
+            else (datetime(2026, 11, 21, tzinfo=timezone.utc), "fictional-link-key")
+            if (self.cursor.execute.call_args
+                and self.cursor.execute.call_args.args[0].startswith("SELECT clock_timestamp()"))
             else (TENANT,)
         )
         self.store = self.enterContext(patch.object(console_api, "_conn"))

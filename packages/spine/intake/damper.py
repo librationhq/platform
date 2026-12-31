@@ -1476,7 +1476,8 @@ def _claim_overdue_row(conn, *, tenant_id: str, source_channel: str,
 # queued < cap the two are the same number. `queued` is used in that
 # comparison and nowhere else — `headroom` reads only `landed`.
 #
-# It mattered because `window_counts` runs TWICE per submission, so
+# It mattered because `window_counts` ran TWICE per submission (it still
+# does when a row waited, see `submit_report`), so
 # unbounded it made the defence's own work Θ(arrivals × queue) — growing
 # quadratically in the flood, which is the disqualifying property this
 # whole slice exists to remove.
@@ -1915,7 +1916,7 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
 
 
 def has_room(conn, *, tenant_id: str, source_channel: str,
-             priority: str) -> bool:
+             priority: str, counted: tuple[int, int] | None = None) -> bool:
     """Whether an `unverified` arrival of this lane may land now.
 
     ONE definition, for `headroom`'s reason. Everything that LANDED in the
@@ -1937,13 +1938,23 @@ def has_room(conn, *, tenant_id: str, source_channel: str,
     nothing once another arrival or drain can land beside it. Under
     `REPEATABLE READ` the lock must be older than the snapshot, or what
     landed in between is not counted.
+
+    `counted` is `window_counts`'s answer to this lane's question (an
+    emergency's with `distress_only`), for a caller that asked it under this
+    same lock and has claimed no row since. Without it the window is counted
+    here.
     """
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     if type(priority) is not str or priority not in PRIORITY_ORDER:
         raise ValueError("unknown priority")
-    landed, waiting = window_counts(
-        conn, tenant_id=tenant_id, source_channel=source_channel,
-        distress_only=priority == "tripwire_lexicon")
+    if counted is None:
+        counted = window_counts(
+            conn, tenant_id=tenant_id, source_channel=source_channel,
+            distress_only=priority == "tripwire_lexicon")
+    elif (type(counted) is not tuple or len(counted) != 2
+            or any(type(n) is not int or n < 0 for n in counted)):
+        raise ValueError("counted must be two whole numbers, none negative")
+    landed, waiting = counted
     return landed + waiting < ADMISSION["unverified_per_window"]
 
 
@@ -2192,9 +2203,9 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # never queued, so beside it the drain is the usual one.
         distress_only = engaged and verification_tier == "unverified"
         with _locked_tx_scope(conn):
-            landed, _queued = window_counts(conn, tenant_id=tenant_id,
-                                            source_channel=source_channel,
-                                            distress_only=distress_only)
+            landed, queued = window_counts(conn, tenant_id=tenant_id,
+                                           source_channel=source_channel,
+                                           distress_only=distress_only)
             # Gated on LANDED only (door R2-1) — the backlog must not block
             # the drain that empties it.
             headroom = cap - landed
@@ -2242,9 +2253,19 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                         source_channel, type(mr).__name__, getattr(mr, "sqlstate", None))
 
             # A verified arrival is never queued, so nobody asks for it.
+            # COUNTED AGAIN WHENEVER A ROW WAITED, whatever the drain says it
+            # did: a row it set aside as poison, or could not take, is not in
+            # its answer. Where `queued` is 0 the drain took nothing: `queued`
+            # counts every row it could take, and those it would skip. Then
+            # the first count stands: it is this lane's own (`distress_only`
+            # and `priority` both follow `engaged`), and this channel's lock
+            # keeps every other arrival and drain of it out. A calm contest
+            # of a report (`appeal.py`) and other channels take other locks:
+            # what they commit from here on is seen by the next arrival.
             room = verification_tier != "unverified" or has_room(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
-                priority=priority)
+                priority=priority,
+                counted=None if queued else (landed, queued))
 
         # §5.0 step 4's FIRST clause: a burst of near-duplicates is
         # COLLAPSED. It cannot mean DISCARDED — the same step says
