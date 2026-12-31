@@ -13,9 +13,12 @@ HOW IT CAN FAIL, each held here on a real server as `spine_app`:
       cards that merely fail hide everything behind them.
   E5  a dead connection or a stop is not heard until the list is through.
   E6  a pass in which nothing fails asks the database for more than counted
-      here.
+      here, or writes for a clock that is open already.
   E7  an error about one card ends the whole beat, or one about the whole
       database does not.
+  E8  a card is told as its list read, not as it is at its turn; or one that
+      is overdue still is told to nobody; or an answer is undone by an attempt
+      made before it, or outlasts one made after its task.
 
 The refusals are the server's own: a lock another session holds, a card that
 is closed meanwhile, and a trigger on this class's own database that raises
@@ -25,18 +28,24 @@ Every record is fictional.
 """
 import json
 import logging
+import time
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from functools import partial
 from unittest import mock
 
 import psycopg
 
 from packages.spine import escalation, work, worker
 from packages.spine.api.session import WitnessedOperator
-from packages.spine.route.apply import commit_action
+from packages.spine.assign.store import assign_card
+from packages.spine.notify.lifecycle import withdraw_notice
+from packages.spine.route.apply import commit_action, override
 from packages.spine.tenancy import TenancyContextError
 from packages.spine.tests import db_util
-from packages.spine.triage import handoff
+from packages.spine.triage import handoff, release
 
 #: The six clocks of the stale sweep, in the order it asks them, each with
 #: its count in the sweep's report.
@@ -78,12 +87,16 @@ CREATE TRIGGER refuse_on_request BEFORE INSERT ON spine.event_staging
 class _Watched(psycopg.Cursor):
     """Keeps the statements and the lists of its connection, and calls the
     connection's `then` right after the first statement that holds its
-    `after`."""
+    `after`. Where the connection has a set `wrote`, it collects there each
+    transaction that has written: a row it locks counts, as for the server."""
 
     def execute(self, query, params=None, **kw):
         state = vars(self.connection)
         result = super().execute(query, params, **kw)
         state.setdefault("seen", []).append(str(query))
+        if "wrote" in state:
+            state["wrote"].update(psycopg.Cursor(self.connection).execute(
+                "SELECT pg_current_xact_id_if_assigned()::text").fetchone())
         if state.get("after") and state["after"] in str(query):
             state["after"] = None
             state["then"]()
@@ -187,17 +200,28 @@ class EachInTheClocks(unittest.TestCase):
         """`n` cards whose time is over on `clock`, and on no other."""
         return [getattr(self, "_" + clock)() for _ in range(n)]
 
+    #: The clocks that wait for a card somebody holds, as the writes would.
+    WAITING = ("notice_draft", "card_waiting_triage_review",
+               "card_waiting_owner_assigned", "handoff_unconfirmed")
+
+    def _overdue_everywhere(self, n):
+        return {card: clock for clock in self.WAITING
+                for card in self._overdue(clock, n)}
+
     def _notice_draft(self, urgency="urgent", minutes=45):
         card = self._card(minutes=minutes + 5)
         self.admin.execute(
             "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
             "VALUES (%s, %s, 0)", (self.campus, card))
-        self.admin.execute(
-            "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
-            "owner_ref, urgency, created_at) VALUES (%s, %s, 0, 'ops-lead', "
-            "%s, now() - make_interval(mins => %s))",
-            (self.campus, card, urgency, minutes))
+        self._draft(card, urgency, minutes)
         return card
+
+    def _draft(self, card, urgency, minutes, notice=None):
+        self.admin.execute(
+            "INSERT INTO spine.notices (tenant_id, notice_id, card_id, "
+            "audience_idx, owner_ref, urgency, created_at) VALUES (%s, %s, "
+            "%s, 0, 'ops-lead', %s, now() - make_interval(mins => %s))",
+            (self.campus, notice or uuid.uuid4(), card, urgency, minutes))
 
     def _card_waiting_triage_review(self):
         return self._card("triage_review", minutes=300)
@@ -238,10 +262,44 @@ class EachInTheClocks(unittest.TestCase):
             db_util.step_clock(600)
         return card
 
+    def _attempt(self, conn, card):
+        release.record_contact_attempt(
+            conn, tenant_id=self.campus, card_id=card, actor_ref=SEAT,
+            reason="A fictional call nobody answered.")
+
+    def _cadence_spent(self):
+        """The same emergency, of a person who texted, with the attempts that
+        restart its two minutes all made, the last one five minutes ago."""
+        card = self._handoff_unconfirmed()
+        self.admin.execute(
+            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+            "verification_tier, content_text, provenance, intake_priority) "
+            "VALUES (%s, %s, 'member_sms', 'unverified', 'A fictional text.', "
+            "'{}', 'tripwire_lexicon')", (self.campus, card))
+        db_util.step_clock(-300)
+        try:
+            for _ in range(escalation.HANDOFF_ATTEMPTS_PER_RUNG):
+                self._attempt(self.admin, card)
+        finally:
+            db_util.step_clock(300)
+        return card
+
     def _on_call(self):
         self.admin.execute(
             "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
             "VALUES (%s, %s)", (self.campus, SEAT))
+
+    def _waits_for(self, other, conn, running):
+        """Whether `conn`, at work in `running`, comes to wait for `other`."""
+        until = time.monotonic() + 30
+        while not (waits := self.admin.execute(
+                "SELECT %s = ANY(pg_blocking_pids(%s))",
+                (other.info.backend_pid,
+                 conn.info.backend_pid)).fetchone()[0]):
+            if running.done() or time.monotonic() > until:
+                break
+            time.sleep(0.02)
+        return waits
 
     # ── what a pass did ──────────────────────────────────────────────────
     @staticmethod
@@ -350,7 +408,7 @@ class EachInTheClocks(unittest.TestCase):
 
     def test_a_card_that_closes_meanwhile_stops_no_other(self):
         """Nothing planted: one of three cards is closed between the read of
-        the list and its turn, and the store refuses a clock on it."""
+        the list and its turn. No clock is owed on it, and that is no error."""
         clock = "card_waiting_triage_review"
         cards = dict.fromkeys(self._overdue(clock), clock)
         closed = self._in_the_walk_s_order(cards)[0]
@@ -358,10 +416,10 @@ class EachInTheClocks(unittest.TestCase):
         self.conn.then = lambda: commit_action(
             self.admin, self.campus, closed, "early_not_campus",
             {"_actor": {"type": "human", "ref": SEAT}})
-        _, exc = self._sweep()
-        self.assertIsInstance(exc, psycopg.errors.CheckViolation)
+        report, exc = self._sweep()
+        self.assertIsNone(exc)
+        self.assertEqual(report["card_tasks"], 2)
         self.assertEqual(self._not_told(cards), [closed])
-        self.assertEqual(self._sweep()[1], None)  # its clock is over
 
     def test_a_list_somebody_locks_stops_no_other_clock(self):
         """Nothing planted: another session holds a table that only the second
@@ -515,8 +573,8 @@ class EachInTheClocks(unittest.TestCase):
         self.assertTrue(self.conn.closed)
         self.assertIn(list(cards)[1], self._not_told(cards))
         self.assertEqual(self._not_told(late), list(late))
-        self.assertIn("INSERT INTO spine.escalation_tasks",
-                      self.conn.seen[-2])  # nothing after the death
+        self.assertIn("SET stale_pending = true",
+                      self.conn.seen[-1])  # nothing after the death
         self.conn = self._worker()
         self.assertEqual(self._sweep()[1], None)
         self.assertEqual(self._not_told({**cards, **late}), [])
@@ -669,16 +727,228 @@ class EachInTheClocks(unittest.TestCase):
 
     # ── E6 · what a good pass asks for ───────────────────────────────────
     def test_a_good_pass_asks_exactly_what_its_cards_need(self):
-        """As counted before the walk was guarded (26 December 2026): 14 for
-        the sweep's own reads and 3 a card. Since then the sweep has a sixth
-        clock, whose list takes two statements."""
+        """16 for the sweep's own reads. A card takes 5: the three writes,
+        and between the first two its lock and whether it is overdue still."""
         for n in (0, 3, 30):
             with self.subTest(n=n):
                 self.conn = self._new_campus()
                 self._overdue("card_waiting_triage_review", n)
                 self.conn.seen = []
                 self.assertIsNone(self._sweep()[1])
-                self.assertEqual(len(self.conn.seen), 16 + 3 * n)
+                self.assertEqual(len(self.conn.seen), 16 + 5 * n)
+
+    def test_a_clock_that_is_open_already_costs_no_write(self):
+        """It stays on its list until a person answers it, so it is asked for
+        on every pass. The first pass opens eight and shows that the count
+        itself works."""
+        self._overdue_everywhere(2)
+        for writes in (8, 0):
+            self.conn.wrote = set()
+            self.assertIsNone(self._sweep()[1])
+            self.assertEqual(len(self.conn.wrote - {None}), writes)
+
+    # ── E8 · as the card is at its turn, not as the list read ────────────
+    def test_what_a_person_settles_meanwhile_is_not_told(self):
+        """The product's own acts, each committed between the read of the
+        list and the card's turn."""
+        now = datetime.now(timezone.utc)
+        named = {"actor_ref": SEAT, "reason": "A fictional reason."}
+        for clock, overdue, listed, act, still in (
+            ("notice_draft", self._notice_draft,
+             "FROM spine.notices n JOIN spine.cards c",
+             lambda card: withdraw_notice(
+                 self.admin, tenant_id=self.campus, notice_id=self.admin.execute(
+                     "SELECT notice_id::text FROM spine.notices WHERE "
+                     "card_id = %s", (card,)).fetchone()[0], **named), []),
+            ("card_waiting_routing_exception",
+             lambda: self._card("routing_exception", minutes=300),
+             "SELECT c.card_id, c.base, c.created_at",
+             lambda card: override(self.admin, tenant_id=self.campus,
+                                   card_id=card, owner_ref=SEAT, **named),
+             # placed by hand it has an owner and nobody assigned: the next
+             # clock of this pass times that, by the card's own age
+             ["card_waiting_owner_assigned"]),
+            ("card_waiting_owner_assigned", self._card_waiting_owner_assigned,
+             "SELECT c.card_id, r.ack_deadline",
+             lambda card: assign_card(
+                 self.admin, tenant_id=self.campus, card_id=card,
+                 assignee_ref=SEAT, assigned_by=SEAT, now=now,
+                 ack_deadline=now + timedelta(minutes=30)), []),
+            ("handoff_unconfirmed",
+             lambda: self.admin.execute(
+                 "UPDATE spine.cards SET overlay = 'contact_attempted' WHERE "
+                 "card_id = %s RETURNING card_id::text",
+                 (self._handoff_unconfirmed(),)).fetchone()[0],
+             "SELECT h.card_id, h.episode_id, greatest(k.at, a.at)",
+             lambda card: release.confirm_handoff(
+                 self.admin, tenant_id=self.campus, card_id=card, **named), []),
+        ):
+            with self.subTest(clock=clock):
+                self.conn = self._new_campus()
+                card = overdue()
+                self.conn.after = listed
+                self.conn.then = lambda act=act, card=card: act(card)
+                self.assertIsNone(self._sweep()[1])
+                self.assertIsNone(self.conn.after, "the list was not read")
+                self.assertEqual(self._told(card),
+                                 (still, still, bool(still)))
+
+    def test_a_card_that_only_moves_to_another_wait_is_told_as_listed(self):
+        """The router finds no owner for it between the read of the list and
+        its turn: nobody has it in hand, so this pass tells it."""
+        card = self._card("triaged", minutes=300)
+        self.conn.after = "SELECT c.card_id, c.base, c.created_at"
+        self.conn.then = lambda: commit_action(
+            self.admin, self.campus, card, "routing_exception",
+            {"reason": "A fictional gap.",
+             "_actor": {"type": "system_job", "ref": "route.resolve"}})
+        self.assertIsNone(self._sweep()[1])
+        self.assertEqual(
+            self._told(card),
+            (["card_waiting_triaged"], ["card_waiting_triaged"], True))
+        self.assertEqual(self.admin.execute(
+            "SELECT c.base, s.payload->>'base' FROM spine.cards c "
+            "JOIN spine.event_staging s USING (tenant_id, card_id) WHERE "
+            "c.card_id = %s AND s.literal = 'report.stale_escalated'",
+            (card,)).fetchall(), [("routing_exception", "triaged")])
+
+    def test_the_seal_names_the_oldest_draft_that_still_waits(self):
+        """Its id, its age and its clock are one draft's, whatever the order
+        of the ids, and also when the oldest is withdrawn meanwhile."""
+        for step, withdrawn in ((0, False), (10, True)):
+            first, second, third = (
+                str(uuid.UUID(int=step + n)) for n in (1, 2, 3))
+            named = third if withdrawn else second
+            with self.subTest(withdrawn=withdrawn):
+                self.conn = self._new_campus()
+                card = self._notice_draft(minutes=35)
+                for notice, urgency, minutes in ((first, "urgent", 40),
+                                                 (second, "routine", 250),
+                                                 (third, "urgent", 60)):
+                    self._draft(card, urgency, minutes, notice)
+                if withdrawn:
+                    self.conn.after = "FROM spine.notices n JOIN spine.cards c"
+                    self.conn.then = lambda: withdraw_notice(
+                        self.admin, tenant_id=self.campus, notice_id=second,
+                        actor_ref=SEAT, reason="A fictional reason.")
+                self.assertIsNone(self._sweep()[1])
+                [seal] = self.admin.execute(
+                    "SELECT payload FROM spine.event_staging WHERE card_id = "
+                    "%s AND literal = 'notice.stale_escalated'",
+                    (card,)).fetchone()
+                [born] = self.admin.execute(
+                    "SELECT created_at FROM spine.notices WHERE tenant_id = "
+                    "%s AND notice_id = %s", (self.campus, named)).fetchone()
+                self.assertEqual(
+                    (seal["notice_id"],
+                     datetime.fromisoformat(seal["oldest_draft_at"]),
+                     seal["clock_minutes"]),
+                    (named, born, 240 if named == second else 30))
+
+    def test_a_card_held_for_several_passes_is_told_when_it_is_let_go(self):
+        """Another session holds every card for two passes, and this one gives
+        up a lock wait after 100 ms: each is a failure somebody hears of, and
+        no card is lost. Once told, a held card is waited for no more."""
+        self.conn = self._new_campus(options="-c lock_timeout=100ms")
+        cards = self._overdue_everywhere(1)
+        for told in (False, True):
+            with psycopg.connect(db_util.DSN) as holder:
+                # as an override holds it: a new task's reference to the card
+                # does not wait for this, only the card's own lock does
+                holder.execute("SELECT 1 FROM spine.cards WHERE card_id = "
+                               "ANY(%s) FOR NO KEY UPDATE", (list(cards),))
+                for _ in range(2):
+                    _, exc = self._sweep()
+                    if told:
+                        self.assertIsNone(exc)
+                    else:
+                        self.assertIsInstance(
+                            exc, psycopg.errors.LockNotAvailable)
+                        self.assertEqual(self._not_told(cards), list(cards))
+            self.assertIsNone(self._sweep()[1])
+            self.assertEqual(self._not_told(cards), [])
+
+    def test_an_act_under_way_is_waited_for_and_counts(self):
+        """The assignment is written and not committed when the card's turn
+        comes: the sweep waits for it at the card, and only then asks."""
+        [card] = self._overdue("card_waiting_owner_assigned", 1)
+        now = datetime.now(timezone.utc)
+        with ThreadPoolExecutor(1) as pool:
+            with self.admin.transaction():
+                assign_card(self.admin, tenant_id=self.campus, card_id=card,
+                            assignee_ref=SEAT, assigned_by=SEAT, now=now,
+                            ack_deadline=now + timedelta(minutes=30))
+                sweep = pool.submit(self._sweep)
+                blocked = self._waits_for(self.admin, self.conn, sweep)
+            _, exc = sweep.result(30)
+        self.assertTrue(blocked, "the sweep did not wait for the act")
+        self.assertIsNone(exc)
+        self.assertEqual(self._told(card), ([], [], False))
+
+    def test_an_attempt_and_a_task_that_meet_keep_their_order(self):
+        """One of them holds the card, the other waits for it. An attempt the
+        sweep has waited for is answered with its task; one recorded behind
+        the task starts the clock again. No time tells the two apart: where
+        the campus has an appeal an attempt is dated by the clock, and
+        elsewhere by the start of its transaction."""
+        for appeal, waiting, again in ((True, "the sweep", 0),
+                                       (False, "the sweep", 0),
+                                       (True, "the attempt", 1),
+                                       (False, "the attempt", 1)):
+            with self.subTest(appeal=appeal, waiting=waiting):
+                self.conn = self._new_campus()
+                seat = self._worker()
+                if appeal:
+                    self.admin.execute(
+                        "INSERT INTO spine.appeals (tenant_id, opened_by, "
+                        "concerns) VALUES (%s, 'fictional@example.edu', "
+                        "'{\"q\": \"A fictional question.\"}')", (self.campus,))
+                card = self._cadence_spent()
+                sweep = (self.conn, "INSERT INTO spine.escalation_tasks",
+                         self._sweep)
+                attempt = (seat, "SELECT overlay FROM spine.cards",
+                           partial(self._attempt, seat, card))
+                (first, holds, act), (second, _, other) = (
+                    (attempt, sweep) if waiting == "the sweep"
+                    else (sweep, attempt))
+                met = []
+                with ThreadPoolExecutor(1) as pool:
+                    def meet(pool=pool, met=met, first=first, second=second,
+                             other=other):
+                        met.append(pool.submit(other))
+                        met.append(self._waits_for(first, second, met[0]))
+                    first.after, first.then = holds, meet
+                    act()
+                    met[0].result(30)
+                self.assertTrue(met[1], f"{waiting} did not wait")
+                [task] = [t for (t,) in self.admin.execute(
+                    "SELECT task_id::text FROM spine.escalation_tasks WHERE "
+                    "card_id = %s", (card,)).fetchall()]
+                escalation.resolve_stale_task(
+                    self.admin, tenant_id=self.campus, task_id=task,
+                    actor_ref=SEAT, reason="A fictional answer.")
+                report, exc = self._sweep()
+                self.assertIsNone(exc)
+                self.assertEqual(report["handoff_tasks"], again)
+
+    def test_an_answer_under_way_is_waited_for(self):
+        """The card waits still, so its next clock opens as soon as the answer
+        to the last one is there, not a pass later."""
+        self.conn = self._new_campus(options="-c lock_timeout=100ms")
+        [card] = self._overdue("card_waiting_triage_review", 1)
+        self.assertIsNone(self._sweep()[1])
+        [task] = self.admin.execute(
+            "SELECT task_id::text FROM spine.escalation_tasks WHERE card_id "
+            "= %s", (card,)).fetchone()
+        with self.admin.transaction():
+            escalation.resolve_stale_task(
+                self.admin, tenant_id=self.campus, task_id=task,
+                actor_ref=SEAT, reason="A fictional answer.")
+            self.assertIsInstance(self._sweep()[1],
+                                  psycopg.errors.LockNotAvailable)
+        report, exc = self._sweep()
+        self.assertIsNone(exc)
+        self.assertEqual(report["card_tasks"], 1)
 
 
 if __name__ == "__main__":
