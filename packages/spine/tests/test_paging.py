@@ -19,13 +19,17 @@ import os
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import paging  # noqa: E402
 from packages.spine.escalation import (  # noqa: E402
     resolve_stale_task, sweep_stale)
+from packages.spine.notify.restore_reach import (  # noqa: E402
+    resolve_restore_reach_task)
 from packages.spine.paging import acknowledge_page, sweep_pages  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -358,6 +362,39 @@ class PageLane(unittest.TestCase):
         self.assertEqual(self._pages(ordinary), [])
         self.assertEqual(len(self._pages(daylight)), 1,
                          "the after-hours pass re-paged or dropped it")
+
+    def test_m_what_a_person_closes_after_the_list_was_read_is_not_paged(self):
+        """The follow-up resolved, the clock answered, the quarantined row
+        reconciled, each between its arm's list and its page."""
+        _, task = self._breach()
+        _, _, follow_up = self._high_need_task()
+        quarantined = str(self.conn.execute(
+            "INSERT INTO spine.staging_quarantine (tenant_id, staging_row, "
+            "reason) VALUES (%s, '{}', 'a fictional refusal') "
+            "RETURNING quarantine_id", (TENANT,)).fetchone()[0])
+        close = {
+            task: lambda: resolve_stale_task(
+                self.conn, tenant_id=TENANT, task_id=task, actor_ref=ONCALL,
+                reason="A fictional answer."),
+            follow_up: lambda: resolve_restore_reach_task(
+                self.conn, tenant_id=TENANT, task_id=follow_up,
+                resolver_ref=ONCALL, reason="Fictional: reached by phone."),
+            quarantined: lambda: self.conn.execute(
+                "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+                "reconciled_by = %s, reconciled_reason = 'fictional' WHERE "
+                "tenant_id = %s AND quarantine_id = %s",
+                (ONCALL, TENANT, quarantined))}
+        real, items = paging._page, list(close)
+
+        def person_first(conn, **kw):
+            close.pop(kw["subject_id"], lambda: None)()
+            return real(conn, **kw)
+        with mock.patch.object(paging, "_page", person_first):
+            sweep_pages(self.conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+        self.assertEqual(close, {}, "an arm did not list its item")
+        self.assertEqual([self._pages(item) for item in items], [[], [], []])
+        self.assertEqual([p for p in self._staged("page.sent")
+                          if p["subject_id"] in items], [])
 
     def test_j_the_beat_carries_the_page_organ(self):
         """The worker's beat runs the lane behind the window seam, and an
