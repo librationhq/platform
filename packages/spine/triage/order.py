@@ -40,7 +40,8 @@ inventing". Then a door measured what conditioning cost — a gas-leak
 card, tripwire hit, understood CLEANLY with nothing degraded, reaching
 triage on a hedged U2, was pinned to rank `normal` behind six cards that
 had merely lost a connection. The decision is reversed for rank 1 ONLY:
-a TRIPWIRE tier sorts first whatever else is true. The rest of the old
+a TRIPWIRE tier sorts first whatever else is true, behind only the cards
+whose emergency hold is live. The rest of the old
 reasoning still holds and still applies — a non-degraded LEP card is NOT
 hoisted, because putting an ordinary LEP report ahead of a genuinely
 urgent English one is exactly the invention that paragraph refused.
@@ -533,7 +534,17 @@ WHERE g.tenant_id OPERATOR(pg_catalog.=) %s
             )
         )
   )
-ORDER BY spine.triage_rank(g.tier_rank, g.degraded, g.refused),
+ORDER BY EXISTS (
+             -- A running emergency stands before every other card.
+             SELECT 1
+             FROM spine.cards live
+             WHERE live.tenant_id OPERATOR(pg_catalog.=) g.tenant_id
+               AND live.card_id OPERATOR(pg_catalog.=) g.card_id
+               AND live.overlay OPERATOR(pg_catalog.=) ANY (
+                   ARRAY['engaged'::pg_catalog.text,
+                         'contact_attempted'::pg_catalog.text])
+         ) DESC,
+         spine.triage_rank(g.tier_rank, g.degraded, g.refused),
          created_at, card_id
 LIMIT (SELECT p.row_limit FROM params p)
 """

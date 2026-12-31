@@ -479,6 +479,14 @@ describe('Show more cards', () => {
     expect(s.brief()).toBe('5 cards waiting for a person.')
   })
 
+  it.each([['engaged', '0'], ['contact_attempted', '0'], ['handoff_confirmed', '1'], ['none', '1']])(
+    'goes on after a last card with the hold %s from rank %s', async (overlay, rank) => {
+      const last = row({ card_id: 'a', overlay, intake_rank: 1 })
+      const s = await open(page({ rows: [last], total: 2 }))
+      fireEvent.click(s.more()!)
+      expect(s.asked[0].url.searchParams.get('after_rank')).toBe(rank)
+    })
+
   // The page has `a` and `b`; the place is `b`; `c` is the next card and `d` waits behind it.
   it.each<[string, string[], string[], number, string]>([
     ['nothing happened', ['c'], ['a', 'b'], 3, ''],

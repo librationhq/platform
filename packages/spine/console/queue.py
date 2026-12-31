@@ -180,12 +180,15 @@ def _validate_after_cursor(after) -> tuple[int, datetime, str]:
         raise ValueError(
             "read_queue after.card_id must be a valid UUID string"
         ) from None
+    if getattr(after, "overlay", None) in ("engaged", "contact_attempted"):
+        intake_rank = 0  # a row as the place: `QueueCursor`
     return (intake_rank, normalized_created_at, canonical_card_id)
 
 
 class QueueCursor(NamedTuple):
     """The last card of a page, by the three values the queue is ordered by."""
 
+    #: 0 after a running emergency: it stands before the others of its rank, 1.
     intake_rank: int
     card_created_at: datetime
     card_id: str
@@ -208,7 +211,17 @@ def next_page_cursor(intake_rank, card_created_at, card_id) -> QueueCursor | Non
 #: scan. Filtering here meant ranking every card the tenant ever had
 #: before 200 rows survived.
 
-_SQL = """
+#: A running emergency. It stands before every other card until a named person
+#: confirms the handoff; several stand in the order of their arrival. Its rank
+#: is 1 (0177), so a page is in the order of `intake_rank` too.
+_RUNNING = "overlay IN ('engaged', 'contact_attempted')"
+
+#: The most rows a page may have with the running emergencies that come again
+#: on it. The access record of a page names the card and the report of every
+#: row, and what it takes has a limit (`access.stage`): this is far under it.
+_MOST_ROWS = 1000
+
+_SQL = f"""
 SELECT card_id, base, resolve, protect, overlay, stale_pending,
        report_id, source_channel, verification_tier, intake_priority,
        intake_rank, received_at, occurred_at, content_withheld,
@@ -231,20 +244,28 @@ FROM console.queue
 -- page starts exactly where this one stopped even if cards land or are
 -- resolved in between — an offset would silently skip or repeat a card
 -- under precisely the flood that makes a second page necessary.
+-- The ids are of running emergencies up to it that come again: `read_queue`.
 WHERE (%s::int IS NULL)
-   OR (intake_rank, card_created_at, card_id)
-     > (%s::int, %s::timestamptz, %s::uuid)
-ORDER BY intake_rank, card_created_at, card_id
+   OR ({_RUNNING} AND (0, card_created_at, card_id)
+     > (%s::int, %s::timestamptz, %s::uuid))
+   OR card_id = ANY(%s::uuid[])
+   OR (NOT {_RUNNING} AND (intake_rank, card_created_at, card_id)
+     > (%s::int, %s::timestamptz, %s::uuid))
+ORDER BY {_RUNNING} DESC, intake_rank, card_created_at, card_id
 LIMIT %s
 """
 
 #: What a page after a cursor cannot say of itself: which open cards stand up
-#: to its place, and whether ANY open card is raw.
-_AHEAD_SQL = """
+#: to its place, whether ANY open card is raw, and which running emergencies
+#: stand up to its place, in their order.
+_AHEAD_SQL = f"""
 SELECT coalesce(array_agg(card_id::text) FILTER (
-           WHERE (intake_rank, card_created_at, card_id)
-              <= (%s::int, %s::timestamptz, %s::uuid)), '{}'),
-       bool_or(assist_state = 'raw_degraded')
+           WHERE NOT {_RUNNING} AND (intake_rank, card_created_at, card_id)
+              <= (%s::int, %s::timestamptz, %s::uuid)), '{{}}'),
+       bool_or(assist_state = 'raw_degraded'),
+       coalesce(array_agg(card_id::text ORDER BY card_created_at, card_id) FILTER (
+           WHERE {_RUNNING} AND (0, card_created_at, card_id)
+              <= (%s::int, %s::timestamptz, %s::uuid)), '{{}}')
 FROM console.queue
 """
 
@@ -377,13 +398,15 @@ class QueuePage(BaseModel):
     rows: list["QueueRow"]
     #: Cards matching FROM THIS PAGE ONWARD, before the limit. On the
     #: first page (no cursor) that is the whole work queue, which is the
-    #: common read; on a later page it is what remains. Stated rather
+    #: common read; on a later page it is what remains, and the running
+    #: emergencies that come again. Stated rather
     #: than left to be inferred, because "200 of 2000" and "200 of 1800"
     #: mean different things to whoever is counting down.
     total: int
     #: On a later page, the ids of the open cards up to its place, in the same
     #: snapshot: one the operator does not have came or rose there since she
-    #: read. With `total` they are the whole queue. None on the first page.
+    #: read. Running emergencies are among them only where they do not come
+    #: again. With `total` they are the whole queue. None on the first page.
     ahead: list[str] | None = None
     #: Submissions the damper queued that are not cards yet.
     backlog: Backlog
@@ -503,13 +526,22 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (canonical_tenant_id,))
-            cur.execute(_SQL, (key[0], *key, limit))
+            ahead, again = None, []
+            if after is not None:
+                cur.execute(_AHEAD_SQL, (*key, *key))
+                ahead, degraded, again = cur.fetchone()
+                # An emergency that began since she read can stand before her
+                # place. So the running ones up to it come again, and take no
+                # other card's place. If they are too many, the last to arrive
+                # come, the new ones among them, and the others are `ahead`.
+                over = min(len(again), max(0, limit + len(again) - _MOST_ROWS))
+                ahead, again = ahead + again[:over], again[over:]
+                limit += len(again)
+            cur.execute(_SQL, (key[0], *key, again, *key, limit))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
-            ahead, degraded = None, bool(rows and rows[0]["any_degraded"])
-            if after is not None:
-                cur.execute(_AHEAD_SQL, key)
-                ahead, degraded = cur.fetchone()
+            if after is None:
+                degraded = bool(rows and rows[0]["any_degraded"])
             # Same transaction, same reduced role, same tenant context —
             # so the backlog an operator is shown is the backlog that
             # existed when the queue they are looking at was read.
