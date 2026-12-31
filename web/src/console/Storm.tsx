@@ -129,9 +129,9 @@ function isPage(d: unknown): d is QueuePage {
     && !!p.backlog && typeof p.backlog.waiting === 'number'
 }
 
-/** The next page below what is shown. A card that fell in rank comes again
- *  and is not drawn twice. `total` of a later page counts only from there on;
- *  with the cards `ahead` of it, it is the number that waits. */
+/** The next page below what is shown. A card that fell in rank comes again,
+ *  and running emergencies can: none is drawn twice. `total` of a later page
+ *  leaves out the cards `ahead` of it; with them it is the number that waits. */
 function withNext(from: Shown, p: QueuePage, ahead: string[]): Shown {
   const drawn = new Set(from.rows.map((r) => r.card_id))
   return {
@@ -377,9 +377,12 @@ export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } 
     const from = data
     setAsking(true)
     setFailed(false)
-    const { intake_rank, card_created_at, card_id } = data.last
+    const { intake_rank, overlay, card_created_at, card_id } = data.last
+    // A running emergency stands before the others of its rank (`queue.py`).
+    const running = overlay === 'engaged' || overlay === 'contact_attempted'
     const after = new URLSearchParams({
-      after_rank: String(intake_rank), after_created_at: card_created_at, after_card_id: card_id,
+      after_rank: String(running ? 0 : intake_rank),
+      after_created_at: card_created_at, after_card_id: card_id,
     })
     read(`/api/console/queue?${after}`)
       .then((r) => (r.ok ? r.json() : null))

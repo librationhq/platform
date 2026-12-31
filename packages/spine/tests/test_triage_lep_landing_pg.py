@@ -2,7 +2,7 @@
 the machine has not read goes ahead of earlier ordinary cards on the console's
 queue: from its arrival until U1, the step that reads the report, has answered,
 and for good if it landed at its deadline. A card with a live emergency hold
-goes ahead of all of them, whatever its first words were (#1810).
+goes ahead of every other card, whatever its first words were (#1810).
 
 Every report enters by `POST /api/reports`, every card is landed or concluded by
 the real `run_pipeline`, and every order is read from `GET /api/console/queue`.
@@ -117,6 +117,20 @@ class LandedLepCardPgTest(unittest.TestCase):
         return self.conn.execute(
             "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
             "AND card_id = %s", (T1, filed["card_id"])).fetchone()[0]
+
+    def _rendered(self, filed):
+        """Her page showed the guidance."""
+        r = self.client.post(
+            f"/api/reports/{filed['report_id']}/deflection-rendered",
+            json={"render_token": filed["render_token"]})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _confirmed(self, filed):
+        """A named person has her."""
+        r = self.client.post(
+            f"/api/console/cards/{filed['card_id']}/handoff-confirmed",
+            json={"reason": "The fictional safety desk reached her"})
+        self.assertEqual(r.status_code, 200, r.text)
 
     def _pass(self, card, call, prompts=None):
         with self._connect() as conn:
@@ -379,30 +393,36 @@ class LandedLepCardPgTest(unittest.TestCase):
                           ("ordinary", "normal", 3, False)])
 
     def test_a_live_emergency_stands_first_until_a_person_confirms_the_handoff(self):
+        taken_over = self._file("There is smoke in the boiler room of Loop Hall.")
+        self._end_at_the_monthly_limit(taken_over["card_id"])
+        self._rendered(taken_over)
+        self._confirmed(taken_over)
         ordinary = self._report("The tap in room 19 of Loop Hall drips.")
         hers = self._file("The lift in Loop Hall stops between floors sometimes.")
         appeal_id = self._alarm(hers, "Someone is trapped in the Loop Hall lift right now.")
         cards = {
+            "taken_over": taken_over["card_id"],
             "ordinary": ordinary,
             "hers": hers["card_id"],
             "lep": self._report("La lámpara de la entrada no enciende."),
             "words": self._report("There is smoke in the kitchen of Loop Hall."),
         }
         words = ("words", "tripwire_lexicon", 1, False)
-        rest = [("lep", "lep_low_confidence", 2, True),
+        rest = [("taken_over", "tripwire_lexicon", 1, False),
+                ("lep", "lep_low_confidence", 2, True),
                 ("ordinary", "normal", 3, False)]
         live = [("hers", "normal", 1, False), words, *rest]
         self.assertEqual(self._queue(**cards), live)
-        listed, = (c for c in triage_order(self.conn, tenant_id=T1)
-                   if c["card_id"] == hers["card_id"])
-        self.assertEqual((listed["tier"], listed["floored"]),
-                         ("tripwire_lexicon", False))
 
-        # Her page showed the guidance; her appeal is answered. The hold is live.
-        r = self.client.post(
-            f"/api/reports/{hers['report_id']}/deflection-rendered",
-            json={"render_token": hers["render_token"]})
-        self.assertEqual(r.status_code, 200, r.text)
+        def listed():
+            return [(c["card_id"], c["tier"], c["floored"])
+                    for c in triage_order(self.conn, tenant_id=T1)
+                    if c["card_id"] in (hers["card_id"], taken_over["card_id"])]
+        both = [(filed["card_id"], "tripwire_lexicon", False) for filed in (hers, taken_over)]
+        self.assertEqual(listed(), both)
+
+        # Her appeal is answered too. The hold is live.
+        self._rendered(hers)
         holder = self.conn.execute(
             "SELECT routed_to FROM spine.appeals WHERE tenant_id = %s "
             "AND appeal_id = %s", (T1, appeal_id)).fetchone()[0]
@@ -411,12 +431,10 @@ class LandedLepCardPgTest(unittest.TestCase):
                              reason="The fictional record was checked")
         self.assertEqual(self._overlay(hers), "contact_attempted")
         self.assertEqual(self._queue(**cards), live)
+        self.assertEqual(listed(), both)
 
-        # A named person has her: what is left is the report of her first words.
-        r = self.client.post(
-            f"/api/console/cards/{hers['card_id']}/handoff-confirmed",
-            json={"reason": "The fictional safety desk reached her"})
-        self.assertEqual(r.status_code, 200, r.text)
+        # What is left is the report of her first words.
+        self._confirmed(hers)
         self.assertEqual(self._queue(**cards),
                          [words, *rest, ("hers", "normal", 3, False)])
 

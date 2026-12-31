@@ -402,7 +402,7 @@ class _QueueFakeCursor:
             self._rows = [(params[0],)]
             return
         if norm.startswith("SELECT coalesce(array_agg("):
-            self._rows = [([], None)]
+            self._rows = [([], None, [])]
             return
         if "FROM console.queue" in norm:
             self._conn.queue_params.append(params)

@@ -15,6 +15,8 @@ import psycopg  # noqa: E402
 
 from packages.spine.api import app as api  # noqa: E402
 from packages.spine.api.session import SESSION_COOKIE  # noqa: E402
+from packages.spine.console import queue  # noqa: E402
+from packages.spine.console.queue import read_queue  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_console_2529_2530_2531_ledger_queue_pg import (  # noqa: E402
     _RecordingPGConn)
@@ -25,7 +27,7 @@ CARDS = 230
 
 
 def after(row):
-    return {"after_rank": row["intake_rank"],
+    return {"after_rank": 0 if row["overlay"] in ("engaged", "contact_attempted") else row["intake_rank"],
             "after_created_at": row["card_created_at"],
             "after_card_id": row["card_id"]}
 
@@ -84,6 +86,14 @@ class TheQueueGoesOnAfterItsFirstPage(unittest.TestCase):
     def _alarm(self):
         return self._card("There is smoke in the stairwell", priority="tripwire_lexicon")
 
+    def _emergency_words(self, cards):
+        for card in cards:
+            self._report(card, "There is smoke here", "tripwire_lexicon")
+
+    def _overlay(self, state, cards):
+        self.conn.execute("UPDATE spine.cards SET overlay = %s WHERE tenant_id = %s "
+                          "AND card_id = ANY(%s::uuid[])", (state, self.tenant, cards))
+
     def _page(self, **params):
         r = self.client.get(QUEUE, params=params)
         self.assertEqual(r.status_code, 200, r.text)
@@ -131,19 +141,115 @@ class TheQueueGoesOnAfterItsFirstPage(unittest.TestCase):
         self.assertIn(shown[1], ids(page))
         self.assertEqual(len(page["ahead"]) + page["total"], CARDS, "closed one, came one")
 
+    def test_an_emergency_that_begins_between_two_pages_is_on_the_second(self):
+        cards = self.cards
+        self._emergency_words(cards[1:210])
+        self._overlay("engaged", cards[209:210])
+        first = self._page()
+        self.assertEqual(ids(first), [cards[209], *cards[1:200]])
+        self.assertEqual({row["intake_rank"] for row in first["rows"]}, {1})
+        # One is older than her place, one is behind it in rank 1, one is ordinary.
+        self._overlay("engaged", [cards[0], cards[205], cards[220]])
+        second = self._page(**after(first["rows"][-1]))
+        self.assertEqual([card for card in ids(second) if card not in ids(first)],
+                         [cards[0], cards[205], cards[220], *cards[200:205], *cards[206:209],
+                          *cards[210:220], *cards[221:]])
+        self.assertEqual(set(second["ahead"]) - set(ids(first)), set())
+        self.assertEqual(len(second["ahead"]) + second["total"], CARDS)
+
+    def test_after_a_page_of_running_emergencies_the_older_cards_behind_them_come(self):
+        cards = self.cards
+        self._emergency_words(cards[:210])
+        self._overlay("handoff_confirmed", cards[:5])
+        self._overlay("engaged", cards[5:210])
+        first = self._page()
+        self.assertEqual(ids(first), cards[5:205])
+        self._overlay("handoff_confirmed", cards[204:205])
+        second = self._page(**after(first["rows"][-1]))
+        self.assertEqual([card for card in ids(second) if card not in ids(first)],
+                         [*cards[205:210], *cards[:5], *cards[210:]])
+        self.assertEqual((second["ahead"], second["total"]), ([], CARDS))
+
+    def test_a_place_in_the_order_of_arrival_loses_no_card(self):
+        """Such a place was given out before running emergencies stood first."""
+        cards = self.cards
+        self._emergency_words(cards[:210])
+        self._overlay("engaged", [cards[199], cards[204]])
+        came = self.conn.execute("SELECT created_at FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+                                 (self.tenant, cards[199])).fetchone()[0]
+        page = self._page(after_rank=1, after_created_at=came.isoformat(), after_card_id=cards[199])
+        self.assertEqual(sorted(set(ids(page)) - set(cards[:200])), sorted(cards[200:]))
+        self.assertEqual(set(page["ahead"]) - set(cards[:200]), set())
+        self.assertEqual(len(page["ahead"]) + page["total"], CARDS)
+
+    def test_running_emergencies_that_come_again_keep_no_other_card_from_the_page(self):
+        cards = self.cards
+        self._emergency_words(cards[:12])
+        self._overlay("engaged", cards[6:11])
+        shown, place = [], None
+        while len(shown) < 20:
+            page = read_queue(self.conn, tenant_id=self.tenant, limit=4, after=place)
+            new = [row.card_id for row in page.rows if row.card_id not in shown]
+            self.assertGreaterEqual(len(new), 4, "she pressed for cards she has")
+            shown, place = shown + new, page.rows[-1]
+            self.assertEqual(page.total - len(page.rows), CARDS - len(shown))
+        self.assertEqual(shown[:20], [*cards[6:11], *cards[:6], *cards[11:20]])
+
+    def test_a_page_has_a_bound_and_every_card_comes(self):
+        cards, pages, place = self.cards, [], None
+        self._emergency_words(cards[:55])
+        self._overlay("handoff_confirmed", cards[:5])
+        self._overlay("engaged", cards[5:55])
+        self.enterContext(mock.patch.object(queue, "_MOST_ROWS", 40, create=True))
+        for _ in range(12):
+            page = read_queue(self.conn, tenant_id=self.tenant, limit=20, after=place)
+            pages.append([row.card_id for row in page.rows])
+            self.assertEqual(len(page.ahead or []) + page.total, CARDS)
+            place = page.rows[-1]
+        self.assertEqual(page.total, len(page.rows), "nothing is left behind the last page")
+        order = [*cards[5:55], *cards[:5], *cards[55:]]
+        # On the second page the first 20 come again; from then on the last 20 up to her place.
+        self.assertEqual(pages, [order[:20], order[:40], order[20:60],
+                                 *(order[30:50] + order[n:n + 20] for n in range(60, CARDS, 20))])
+
+    def test_with_more_than_the_bound_running_a_new_one_is_drawn_or_named(self):
+        cards, shown, place = self.cards, [], None
+        self._emergency_words(cards[1:51])
+        self._overlay("engaged", cards[1:51])
+        self.enterContext(mock.patch.object(queue, "_MOST_ROWS", 40, create=True))
+
+        def press():
+            nonlocal place
+            page = read_queue(self.conn, tenant_id=self.tenant, limit=20, after=place)
+            shown.extend(row.card_id for row in page.rows if row.card_id not in shown)
+            self.assertEqual(len(page.ahead or []) + page.total, CARDS)
+            place = page.rows[-1]
+            return [card for card in page.ahead or [] if card not in shown]
+        for _ in range(2):
+            self.assertEqual(press(), [])
+        self._overlay("engaged", [cards[0]])
+        self.assertEqual(press(), [cards[0]], "it arrived before all of them")
+        self._overlay("engaged", [cards[200]])
+        self.assertEqual(press(), [cards[0]])
+        self.assertIn(cards[200], shown, "it arrived after all of them")
+        self._overlay("handoff_confirmed", cards[1:51])
+        self.assertEqual(press(), [])
+        self.assertIn(cards[0], shown)
+
     def test_the_cards_and_what_stands_ahead_of_them_are_one_snapshot(self):
         place = after(self._page()["rows"][-1])
         real, landed = api.read_queue, []
 
         def between(sql):
-            if "total_matching" in sql:
-                landed.append(self._alarm())
+            if "console.queue" in sql and not landed:
+                landed.extend([self._alarm(), self._card("The last lamp is out")])
         with mock.patch.object(api, "read_queue", side_effect=lambda conn, **asked: real(
                 _RecordingPGConn(conn, after_execute=between), **asked)):
             page = self._page(**place)
-        self.assertEqual(len(landed), 1)
         self.assertEqual((len(page["ahead"]), page["total"]), (200, CARDS - 200))
-        self.assertIn(landed[0], self._page(**place)["ahead"])
+        alarm, lamp = landed
+        self.assertIn(alarm, self._page(**place)["ahead"])
+        self.assertIn(lamp, ids(self._page(**place)))
 
     def test_the_banner_of_a_later_page_speaks_of_the_whole_queue(self):
         place = after(self._page()["rows"][-1])
