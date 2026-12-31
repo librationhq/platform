@@ -54,7 +54,7 @@ jobs:
         run: npm ci
         working-directory: web
       - name: Pull the test database's image
-        run: docker pull "$(python3 road/suite.py image --tree .)"
+        run: python3 road/suite.py pull --tree .
       # Every name must run a test of its own: `python3 -m unittest` is green when one name of several has none, and
       # calls whatever a name points at. Only the last line answers 42, so a test that ends the process is not green.
       - name: The named tests

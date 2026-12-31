@@ -237,9 +237,9 @@ jobs:
         run: npm ci
         working-directory: web
       # One test only inspects the image and fails when no earlier module of its job has pulled it: pull it
-      # once, before any test. Its name is read from the test helper, not kept here.
+      # before any test. Its name is read from the test helper, not kept here. The only step we try again ourselves.
       - name: Pull the test database's image
-        run: docker pull "$(python3 road/suite.py image --tree .)"
+        run: python3 road/suite.py pull --tree .
       # The number of jobs is the matrix's own size, so the two cannot drift apart. Two processes in each job:
       # the number is given, not read from the machine, so every job cuts the same deal.
       - name: One job of the suite
@@ -278,6 +278,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: "26"
+      # The harness that applies the migrations downloads nothing itself when it finds this image.
+      - name: Pull the test database's image
+        run: python3 road/suite.py pull --tree .
       - name: The oracle's rows that need a database, once
         run: python3 road/suite.py fixed --tree .
 

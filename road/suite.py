@@ -6,6 +6,7 @@
     suite.py run     --tree T --job K/N [--workers W] --fail-early          shortest module first, and end the job at its first red one
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
+    suite.py pull    --tree T                               fetch that image, before any test: up to three tries
     suite.py weights [--tree T] FILE...                     rewrite tools/suite_weights.tsv from runs' output
                      [--split PART=SECONDS]... [--whole MODULE-OR-PART]...
 
@@ -61,8 +62,12 @@ A receipt uses a new directory with one metadata file per worker. The human log 
 outer test results and failure locations, and names interrupted tests on POSIX.
 Raw test output stays out of the receipt and log.
 
-`image`: a job that runs database tests pulls that image once before any test. One module
-(`test_migration_release`) only inspects the image and fails when no earlier module of its job has pulled it.
+`pull`: a job that runs database tests fetches that image before any test. One module (`test_migration_release`)
+only inspects the image and fails when no earlier module of its job has fetched it. Docker Hub sometimes fails for one
+layer (a 502, a dropped request): that turned three of 535 merge groups red from 10 to 31 December 2026, two of them
+alone. So a failed fetch, and nothing else here, is tried again: no test has begun, and the image is named by its digest,
+so no try can bring other bytes. Each failed try stays visible: a warning on the run and a line in the job's summary. After
+the last one the job is red. Without a docker to start it is red at once.
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
@@ -95,6 +100,7 @@ START_MARK = "ROAD-START"
 NO_ROW = 30.0  # seconds from which `run` names a module that the weights do not know
 COMPUTED = "# Computed from its module's seconds, not measured on GitHub yet: "
 STOP_GRACE = 10  # seconds a stopped worker gets to remove its test database
+PULLS, PULL_LIMIT, PULL_PAUSE = 3, 90, 10  # tries, seconds for one (214 good ones took 18 at most), seconds between: 290 at worst
 
 
 def discover(tree):
@@ -750,6 +756,32 @@ def image(tree):
         raise SystemExit(f"suite: {path}: {exc}") from None
 
 
+def cmd_pull(tree):
+    """Fetch the test database's image, by digest, in at most PULLS tries. The only thing this program does twice."""
+    wanted = image(tree)
+    if not re.search(r"@sha256:[0-9a-f]{64}\Z", wanted):
+        raise SystemExit(f"suite: {wanted!r} has no digest: a second try could bring another image, so there is no first")
+    for n in range(1, PULLS + 1):
+        if n > 1:
+            time.sleep(PULL_PAUSE)
+        started = time.monotonic()
+        try:
+            done = subprocess.run(["docker", "pull", wanted], stderr=subprocess.PIPE, text=True, errors="replace", timeout=PULL_LIMIT)
+            if done.returncode == 0:
+                return 0
+            why, said = f"exit {done.returncode}", done.stderr
+        except subprocess.TimeoutExpired as late:
+            why, said = f"stopped after {PULL_LIMIT} s", late.stderr or ""
+            said = said if isinstance(said, str) else said.decode(errors="replace")  # bytes here, whatever `text` says
+        said = re.sub(r"\?\S*", "", " ".join(said.split()))[-600:]  # one line, no signed address, and the end: there stands the reason
+        told = f"suite: fetch {n} of {PULLS} of the test database's image failed after {time.monotonic() - started:.0f} s, no test had begun: {why}: {said}"
+        print("\n::warning title=Image fetch failed::" + told.replace("%", "%25"), flush=True)  # docker's own line may lack its end
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+                fh.write(told.replace("<", "&lt;") + "\n\n")
+    return 1
+
+
 def oracle_rows(tree):
     """The oracle's own rows, read from the tree's evals/run_evals.py in a process of their own."""
     code = ("import json, run_evals as o; print(json.dumps({'gates': o.GATES, 'checks': "
@@ -897,7 +929,7 @@ def read_logs(files):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("verb", choices=("list", "run", "fixed", "image", "weights"))
+    ap.add_argument("verb", choices=("list", "run", "fixed", "image", "pull", "weights"))
     ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--receipt-dir", help="new directory for outer unittest failure receipts (run only)")
@@ -926,6 +958,8 @@ def main(argv=None):
     if a.verb == "image":
         print(image(a.tree))
         return 0
+    if a.verb == "pull":
+        return cmd_pull(a.tree)
     if a.verb == "fixed":
         return cmd_fixed(a.tree)
     modules = no_database(a.tree) if a.no_database else discover(a.tree)
