@@ -705,6 +705,14 @@ def _silent_claims(cur, tenant_id: str, card_id=None) -> list:
     send freeze can keep it from beginning. An automatic contact made in the
     last two minutes stands for the claimer. A task about her that was still
     open when the two minutes were over has said it."""
+    # However long the campus's history is, its older facts and tasks are not
+    # read for each one that waits, also on tables that the server has not
+    # analysed yet, as after a restore. A literal in a SELECT of its own leaves
+    # only the index by card: 0127's index on these facts would read the whole
+    # campus's for every card. Her tasks are found by the ids that `_open` seals
+    # with them, because no index finds an answered task by its card. An id that
+    # is none is passed over: its row can never be taken out, and the cast would
+    # stop this clock.
     cur.execute(
         "SELECT h.card_id, h.episode_id, k.at, "
         "  k.at + make_interval(mins => %s) "
@@ -714,7 +722,7 @@ def _silent_claims(cur, tenant_id: str, card_id=None) -> list:
         "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
         "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
         "  AND s.card_id = h.card_id "
-        "  AND s.literal = 'redirect.handoff_progress' "
+        "  AND s.literal = (SELECT 'redirect.handoff_progress') "
         "  AND s.payload->>'episode_id' = h.episode_id::text "
         "  AND s.payload->>'operation' = 'owner_claimed') k "
         "WHERE h.tenant_id = %s "
@@ -723,19 +731,24 @@ def _silent_claims(cur, tenant_id: str, card_id=None) -> list:
         "  AND c.overlay IN ('engaged', 'contact_attempted') "
         "  AND k.at + make_interval(mins => %s) < now() "
         "  AND NOT EXISTS (SELECT 1 FROM spine.oncall_contacts o "
-        "    WHERE o.tenant_id = h.tenant_id) "
+        "    WHERE o.tenant_id = %s) "
         "  AND NOT EXISTS (SELECT 1 FROM spine.emergency_handoff_attempts x "
         "    WHERE x.tenant_id = h.tenant_id AND x.episode_id = h.episode_id "
         "    AND x.entry_at > now() - make_interval(mins => %s)) "
-        "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
-        "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
-        "    AND t.kind IN ('handoff_unconfirmed', %s) "
-        "    AND coalesce(t.resolved_at, 'infinity') "
-        "      >= k.at + make_interval(mins => %s)) "
+        "  AND coalesce((SELECT max(coalesce(t.resolved_at, 'infinity')) "
+        "    FROM spine.escalation_tasks t WHERE t.tenant_id = h.tenant_id "
+        "    AND t.task_id = ANY (ARRAY(SELECT CASE WHEN "
+        "      pg_input_is_valid(e.payload->>'task_id', 'uuid') "
+        "      THEN (e.payload->>'task_id')::uuid END "
+        "      FROM spine.event_staging e WHERE e.tenant_id = h.tenant_id "
+        "      AND e.card_id = h.card_id "
+        "      AND e.literal = (SELECT 'report.stale_escalated') "
+        "      AND e.payload->>'kind' IN ('handoff_unconfirmed', %s)))), "
+        "    '-infinity') < k.at + make_interval(mins => %s) "
         "ORDER BY k.at, h.episode_id",
         (HANDOFF_MINUTES_PER_CONTACT, tenant_id,
          *(() if card_id is None else (card_id,)), HANDOFF_MINUTES_PER_CONTACT,
-         HANDOFF_MINUTES_PER_CONTACT, UNPAGED_KIND,
+         tenant_id, HANDOFF_MINUTES_PER_CONTACT, UNPAGED_KIND,
          HANDOFF_MINUTES_PER_CONTACT))
     return cur.fetchall()
 

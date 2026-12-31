@@ -33,6 +33,7 @@ from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import governed_handoff_common as gh  # noqa: E402
 from packages.spine.tests import test_fold_seals_what_is_due as due  # noqa: E402
+from packages.spine.tests.read_cost import planned  # noqa: E402
 from packages.spine.triage import release  # noqa: E402
 
 KIND = "handoff_unpaged"
@@ -485,6 +486,28 @@ class AnEmergencyNobodyCanBePagedForPgTest(unittest.TestCase):
             for _ in range(2):
                 self._beat()
             self.assertEqual([(k, o) for _t, k, o in self._tasks(card)], [(KIND, False), (KIND, True)])
+            self._answer(self._tasks(card)[1][0])
+            self._beat()
+            self.assertEqual([(k, o) for _t, k, o in self._tasks(card)], [(KIND, False)] * 2)
+
+    def test_an_answer_in_a_claimers_first_two_minutes_is_not_about_that_claim(self):
+        """Nobody has claimed her, and the console shows it. A colleague
+        claims her, the task is answered a minute later, and nothing more is
+        done: she is shown again when the claimer's own two minutes are over."""
+        with self._chain_stands():
+            card = self._rendered_ago(90)
+            self.addCleanup(db_util.reset_clock, self.conn, self.app)
+            self._beat()
+            [(task, _kind, _open)] = self._tasks(card)
+            gh.handoff_login(self)
+            self._claim(card)
+            self._later(60)
+            self._answer(task)
+            self._beat()
+            self.assertEqual([(k, o) for _t, k, o in self._tasks(card)], [(KIND, False)])
+            self._later(61)
+            self._beat()
+        self.assertEqual([(k, o) for _t, k, o in self._tasks(card)], [(KIND, False), (KIND, True)])
 
     def test_a_freeze_that_stops_the_automatic_contacts_does_not_hide_a_silent_claimer(self):
         """The first of two contacts has gone out. Her owner leaves, a
@@ -514,6 +537,85 @@ class AnEmergencyNobodyCanBePagedForPgTest(unittest.TestCase):
             self._beat(adapter=fake)
         self.assertEqual(self._marked(card)[0], "queued", "FIXTURE: the freeze did not hold it")
         self.assertEqual(self._kinds(card), [KIND], "her claimer fell silent and nothing says so")
+
+    def test_only_the_tasks_about_her_handoff_speak_for_her(self):
+        """The open task of another clock says nothing of her claimer. The one
+        on a manual handoff's claimer does, and none opens beside it."""
+        other = "card_waiting_triage_review"
+        with self._chain_stands():
+            cards = {kind: self._claimed_while_waiting() for kind in (other, CLAIMED)}
+            for kind, card in cards.items():
+                escalation._open(self.app, tenant_id=self.tid, card_id=card, kind=kind,
+                                 literal="report.stale_escalated", payload={})
+            self._later(121)
+            self._beat()
+        self.assertEqual(self._kinds(cards[other]), [other, KIND])
+        self.assertEqual(self._kinds(cards[CLAIMED]), [CLAIMED])
+
+    def test_a_sealed_id_that_is_none_does_not_stop_the_clock(self):
+        """Nothing in the product writes one, but a staged row stays for good:
+        with this one no silent claimer of the campus would ever be shown."""
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+            self._q("INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, "
+                    "'report.stale_escalated', jsonb_build_object('kind', %s::text, 'task_id', 'no-id'))",
+                    self.tid, card, KIND)
+            self._later(121)
+            self._beat()
+        self.assertEqual(self._kinds(card), [KIND])
+
+    def _answered_before(self, emergencies):
+        """That many older emergencies of this campus: each claimed, shown and
+        answered for, on tables that the server has never analysed."""
+        tables = ["cards", "emergency_handoffs", "event_staging", "escalation_tasks"]
+        for table in tables:
+            self._q(f"ALTER TABLE spine.{table} SET (autovacuum_enabled = false)")
+        self._q("SELECT pg_clear_attribute_stats(schemaname, tablename, attname, inherited) "
+                "FROM pg_stats WHERE schemaname = 'spine' AND tablename = ANY (%s)", tables)
+        # 0127 lets these facts in only from the handoff organ itself
+        self._q("ALTER TABLE spine.event_staging DISABLE TRIGGER eh_staging_guard")
+        self.addCleanup(self._q, "ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER eh_staging_guard")
+        self._q("WITH c AS (INSERT INTO spine.cards (tenant_id) SELECT %s FROM generate_series(1, %s) "
+                "  RETURNING tenant_id, card_id), "
+                "t AS (INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind, opened_at, "
+                "    resolved_at, resolved_by, resolution_note) "
+                "  SELECT tenant_id, card_id, %s, now(), now(), 'dean-rivera', 'Fictional.' FROM c "
+                "  RETURNING tenant_id, card_id, kind, task_id) "
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload, folded) "
+                "SELECT tenant_id, card_id, 'report.stale_escalated', "
+                "  jsonb_build_object('kind', kind, 'task_id', task_id), true FROM t UNION ALL "
+                "SELECT tenant_id, card_id, 'redirect.handoff_progress', jsonb_build_object("
+                "  'episode_id', gen_random_uuid(), 'revision', 1, 'operation', 'owner_claimed'), true FROM t",
+                self.tid, emergencies, KIND)
+
+    def test_looking_for_a_silent_claimer_does_not_read_the_older_emergencies(self):
+        """Just after a restore, say. In the list and in the second look behind
+        the card's lock; and nothing at all where somebody is on call."""
+        with self._chain_stands():
+            card = self._claimed_while_waiting()
+        self._later(121)
+
+        def looked_at(shown):
+            """Rows of each table that the list and the second look visit."""
+            seen = {}
+            for look, only in (("list", None), ("second look", card)):
+                for table in ("event_staging", "escalation_tasks"):
+                    with self.app.cursor() as cur:
+                        rows, [read] = planned(
+                            lambda: escalation._silent_claims(cur, self.tid, only), f"spine.{table}")
+                    self.assertEqual((len(rows), read.role), (shown, "spine_app"))
+                    seen[look, table] = read.visited
+            return seen
+
+        self._answered_before(500)
+        young = looked_at(1)
+        self._answered_before(1500)
+        old = looked_at(1)
+        for what in young:
+            with self.subTest(what=what):
+                self.assertLessEqual(old[what], young[what] + 10, f"it reads the older emergencies: {young} {old}")
+        self._on_call()
+        self.assertEqual(set(looked_at(0).values()), {0}, "somebody is on call and it read on")
 
     def _owner_is(self, *, active):
         self._q("UPDATE spine.operators SET active = %s WHERE tenant_id = %s AND handle = 'dean-rivera'",
