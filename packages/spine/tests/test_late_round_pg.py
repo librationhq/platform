@@ -1,9 +1,10 @@
 """THE LATE ROUND OF PAGE DELIVERY: one place, one clock and one limit for the texts that must hold nobody back.
 
-Two kinds of page wait for it: a page that could not be sent in its answering time and has no backup
-(`test_held_page_still_rings_pg`), and a page of the alarm for what waits too long (`test_waiting_alarm_pg`). Each has
-its own tests; these are about both at once. Live PostgreSQL 18 under `spine_app`; the emergencies wait out one real
-minute. Fictional data only.
+Three kinds of page wait for it: a page that could not be sent in its answering time and has no backup
+(`test_held_page_still_rings_pg`), a page of the alarm for what waits too long (`test_waiting_alarm_pg`), and an
+emergency's page that nobody answered, for the backup it is bound to (`LateRoundTest` in
+`test_post3358_escalation_paging_55j_53q`). Each has its own tests; these are about more than one at once. Live
+PostgreSQL 18 under `spine_app`; the emergencies wait out one real minute. Fictional data only.
 """
 from __future__ import annotations
 
@@ -31,8 +32,10 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_held_page_still_rings_pg as held  # noqa: E402
 from packages.spine.tests import test_wave_c4e_paging_w6_3_pg as c4e  # noqa: E402
 from packages.spine.tests import wired_campus as wc  # noqa: E402
+from packages.spine.triage import handoff  # noqa: E402
 
 PRIMARY, BACKUP, EP_PRIMARY, EP_BACKUP = held.PRIMARY, held.BACKUP, held.EP_PRIMARY, held.EP_BACKUP
+DESK = held.DESK
 LATE, Wire = held.LATE, held.Wire
 
 
@@ -116,6 +119,76 @@ class TheOrder(_Round):
         self.assertEqual(self._pass(t, Wire()), [new, older, younger, other, alarm])
         self.assertEqual(self._pass(t, Wire()), [])
 
+    def test_an_emergency_bound_to_the_backup_and_a_held_one_go_by_age(self):
+        """The older one went unanswered under a freeze while the roster named no backup, the younger one after it did.
+        They stand on two lists. RED if the backups' list goes first, or if the bound one leaves in the first pass. Of
+        the younger one the person on call, who was never tried, is texted too (#502), and first. A page of another kind
+        waits for all of them, and the alarm's for every other."""
+        t = self._new_campus()
+        older, other = self._emergency(t), self._page_about(t)
+        self._wait_out([older])
+        self._list(t, [older, other])
+        self._set_roster(t, DESK, PRIMARY, BACKUP)
+        younger = self._emergency(t)
+        self._wait_out([younger])
+        self.assertEqual(self._worker_beat(t, Wire()), [])
+        self.assertEqual([len(self._owed_to(page)) for page in (older, younger)], [1, 2])
+        [alarm] = self._alarm(t)
+        self._freeze(t, False)
+        wire = Wire()
+        self.assertEqual(self._halves(t, wire), ([], [older, younger, younger, other, alarm]))
+        self.assertEqual(wire.numbers(), [EP_PRIMARY, EP_PRIMARY, EP_BACKUP, EP_PRIMARY, EP_PRIMARY])
+
+    def test_the_first_text_about_a_new_emergency_never_waits_whoever_it_goes_to(self):
+        """The report names the person on call, so the backup is the first to hear. RED if that text waits for the late
+        round, as one to a backup bound after a silence does: behind every other text of the beat."""
+        t = self._new_campus()
+        other = self._page_about(t)
+        self._list(t, [other])
+        self._set_roster(t, DESK, PRIMARY, BACKUP)
+        self._freeze(t, False)
+        new = self._emergency(t)
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute("UPDATE spine.reports r SET shield_level = 'elevated' FROM spine.pages p "
+                           "WHERE p.page_id = %s AND r.tenant_id = p.tenant_id AND r.card_id = p.card_id", (new,))
+        self.owner.execute("UPDATE spine.cards c SET implicated_refs = %s FROM spine.pages p WHERE p.page_id = %s "
+                           "AND c.tenant_id = p.tenant_id AND c.card_id = p.card_id", ([PRIMARY], new))
+        [last] = self._new(t)
+        wire = Wire()
+        self.assertEqual(self._halves(t, wire), ([new, last], [other]))
+        self.assertEqual(wire.numbers(), [EP_BACKUP, EP_PRIMARY, EP_PRIMARY])
+
+    def test_a_second_try_about_an_emergency_goes_where_the_first_one_went(self):
+        """A text gets no answer, then the roster gives that person another number, and every telephone answers again.
+        RED if the second try is dropped for that: no telephone ever rings about this emergency again."""
+        def corrected(t):
+            r = self._as(t, DESK, "PUT", "/api/console/oncall/roster",
+                         {"primary_ref": PRIMARY, "primary_endpoint": held.EP_NOW})
+            self.assertEqual(r.status_code, 200, r.text)
+
+        def exchanged(t):               # the two change places, and the telephones stay with the posts
+            self._set_roster(t, DESK, BACKUP, PRIMARY)
+        late = self._new_campus(BACKUP)
+        page_of_late = self._emergency(late)
+        for change, backup in ((corrected, None), (exchanged, BACKUP)):
+            with self.subTest("in time", change=change.__name__):
+                t = self._new_campus(backup)
+                page = self._emergency(t)
+                self.assertEqual(self._pass(t, Wire(lost=True)), [page])
+                change(t)
+                wire = Wire()
+                self.assertEqual([self._pass(t, wire) for _ in range(2)], [[page], []])
+                self.assertEqual(wire.numbers(), [EP_PRIMARY])
+        with self.subTest("after its time, to each of the two"):
+            self._wait_out([page_of_late])
+            self._list(late, [page_of_late])
+            self._freeze(late, False)
+            for wire in (Wire(lost=True), Wire()):
+                self.assertEqual(self._pass(late, wire), [page_of_late] * 2)
+                self.assertEqual(wire.numbers(), [EP_PRIMARY, EP_BACKUP])
+                exchanged(late)
+            self.assertEqual(self._pass(late, Wire()), [])
+
 
 class TheRound(_Round):
     def test_five_held_pages_are_the_limit_of_the_held_pages_alone(self):
@@ -178,8 +251,9 @@ class TheRound(_Round):
                 self.assertCountEqual(self._pass(t, Wire()), new + pages + alarm)
 
     def test_a_page_of_the_alarm_that_was_held_past_its_time(self):
-        """Both rules know it. With a backup it is the alarm's: one text to the backup, in the round and not before.
-        Without one nobody can see that it still stands, so nobody is texted, as for every page of its kind."""
+        """Both rules know it. With a backup it is the alarm's: one text to the person on call, who was never tried
+        (#502), and one to the backup, in the round and not before. Without one nobody can see that it still stands, so
+        nobody is texted, as for every page of its kind."""
         for backup in (BACKUP, None):
             with self.subTest(backup=backup):
                 t = self._new_campus(backup)
@@ -187,9 +261,9 @@ class TheRound(_Round):
                 self._list(t, pages)
                 self._freeze(t, False)
                 wire = Wire()
-                self.assertEqual(self._halves(t, wire), ([], pages if backup else []))
+                self.assertEqual(self._halves(t, wire), ([], pages * 2 if backup else []))
                 self.assertEqual(self._halves(t, wire), ([], []))
-                self.assertEqual(wire.numbers(), [EP_BACKUP] if backup else [])
+                self.assertEqual(wire.numbers(), [EP_PRIMARY, EP_BACKUP] if backup else [])
                 self.assertEqual(self._asked_for_by_hand(t), [] if backup else pages)
 
     def test_a_page_that_cannot_be_texted_stops_no_other(self):
@@ -277,6 +351,23 @@ class ThePlaces(_Round):
                 # The fault is gone. A second text that leaves does take a place.
                 self.assertEqual([self._pass(t, Wire()) for _ in range(3)], [failing[:LATE], failing[LATE:], []])
 
+    def test_a_text_that_is_not_written_takes_no_place(self):
+        """Two of seven held pages are answered while their text is being opened: no row is written and nothing leaves.
+        RED if a try that was never recorded takes one of the five places: two pages wait for the next beat."""
+        t, pages, _alarm = self._owed(LATE + 2, 0)
+        wire, answered = Wire(), []
+        open_send = wire.open_send
+
+        def answered_meanwhile(**call):
+            opened = open_send(**call)
+            if len(answered) < 2:
+                answered.append(held._page_of(call["body"]))
+                self._acknowledge(t, answered[-1], PRIMARY)
+            return opened
+        wire.open_send = answered_meanwhile
+        texted = self._pass(t, wire)
+        self.assertEqual((len(texted), sorted(texted + answered)), (LATE, sorted(pages)))
+
     def test_a_text_whose_end_another_worker_writes_has_its_place(self):
         """The answer takes so long that the try's time runs out, and another worker writes its end. RED if only an
         end this worker wrote is counted: more than five texts leave in one pass."""
@@ -306,6 +397,7 @@ class ThePlaces(_Round):
 
 class TheClock(_Round):
     """Whether a page was texted before its time ran out is told by two stamps of two transactions."""
+    _emergency, _wait_out = TheOrder._emergency, TheOrder._wait_out
 
     def _overtaken(self, first, second):
         """`first` runs on its own thread and connection, and stops when its transaction has begun and it is about to
@@ -357,6 +449,22 @@ class TheClock(_Round):
         self.assertTrue(self._texted_in_time(page))
         self.assertEqual([self._pass(t, Wire()) for _ in range(2)], [[], []])
 
+    def test_an_emergency_texted_before_it_was_bound_to_the_backup_is_not_late(self):
+        """The same for the row that binds an emergency to the backup and asks for the manual path in one. RED if its
+        stamp is its beginning: the person on call, who was texted in time, is texted again beside the backup."""
+        t = self._new_campus(BACKUP)
+        page = self._emergency(t)
+        self._wait_out([page])
+        one, two = self._app_conn(t), self._app_conn(t)
+        handoff.sweep(one, tenant_id=t, fake=None, claimant="fictional-late")
+        wire = Wire()
+        self._overtaken(lambda: page_delivery.escalate_due(one, tenant_id=t),
+                        lambda: page_delivery.deliver_due(two, tenant_id=t, wire=wire))
+        self.assertEqual((wire.pages(), self._asked_for_by_hand(t)), ([page], [page]))
+        self.assertTrue(self._texted_in_time(page))
+        self.assertEqual([self._pass(t, wire) for _ in range(2)], [[page], []])
+        self.assertEqual(wire.numbers(), [held.EP_PRIMARY, held.EP_BACKUP])
+
     def test_a_text_after_the_escalation_is_late(self):
         """The text's transaction began first and wrote last. RED if its stamp is its beginning: the late page's text
         that got no answer counts as one sent in time, and its second never leaves."""
@@ -390,6 +498,23 @@ class ThePause(_Round):
         wait that much longer for its first text than with no late page."""
         t, _pages, _alarm = self._owed(3, 3)
         self.assertEqual(self._pauses(t, Wire(takes=5.0), 3), [10.0, 20.0, 30])
+
+    def test_an_error_in_the_same_pass_leaves_it_out_too(self):
+        """RED if the error is all that is left of the pass: the seconds of its round stay in the pause, and an
+        emergency that arises in the round waits for both."""
+        t, _pages, _alarm = self._owed(3, 0)
+        self.assertEqual(self._pauses(t, Wire(takes=5.0, fault=self._new(t)), 1), [15.0])
+        t, pages, _alarm = self._owed(3, 0)
+        self.assertEqual(self._pauses(t, Wire(takes=5.0, fault=pages[:1]), 1), [20.0], "a late page's own error")
+
+    def test_an_error_about_the_world_leaves_the_beat(self):
+        """The worker then takes a new connection (#3475). RED if a late page's error only stands in the beat's report,
+        with the seconds of its round: every later beat would go on with the connection that is sick."""
+        t, _pages, _alarm = self._owed(1, 0)
+        for error in (psycopg.errors.InternalError_, psycopg.errors.ReadOnlySqlTransaction, OSError):
+            with self.subTest(error.__name__), self.assertRaises(error), \
+                    mock.patch.object(page_delivery, "_page_body", side_effect=error("fictional")):
+                self._beat(t, Wire())
 
     def test_the_pause_is_never_below_zero(self):
         t, _pages, _alarm = self._owed(1, 1)

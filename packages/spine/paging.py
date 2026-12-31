@@ -693,7 +693,7 @@ def sweep_stale_pages(conn, *, tenant_id: str,
                 cur.execute(
                     "UPDATE spine.pages SET stale_sealed_at = now() "
                     "WHERE tenant_id = %s AND page_id = %s "
-                    "  AND stale_sealed_at IS NULL "
+                    "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
                     "RETURNING page_id",
                     (tenant_id, page_id))
                 if cur.fetchone() is None:

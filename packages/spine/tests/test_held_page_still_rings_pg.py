@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine import page_delivery, paging, worker  # noqa: E402
+from packages.spine import harm_risk_paging, page_delivery, paging, worker  # noqa: E402
 from packages.spine.escalation import APPEAL_KIND  # noqa: E402
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
@@ -34,6 +34,7 @@ from packages.spine.understand.health_store import DbProviderHealth  # noqa: E40
 
 PRIMARY, BACKUP, DESK, NEXT = c4e.SEAT_PRIMARY, c4e.SEAT_BACKUP, c4e.SEAT_DESK, c4e.SEAT_OTHER
 EP_PRIMARY, EP_BACKUP = c4e.EP_PRIMARY, c4e.EP_BACKUP
+EP_NOW = "+12015550184"    # the backup's number in a roster written after the page was bound
 #: BY HAND: how many held pages with no backup bound one beat texts at most, in the last of its two passes.
 LATE = 5
 
@@ -172,10 +173,10 @@ class _Held(unittest.TestCase):
         return [p["page_id"] for p in r.json()["pages"]]
 
     def _owed_to(self, page):
-        """(number, seat): the backup the page is bound to, or else the person on call."""
+        """[(number, seat)]: the person on call, and beside them the backup the page is bound to (#502)."""
         [bound] = self.owner.execute("SELECT roster_revision IS NOT NULL FROM spine.page_deliveries "
                                      "WHERE page_id = %s", (page,)).fetchone()
-        return (EP_BACKUP, BACKUP) if bound else (EP_PRIMARY, PRIMARY)
+        return [(EP_PRIMARY, PRIMARY)] + [(EP_BACKUP, BACKUP)] * bound
 
     def _acknowledge(self, tenant, page, who):
         r = self._as(tenant, who, "POST", f"/api/console/pages/{page}/acknowledge", {})
@@ -186,7 +187,15 @@ class EmergencyPagesThatCouldNotLeave(_Held):
     """The whole way, through the real worker: an emergency nobody was told of."""
 
     NAMES = ("freeze", "service down", "freeze, backup", "service down, backup", "confirmed", "confirmed, backup",
-             "confirmed at the last moment", "answered", "first in line")
+             "confirmed at the last moment", "answered", "first in line", "backup left", "service down, backup left",
+             "backup named too", "backup's number replaced", "backup off the roster",
+             "backup's number replaced, on call free", "backup off the roster, on call free",
+             "backup's number replaced at the last moment", "backup off the roster at the last moment")
+
+    def setUp(self):
+        super().setUp()
+        # The class's freezes stand for minutes, longer on a slow machine: the page about that is not looked at here.
+        self.enterContext(mock.patch.object(harm_risk_paging, "evaluate_notify_send_freeze", return_value=[]))
 
     def _held(self, name):
         """(campus, page) of an emergency page that nobody was texted and that stands on the manual list. All are
@@ -250,17 +259,18 @@ class EmergencyPagesThatCouldNotLeave(_Held):
                                 reason="Fictional: they are with the counsellor.")
 
     def test_1_the_person_on_call_is_texted_once_when_sending_is_possible_again(self):
-        """RED on main for both ways in: nobody is texted, ever."""
+        """RED if nobody is texted, for both ways in. With a backup bound, both are, each once."""
         for name in ("freeze", "service down", "freeze, backup", "service down, backup"):
             t, page = self._held(name)
             with self.subTest(name):
                 if name.startswith("freeze"):
                     self._freeze(t, False)
                 wire = Wire()
-                number, seat = self._owed_to(page)
-                self.assertEqual([self._worker_beat(t, wire) for _ in range(3)], [[number], [], []])
+                owed = self._owed_to(page)
+                self.assertEqual([self._worker_beat(t, wire) for _ in range(3)],
+                                 [[number for number, _seat in owed], [], []])
                 self.assertEqual(self._asked_for_by_hand(t), [page], "the text took the manual path away")
-                self._acknowledge(t, page, seat)
+                self._acknowledge(t, page, owed[-1][1])
                 self.assertEqual(self._worker_beat(t, wire), [])
 
     def test_2_nobody_is_texted_about_an_emergency_a_human_has_confirmed(self):
@@ -301,6 +311,76 @@ class EmergencyPagesThatCouldNotLeave(_Held):
                for _ in range(2)]
         texted = self._pass(t, Wire())
         self.assertEqual((set(texted[:2]), texted[2], len(texted)), (set(new), page, LATE + 2))
+
+    def _named(self, t, *who):
+        """The report names them, and somebody saw it after the page was bound."""
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute("UPDATE spine.reports SET shield_level = 'elevated' WHERE tenant_id = %s", (t,))
+        self.owner.execute("UPDATE spine.cards SET implicated_refs = %s WHERE tenant_id = %s", (list(who), t))
+
+    def _backup_now(self, t, who):
+        """A new roster: the same person on call, and this backup on a number of their own."""
+        r = self._as(t, DESK, "PUT", "/api/console/oncall/roster", {
+            "primary_ref": PRIMARY, "primary_endpoint": EP_PRIMARY, "backup_ref": who, "backup_endpoint": EP_NOW})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_6_about_an_emergency_nobody_heard_of_the_roster_of_now_decides(self):
+        """Held past its time and bound to the backup of that moment. Then the report names the person on call, and the
+        bound backup has left, is named too, has another number in the roster of now, or is off it. RED if nobody is
+        texted, or the old number, or who is off duty, although the roster names somebody who may be told."""
+        for name, named, now, texted in (
+                ("backup left", [PRIMARY], NEXT, (EP_NOW, NEXT)),
+                ("service down, backup left", [PRIMARY], NEXT, (EP_NOW, NEXT)),
+                ("backup named too", [PRIMARY, BACKUP], NEXT, (EP_NOW, NEXT)),
+                ("backup's number replaced", [PRIMARY], BACKUP, (EP_NOW, BACKUP)),
+                ("backup off the roster", [PRIMARY], NEXT, (EP_NOW, NEXT))):
+            t, page = self._held(name)
+            with self.subTest(name):
+                self._named(t, *named)
+                if name.endswith("backup left"):
+                    self.owner.execute("UPDATE spine.operators SET active = false WHERE tenant_id = %s AND handle = %s",
+                                       (t, BACKUP))
+                self._backup_now(t, now)
+                if not name.startswith("service"):
+                    self._freeze(t, False)
+                wire, (number, who) = Wire(), texted
+                self.assertEqual([self._worker_beat(t, wire) for _ in range(3)], [[number], [], []])
+                self.assertEqual((wire.opened, self._tries(t, page)), ([number], [("backup", 1, "accepted", who)]))
+                self._acknowledge(t, page, who)
+
+    def test_7_no_text_goes_to_a_backups_number_that_the_roster_has_replaced(self):
+        """It may be a stranger's. The person on call may be told and has their text. RED if the old number then gets the
+        second person's, or if the text service is called for it in vain, pass after pass."""
+        t, page = self._held("backup's number replaced, on call free")
+        self._backup_now(t, BACKUP)
+        self._freeze(t, False)
+        wire = Wire()
+        self.assertEqual([self._worker_beat(t, wire) for _ in range(3)], [[EP_PRIMARY], [], []])
+        self.assertEqual((wire.opened, self._tries(t, page)), ([EP_PRIMARY], [("primary", 1, "accepted", PRIMARY)]))
+
+    def test_8_a_backup_who_is_only_off_the_roster_has_their_text_after_the_first(self):
+        """The person on call may be told, and is the first to hear. RED if the bound backup's text goes before it, or is
+        lost: nobody else is ever texted beside the person on call."""
+        t, page = self._held("backup off the roster, on call free")
+        self._backup_now(t, NEXT)
+        self._freeze(t, False)
+        wire = Wire()
+        self.assertEqual([self._worker_beat(t, wire) for _ in range(3)], [[EP_PRIMARY], [EP_BACKUP], []])
+        self.assertEqual((wire.opened, self._tries(t, page)), (
+            [EP_PRIMARY, EP_BACKUP], [("primary", 1, "accepted", PRIMARY), ("backup", 1, "accepted", BACKUP)]))
+
+    def test_9_the_roster_changes_while_the_bound_backups_text_is_open(self):
+        """RED if only the choice of pages asks the roster of now, and not the intent under the page's lock."""
+        for name, now in (("backup's number replaced at the last moment", BACKUP),
+                          ("backup off the roster at the last moment", NEXT)):
+            t, page = self._held(name)
+            with self.subTest(name):
+                self._named(t, PRIMARY)
+                self._freeze(t, False)
+                wire = Wire(during=lambda: self._backup_now(t, now))
+                self.assertEqual([self._worker_beat(t, wire) for _ in range(3)], [[], [EP_NOW], []])
+                self.assertEqual((wire.opened, self._tries(t, page)),
+                                 ([EP_BACKUP, EP_NOW], [("backup", 1, "accepted", now)]))
 
 
 class OtherPagesThatCouldNotLeave(_Held):
@@ -385,9 +465,11 @@ class OtherPagesThatCouldNotLeave(_Held):
 
     def test_1_the_first_text_leaves_for_the_kinds_whose_end_is_seen(self):
         """A stopped beat may be back and a freeze's own page is about a freeze that is over: with no backup bound
-        those stay listed and untexted, as before. A bound backup gets every kind, as before."""
-        for backup, texted, slot, who in ((None, self.SEEN, "primary", PRIMARY),
-                                          (BACKUP, self.KINDS, "backup", BACKUP)):
+        those stay listed and untexted, as before. A bound backup gets every kind, as before, and the person on call,
+        who was never tried, gets each beside them (#502)."""
+        on_call = ("primary", 1, "accepted", PRIMARY)
+        for backup, texted, tries in ((None, self.SEEN, [on_call]),
+                                      (BACKUP, self.KINDS, [("backup", 1, "accepted", BACKUP), on_call])):
             with self.subTest(backup=backup):
                 t = self._new_campus(backup)
                 pages = {kind: self._page_about(t, kind) for kind in self.KINDS}
@@ -397,9 +479,10 @@ class OtherPagesThatCouldNotLeave(_Held):
                 for _ in range(4):
                     self._worker_beat(t, wire)
                 self.assertEqual({kind: self._tries(t, page) for kind, page in pages.items()},
-                                 {kind: [(slot, 1, "accepted", who)] if kind in texted else [] for kind in self.KINDS})
-                self.assertCountEqual(wire.pages(), [pages[kind] for kind in texted])
-                self.assertEqual(len(wire.opened), len(texted), "the text service was called for nothing")
+                                 {kind: tries if kind in texted else [] for kind in self.KINDS})
+                self.assertCountEqual(wire.pages(), [pages[kind] for kind in texted] * len(tries))
+                self.assertEqual(len(wire.opened), len(texted) * len(tries),
+                                 "the text service was called for nothing")
                 if backup is None:
                     self.assertLessEqual(set(pages.values()), set(self._asked_for_by_hand(t)))
 
@@ -426,21 +509,33 @@ class OtherPagesThatCouldNotLeave(_Held):
                 self.assertEqual(self._worker_beat(t, wire), [])   # it stands on the manual list already
             self.assertEqual((wire.opened, self._asked_for_by_hand(t)), ([], [page]))
 
-    def test_4_with_a_backup_bound_only_the_backup_is_texted(self):
-        """As before this change (`test_page_delivery` W36d); the person on call is not texted beside them."""
+    def test_4_with_a_backup_bound_the_person_on_call_is_texted_beside_them(self):
+        """This test said the opposite until #502 was decided on 26 November 2026: only the backup was texted, and the
+        person on call, who was never tried, heard nothing. The backup's text leaves when it always did."""
         t, page = self._one(backup=BACKUP)
-        self.assertEqual([self._worker_beat(t, Wire()) for _ in range(3)], [[EP_BACKUP], [], []])
-        self.assertEqual(self._tries(t, page), [("backup", 1, "accepted", BACKUP)])
+        self.assertEqual([self._worker_beat(t, Wire()) for _ in range(3)], [[EP_BACKUP, EP_PRIMARY], [], []])
+        self.assertEqual(self._tries(t, page), [("backup", 1, "accepted", BACKUP), ("primary", 1, "accepted", PRIMARY)])
         with self.subTest("one who no longer works here"):
-            # Nobody is texted, as before: the manual path is what is left (test_wave_c4e test_2). RED if every pass
-            # opens the text service for it all the same.
+            # They are not texted, as before (test_wave_c4e test_2); the person on call is. RED if every pass opens the
+            # text service for the backup all the same.
             t, page = self._one(backup=BACKUP)
             self._works_here(t, BACKUP, False)
+            wire = Wire()
+            self.assertEqual([self._worker_beat(t, wire) for _ in range(2)], [[EP_PRIMARY], []])
+            self.assertEqual((wire.opened, self._tries(t, page)),
+                             ([EP_PRIMARY], [("primary", 1, "accepted", PRIMARY)]))
+        with self.subTest("neither may be told"):
+            # A page of these kinds keeps the backup it is bound to: RED if the rule for an emergency's is asked of it.
+            t, page = self._one(backup=BACKUP)
+            self._set_roster(t, DESK, PRIMARY, NEXT)
+            for who in (PRIMARY, BACKUP):
+                self._works_here(t, who, False)
             wire = Wire()
             self.assertEqual([self._worker_beat(t, wire) for _ in range(2)], [[], []])
             self.assertEqual((wire.opened, self._tries(t, page)), ([], []))
         with self.subTest("the order"):
-            # The order of the listing, as before. RED if a page that was texted in time goes before the held one.
+            # The backups' in the order of the listing, as before: RED if a page that was texted in time goes before the
+            # held one. Then the person on call, about the held one alone: they were tried for the other in time.
             t = self._new_campus(BACKUP)
             in_time = self._page_about(t, overdue=False)
             self.assertEqual(self._worker_beat(t, Wire()), [EP_PRIMARY])
@@ -450,13 +545,15 @@ class OtherPagesThatCouldNotLeave(_Held):
                                (in_time,))
             self.assertEqual(self._worker_beat(t, Wire()), [])
             self._freeze(t, False)
-            self.assertEqual(self._pass(t, Wire()), [held, in_time])
+            self.assertEqual(self._pass(t, Wire()), [held, in_time, held])
 
     def test_5_a_page_listed_while_its_first_text_is_being_opened_is_still_texted_once(self):
         """The answering time runs out in that very moment. RED if the intent refuses every listed page (nobody is
-        ever texted), or if it does not ask whether a backup is bound (two people are), or which kind it is."""
-        for kind, backup, texted in (("escalation_task", None, [EP_PRIMARY]), ("escalation_task", BACKUP, [EP_BACKUP]),
-                                     ("stopped_beat", None, []), ("stopped_beat", BACKUP, [EP_BACKUP])):
+        ever texted), or if it does not ask which kind it is. With a backup bound this text leaves as well (#502), and
+        the next pass texts the backup."""
+        both = [EP_PRIMARY, EP_BACKUP]
+        for kind, backup, texted in (("escalation_task", None, [EP_PRIMARY]), ("escalation_task", BACKUP, both),
+                                     ("stopped_beat", None, []), ("stopped_beat", BACKUP, both)):
             with self.subTest(kind=kind, backup=backup):
                 t = self._new_campus(backup)
                 page = self._page_about(t, kind)
@@ -557,15 +654,16 @@ class OtherPagesThatCouldNotLeave(_Held):
             self.assertEqual(wire.opened, [], "the text service was called for nothing")
 
     def test_12_two_workers_at_once_send_one_text(self):
-        """The second beats the campus while the first has the text open."""
+        """The second beats the campus while the first has the text open. With a backup bound, one to each."""
         for backup in (None, BACKUP):
             with self.subTest(backup=backup):
                 t, page = self._one(backup=backup)
                 second = Wire()
                 first = Wire(during=lambda: self._worker_beat(t, second))
                 self._worker_beat(t, first)
-                self.assertEqual((first.sent, second.pages()), ([], [page]))
-                self.assertEqual(len(self._tries(t, page)), 1)
+                owed = 2 if backup else 1
+                self.assertEqual((first.sent, second.pages()), ([], [page] * owed))
+                self.assertEqual(len(self._tries(t, page)), owed)
         with self.subTest("each would text somebody else"):
             t, page = self._one()
             self._set_roster(t, DESK, PRIMARY, BACKUP)
@@ -583,7 +681,8 @@ class OtherPagesThatCouldNotLeave(_Held):
 
     def test_13_a_long_freeze_over_many_pages_ends_in_no_storm(self):
         """Two more than two passes hold. A page written since then does not wait behind them. With a backup bound all
-        leave in the first pass, as before this change: RED if anybody is told later than that."""
+        of the backup's leave in the first pass, as before: RED if any is told later than that. The person on call gets
+        theirs after these, five at a time."""
         for backup in (None, BACKUP):
             with self.subTest(backup=backup):
                 t = self._new_campus(backup)
@@ -593,10 +692,10 @@ class OtherPagesThatCouldNotLeave(_Held):
                 fresh = [self._page_about(t, "fold_quarantine", overdue=False) for _ in range(LATE + 1)]
                 wire = Wire()
                 passes = [self._pass(t, wire) for _ in range(4)]
-                self.assertEqual([len(p) for p in passes], [LATE + len(fresh), LATE, 2, 0] if backup is None else
-                                 [len(held) + len(fresh), 0, 0, 0])
-                self.assertLessEqual(set(fresh), set(passes[0][:len(fresh)] if backup is None else passes[0]))
-                self.assertCountEqual(wire.pages(), held + fresh)
+                at_once = (held if backup else []) + fresh
+                self.assertEqual([len(p) for p in passes], [len(at_once) + LATE, LATE, 2, 0])
+                self.assertCountEqual(passes[0][:len(at_once)], at_once)
+                self.assertCountEqual(wire.pages(), at_once + held)
 
         with self.subTest("each text leaves and then breaks something"):
             t = self._new_campus()
@@ -724,7 +823,7 @@ class OtherPagesThatCouldNotLeave(_Held):
         for backup in (None, BACKUP):
             with self.subTest(backup=backup):
                 t, page = self._one(backup=backup)
-                self.assertEqual(self._halves(t, Wire()), ([], [page]) if backup is None else ([page], []))
+                self.assertEqual(self._halves(t, Wire()), ([page] if backup else [], [page]))
         with self.subTest("a second try"):
             t = self._new_campus()
             page = self._page_about(t, overdue=False)

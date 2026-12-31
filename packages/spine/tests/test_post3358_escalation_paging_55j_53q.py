@@ -54,6 +54,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
+import json
 import math
 import pathlib
 import sys
@@ -67,8 +68,13 @@ from psycopg.pq import TransactionStatus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine import escalation, page_delivery, paging  # noqa: E402
+from packages.spine import escalation, page_delivery, paging, worker  # noqa: E402
+from packages.spine.notify.budget import SendBudget  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous, SendNotAttempted  # noqa: E402
+from packages.spine.tests import test_counted_record_pages_attack_3836_r1 as counted  # noqa: E402
+from packages.spine.tests.test_counted_record_pages_attack_3836_r1 import TENANT  # noqa: E402
+from packages.spine.tests.test_post3453_worker_55k_3475_3534 import _patch_quiet_organs  # noqa: E402
+from packages.spine.triage import handoff  # noqa: E402
 
 TENANT_A = "00000000-0000-4000-8000-0000000055a1"
 TENANT_B = "00000000-0000-4000-8000-0000000055a2"
@@ -214,8 +220,9 @@ class _ScriptedCursor:
         self.calls.append((sql, params))
         if sql.upper().startswith("SET TRANSACTION "):
             self._result = None
-            return
+            return self
         self._result = self._handler(sql, params)
+        return self
 
     def fetchone(self):
         return self._result
@@ -1702,6 +1709,473 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
         msg = str(ctx.exception)
         self.assertEqual(msg, "the wire raised OSError")
         self.assertNotIn(EP_PRIMARY, msg)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# An unanswered emergency page goes to the campus's named backup
+# ═══════════════════════════════════════════════════════════════════════════
+class UnansweredEmergencyPageTest(unittest.TestCase):
+    def test_the_stale_seal_says_what_the_roster_says(self):
+        """RED if `_page_stale` seals a fixed word, or asks without the page
+        or the card (the seats that may not be paged hang on both)."""
+        from packages.spine.triage import handoff
+
+        for found, word in (((1,), "backup"), (None, "none_configured")):
+            with self.subTest(word=word):
+                asked, staged = [], []
+
+                def handler(sql, params, found=found):
+                    if sql.startswith("UPDATE spine.pages SET stale_sealed_at"):
+                        return (CARD_ID, FIXED_NOW)
+                    if "FROM spine.oncall_roster r" in sql:
+                        asked.append(params)
+                        return found
+                    if sql.startswith("INSERT INTO spine.event_staging"):
+                        staged.append(json.loads(params[3]))
+                        return None
+                    raise AssertionError(f"unexpected SQL: {sql}")
+
+                counts = {"stale": 0}
+                with mock.patch.object(handoff, "_pre"), \
+                        mock.patch.object(handoff, "_rows"):
+                    handoff._page_stale(_ScriptedConn(handler), TENANT_A,
+                                        PAGE_ID, TASK_ID, counts)
+                self.assertEqual([s["cascade"] for s in staged], [word])
+                self.assertEqual(
+                    [(a["t"], a["page_id"], a["card_id"]) for a in asked],
+                    [(TENANT_A, PAGE_ID, CARD_ID)])
+                self.assertEqual(counts, {"stale": 1})
+
+    def _escalated(self, kind, *, confirmed=False):
+        """`_escalate_one` over a page of `kind` sealed `backup`, on a campus
+        that names one; the caller does not say the kind. Returns its answer,
+        the one phase row it wrote (column -> SQL value) and the values sent."""
+        wrote = []
+
+        def handler(sql, params):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if sql.startswith("SHOW "):
+                return ("read committed",)
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id,"):
+                return (kind, TASK_ID, CARD_ID, None, None)
+            if sql.startswith("SELECT acked_at, stale_sealed_at"):
+                return (None, FIXED_NOW)
+            if "s.payload->>'cascade'" in sql:
+                return [("backup",)]
+            if "FOR SHARE" in sql or sql.startswith("LOCK TABLE "):
+                return None
+            if "max(m.revision)" in sql:
+                self.assertIn(page_delivery._OWED_SQL, sql)
+                return None if confirmed else (2, EP_BACKUP)
+            if "FROM spine.send_policy" in sql:
+                return ({"minutes": 30}, 7)
+            if sql.startswith("INSERT INTO spine.page_deliveries"):
+                self.assertIn(
+                    "FROM spine.pages p CROSS JOIN (SELECT clock_timestamp() AS at) s", sql)
+                columns = sql[sql.index("(") + 1:sql.index(")")].split(", ")
+                values = sql[sql.index("SELECT ") + 7:sql.index(" FROM ")]
+                wrote.append((dict(zip(columns, (
+                    v.strip() for v in values.split(",")), strict=True)), params))
+                return (PAGE_ID,)
+            raise AssertionError(f"unexpected SQL: {sql}")
+
+        said = page_delivery._escalate_one(
+            _ScriptedCursor(handler), TENANT_A, PAGE_ID)
+        self.assertEqual(len(wrote), 1)
+        return said, *wrote[0]
+
+    def test_the_backup_and_the_manual_path_are_asked_for_at_once(self):
+        """RED if an emergency page waits in phase `backup`, or if its kind is
+        taken from the caller, who may not say it. `s.at` is the moment the row
+        is written, one value for all of its stamps."""
+        said, row, sent = self._escalated("emergency_handoff")
+        self.assertEqual((said, row["phase"], row.get("manual_required_at")),
+                         ("manual", "'manual_required'", "s.at"))
+        self.assertEqual((row["escalated_at"], row["backup_slot"]),
+                         ("s.at", "'backup'"))
+        self.assertEqual(row["backup_deadline"],
+                         "s.at + %s::numeric * interval '1 minute'")
+        self.assertEqual(sent, ("backup", 2, 30, 30, 7, TENANT_A, PAGE_ID))
+        # Every other kind still gives the backup their own time first.
+        said, row, _sent = self._escalated("escalation_task")
+        self.assertEqual((said, row["phase"]), ("escalated", "'backup'"))
+        self.assertNotIn("manual_required_at", row)
+
+    def test_a_confirmed_handoff_binds_no_backup(self):
+        """RED if `_escalate_one` binds a backup without the question the texts
+        are asked (`_OWED_SQL`), or skips the page: it is on the manual list, and
+        nobody is texted. What the question says: `test_wave_c4e` test_17."""
+        said, row, sent = self._escalated("emergency_handoff", confirmed=True)
+        self.assertEqual((said, row["phase"]), ("manual", "'manual_required'"))
+        self.assertNotIn("roster_revision", row)
+        self.assertEqual(sent, ("backup", TENANT_A, PAGE_ID))
+
+    def test_a_page_answered_during_the_sweep_is_not_sealed(self):
+        """RED if the sweep's UPDATE does not read `acked_at` again."""
+        def handler(sql, params):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if sql.startswith("SELECT page_id, subject_kind, subject_id,"):
+                return [(PAGE_ID, "escalation_task", TASK_ID, CARD_ID, FIXED_NOW),
+                        (PAGE_ID_2, "escalation_task", TASK_ID, CARD_ID, FIXED_NOW)]
+            if sql.startswith("UPDATE spine.pages SET stale_sealed_at"):
+                # The first page was answered after the read above.
+                if params[1] == PAGE_ID and "acked_at IS NULL" in sql:
+                    return None
+                return (params[1],)
+            if "FROM spine.oncall_roster r" in sql:
+                return (1,)
+            if sql.startswith("INSERT INTO spine.event_staging"):
+                sealed.append(json.loads(params[3])["page_id"])
+                return None
+            raise AssertionError(f"unexpected SQL: {sql}")
+
+        sealed = []
+        self.assertEqual(paging.sweep_stale_pages(
+            _ScriptedConn(handler), tenant_id=TENANT_A), 1)
+        self.assertEqual(sealed, [PAGE_ID_2])
+
+    def test_the_restated_page_fact_is_0127_s_text_but_one_line(self):
+        """RED if either file's function drifts, or a third migration
+        defines it. Found by its stem, so a renumbering changes nothing."""
+        folder = pathlib.Path(__file__).resolve().parents[3] / "db" / "migrations"
+        found = {}
+        for path in sorted(folder.glob("*.sql")):
+            text = path.read_text(encoding="utf-8")
+            if "FUNCTION spine.eh_page_fact(" in text:
+                start = text.index("CREATE", text.rindex(
+                    "\n", 0, text.index("FUNCTION spine.eh_page_fact(")))
+                found[path.name[5:]] = text[start:text.index("\nEND $$;", start)]
+        self.assertEqual(sorted(found), [
+            "an_unanswered_emergency_page_reaches_the_backup.sql",
+            "governed_emergency_handoff.sql"])
+        old = found["governed_emergency_handoff.sql"]
+        fixed = "jsonb_build_object('cascade','none_configured');"
+        self.assertEqual(old.count(fixed), 1)
+        self.assertEqual(
+            found["an_unanswered_emergency_page_reaches_the_backup.sql"],
+            old.replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION").replace(
+                fixed, "jsonb_build_object('cascade',CASE WHEN "
+                "j->>'cascade'='backup' THEN 'backup' ELSE 'none_configured' END);"))
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# A silent emergency page's text to its backup goes after everybody's first
+# ═══════════════════════════════════════════════════════════════════════════
+class _EmergencyCursor(counted._FakeCursor):
+    """`_FakeCursor`, and the statements of an emergency page and of the one
+    re-send of an unknown try."""
+
+    def execute(self, sql, params=None):
+        st, q = self.conn.state, " ".join(sql.split())
+        st.statements.append(q)
+        if q.startswith("UPDATE spine.pages SET stale_sealed_at=now()"):
+            page = st.pages[params[1]]
+            page["stale_sealed_at"] = st.now
+            self._rows = [(page["card_id"], page["ack_deadline"])]
+        elif q.startswith("SELECT p.page_id, (SELECT d.roster_revision IS NULL "):
+            self._rows = []   # no page here was held past its time unsent
+        elif q.startswith("SELECT p.page_id, p.sent_at, EXISTS ("):
+            self._rows = [
+                (page, st.pages[page]["sent_at"],
+                 any(a["page_id"] == page and a["state"] == "accepted"
+                     for a in st.page_delivery_attempts))
+                for page in params[1]]
+        elif q.startswith("SELECT DISTINCT ON (r.endpoint) r.endpoint, a.state"):
+            self._rows = []   # no number here just failed
+        elif "JOIN spine.harm_risk_episodes e" in q and "starts_with(" in q:
+            self._rows = [(False,)]   # and none is `waiting_alarm`'s
+        elif q.startswith("SELECT card_id FROM spine.pages WHERE"):
+            self._rows = [(st.pages[params[1]]["card_id"],)]
+        elif (q.startswith("INSERT INTO spine.page_deliveries")
+                and "'manual_required', s.at, s.at, s.at +" in q):
+            cascade, revision, minutes, _m, _version, tenant, page = params
+            st.page_deliveries[page] = {
+                "tenant_id": tenant, "page_id": page, "sealed_cascade": cascade,
+                "roster_revision": revision, "phase": "manual_required",
+                "escalated_at": st.now, "manual_required_at": st.now,
+                "backup_deadline": st.now + timedelta(minutes=minutes)}
+            self._rows = [(page,)]
+        elif q.startswith("SELECT 1 FROM spine.page_deliveries d WHERE"):
+            row = st.page_deliveries.get(params[1])
+            self._rows = [(1,)] if row and (
+                row["roster_revision"]
+                or "d.roster_revision IS NOT NULL" not in q) else []
+        elif q.startswith("SELECT a.page_id, a.slot, a.roster_revision, a.attempt_id,"):
+            self._rows = [
+                (a["page_id"], a["slot"], a["roster_revision"], a["attempt_id"],
+                 {"primary": EP_PRIMARY, "backup": EP_BACKUP}[a["slot"]],
+                 st.pages[a["page_id"]]["subject_kind"], None)
+                for a in st.page_delivery_attempts
+                if (a["try_no"], a["state"]) == (1, "unknown")
+                and not any((b["page_id"], b["slot"], b["try_no"])
+                            == (a["page_id"], a["slot"], 2)
+                            for b in st.page_delivery_attempts)
+                and (a["slot"] == "backup"
+                     or st.page_deliveries.get(a["page_id"], {}).get(
+                         "phase", "backup") == "backup")]
+        else:
+            super().execute(sql, params)
+        return self
+
+
+class _EmergencyConn(counted._FakeConn):
+    def cursor(self):
+        return _EmergencyCursor(self)
+
+    def execute(self, sql, params=None):
+        return self.cursor().execute(sql, params)
+
+
+class _TimedWire:
+    """Answers after `answers` seconds, or hangs for ten on the endpoints in
+    `hangs`. `texts` is (seconds, page, endpoint) of each text handed over."""
+
+    wire = "fake"
+
+    def __init__(self, campus, *, answers=0.0, hangs=()):
+        self.campus, self.answers, self.hangs = campus, answers, hangs
+        self.texts = []
+
+    def open_send(self, *, endpoint, body, client_ref):
+        page = body.rsplit("(ref ", 1)[1].split(")", 1)[0]
+
+        def send():
+            self.texts.append((self.campus.t, page, endpoint))
+            if endpoint in self.hangs:
+                self.campus.pass_time(10.0)
+                raise SendAmbiguous("fictional: no answer came")
+            self.campus.pass_time(self.answers)
+            return f"SM-{len(self.texts)}"
+        return SimpleNamespace(send=send, close=lambda: None)
+
+
+class _Campus:
+    """The real `worker.beat` over an in-memory campus and a clock that moves
+    only when a text takes time. The handoff organ seals what is overdue."""
+
+    def __init__(self, case):
+        self.state = counted._SpineState()
+        self.state.roster = [
+            (TENANT, 1, "primary", counted.ONCALL, EP_PRIMARY),
+            (TENANT, 1, "backup", counted.BACKUP, EP_BACKUP)]
+        self.state.statements = []
+        self.conn, self.t = _EmergencyConn(self.state), 0.0
+        self.organs = _patch_quiet_organs(case, skip={"page_delivery"})
+        self.organs["_handoff"].side_effect = self._seal_overdue
+
+    def pass_time(self, seconds):
+        self.t += seconds
+        self.state.now += timedelta(seconds=seconds)
+
+    def page(self, kind="emergency_handoff", *, tried=None, silent=False,
+             bound=False):
+        """One page. `tried` is the state of the primary's first try; a
+        `silent` page is past its deadline."""
+        st, page = self.state, str(uuid.uuid4())
+        st.pages[page] = {
+            "page_id": page, "tenant_id": TENANT, "subject_kind": kind,
+            "subject_id": str(uuid.uuid4()), "card_id": str(uuid.uuid4()),
+            "contact_ref": counted.ONCALL, "channel": "seam", "sent_at": st.now,
+            "ack_deadline": st.now + timedelta(minutes=-1 if silent else 30),
+            "acked_at": None, "acked_by": None, "stale_sealed_at": None,
+            "item_count": None}
+        if tried is not None:
+            st.page_delivery_attempts.append({
+                "tenant_id": TENANT, "attempt_id": uuid.uuid4(),
+                "page_id": page, "slot": "primary", "try_no": 1,
+                "roster_revision": 1, "state": tried, "lease_token": None})
+        if bound:
+            st.page_deliveries[page] = {
+                "tenant_id": TENANT, "page_id": page,
+                "sealed_cascade": "backup", "roster_revision": 1,
+                "phase": "backup", "escalated_at": st.now,
+                "manual_required_at": None,
+                "backup_deadline": st.now + timedelta(minutes=30)}
+        return page
+
+    def silent(self, count):
+        return [self.page(tried="accepted", silent=True) for _ in range(count)]
+
+    def _seal_overdue(self, *_a, **_kw):
+        with mock.patch.object(handoff, "_pre"), \
+                mock.patch.object(handoff, "_rows"):
+            for page, row in self.state.pages.items():
+                if (row["subject_kind"] == "emergency_handoff"
+                        and row["ack_deadline"] < self.state.now
+                        and row["stale_sealed_at"] is None):
+                    handoff._page_stale(self.conn, TENANT, page,
+                                        row["subject_id"], {"stale": 0})
+        return {}
+
+    def beat(self, wire):
+        out = worker.beat(self.conn, tenant_id=TENANT, adapter=wire,
+                          now=FIXED_NOW,
+                          send_budget=SendBudget(30.0, clock=lambda: self.t))
+        return out["page_delivery"], out["errors"]
+
+
+class LateRoundTest(unittest.TestCase):
+    def test_everybodys_first_text_goes_before_a_silent_pages_backup(self):
+        """RED if `_deliver_due` sends a bound emergency page's text where the
+        other bound backups go, or moves those too."""
+        campus = _Campus(self)
+        silent = campus.silent(2)
+        unknown = campus.page("escalation_task", tried="unknown")
+        other = campus.page("escalation_task", tried="accepted", bound=True)
+        new = campus.page()
+        wire = _TimedWire(campus)
+        report, errors = campus.beat(wire)
+        self.assertEqual(errors, {})
+        self.assertEqual([(p, e) for _t, p, e in wire.texts], [
+            (unknown, EP_PRIMARY), (other, EP_BACKUP), (new, EP_PRIMARY),
+            (silent[0], EP_BACKUP), (silent[1], EP_BACKUP)])
+        self.assertEqual((report["manual"], report["accepted"]), (2, 5))
+
+    def test_a_backup_whose_number_hangs_holds_back_no_first_text(self):
+        """RED in the old order, and RED if the first of the beat's two passes
+        already sends the late texts: the page lane's own page then waits for
+        the next beat."""
+        campus = _Campus(self)
+        silent, new, lane = campus.silent(5), campus.page(), []
+        campus.organs["_page_lane"].side_effect = lambda *_a, **_kw: (
+            lane.append(campus.page("harm_risk_notify")) or {})
+        wire = _TimedWire(campus, hangs=(EP_BACKUP,))
+        campus.beat(wire)
+        self.assertEqual(wire.texts, [
+            (0.0, new, EP_PRIMARY), (0.0, lane[0], EP_PRIMARY),
+            (0.0, silent[0], EP_BACKUP)])
+
+    def test_a_silent_pages_backup_is_texted_and_texted_again_once(self):
+        """RED if the late round is dropped, or loses the one re-send; RED if
+        that re-send goes before a first text."""
+        campus = _Campus(self)
+        silent = campus.silent(1)
+        wire = _TimedWire(campus, hangs=(EP_BACKUP,))
+        campus.beat(wire)
+        new = campus.page()
+        campus.beat(wire)
+        campus.beat(wire)
+        self.assertEqual([(p, e) for _t, p, e in wire.texts], [
+            (silent[0], EP_BACKUP), (new, EP_PRIMARY), (silent[0], EP_BACKUP)])
+
+    def test_a_first_text_that_went_to_the_backup_keeps_its_place(self):
+        """RED if `_bound_to_backup` says yes to an emergency page nobody was
+        texted for yet because the primary could not be."""
+        campus = _Campus(self)
+        campus.state.operators[(TENANT, counted.ONCALL)] = False
+        first = campus.page()
+        hanging = _TimedWire(campus, hangs=(EP_BACKUP,))
+        campus.beat(hanging)
+        campus.state.pages[first]["ack_deadline"] = (
+            campus.state.now - timedelta(minutes=1))
+        new = campus.page()
+        wire = _TimedWire(campus)
+        campus.beat(wire)
+        self.assertEqual([p for _t, p, _e in hanging.texts + wire.texts],
+                         [first, first, new])
+        self.assertIsNone(campus.state.page_deliveries[first]["roster_revision"])
+
+    def test_the_late_round_ends_and_goes_on_in_the_next_beat(self):
+        """RED if slow answers let the late round hold a beat for as long as
+        there are silent pages, or if the rest are never sent."""
+        campus = _Campus(self)
+        silent = campus.silent(6)
+        wire = _TimedWire(campus, answers=5.0)
+        report, _errors = campus.beat(wire)
+        self.assertEqual((campus.t, report["accepted"], report.get("not_attempted")),
+                         (20.0, 4, 2))
+        campus.beat(wire)
+        self.assertEqual([p for _t, p, _e in wire.texts], silent)
+
+    def test_the_late_rounds_seconds_count_from_its_own_start(self):
+        """RED if the first texts of the same pass use them up."""
+        campus = _Campus(self)
+        [silent] = campus.silent(1)
+        new = []
+        campus.organs["_page_lane"].side_effect = lambda *_a, **_kw: (
+            new.extend(campus.page() for _ in range(5)) or {})
+        wire = _TimedWire(campus, answers=5.0)
+        report, _errors = campus.beat(wire)
+        self.assertEqual([(t, p) for t, p, _e in wire.texts], [
+            (0.0, new[0]), (5.0, new[1]), (10.0, new[2]), (15.0, new[3]),
+            (20.0, new[4]), (25.0, silent)])
+        self.assertEqual(report["late_seconds"], 5.0)
+
+
+class PauseAfterALateRoundTest(unittest.TestCase):
+    def _run(self, campus, wire):
+        """The worker's own loop over the campus, until it stops."""
+        with mock.patch.object(worker, "_connect", return_value=campus.conn):
+            return worker.run_forever(
+                "postgresql://fictional.example.edu/db", tenant_id=TENANT,
+                adapter=wire, now=FIXED_NOW,
+                send_budget=SendBudget(30.0, clock=lambda: campus.t))
+
+    def _pauses(self, campus, wire, beats):
+        """The seconds the worker waits after each of its first `beats`."""
+        pauses = []
+
+        def pause(seconds):
+            pauses.append(seconds)
+            campus.pass_time(seconds)
+            return len(pauses) == beats
+        with mock.patch.object(worker, "_sleep_unless_stopped", pause):
+            self._run(campus, wire)
+        return pauses
+
+    def test_a_late_round_comes_out_of_the_pause(self):
+        """RED if `run_forever` waits its whole interval after a late round:
+        an emergency that arises in the round then waits that much longer."""
+        campus = _Campus(self)
+        campus.silent(6)
+        self.assertEqual(
+            self._pauses(campus, _TimedWire(campus, answers=5.0), 3),
+            [10.0, 20.0, 30])
+
+    def test_the_pause_is_never_below_zero(self):
+        campus = _Campus(self)
+        campus.silent(2)
+        self.assertEqual(
+            self._pauses(campus, _TimedWire(campus, answers=19.5), 2), [0, 30])
+
+    def test_other_texts_leave_the_pause_as_it_is(self):
+        """RED if more than the late round comes out of the pause, and RED if
+        a round that sent nothing shortens it: the service hangs before it."""
+        campus = _Campus(self)
+        campus.page()
+        self.assertEqual(
+            self._pauses(campus, _TimedWire(campus, answers=5.0), 2), [30, 30])
+        campus.silent(1)
+        campus.page()
+        wire = _TimedWire(campus, hangs=(EP_PRIMARY, EP_BACKUP))
+        self.assertEqual(self._pauses(campus, wire, 1), [30])
+
+    def test_a_stop_is_heard_when_the_pause_is_zero(self):
+        """RED if a pause of zero skips the question whether to stop."""
+        for moment in ("in the late round", "after the beat"):
+            with self.subTest(moment):
+                campus, beats, stop = _Campus(self), [], [False]
+                campus.organs["_stop_requested"].side_effect = (
+                    lambda: stop.pop(0) if len(stop) > 1 else stop[0])
+                campus.silent(2)
+                wire = _TimedWire(campus, answers=19.5)
+
+                def log_beat(out):
+                    beats.append(out)
+                    self.assertEqual(len(beats), 1, "a beat after the stop")
+                    if moment == "after the beat":
+                        stop[:] = [False, True]  # past the loop's own look
+
+                def pass_time(seconds):
+                    _Campus.pass_time(campus, seconds)
+                    if moment == "in the late round" and len(wire.texts) == 2:
+                        stop[:] = [True]
+                campus.pass_time = pass_time
+                with mock.patch.object(worker, "_log_beat", log_beat):
+                    out = self._run(campus, wire)
+                self.assertEqual(out["page_delivery"]["late_seconds"], 39.0)
 
 
 if __name__ == "__main__":

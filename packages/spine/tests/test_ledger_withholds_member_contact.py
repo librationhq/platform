@@ -880,6 +880,10 @@ SQL_HUMAN_ACTOR_SITES = {
     # reads `'human'` only (header comment + `_actor->>'type' = 'human'`
     # guard); it stages and seals nothing, so no literal here.
     "0169_appeal_per_card_fence.sql": (2, 0, frozenset()),
+    # 0178 restates 0127's `eh_page_fact`, which reads the actor of an answer
+    # already staged; it stages and seals nothing, so no literal here.
+    "0178_an_unanswered_emergency_page_reaches_the_backup.sql": (
+        1, 0, frozenset()),
 }
 SQL_HUMAN_LITERALS = frozenset().union(
     *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))
