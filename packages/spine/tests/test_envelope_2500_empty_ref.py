@@ -512,7 +512,7 @@ class _InMemoryEnvelopeCursor:
             return
 
         if "from spine.cards c" in low and "c.base = any(%s)" in low:
-            tenant_id, bases, mins = params
+            tenant_id, bases, mins, *only = params
             matches_legacy_dek = _sql_matches_legacy_empty_dek_person(low)
             cutoff = self._conn.now - timedelta(minutes=mins)
             matched = []
@@ -520,6 +520,8 @@ class _InMemoryEnvelopeCursor:
                 if card["tenant_id"] != tenant_id or card["base"] not in bases:
                     continue
                 if not (card["created_at"] < cutoff):
+                    continue
+                if only not in ([], [card["card_id"]]):
                     continue
                 card_reps = [
                     r

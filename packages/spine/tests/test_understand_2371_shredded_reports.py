@@ -303,7 +303,7 @@ class _InMemoryCursor:
             return
 
         if "from spine.cards c" in low and "c.base = any(%s)" in low:
-            tenant_id, bases, mins = params
+            tenant_id, bases, mins, *only = params
             excludes_all_shredded_received = (
                 "c.base = 'received'" in low
                 and "c.overlay = 'none'" in low
@@ -316,6 +316,8 @@ class _InMemoryCursor:
             cutoff = self._conn.now - timedelta(minutes=mins)
             for card in self._conn.cards:
                 if card["tenant_id"] != tenant_id:
+                    continue
+                if only not in ([], [card["card_id"]]):
                     continue
                 if card["base"] not in bases:
                     continue
