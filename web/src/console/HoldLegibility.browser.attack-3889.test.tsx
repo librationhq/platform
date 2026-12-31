@@ -178,10 +178,11 @@ describe('PR 3889 attack — HoldLegibility.browser.mjs teardown and parser', { 
       })
     `)
 
-    let settled = false
+    type Outcome = { kind: 'resolved'; value: number } | { kind: 'rejected'; error: unknown }
+    let settled: Outcome | undefined
     const outcomePromise = withCdpPage(bin, async () => 17).then(
-      value => { settled = true; return { kind: 'resolved' as const, value } },
-      error => { settled = true; return { kind: 'rejected' as const, error } },
+      value => (settled = { kind: 'resolved' as const, value }),
+      error => (settled = { kind: 'rejected' as const, error }),
     )
 
     // Wait until the browser has observed Browser.close and closed fd 4.
@@ -192,7 +193,53 @@ describe('PR 3889 attack — HoldLegibility.browser.mjs teardown and parser', { 
 
     // Give parent time to process fd 4 close before releasing the child's clean exit.
     await delay(200)
-    expect(fsMod.existsSync(stateFile) && !settled, 'shutdown must still be pending').toBe(true)
+    const marked = fsMod.existsSync(stateFile)
+    const pending = marked && !settled
+    let message = 'shutdown must still be pending'
+    if (!pending) {
+      message += ' | stage=before-release | marker=' + (marked ? 'present' : 'absent')
+      message += ' | settlement=' + (settled?.kind ?? 'pending')
+      if (settled?.kind === 'rejected') {
+        // Fixed labels only. Do not invoke getters, print the reason or await more evidence.
+        const field = (value: unknown, key: string): unknown =>
+          value && typeof value === 'object' ? Object.getOwnPropertyDescriptor(value, key)?.value : undefined
+        const label = (error: unknown) => {
+          const code = field(error, 'code')
+          const known = ['EPIPE', 'ECONNRESET', 'EAGAIN', 'ETXTBSY', 'ENOENT', 'EACCES', 'EPERM', 'EMFILE', 'ENFILE']
+          const match = known.find(item => item === code)
+          if (match) return match
+          const text = field(error, 'message')
+          if (text === 'CDP pipe closed before reply') return 'premature-close'
+          if (text === 'CDP pipe closed') return 'closed-pipe'
+          if (text === 'CDP command refused') return 'command-refused'
+          if (text === 'Chromium shutdown timed out') return 'shutdown-timeout'
+          if (text === 'Truncated CDP frame') return 'truncated-frame'
+          if (text === 'Invalid CDP frame') return 'invalid-frame'
+          if (text === 'Browser process identity changed') return 'identity-change'
+          if (typeof text === 'string' && text.length <= 64) {
+            if (/^Chromium stopped with SIG[A-Z0-9]+$/.test(text)) return 'signal'
+            if (/^Chromium stopped with \d+$/.test(text)) return 'exit-status'
+          }
+          return 'other'
+        }
+        try {
+          const error = settled.error
+          const errors = field(error, 'errors')
+          if (field(error, 'message') === 'CDP page or cleanup failed' && Array.isArray(errors)) {
+            // The helper puts the primary error first, followed by distinct failures.
+            const count = field(errors, 'length')
+            message += ' | aggregate | primary=' + label(field(errors, '0'))
+            for (let i = 1; i < 4 && typeof count === 'number' && i < count; i++) {
+              message += ' | additional=' + label(field(errors, String(i)))
+            }
+            if (typeof count === 'number' && count > 4) message += ' | more'
+          } else {
+            message += ' | single=' + label(error)
+          }
+        } catch { message += ' | classification=unavailable' }
+      }
+    }
+    expect(pending, message).toBe(true)
     fsMod.writeFileSync(release, 'release', 'utf8')
 
     const outcome = await outcomePromise
