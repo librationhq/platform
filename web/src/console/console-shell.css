@@ -180,6 +180,12 @@ main.console:focus-visible {
   font: 500 var(--fs-kicker) / 1.7 var(--mono);
   color: var(--ink-muted);
 }
+@media screen and (forced-colors: none) {
+  .console .lentry time.when > span[aria-hidden="true"]::selection {
+    color: var(--on-acc);
+    background-color: var(--acc);
+  }
+}
 .console .sr-only {
   position: absolute;
   top: 0;
