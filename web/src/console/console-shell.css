@@ -811,6 +811,20 @@ main.console:focus-visible {
   margin-top: 4px;
 }
 
+/* Let long identifiers and names break before they widen the shared grid.
+   Dispatch also repeats the assignee in the on-behalf reason label. */
+.console .escalations .escwho,
+.console .dispatch .escwho,
+.console .escalations .escmeta .mono,
+.console .dispatch .escmeta .mono,
+.console .dispatch .reasonlabel[for^="behalf-"],
+.console .escalations .signhold > small,
+.console .dispatch .signhold > small,
+.console .escalations .confirmstep > small,
+.console .dispatch .confirmstep > small {
+  overflow-wrap: anywhere;
+}
+
 /* THE RESOLVE ACT · R4a — a named human closes the last inch, on the row.
    It INVENTS NO FACE: the reason well (`.reasonlabel`/`.reasonin`), the
    action row, the `.fill` + its `small`, the 900ms ink ring and the
