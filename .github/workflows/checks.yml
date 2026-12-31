@@ -18,8 +18,8 @@
 #
 #   tier    what the change needs, by road/tier.py of this very commit, and so which jobs this run needs
 #   fast    road/check-fast in the parts the tier lists, dealt by measured seconds (road/fast_parts.py): `checks` wants each receipt
-#   suite   the Python suite in sixteen jobs, two processes each, dealt by measured seconds (road/suite.py, tools/suite_weights.tsv)
-#   fixed   beside the sixteen, once: the oracle's rows that need a database
+#   suite   the Python suite in 24 jobs, two processes each, dealt by measured seconds (road/suite.py, tools/suite_weights.tsv)
+#   fixed   beside these, once: the oracle's rows that need a database
 #   web     where `fixed` is needed: the console's witnesses, in the parts the tier job lists; `checks` wants each receipt
 #   checks  passes when every job this run NEEDED passed; a job that was not needed counts as passed
 # Every decision is road/decide.py's, so the same decisions run without GitHub.
@@ -200,7 +200,7 @@ jobs:
           --part "$PART" --receipt "$GITHUB_OUTPUT"
 
   suite:
-    name: suite ${{ matrix.group }} of 16
+    name: suite ${{ matrix.group }} of 24
     needs: tier
     if: needs.tier.outputs.run_suite == 'true'
     runs-on: ubuntu-latest
@@ -210,7 +210,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:

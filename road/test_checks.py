@@ -993,9 +993,9 @@ class Decide(Tmp):
         with patch.object(importlib.machinery.SourceFileLoader, "exec_module", loaded):
             return decide.how_many_parts(event, changes, ROOT)
 
-    def test_the_fast_checks_have_one_part_only_where_nobody_waits_for_them(self):
+    def test_the_fast_checks_have_two_parts_where_the_suites_jobs_run_the_modules_and_six_elsewhere(self):
         most, prose = decide.PARTS, [("M", "docs/x.md")]
-        self.assertEqual((most, decide.PARTS_GROUP), (6, 1))
+        self.assertEqual((most, decide.PARTS_GROUP), (6, 2))
         self.assertEqual(self.parts_of("pull_request", prose), (most, "the modules without a database run here"))
         for event, changes in (("pull_request", [("M", "road/tier.py")]), ("pull_request", prose + [("A", ".github/x.yml")]),
                                ("pull_request", None), ("pull_request", []), ("pull_request", [("M",)]), ("pull_request", "docs/x.md"),
@@ -1008,13 +1008,13 @@ class Decide(Tmp):
         with patch.object(importlib.machinery.SourceFileLoader, "exec_module", side_effect=ImportError):
             self.assertEqual(decide.how_many_parts("pull_request", prose, ROOT), (most, "what it runs could not be told (ImportError)"))
         self.assertEqual(decide.how_many_parts("pull_request", prose, os.path.join(self.dir, "nothing here"))[0], most)
-        # Nobody waits for the fast checks of a merge group whose modules the suite's jobs run: one part, its road tests too.
+        # A merge group whose modules the suite's jobs run has its road's tests alone to do here: two parts end before the suite.
         for road in (True, False):
             for left, event, want in ((True, "merge_group", decide.PARTS_GROUP), (False, "merge_group", most), (False, "push", most),
                                       (False, "pull_request", most)):
                 self.assertEqual(self.parts_of(event, prose, needs_road_tests=road, suite_runs_these_tests=left)[0], want, (road, left, event))
         asks = [("M", "packages/spine/spine/x.py")]                         # by check-fast's own answers: a path that asks for the suite
-        self.assertEqual(self.parts_of("merge_group", asks), (1, "a merge group whose modules are left to the suite's jobs"))
+        self.assertEqual(self.parts_of("merge_group", asks), (2, "a merge group whose modules are left to the suite's jobs"))
         for event, changes in (("merge_group", prose), ("merge_group", None), ("merge_group", []), ("push", asks), ("", asks),
                                ("pull_request", asks), ("MERGE_GROUP", asks)):  # it keeps its modules, or cannot be told
             self.assertEqual(self.parts_of(event, changes)[0], most, (event, changes))
@@ -7407,11 +7407,11 @@ class Workflows(Tmp):
         text = workflow("checks.yml")
         self.assertNotIn("actions/cache", text)
         self.assertIn("no cache.", text)
-        self.assertIn("sixteen jobs", text)
+        self.assertIn("24 jobs", text)
         self.assertIn("two processes each", text)
         suite_lines = jobs_of(text)["suite"]
-        self.assertIn("    name: suite ${{ matrix.group }} of 16", suite_lines)
-        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", suite_lines)
+        self.assertIn("    name: suite ${{ matrix.group }} of 24", suite_lines)
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]", suite_lines)
         suite_steps = {step[0].split("name:", 1)[-1].strip(): step for step in steps("\n".join(suite_lines))}
         self.assertNotIn("Does this job need the console syntax toolchain?", suite_steps)
         npm_step = suite_steps["Install the console syntax toolchain"]
@@ -7636,7 +7636,7 @@ class Workflows(Tmp):
         parsed, gate = (load_workflow(workflow(name))["jobs"]["suite"] for name in ("soak-full-ci.yml", "checks.yml"))
         inputs = load_workflow(workflow("soak-full-ci.yml"))["on"]["workflow_dispatch"]["inputs"]
         self.assertEqual({name: (given["type"], given.get("options")) for name, given in inputs.items()},
-                         {"soak_label": ("string", None), "jobs": ("choice", ["12", "16", "20", "32"]),
+                         {"soak_label": ("string", None), "jobs": ("choice", ["12", "16", "20", "24", "32"]),
                           "processes": ("choice", ["2", "3", "4"])})
         table = re.fullmatch(r"\$\{\{ fromJSON\('([^']*)'\)\[inputs\.jobs\] \}\}", parsed["strategy"]["matrix"]["group"])
         self.assertTrue(table, parsed["strategy"])
