@@ -262,8 +262,9 @@ class AccessRecords(unittest.TestCase):
         self.conn.info.transaction_status = TransactionStatus.IDLE
         self.cursor.fetchone.side_effect = [
             (TENANT,), (TENANT,), (False,),
-            (TENANT,), (PAGE,), (PAGE, "fictional-member", "unreached_timeout", False, now),
-            (CARD,), (TENANT,)]
+            (TENANT,), (PAGE,), (CARD, None),
+            (PAGE, "fictional-member", "unreached_timeout", False, now),
+            (now,), (TENANT,)]
         active = False
         transaction = self.conn.transaction.return_value
 
