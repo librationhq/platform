@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
 import {
   disarmConsequentialPresses,
@@ -406,6 +406,17 @@ type PostureLayoutHold = {
   initialFontPx: number | null
 }
 
+// ReportIn.content_text counts Unicode code points. Native maxlength clips
+// the edit in UTF-16 units before we can keep the complete draft.
+const contestLimit = 20_000
+
+function contestExcess(value: string): number {
+  if (value.length <= contestLimit) return 0
+  let count = 0
+  for (const _ of value) count++
+  return Math.max(0, count - contestLimit)
+}
+
 export function ReportPage() {
   const [text, setText] = useState('')
   const [submittedText, setSubmittedText] = useState<string | null>(null)
@@ -415,6 +426,8 @@ export function ReportPage() {
   )
   const [result, setResult] = useState<Result | null>(null)
   const [why, setWhy] = useState('')
+  const excess = useMemo(() => contestExcess(why), [why])
+  const canContest = excess === 0 && Boolean(why.trim())
   const [contestState, setContest] = useState<Contest | 'sending' | 'failed' | null>(
     null,
   )
@@ -748,6 +761,11 @@ export function ReportPage() {
     void submitReport(true)
   }
 
+  function editContest(value: string) {
+    disarmConsequentialPresses()
+    setWhy(value)
+  }
+
   // ruling 252: "this is wrong", through the same door, proved by ~~the
   // receipt's token~~ her receipt and naming nobody (the server refuses a
   // named body).
@@ -756,13 +774,21 @@ export function ReportPage() {
     if (!live.current || contestAttempt.current) return
     if (!result?.receipt) return
     if (expectedReceipt !== undefined && result.receipt !== expectedReceipt) return
+    const field = e.currentTarget.querySelector('textarea')
+    if (!field) return
+    // An edit without an input event must be reviewed before a fresh submit.
+    if (field.value !== why) {
+      editContest(field.value)
+      return
+    }
+    if (!canContest) return
     // Her form leaves the page while the contest is out. Her status stays,
     // and her answer is told there, so she waits on it, not on the page's
     // body. The field she wrote in leaves with the form, so it does not hold her.
     const focusTarget = (draftEdited || state === 'failed')
       ? (priorReceiptRef.current ?? statusRef.current) : statusRef.current
     if (focusTarget) {
-      placeFocus(focusTarget, lastCall.current, e.currentTarget.querySelector('textarea'), lastWarningControl.current)
+      placeFocus(focusTarget, lastCall.current, field, lastWarningControl.current)
     }
     disarmConsequentialPresses()
     clearPostureLayoutHold()
@@ -1493,21 +1519,36 @@ export function ReportPage() {
           <label htmlFor="contest-why">
             What is wrong with how this was handled?
           </label>
+          <div id="contest-limit" aria-live="polite" aria-atomic="true" style={{ display: 'grid' }}>
+            Up to {contestLimit.toLocaleString('en-US')} characters.
+            {/* Keep the hint's space when it wraps so the controls stay put. */}
+            <span style={{ gridArea: '2 / 1', visibility: excess ? 'hidden' : 'visible' }}>
+              Spaces and line breaks count.
+            </span>
+            {excess > 0 && (
+              <strong style={{ gridArea: '2 / 1' }}>
+                Remove {excess} {excess === 1 ? 'character' : 'characters'}.
+              </strong>
+            )}
+          </div>
           <textarea
             id="contest-why"
             required
             rows={3}
-            maxLength={20000}
+            aria-describedby="contest-limit"
+            aria-invalid={excess > 0 || undefined}
             value={why}
+            onInput={(e) => editContest(e.currentTarget.value)}
             onChange={(e) => {
-              disarmConsequentialPresses()
-              setWhy(e.target.value)
+              // React can skip onChange when input restores the value before a silent edit.
+              // Handle input above and keep this path for change-only edits.
+              if (e.nativeEvent.type !== 'input') editContest(e.currentTarget.value)
             }}
           />
           <button
             type="submit"
             data-action-key={`appeal-submit:${result.receipt}`}
-            disabled={!why.trim()}
+            disabled={!canContest}
           >
             Say this is wrong
           </button>
