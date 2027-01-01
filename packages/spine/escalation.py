@@ -697,6 +697,62 @@ def _clock_minutes(cur, key: str) -> dict:
     return row[0]
 
 
+def _silent_claims(cur, tenant_id: str, card_id=None) -> list:
+    """The emergencies a named human claimed two minutes ago or more, not
+    manual yet, on a campus with no on-call contact: the shape of
+    `_untold_handoffs`, from the claim. The claim ended that clock, and the one
+    on a manual handoff has not begun; a callback that is never sealed or a
+    send freeze can keep it from beginning. An automatic contact made in the
+    last two minutes stands for the claimer. A task about her that was still
+    open when the two minutes were over has said it."""
+    # However long the campus's history is, its older facts and tasks are not
+    # read for each one that waits, also on tables that the server has not
+    # analysed yet, as after a restore. A literal in a SELECT of its own leaves
+    # only the index by card: 0127's index on these facts would read the whole
+    # campus's for every card. Her tasks are found by the ids that `_open` seals
+    # with them, because no index finds an answered task by its card. An id that
+    # is none is passed over: its row can never be taken out, and the cast would
+    # stop this clock.
+    cur.execute(
+        "SELECT h.card_id, h.episode_id, k.at, "
+        "  k.at + make_interval(mins => %s) "
+        "FROM spine.emergency_handoffs h "
+        "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
+        "  AND c.card_id = h.card_id "
+        "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
+        "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+        "  AND s.card_id = h.card_id "
+        "  AND s.literal = (SELECT 'redirect.handoff_progress') "
+        "  AND s.payload->>'episode_id' = h.episode_id::text "
+        "  AND s.payload->>'operation' = 'owner_claimed') k "
+        "WHERE h.tenant_id = %s "
+        + ("" if card_id is None else "AND h.card_id = %s ") +
+        "  AND h.phase NOT IN ('manual_required', 'human_confirmed') "
+        "  AND c.overlay IN ('engaged', 'contact_attempted') "
+        "  AND k.at + make_interval(mins => %s) < now() "
+        "  AND NOT EXISTS (SELECT 1 FROM spine.oncall_contacts o "
+        "    WHERE o.tenant_id = %s) "
+        "  AND NOT EXISTS (SELECT 1 FROM spine.emergency_handoff_attempts x "
+        "    WHERE x.tenant_id = h.tenant_id AND x.episode_id = h.episode_id "
+        "    AND x.entry_at > now() - make_interval(mins => %s)) "
+        "  AND coalesce((SELECT max(coalesce(t.resolved_at, 'infinity')) "
+        "    FROM spine.escalation_tasks t WHERE t.tenant_id = h.tenant_id "
+        "    AND t.task_id = ANY (ARRAY(SELECT CASE WHEN "
+        "      pg_input_is_valid(e.payload->>'task_id', 'uuid') "
+        "      THEN (e.payload->>'task_id')::uuid END "
+        "      FROM spine.event_staging e WHERE e.tenant_id = h.tenant_id "
+        "      AND e.card_id = h.card_id "
+        "      AND e.literal = (SELECT 'report.stale_escalated') "
+        "      AND e.payload->>'kind' IN ('handoff_unconfirmed', %s)))), "
+        "    '-infinity') < k.at + make_interval(mins => %s) "
+        "ORDER BY k.at, h.episode_id",
+        (HANDOFF_MINUTES_PER_CONTACT, tenant_id,
+         *(() if card_id is None else (card_id,)), HANDOFF_MINUTES_PER_CONTACT,
+         tenant_id, HANDOFF_MINUTES_PER_CONTACT, UNPAGED_KIND,
+         HANDOFF_MINUTES_PER_CONTACT))
+    return cur.fetchall()
+
+
 def _untold_handoffs(cur, tenant_id: str, card_id=None) -> list:
     """The emergencies whose page is owed and can reach nobody: no page, no
     on-call contact, no named human's claim, and the handoff's own clock run
@@ -1131,7 +1187,7 @@ def sweep_stale(conn, *, tenant_id: str, now=None, stop=None) -> dict:
         with _read_snapshot(conn), conn.cursor() as cur:
             return _untold_handoffs(cur, tenant_id)
 
-    def escalate_untold(row):
+    def escalate_untold(row, read=_untold_handoffs, since="handoff_from"):
         card_id = str(row[0])
 
         def _still_untold(cur):
@@ -1144,12 +1200,12 @@ def sweep_stale(conn, *, tenant_id: str, now=None, stop=None) -> dict:
                         (tenant_id, card_id))
             if cur.fetchone() is None:
                 return None
-            rows = _untold_handoffs(cur, tenant_id, card_id)
+            rows = read(cur, tenant_id, card_id)
             if not rows:
                 return None
             _card, episode_id, began, due = rows[0]
             return {"episode_id": str(episode_id),
-                    "handoff_from": began.isoformat(),
+                    since: began.isoformat(),
                     "deadline": due.isoformat()}
 
         return _open(
@@ -1158,11 +1214,21 @@ def sweep_stale(conn, *, tenant_id: str, now=None, stop=None) -> dict:
             payload=None, before_open=_still_untold)
 
     unpaged = walk(untold, escalate_untold)
+
+    # ── the same, for one claimed and then left before it is manual ──
+    def silent_claims():
+        with _read_snapshot(conn), conn.cursor() as cur:
+            return _silent_claims(cur, tenant_id)
+
+    def escalate_silent(row):
+        return escalate_untold(row, _silent_claims, "cadence_from")
+
+    silent = walk(silent_claims, escalate_silent)
     return raise_first(
         {"notice_tasks": drafts.moved, "card_tasks": cards.moved,
          "ack_tasks": acks.moved, "routed_tasks": routed.moved,
-         "handoff_tasks": handoffs.moved + unpaged.moved},
-        drafts, cards, acks, routed, handoffs, unpaged)
+         "handoff_tasks": handoffs.moved + unpaged.moved + silent.moved},
+        drafts, cards, acks, routed, handoffs, unpaged, silent)
 
 
 def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
