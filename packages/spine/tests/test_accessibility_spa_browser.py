@@ -116,33 +116,63 @@ class SpaBrowserAccessibilityTest(unittest.TestCase):
         self.assertNotIn("unavailable", run.stdout)
 
     def test_spa_wcag22_browser_checks_in_chromium(self):
-        node = shutil.which("node")
-        self.assertIsNotNone(node, "Node is required to run the SPA accessibility audit")
-        run = _run_spa_driver(
-            [node, "src/a11y.chromium.mjs", "--spa"],
-            env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES},
-            timeout=AUDIT_DEADLINE_SECONDS,
-        )
-        result = json.loads(run.stdout) if run.stdout.strip() else {}
-        if "unavailable" in result and run.returncode == 0:
-            if os.environ.get("CI") or os.environ.get("LIBRATION_REQUIRE_BROWSER") == "1":
-                self.fail(f"Chromium unavailable in required mode: {result['unavailable']}")
-            self.skipTest(result["unavailable"])
-        self.assertEqual(
-            run.returncode,
-            0,
-            f"a11y.chromium.mjs --spa exited {run.returncode}: {run.stderr.strip() or run.stdout.strip()}",
-        )
-        runs = result.get("runs")
-        self.assertIsInstance(runs, list)
-        self.assertEqual(
-            [(entry["width"], entry["theme"]) for entry in runs],
-            [(1280, "light"), (640, "light"), (320, "light"), (1280, "dark")],
-        )
+        stage = "node"
+        try:
+            node = shutil.which("node")
+            self.assertIsNotNone(node, "Node is required to run the SPA accessibility audit")
+            stage = "driver"
+            run = _run_spa_driver(
+                [node, "src/a11y.chromium.mjs", "--spa"],
+                env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES},
+                timeout=AUDIT_DEADLINE_SECONDS,
+            )
+            stage = "report JSON"
+            result = json.loads(run.stdout) if run.stdout.strip() else {}
+            stage = "browser availability"
+            if "unavailable" in result and run.returncode == 0:
+                if os.environ.get("CI") or os.environ.get("LIBRATION_REQUIRE_BROWSER") == "1":
+                    self.fail(f"Chromium unavailable in required mode: {result['unavailable']}")
+                self.skipTest(result["unavailable"])
+            stage = "driver exit"
+            self.assertEqual(
+                run.returncode,
+                0,
+                f"a11y.chromium.mjs --spa exited {run.returncode}: {run.stderr.strip() or run.stdout.strip()}",
+            )
+            stage = "runs list"
+            runs = result.get("runs")
+            self.assertIsInstance(runs, list)
+            stage = "viewport sequence"
+            self.assertEqual(
+                [(entry["width"], entry["theme"]) for entry in runs],
+                [(1280, "light"), (640, "light"), (320, "light"), (1280, "dark")],
+            )
+        except unittest.SkipTest:
+            raise
+        except Exception as error:
+            # Only fixed labels belong in the failure heading retained by check-fast.
+            if stage == "driver" and isinstance(error, subprocess.TimeoutExpired):
+                stage = "driver timeout"
+            elif stage == "driver exit" and isinstance(error, self.failureException):
+                stage = {
+                    "Chromium did not finish loading the audit page.": "page load timeout",
+                    "Chromium did not return a completed accessibility audit.": "audit timeout",
+                    "Chromium did not close before the shutdown deadline. Its profile was retained.": "shutdown timeout",
+                    f"{COMMAND_DEADLINE_VARIABLE} must be a whole number of milliseconds.": "command limit refused",
+                    "LIBRATION_BROWSER_VERSION_DEADLINE_MS must be a whole number of milliseconds.": "version limit refused",
+                }.get(run.stderr.strip(), stage)
+            with self.subTest(stage=stage):
+                raise
+            return  # A recorded subtest failure resumes here. Do not inspect a failed run.
         for entry in runs:
             width = entry["width"]
             theme = entry["theme"]
-            report = entry["report"]
+            try:
+                report = entry["report"]
+            except KeyError:
+                with self.subTest(stage="viewport report"):
+                    raise
+                return
             with self.subTest(width=width, theme=theme):
                 self.assertEqual(report["viewport"], width)
                 self.assertEqual(report["colorScheme"], theme)
