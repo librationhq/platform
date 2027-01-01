@@ -1,0 +1,724 @@
+/* The document's unscripted help and all member routes own a top-level
+   heading. The operator shell owns neither this field nor this header. */
+body:has(> #root > main > h1):not(:has(> #root > .console)) {
+  --sky: #060e21;
+  --tide: #112458;
+  --bay: #315eb1;
+  --reef: #51d7ee;
+  --ice: #cbfffb;
+  --ochre: #d16b71;
+  --spark: #ff9e58ba;
+  --dawn: #ffdaab;
+  --frost: #fffbed;
+  --arc: #dcfcff42;
+  --ink: #f5fbff;
+  --muted: #daebff;
+  --link: #bcf7ff;
+  --call: #ffdac4;
+  --ring: #a8eaff;
+  --pane: #04102dc6;
+  --band: #0a162a9f;
+  --well: #040d1eda;
+  --ridge: #aabfffad;
+  --flare: #ff7c6099;
+  --shade: #0009248c;
+  --wash: #6297ff62;
+  --rim: #e4eaff50;
+  --shine: #ffffff8a;
+  --edge: #adc6db;
+  --warning: #411924dd;
+  --ready: #cbfafa;
+  --on-ready: #01344a;
+  --ok: #8ef0c5;
+  --pad: clamp(1rem, 5vw, 2.75rem);
+  --gap: clamp(.75rem, 2.7vh, 1.75rem);
+  --radius: clamp(1.875rem, 5vw, 3.125rem);
+
+  @media (prefers-color-scheme: light) {
+    --sky: #fff9ef;
+    --tide: #6e91af;
+    --bay: #8ac1d2;
+    --reef: #b6ebdd;
+    --ice: #f4fffc;
+    --ochre: #ff9679;
+    --spark: #f37a23d6;
+    --dawn: #ffb67c;
+    --frost: #fffeee;
+    --arc: #ffffffad;
+    --ink: #0b253b;
+    --muted: #263955;
+    --link: #0b4263;
+    --call: #731e0c;
+    --ring: #0e487a;
+    --pane: #f7fbffca;
+    --band: #fffaf1b1;
+    --well: #fcffffd9;
+    --ridge: #72cedeab;
+    --flare: #ff8d57b8;
+    --shade: #11374640;
+    --wash: #5481d87a;
+    --rim: #6383ae59;
+    --shine: #fffffffa;
+    --edge: #385978;
+    --warning: #fff1eb;
+    --ready: #073f5b;
+    --on-ready: white;
+    --ok: #006141;
+  }
+
+  isolation: isolate;
+  min-height: 100vh;
+  padding: var(--gap) clamp(.5rem, 2.8vw, 2rem) 2rem;
+  background: var(--sky);
+  color: var(--ink);
+  color-scheme: light dark;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  /* The warm and cool bows intersect behind the writing surface. */
+  &::before, &::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  --level: calc(2 * var(--gap) + 10.5rem + clamp(1.25rem, 4vh, 2.5rem));
+  @media (max-width: 39rem) { --level: calc(2 * var(--gap) + 15rem); }
+  &::before {
+    background:
+      radial-gradient(ellipse 41% 52% at 6% 83%, var(--sky) 26%, transparent),
+      radial-gradient(ellipse 37% 42% at 97% 98%, var(--sky) 10%, transparent),
+      radial-gradient(ellipse 20% 44% at 104% 60%, var(--tide), transparent),
+      radial-gradient(ellipse 74% 91% at 91% calc(91% + var(--level)),
+        var(--sky) 18%, var(--tide) 59%, var(--bay) 82%, var(--reef) 94%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 100.5%, var(--ochre) 103%, transparent 117%),
+      radial-gradient(ellipse 36% 27% at 16% 26%, var(--ochre) 2%, transparent),
+      radial-gradient(ellipse 68% 79% at 68% 2%, var(--sky) 20%, var(--tide) 79%, var(--sky));
+    opacity: .88;
+  }
+  &::after {
+    --line: transparent calc(100% - .9px), var(--arc) 100%, transparent calc(100% + .8px);
+    background:
+      radial-gradient(ellipse 72% 88% at 91% calc(91% + var(--level)), var(--line)),
+      radial-gradient(ellipse 71.5% 87% at 91% calc(91% + var(--level)), var(--line));
+    mask-image: linear-gradient(55deg, transparent, black 20%, #0004 44%, black);
+  }
+
+  @media (prefers-color-scheme: light) {
+    &::before {
+      background:
+        radial-gradient(ellipse 40% 36% at 58% 99%, var(--sky), transparent),
+        radial-gradient(ellipse 34% 50% at -6% 72%, var(--sky) 21%, transparent),
+        radial-gradient(ellipse 37% 26% at 75% 1%, var(--sky), transparent),
+        radial-gradient(ellipse 29% 31% at 96% -2%, var(--tide) 13%, transparent),
+        radial-gradient(ellipse 83% 89% at 91% calc(89% + var(--level)), var(--sky) 31%, var(--tide) 69%, var(--bay) 84%, var(--reef) 94%, var(--ice) 99.7%, var(--frost) 100%, transparent 103%),
+        radial-gradient(ellipse 73% 83% at 2% -39%, var(--sky) 23%, var(--tide) 60%, var(--ochre) 95%, var(--dawn) 99%, var(--frost) 100%, transparent 106%),
+        radial-gradient(ellipse 39% 62% at 83% 13%, var(--tide), transparent),
+        radial-gradient(ellipse 46% 58% at 20% 70%, var(--bay), var(--sky));
+    }
+    &::after {
+      --line: transparent calc(100% - .9px), var(--arc) 100%, transparent calc(100% + .8px);
+      background:
+        radial-gradient(ellipse 82% 87% at 91% calc(89% + var(--level)), var(--line)),
+        radial-gradient(ellipse 80% 84% at 91% calc(89% + var(--level)), var(--line)),
+        radial-gradient(ellipse 79% 83.5% at 91% calc(89% + var(--level)), var(--line)),
+        radial-gradient(ellipse 73% 84% at 2% -39%, var(--line)),
+        radial-gradient(ellipse 72% 81% at 2% -39%, var(--line));
+      mask-image: linear-gradient(120deg, transparent, black 26%, #0004 61%, black);
+    }
+  }
+
+  > #standing-safety, > #root {
+    width: min(100%, 50rem);
+    margin-inline: auto;
+  }
+
+  > #standing-safety, #root > main, #root > section.deflection, #root > div > .banner {
+    position: relative;
+    border: 1px solid var(--rim);
+    border-radius: var(--radius);
+    corner-shape: superellipse(1.22);
+    background-color: var(--pane);
+    -webkit-backdrop-filter: blur(19px);
+    backdrop-filter: blur(19px);
+    /* Keep the regular rim if an engine cannot isolate the edge. */
+    @supports (mask: linear-gradient(black, transparent)) {
+      border-color: transparent;
+      &::before { content: ""; }
+    }
+    box-shadow:
+      inset 10px 24px 30px -38px var(--rim),
+      inset -38px -26px 63px -61px var(--wash),
+      inset -10px 41px 58px -68px var(--flare),
+      0 6px 10px -7px var(--shade),
+      0 32px 63px -24px var(--shade);
+    &::before {
+      position: absolute;
+      pointer-events: none;
+      inset: -1px;
+      border-radius: inherit;
+      corner-shape: inherit;
+      border: 1px solid var(--ice);
+      border-right-color: var(--dawn);
+      border-bottom-color: var(--ridge);
+      mask: linear-gradient(134deg,
+        black 1%, #0004 13%, #0001 23%, #0004 57%, #000d 65%, #0001 77%, black 98%);
+    }
+  }
+  > #standing-safety {
+    padding: .875rem var(--pad);
+    text-align: center;
+    border-radius: calc(var(--radius) * .61);
+    background-color: var(--band);
+    box-shadow:
+      inset -17px 42px 54px -53px var(--wash),
+      inset 19px -25px 53px -52px var(--flare),
+      0 10px 20px -12px var(--shade);
+    &::before { transform: rotate(180deg); }
+  }
+
+  .safety-line {
+    margin: 0;
+    padding: 0;
+    line-height: 1.55;
+    text-wrap: pretty;
+    border: none;
+    background: transparent;
+  }
+
+  .safety-line strong, .deflection :is(h1, h2) { color: var(--call); }
+
+  small {
+    font-size: .875rem;
+    font-weight: 450;
+    letter-spacing: .012em;
+    color: var(--muted);
+  }
+
+  #standing-safety small, [data-standing-help-status]:not(:empty) {
+    display: block;
+    margin-top: .4rem;
+  }
+
+  #root > main, #root > section.deflection {
+    max-width: none;
+    margin-top: var(--gap);
+    padding: clamp(1.25rem, 4vh, 2.5rem) var(--pad) 1.5rem;
+  }
+
+  h1, h2 {
+    margin: 0 0 .48em;
+    font-weight: 420;
+    line-height: 1.12;
+    letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+
+  h1 { font-size: clamp(2rem, 6.25vw, 3.25rem); }
+  h2 { font-size: clamp(1.4rem, 4vw, 2rem); }
+  /* The text owns the height. Only the glint moves on writing focus. */
+  main:has(> form):not(:has(.deflection, .intake-emergency-guidance)) > h1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .12em;
+
+    &::after {
+      content: "";
+      flex: none;
+      width: clamp(4.875rem, 15vw, 11rem);
+      height: 70px;
+      margin: -18px calc(-1 * var(--pad)) -18px 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle, var(--frost) 1.35px, var(--spark) 2.25px, transparent 7px) right 23px top 24px / 18px 18px no-repeat,
+        radial-gradient(ellipse 86px 96px at 100% 122px, transparent 84%, var(--wash) 91%, var(--reef) 97.5%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 101%, var(--flare) 104%, transparent 115%),
+        radial-gradient(ellipse 96px 96px at 100% 128px, transparent 98.5%, var(--ridge) 100%, transparent 100.8%),
+        radial-gradient(circle, var(--ridge) .45px, transparent .85px) right / 5.5px 5.5px;
+      mask-image: radial-gradient(ellipse 77px 35px at 100% 50%, black 48%, transparent);
+    }
+  }
+
+  .dim { color: var(--muted); font-size: 1rem; }
+  p:last-child { margin-bottom: 0; }
+
+  a {
+    color: var(--link);
+    font-weight: 580;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .2em;
+    text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+  }
+
+  button, a[href^="tel:"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45em;
+    max-width: 100%;
+    min-height: 44px;
+    padding: .3em .8em;
+    border-radius: 2em;
+    border: 1px solid var(--rim);
+    box-shadow: inset 1px 1px 2px var(--shine), inset 0 -2px 6px #12335324,
+      inset 14px 0 16px -12px #e99d8c77, inset -9px 0 15px -10px #bce4ff55;
+    line-height: 1.35;
+    letter-spacing: 0;
+    vertical-align: middle;
+  }
+
+  a[href^="tel:"] {
+    /* Leave room for punctuation after a wrapped number. */
+    max-width: calc(100% - .45em);
+    margin-block: .16em;
+    font-size: 1rem;
+    font-weight: 630;
+    font-variant-numeric: tabular-nums;
+    color: var(--call);
+    background-color: color-mix(in srgb, var(--call) 6%, var(--pane));
+    border-color: #bd9584;
+    box-shadow: inset 0 1px 2px #ffcdb32e, inset 0 -3px 6px #180d1752,
+      inset 7px 0 11px -8px #fdad7d55;
+    text-decoration: none;
+  }
+
+  /* Keep the following punctuation beside the call target. The number
+     itself can still wrap when larger text exhausts the available width. */
+  .safety-line strong:has(> a[href^="tel:"]) { white-space: nowrap; }
+  .safety-line a[href^="tel:"] { white-space: normal; }
+  .safety-line strong:last-of-type > a[href^="tel:"] { margin-inline-end: .08em; }
+
+  .safety-line a[href="/emergency-help"] {
+    display: inline-block;
+    align-content: center;
+    padding-inline: .35em;
+    min-height: 44px;
+    border-radius: .5rem;
+  }
+
+  @media (prefers-color-scheme: light) {
+    a[href^="tel:"] {
+      background-color: #fff2e9;
+      border-color: #ad6445;
+      box-shadow: inset 0 1px 2px white, inset 0 -3px 6px #ea8b4721, 0 2px 4px #71351612;
+    }
+  }
+
+  /* Single-colour pictograms. Link and button names stay in the HTML. */
+  a[href^="tel:"]::before, a[href="/ask"]::before, button[type="submit"]::after {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+  }
+
+  a[href^="tel:"]::before {
+    clip-path: path("M2 1.4Q1 1.9 1 4C1.5 10.7 7.3 16.5 14 17Q16.1 17 16.6 16L17 13Q17 12 16 11.7L12.9 10.7Q12.1 10.5 11.5 11L10.1 12.4Q7 11 5.6 7.9L7 6.5Q7.5 5.9 7.3 5.1L6.3 2Q6 1 5 1Z");
+  }
+
+  :is(h1, h2) a[href^="tel:"] { font-size: .75em; }
+
+  /* A call target keeps a single hit box as text spacing and size grow. */
+  .safety-line, main, .banner, section.deflection { container-type: inline-size; }
+
+  /* Give the digits priority when magnification leaves very little room. */
+  @container (max-width: 12em) {
+    a[href^="tel:"]::before { content: none; }
+  }
+
+  @container (max-width: 16em) {
+    main:has(> form):not(:has(.deflection, .intake-emergency-guidance)) > h1::after { content: none; }
+    a[href^="tel:"], button { padding-inline: .45em; }
+    :is(button, a[href^="tel:"], a[href="/ask"]) { gap: .25em; }
+  }
+
+  label {
+    margin: 0 0 .75rem;
+    font-size: clamp(1.05rem, 2vw, 1.25rem);
+    letter-spacing: -.004em;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  textarea {
+    display: block;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--edge);
+    border-radius: calc(var(--radius) * .5);
+    color: var(--ink);
+    background-color: var(--well);
+    box-shadow: inset 0 2px 4px #142c491e, inset 0 12px 22px -13px #19385232, 0 1px var(--rim);
+    resize: vertical;
+    border-end-end-radius: 8px;
+    font-size: 1.0625rem;
+    opacity: 1;
+    -webkit-text-fill-color: currentColor;
+  }
+
+  button {
+    color: var(--on-ready);
+    background-color: var(--ready);
+    padding: .75em min(1.45em, 6vw);
+    min-height: 3rem;
+    font-weight: 585;
+    min-width: min(100%, 12rem);
+    box-shadow: inset 0 2px 3px #ffffff72,
+      inset 0 18px 20px -8px color-mix(in srgb, var(--ready), white 10%),
+      inset 0 -8px 11px -6px var(--wash),
+      0 5px 19px -9px var(--wash);
+  }
+
+  button[type="submit"] {
+    position: relative;
+    padding-inline: min(2.625em, 12vw);
+  }
+
+  button[type="submit"]::after {
+    position: absolute;
+    right: min(1.125em, 4vw);
+    clip-path: path("M1 8H13L8 3L9.5 1.5L17 9L9.5 16.5L8 15L13 10H1Z");
+  }
+
+  button[type="submit"]:disabled::after { visibility: hidden; }
+
+  button:disabled {
+    color: var(--muted);
+    background-color: var(--well);
+    box-shadow: inset 0 1px 3px #0a15361e;
+    cursor: default;
+    opacity: 1;
+  }
+
+  main > p:has(a[href="/ask"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem 1rem;
+    padding-top: 1rem;
+    margin-top: 1.25rem;
+    border-top: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  }
+
+  a[href="/ask"] {
+    display: inline-flex;
+    gap: .55em;
+    align-items: center;
+    min-height: 44px;
+    border-radius: .875rem;
+    padding-inline: .375rem;
+    margin-inline: -.375rem;
+  }
+
+  a[href="/ask"]::before {
+    clip-path: path(evenodd, "M6 1H12Q18 1 18 7V9Q18 15 12 15H8L3 18V14.5Q0 13 0 9V7Q0 1 6 1ZM6 2.6Q1.6 2.6 1.6 7V9Q1.6 12.2 4.6 13.3V15.2L7.6 13.4H12Q16.4 13.4 16.4 9V7Q16.4 2.6 12 2.6ZM4.5 7H6.5V9H4.5ZM8 7H10V9H8ZM11.5 7H13.5V9H11.5Z");
+  }
+
+  form + #report-status + form, .banner, .intake-emergency-guidance, main > .deflection {
+    margin: 1.25rem 0 0;
+  }
+
+  .banner, .intake-emergency-guidance, main > .deflection {
+    padding: clamp(.75rem, 3vw, 1.5rem);
+    border: 1px solid var(--rim);
+    border-inline-start: 3px solid var(--edge);
+    border-radius: calc(var(--radius) * .55);
+    background-color: var(--well);
+  }
+
+  :is(.banner, .deflection) small {
+    display: block;
+    margin-top: .4rem;
+    text-wrap: balance;
+  }
+
+  .banner > strong:first-child {
+    display: block;
+    margin-bottom: .35rem;
+    line-height: 1.35;
+    font-size: 1.125em;
+  }
+
+  .banner--ok {
+    border-inline-start-color: var(--ok);
+    background-color: color-mix(in srgb, var(--ok) 8%, var(--well));
+  }
+
+  a[href^="/r/"] {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 44px;
+    align-content: center;
+    margin-top: .375rem;
+  }
+
+  .banner--pending, .intake-emergency-guidance, main > .deflection {
+    background-color: var(--warning);
+    border-inline-start-color: var(--call);
+  }
+
+  :is(.banner, .deflection) p:first-child { margin-top: 0; }
+  main > :is(.deflection, .intake-emergency-guidance, div:has(.banner)) + form { margin-top: 1.5rem; }
+
+  :is([tabindex], button, a, textarea):focus {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+    scroll-margin-block: 2rem;
+  }
+
+  a[href^="tel:"]:focus { outline-offset: -2px; }
+  .safety-line a[href="/emergency-help"]:focus { outline-offset: -2px; }
+  a[href="/ask"]:focus { outline-offset: 1px; }
+  #report-status:focus { border-radius: calc(var(--radius) * .55); }
+  :is(h1, h2):focus { border-radius: .3em; }
+
+  a:hover { text-decoration-thickness: 2px; }
+
+  :is(button:enabled, a[href^="tel:"]):hover {
+    border-color: currentColor;
+    box-shadow: inset 0 1px #ffffff26, inset 0 0 12px var(--rim), 0 0 20px var(--rim);
+  }
+
+  :is(button:enabled, a[href^="tel:"]):active {
+    box-shadow: inset 0 3px 6px #08203740, 0 1px var(--shine);
+  }
+
+  textarea:focus {
+    box-shadow: inset 0 4px 12px #00182c1c, 0 3px 13px -6px var(--rim);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:has(#content):not(:has(.deflection, .intake-emergency-guidance)) {
+      main > h1::after { transition: background-position 240ms cubic-bezier(.2,.7,.35,1); }
+      &:has(#content:focus) main > h1::after {
+        background-position: right 17px top 21.5px, 0 0, 0 0, right;
+      }
+      button, textarea { transition: box-shadow 160ms ease-out; }
+    }
+  }
+
+  @media (pointer: coarse) {
+    a { display: inline-block; align-content: center; }
+    button, a[href] { min-height: 44px; }
+  }
+
+  &:not(:has(#content)), &:has(.intake-emergency-guidance, .deflection) {
+    &::before { opacity: .58; }
+    &::after { opacity: .25; }
+  }
+
+  @media (max-width: 32rem) {
+    --gap: .625rem;
+    --pad: min(1.1rem, 4.8vw);
+    .safety-line { line-height: 1.42; }
+    .safety-line a[href^="tel:"] { padding-inline: .56em; gap: .32em; margin-block: .1em; }
+    #root > main { padding-block: 1.25rem 1rem; }
+    h1 { font-size: clamp(1.95rem, 9vw, 2.4rem); margin-bottom: .4em; }
+    textarea { padding: .75rem; line-height: 1.4; }
+    main > p:has(a[href="/ask"]) { margin-top: 1rem; padding-top: .75rem; justify-content: center; }
+    button[type="submit"] { width: 100%; }
+  }
+
+  @media (min-width: 23.25rem) and (max-width: 32rem) {
+    .safety-line { text-wrap: balance; }
+  }
+
+  @media (max-width: 32rem) and (max-height: 42rem) {
+    --gap: .5rem;
+    #root > main { padding-block-start: .875rem; }
+    h1 { margin-bottom: .3125em; }
+    /* Preserve four lines with the same entry type size on a short phone. */
+    #content {
+      height: 19svh;
+      padding-block: .375rem;
+      min-height: calc(4lh + .75rem + 3px);
+    }
+    main > p:has(a[href="/ask"]) { margin-top: .75rem; padding-top: .5rem; }
+  }
+
+  /* Leave enough measure for a full contact, including its punctuation. */
+  #standing-safety .safety-line {
+    margin-inline: auto;
+    max-width: 39em;
+    text-wrap: balance;
+  }
+
+  @media (max-width: 32rem) {
+    #standing-safety {
+      text-align: start;
+      padding: .4rem .75rem;
+      .safety-line, small { max-width: 21.5rem; margin-inline: auto; }
+      small { margin-top: .05rem; }
+    }
+    label { margin-bottom: .55rem; }
+    button { margin-top: .75rem; }
+  }
+
+  @media (max-width: 22.45rem) {
+    .safety-line strong:last-of-type a[href^="tel:"] {
+      padding-inline: .52em;
+      &::before { content: none; }
+    }
+  }
+
+  @media (min-width: 32.01rem) and (max-width: 38.99rem) {
+    #standing-safety {
+      text-align: start;
+      .safety-line, small { max-width: 21.5rem; margin-inline: auto; }
+    }
+  }
+  @media (min-width: 39rem) and (max-width: 44rem) {
+    padding-inline: .5rem;
+    #standing-safety {
+      padding-inline: .5rem;
+      a[href^="tel:"] { padding-inline: .42em; gap: .24em; }
+    }
+  }
+
+  @media (max-width: 24rem) {
+    --gap: .4rem;
+    padding-inline: .25rem;
+    #standing-safety {
+      padding-inline: 5px;
+      border-radius: 1.075rem;
+    }
+    --pad: .82rem;
+  }
+
+  /* Let elevated guidance use the whole width before asking its words
+     to wrap. Its own position and the report status stay in document flow. */
+  @media (max-width: 47.5rem) {
+    .intake-emergency-guidance {
+      margin-top: .75rem;
+      padding: .6rem .35rem;
+      border-inline: 0;
+      border-block-color: var(--call);
+      border-radius: 0;
+    }
+    main > .intake-emergency-guidance, #report-status:has(.intake-emergency-guidance) {
+      margin-inline: calc(-1 * var(--pad));
+    }
+    main > .intake-emergency-guidance + form:has(#content) { margin-top: 1rem; }
+    #report-status:has(.intake-emergency-guidance) {
+      outline-offset: -3px;
+      border-radius: 0;
+      .banner { margin-inline: var(--pad); }
+    }
+    .intake-emergency-guidance :is(h2, .safety-line) {
+      max-width: 21.5rem;
+      margin-inline: auto;
+      text-wrap: balance;
+    }
+    .intake-emergency-guidance h2 { margin-bottom: .25em; }
+  }
+
+  @media (max-width: 32rem) and (max-height: 42rem) {
+    #standing-safety { padding-block: .375rem; }
+    button { margin-top: .625rem; }
+    main > p:has(a[href="/ask"]) { margin-top: .5625rem; padding-top: .3125rem; }
+  }
+  @media (min-width: 39rem) {
+    .intake-emergency-guidance :is(h2, .safety-line) {
+      max-width: 39rem;
+      margin-inline: auto;
+      text-wrap: balance;
+    }
+    .intake-emergency-guidance { padding-inline: .5rem; }
+    .intake-emergency-guidance .safety-line a[href^="tel:"] { padding-inline: .42em; gap: .24em; }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    --ink: CanvasText;
+    --muted: CanvasText;
+    --link: LinkText;
+    --ring: CanvasText;
+    --call: CanvasText;
+    --pane: Canvas;
+    --band: Canvas;
+    --sky: Canvas;
+    --well: Canvas;
+    --warning: Canvas;
+    --edge: CanvasText;
+    --rim: CanvasText;
+    --ok: CanvasText;
+    --ready: ButtonFace;
+    --on-ready: ButtonText;
+    &::before, &::after { content: none; }
+    main:has(> form):not(:has(.deflection, .intake-emergency-guidance)) > h1::after { content: none; }
+    > #standing-safety, #root > main, #root > section.deflection, #root > div > .banner {
+      &::before { content: none; }
+      border-color: CanvasText;
+      box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    :is(a[href], textarea, button, main, .banner, #standing-safety, .deflection) {
+      box-shadow: none;
+      text-decoration-color: currentColor;
+    }
+    a[href^="tel:"] { color: LinkText; background-color: Canvas; border-color: LinkText; text-decoration: underline; }
+    button:disabled { border-style: dashed; }
+    .banner--ok { background-color: Canvas; }
+    @media (forced-colors: active) { --ring: Highlight; }
+  }
+  /* When a receipt exists, keep Send available but give its link priority. */
+  main:not(:has(.deflection, .intake-emergency-guidance)) {
+    #report-status .banner--ok:has(a[href^="/r/"]) {
+      p { margin-top: .5rem; }
+      a {
+        width: 100%;
+        padding: .6rem .75rem;
+        margin-top: .75rem;
+        border-radius: .8rem;
+        text-align: center;
+        font-weight: 625;
+        text-decoration-color: currentColor;
+      }
+      @container (min-width: 34em) {
+        p {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          column-gap: 1.5rem;
+        }
+        a { grid-area: 1 / 2 / 3; align-self: center; margin: 0; padding-inline: 1.25rem; }
+      }
+    }
+    @media not ((forced-colors: active) or (prefers-contrast: more) or (prefers-reduced-transparency: reduce)) {
+      &:has(#report-status .banner--ok a[href^="/r/"]) form:has(#content):not(:focus-within) button:enabled {
+        background-color: var(--well);
+        color: var(--link);
+        border-color: currentColor;
+        &:not(:hover,:active) { box-shadow: inset 0 1px 3px var(--rim); }
+      }
+      #report-status .banner--ok a[href^="/r/"] {
+        background-color: var(--ready);
+        color: var(--on-ready);
+        box-shadow: inset 0 1px 2px var(--shine), inset 0 -8px 16px -9px var(--wash);
+        @media (prefers-reduced-motion: no-preference) {
+          transition: box-shadow 240ms ease-out;
+          @starting-style { box-shadow: inset 0 1px 2px var(--shine), inset 0 -2px 4px var(--wash); }
+        }
+      }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+    main:not(:has(.deflection, .intake-emergency-guidance, .banner)) #content + button {
+      &:disabled::after { transform: translateX(-5px); }
+      &:enabled::after {
+        transform-origin: right;
+        transition: transform 170ms ease-out;
+      }
+      &:enabled:active::after { transform: scaleX(.72); transition-duration: 70ms; }
+    }
+  }
+  @media (max-width: 32rem) and (max-height: 42rem) {
+    main:not(:has(.deflection, .intake-emergency-guidance)) #report-status .banner--pending {
+      margin-top: .5rem;
+      padding-block: .375rem .5rem;
+      > strong:first-child { margin-bottom: .125rem; }
+    }
+  }
+}
