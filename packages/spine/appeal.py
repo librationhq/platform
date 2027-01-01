@@ -2505,36 +2505,78 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
                 report_id=report_id, provenance=provenance)}
+    return _submit_capped_appeal(
+        conn, tenant_id=tenant_id, by=by, words=words, provenance=provenance,
+        where=where, when=when, report_id=report_id)
+
+
+def _submit_capped_appeal(conn, *, tenant_id: str, by: str | None,
+                          words: str, provenance: dict, where: str | None,
+                          when: str | None, report_id: str | None,
+                          recovery: tuple[str, str, datetime] | None = None) -> dict:
+    """The web cap for a validated submission or a claimed quarantine row.
+
+    Only the receipt reader or its retained queue payload supplies an anchor.
+    Recovery carries the claimed quarantine id, its overflow id and the
+    verified first enqueue time. The web lock spans the appeal decision
+    and the human reversal.
+    """
+    channel = "member_web"
+    slots = 1
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             tenant_id = damper._canonical_tenant_id(tenant_id)
             if report_id is not None:
-                _proved(cur, tenant_id, report_id)
+                _, tier = _proved(cur, tenant_id, report_id)
+                # Immediate recovery requires a new DD-009 report alongside
+                # the appeal. The web window counts both for unverified tier.
+                if recovery is not None and tier == "unverified":
+                    slots += 1
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{channel}",))
+            if recovery is not None:
+                if report_id is None:
+                    raise NotYours
+                quarantine_id, origin_overflow_id, enqueued_at = recovery
         landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
                                               source_channel=channel)
-        if landed + queued >= damper.ADMISSION["unverified_per_window"]:
+        if landed + queued + slots > damper.ADMISSION["unverified_per_window"]:
             priority = damper.priority_of(words, source_channel=channel)
+            queued_payload = {
+                "source_channel": channel,
+                "reporter_ref": None if report_id is not None else by.strip(),
+                "verification_tier": "unverified",
+                "content_text": words, "provenance": provenance,
+                "occurred_at": None,
+                "appeal": {
+                    "where": None if report_id is not None else where,
+                    "when": None if report_id is not None else when,
+                    "report_id": report_id}}
+            if recovery is not None:
+                # Private queue metadata only. Neither the challenged
+                # report nor the appeal's provenance carries this link.
+                queued_payload[damper._ALARM_RECOVERY] = {
+                    "quarantine_id": quarantine_id,
+                    "overflow_id": origin_overflow_id}
+            payload = json.dumps(queued_payload)
             with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                    "priority) VALUES (%s, %s, %s) "
-                    "RETURNING overflow_id, enqueued_at, not_before",
-                    (tenant_id, json.dumps({
-                        "source_channel": channel,
-                        "reporter_ref": (None if report_id is not None
-                                         else by.strip()),
-                        "verification_tier": "unverified",
-                        "content_text": words, "provenance": provenance,
-                        "occurred_at": None,
-                        "appeal": {
-                            "where": None if report_id is not None else where,
-                            "when": None if report_id is not None else when,
-                            "report_id": report_id}}),
-                     priority))
-                overflow_id, enqueued_at, not_before = cur.fetchone()
+                if recovery is None:
+                    cur.execute(
+                        "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                        "priority) VALUES (%s, %s, %s) "
+                        "RETURNING overflow_id, enqueued_at, not_before",
+                        (tenant_id, payload, priority))
+                else:
+                    # Same wait and rank, fresh row and throttle. The human
+                    # reconciliation and throttle share the transaction clock.
+                    cur.execute(
+                        "INSERT INTO spine.intake_overflow "
+                        "(tenant_id, payload, priority, enqueued_at) "
+                        "VALUES (%s, %s, %s, %s) "
+                        "RETURNING overflow_id, now(), not_before",
+                        (tenant_id, payload, priority, enqueued_at))
+                overflow_id, throttled_at, not_before = cur.fetchone()
                 throttle_event = damper._build_throttle_payload(
                     cause=damper.THROTTLE_CAUSE_CAP,
                     channel=channel,
@@ -2543,7 +2585,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     deferral_seconds=0,
                     window_seconds=damper.ADMISSION["window_seconds"],
                     overflow_id=overflow_id,
-                    throttled_at=enqueued_at,
+                    throttled_at=throttled_at,
                     not_before=not_before,
                 )
                 cur.execute(
