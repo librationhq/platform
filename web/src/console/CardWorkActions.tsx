@@ -582,7 +582,7 @@ function ManualRouteAct({
       <div className="esckick">routing</div>
       <div className="escwho" id={whoId}>Manual route override</div>
       <div className="escmeta" id={metaId}>
-        Places a routing-exception card onto a named owning desk; refused if work is already acknowledged.
+        Choose the desk responsible for this routing exception. Anyone who has already accepted the work keeps it.
       </div>
       <div className="escact">
         <label className="reasonlabel" htmlFor={ownerId} id={ownerLabelId}>
