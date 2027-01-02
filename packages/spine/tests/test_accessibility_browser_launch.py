@@ -349,7 +349,7 @@ def _classify_tap_category(failure_type, code, name):
     return "unclassified"
 
 
-def _parse_profile_tap(stdout):
+def _parse_profile_tap(stdout, *, headers=None):
     """Parse complete Node TAP v13 stdout strictly; return None on partial or malformed streams."""
     if not isinstance(stdout, str):
         return None
@@ -362,6 +362,7 @@ def _parse_profile_tap(stdout):
     records = []
     summary = {}
     saw_root_plan = False
+    behavior_plans = 0
     i = 1
     total = len(lines)
 
@@ -492,6 +493,21 @@ def _parse_profile_tap(stdout):
             node_type = fields.get("type")
             if node_type not in ("test", "suite"):
                 return None
+            # Store only unique failed headers. A later pass cancels even beyond the reporting cap.
+            if headers is not None and (path == _BEHAVIOR_SUITE[:len(path)]
+                                        or _PROFILE_SUBTEST_IDS.get(path) in _PROFILE_TARGET_ASSERTION_CASES):
+                rows = []
+                if path not in headers and not is_ok and j - i <= 34 and all(
+                    len(s) <= 512 and s.startswith(prefix) for s in lines[i + 2:j]
+                ):
+                    rows = [s[len(prefix):] for s in lines[i + 2:j]]
+                    if stack_lines and rows[-len(stack_lines) - 1] == "stack: |-":
+                        del rows[-len(stack_lines) - 1:]
+                    if len(rows) > 2 and re.fullmatch(
+                        r"location: '/[\w./-]+:[1-9][0-9]*:[1-9][0-9]*'", rows[2], re.ASCII
+                    ):
+                        del rows[2]
+                headers[path] = rows[1:] if rows and re.fullmatch(r"duration_ms: [0-9]+(?:\.[0-9]+)?", rows[0]) else []
             records.append((
                 path,
                 node_type,
@@ -519,6 +535,8 @@ def _parse_profile_tap(stdout):
             if depth == 0:
                 saw_root_plan = True
             else:
+                if headers is not None and tuple(stack) == _BEHAVIOR_SUITE[:depth]:
+                    behavior_plans += 1
                 siblings[depth] = 0
             i += 1
             continue
@@ -548,16 +566,20 @@ def _parse_profile_tap(stdout):
     failed_tests = [rec for rec in test_records if not rec[2]]
     if len(failed_tests) != summary["fail"] + summary["cancelled"]:
         return None
+    if headers is not None and (behavior_plans != len(_BEHAVIOR_SUITE)
+                                or summary["cancelled"] != sum(r[3] == "cancelledByParent" for r in failed_tests)):
+        headers.clear()
     return records
 
 
-def _classify_profile_tap_failure(stdout, returncode):
+def _classify_profile_tap_failure(stdout, returncode, *, tap_text=None):
     """Map a failed a11y.profile.test.mjs run to closed (case_id, category, assertion_id) triples."""
     if returncode == 0:
         return ()
     if returncode < 0:
         return (("unclassified", "runner_signal", "unclassified"),)
-    records = _parse_profile_tap(stdout)
+    headers = {} if tap_text is not None else None
+    records = _parse_profile_tap(stdout, headers=headers)
     if records is None:
         return _UNCLASSIFIED_DIAGNOSTIC
     failed = [rec for rec in records if not rec[2]]
@@ -572,6 +594,17 @@ def _classify_profile_tap_failure(stdout, returncode):
         cpath = container[0]
         if not any(len(p[0]) > len(cpath) and p[0][:len(cpath)] == cpath for p in primaries):
             return _UNCLASSIFIED_DIAGNOSTIC
+
+    if headers is not None:
+        for depth in range(1, len(_BEHAVIOR_SUITE) + 1):
+            parent = _BEHAVIOR_SUITE[:depth]
+            count = sum(rec[0][:-1] == parent for rec in failed)
+            if headers.get(parent) != [
+                "type: 'suite'", "failureType: 'subtestsFailed'",
+                f"error: '{count} subtest{'s' if count != 1 else ''} failed'", "code: 'ERR_TEST_FAILURE'",
+            ]:
+                headers = None
+                break
 
     diagnostics = []
     seen = set()
@@ -589,6 +622,9 @@ def _classify_profile_tap_failure(stdout, returncode):
                 outer_error_is_unknown_removal=outer_error_is_unknown_removal,
             )
             triple = (case_id, category, assertion_id)
+            if headers is not None and category == "assertion_failure":
+                if label := _rejection_text(assertion_id, headers.get(path), location, stack_lines):
+                    tap_text[triple] = label
         if triple not in seen:
             seen.add(triple)
             diagnostics.append(triple)
@@ -602,6 +638,53 @@ _STARTUP_CASES = (
     ("error while loading shared libraries: fictional.so", "browser library unavailable"),
     ("unexpected startup detail", "unclassified startup failure"),
 )
+
+
+def _rejection_text(assertion, header, location, frames):
+    target = {
+        "cdp_deadline_exceeded_rejects": (467, 600),
+        "poll_page_stall_timeout_rejects": (513, 800),
+        "poll_page_final_sliver_timeout_rejects": (567, 600),
+    }.get(assertion)
+    if not target or not header or not location or not frames:
+        return None
+    if header[:2] != ["type: 'test'", "failureType: 'testCodeFailure'"] or header[-2:] != [
+        "code: 'ERR_ASSERTION'", "name: 'AssertionError'",
+    ]:
+        return None
+    error = header[2:-2]
+    declaration, budget = target
+    source = re.fullmatch(rf"(/[\w./-]+/web/src/a11y\.profile\.test\.mjs):{declaration}:7", location, re.ASCII)
+    if not source or any(part in ("", ".", "..") for part in source[1].split("/")[1:]):
+        return None
+    # Check coherence only. The existing classifier owns direct and indexed site selection.
+    if frames[0] in ("async Promise.all (index 0)", "async Promise.all (index 1)"):
+        frames = frames[1:]
+        if not frames or _extract_profile_frame_line(frames[0]) in {line for _, line in _PROFILE_ASSERTION_IDS}:
+            return None
+    site = rf"async TestContext\.<anonymous> \(file://{re.escape(source[1])}:[1-9][0-9]*:[1-9][0-9]*\)"
+    if len(frames) < 2 or not re.fullmatch(site, frames[0]):
+        return None
+    for i, frame in enumerate(frames[1:], 2):
+        if _PROMISE_ALL_INDEX.fullmatch(frame) and i < len(frames) and frames[i].startswith("async Suite.run "):
+            continue
+        if not re.fullmatch(r"async [A-Za-z.]+ \(node:internal/test_runner/[a-z]+:[0-9]+:[0-9]+\)", frame):
+            return None
+
+    if error == ["error: 'Missing expected rejection.'"]:
+        return "missing_rejection_text"
+    if error[:-1] != ["error: |-", '  The validation function is expected to return "true". Received false',
+                      "  ", "  Caught error:", "  "]:
+        return None
+    if any(error[-1] == f"  Error: Chromium did not answer Target.getTargets within {budget} ms ({kind})."
+           for _, kind in _STARTUP_CASES):
+        return "first_reply_timeout_text"
+    audit = ("Chromium did not answer Target.attachToTarget within 600 ms." if declaration == 467
+             else "Chromium did not finish loading the audit page.")
+    if error[-1] == f"  AggregateError: {audit} Chromium profile removal failed (ENOTEMPTY).":
+        return "combined_removal_text"
+
+    return None
 
 _DISCONNECT_BODY = r'''
 const { createReadStream, writeSync } = require("node:fs");
@@ -745,10 +828,14 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
             return
         raw_stdout = result.stdout
         stdout = raw_stdout.decode("utf-8", errors="replace") if isinstance(raw_stdout, (bytes, bytearray)) else raw_stdout
-        for case_id, category, assertion_id in _classify_profile_tap_failure(stdout, result.returncode):
+        tap_text = {}
+        diagnostics = _classify_profile_tap_failure(stdout, result.returncode, tap_text=tap_text)
+        for case_id, category, assertion_id in diagnostics:
             subtest_kwargs = {"case": case_id, "category": category}
             if assertion_id != "unclassified":
                 subtest_kwargs["assertion"] = assertion_id
+            if label := tap_text.get((case_id, category, assertion_id)):
+                subtest_kwargs["tap_text"] = label
             with self.subTest(**subtest_kwargs):
                 self.fail(f"a11y.profile.test.mjs failed: {case_id} ({category}, assertion={assertion_id})")
 
